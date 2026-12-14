@@ -52,7 +52,6 @@ import {
   HttpClientRequest,
 } from "effect/http";
 import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -182,12 +181,6 @@ interface InsetsRefHolder {
 
 const insetsRefHolder: InsetsRefHolder = { value: undefined };
 
-interface RouterRefHolder {
-  value: Router.Router | undefined;
-}
-
-const routerRefHolder: RouterRefHolder = { value: undefined };
-
 const publishInsets = (state: WindowInsetsState): void => {
   insetState.value = state;
 
@@ -211,16 +204,6 @@ const insetsLayer = Layer.effect(
       current: SubscriptionRef.get(ref),
     };
   })
-);
-
-const routerTapLayer = Layer.effectDiscard(
-  Effect.gen(function* captureRouter() {
-    routerRefHolder.value ??= yield* Router.Router;
-  })
-);
-
-const navLayer = routerTapLayer.pipe(
-  Layer.provideMerge(RouterStack.layer({ routes: AppRoute }))
 );
 
 const tokenStoreLayer = Layer.sync(TokenStore, () =>
@@ -290,31 +273,6 @@ const authClientLayer = AuthClient.layer.pipe(
   Layer.provideMerge(clientSupport)
 );
 
-const AppLayer = Layer.mergeAll(
-  SharedDomainLayer.pipe(
-    Layer.provideMerge(apiClientLayer),
-    Layer.provideMerge(authClientLayer),
-    Layer.provideMerge(NativeScriptPlatform.layer)
-  ),
-  NativeScriptMotion.layer,
-  KeyboardLayer,
-  sharedKeyboardLayer,
-  insetsLayer,
-  devTools,
-  navLayer
-);
-
-const runtime = ManagedRuntime.make(AppLayer);
-
-const copyToNativeClipboard = (text: string) => {
-  runtime.runFork(
-    Effect.gen(function* copyText() {
-      const cb = yield* Platform.Clipboard;
-      yield* cb.copy(text);
-    })
-  );
-};
-
 const armedPages = new Set<Page>();
 
 const handleOverflowInset = (args: AndroidOverflowInsetData): void => {
@@ -344,22 +302,17 @@ const handleOverflowInset = (args: AndroidOverflowInsetData): void => {
   inset.imeBottomConsumed = true;
 };
 
-const backHandledRoots = new WeakSet<ViewBase>();
-
 const isBackPressedArgs = (
   args: EventData
 ): args is AndroidActivityBackPressedEventData =>
   "cancel" in args &&
   Option.isSome(Schema.decodeUnknownOption(Schema.Boolean)(args.cancel));
 
-const handleActivityBackPressed = (args: EventData): void => {
+const handleActivityBackPressed = (
+  router: Router.Router,
+  args: EventData
+): void => {
   if (!isBackPressedArgs(args) || args.cancel) {
-    return;
-  }
-
-  const router = routerRefHolder.value;
-
-  if (router === undefined) {
     return;
   }
 
@@ -371,6 +324,28 @@ const handleActivityBackPressed = (args: EventData): void => {
 
   args.cancel = true;
   Effect.runFork(router.back);
+};
+
+interface NativeCallbacks {
+  copy: (text: string) => void;
+  handleBackPressed: ((args: EventData) => void) | undefined;
+}
+
+const nativeCallbacks: NativeCallbacks = {
+  copy: (text: string): void => {
+    Effect.runFork(
+      Platform.Clipboard.use((clipboard) => clipboard.copy(text)).pipe(
+        Effect.provide(NativeScriptPlatform.layerClipboard)
+      )
+    );
+  },
+  handleBackPressed: undefined,
+};
+
+const backHandledRoots = new WeakSet<ViewBase>();
+
+const handleRootBackPressed = (args: EventData): void => {
+  nativeCallbacks.handleBackPressed?.(args);
 };
 
 const armBackNavigation = (page: Page): void => {
@@ -385,7 +360,7 @@ const armBackNavigation = (page: Page): void => {
   }
 
   backHandledRoots.add(root);
-  root.on("activityBackPressed", handleActivityBackPressed);
+  root.on("activityBackPressed", handleRootBackPressed);
 };
 
 const armPage = (page: Page): void => {
@@ -397,6 +372,7 @@ const armPage = (page: Page): void => {
   page.on(View.androidOverflowInsetEvent, handleOverflowInset);
   page.on("loaded", () => {
     armBackNavigation(page);
+    publishInsets(readNativeInsets());
   });
   Object.assign(page, { androidOverflowEdge: "dont-apply" });
   publishInsets(readNativeInsets());
@@ -446,6 +422,55 @@ const benchRoot = (mode: BenchMode): Frame => {
   return frame;
 };
 
+const callbacksLayer = Layer.effectDiscard(
+  Effect.gen(function* registerCallbacks() {
+    const router = yield* Router.Router;
+    const clipboard = yield* Platform.Clipboard;
+    const context = yield* Effect.context<Platform.Clipboard>();
+    const runCopy = Effect.runForkWith(context);
+
+    const onBack = (args: EventData): void => {
+      handleActivityBackPressed(router, args);
+    };
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        nativeCallbacks.copy = (text) => {
+          runCopy(clipboard.copy(text));
+        };
+
+        nativeCallbacks.handleBackPressed = onBack;
+      }),
+      () =>
+        Effect.sync(() => {
+          nativeCallbacks.handleBackPressed = undefined;
+        })
+    );
+  })
+);
+
+const platformLayer = NativeScriptPlatform.layer;
+
+const routerLayer = RouterStack.layer({ routes: AppRoute });
+
+const AppLayer = Layer.mergeAll(
+  SharedDomainLayer.pipe(
+    Layer.provideMerge(apiClientLayer),
+    Layer.provideMerge(authClientLayer),
+    Layer.provideMerge(platformLayer)
+  ),
+  NativeScriptMotion.layer,
+  KeyboardLayer,
+  sharedKeyboardLayer,
+  insetsLayer,
+  devTools,
+  routerLayer,
+  callbacksLayer.pipe(
+    Layer.provideMerge(routerLayer),
+    Layer.provideMerge(platformLayer)
+  )
+);
+
 MasonHost.run(App, Router.props(AppRoute), {
   actionBarHidden: true,
   get createRoot() {
@@ -455,7 +480,9 @@ MasonHost.run(App, Router.props(AppRoute), {
   },
   fallback: NativeScriptCrash.makeHtmlCrashFallback({
     componentName: APP_TITLE,
-    onCopy: copyToNativeClipboard,
+    onCopy: (text: string): void => {
+      nativeCallbacks.copy(text);
+    },
   }),
   host: {
     elements: { canvas: ChartCanvasView },
