@@ -61,7 +61,7 @@ export const PickerCombobox = <Msg>(
 
     const trigger = h.button
       .attr("type", "button")
-      .attr("aria-label", `${options.label} search`)
+      .attr("aria-label", options.label)
       .class(
         "border-input bg-background inline-flex h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm text-foreground shadow-sm"
       )
@@ -75,7 +75,7 @@ export const PickerCombobox = <Msg>(
 
     const searchInput = h.input
       .attr("placeholder", options.placeholder ?? "")
-      .attr("aria-label", `${options.label} search`)
+      .attr("aria-label", "Search tags")
       .class(
         "min-w-0 flex-1 border-0 bg-transparent px-2 py-2.5 text-sm text-foreground shadow-none outline-none focus-visible:ring-0 min-h-11"
       )
@@ -305,10 +305,10 @@ export const PickerCombobox = <Msg>(
         class: "w-full min-h-11 rounded-xl",
       }).children(
         ComboboxInput(h, combobox, { class: "h-10 px-3 text-sm" })
-          .attr("aria-label", `${options.label} search`)
+          .attr("aria-label", "Search tags")
           .on("focus", options.onOpenChange(true)),
         ComboboxClear(h, combobox),
-        ComboboxTrigger(h, combobox)
+        ComboboxTrigger(h, combobox).attr("aria-label", options.label)
       );
 
       return h.div

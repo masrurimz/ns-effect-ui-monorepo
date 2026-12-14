@@ -531,16 +531,13 @@ const runWidth = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    const tagTrigger = page.getByLabel("Category Tag search", {
+    const tagTrigger = page.getByLabel("Category Tag", {
       exact: true,
     });
 
     await tagTrigger.click();
 
-    await page
-      .getByLabel("Category Tag search", { exact: true })
-      .last()
-      .fill("NewSweepTag");
+    await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
     await page.getByLabel("+ Use “NewSweepTag”", { exact: true }).waitFor();
 
@@ -727,12 +724,9 @@ const runCoarseCell = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    await page.getByLabel("Category Tag search", { exact: true }).click();
+    await page.getByLabel("Category Tag", { exact: true }).click();
 
-    await page
-      .getByLabel("Category Tag search", { exact: true })
-      .last()
-      .fill("NewSweepTag");
+    await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
     await page.getByLabel("+ Use “NewSweepTag”", { exact: true }).waitFor();
 
