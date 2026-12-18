@@ -58,6 +58,7 @@ export const TasksPageModelSchema = Schema.Struct({
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
   keyboardHeight: Schema.Finite,
+  tagQuery: Schema.String,
 });
 
 export type TasksPageModel = typeof TasksPageModelSchema.Type;
@@ -127,6 +128,7 @@ export const TasksPageMessageSchema = UiSchema.TaggedEnum({
   UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
   UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
   UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
+  UpdatedTagQuery: { value: Schema.String },
   UpdatedTask: {},
 });
 
@@ -312,6 +314,7 @@ export const TasksPageNoDeps = Html.component({
     insetBottom: 0,
     insetTop: 0,
     keyboardHeight: 0,
+    tagQuery: "",
   }),
   subscriptions: () => [
     watchKeyboard((state) =>
@@ -407,7 +410,10 @@ export const TasksPageNoDeps = Html.component({
     },
     RequestedOpenPriority: ($) =>
       $.emit(TasksPageEventsSchema.RequestedOpenPriority()),
-    RequestedOpenTag: ($) => $.emit(TasksPageEventsSchema.RequestedOpenTag()),
+    RequestedOpenTag: ($) =>
+      $.emit(TasksPageEventsSchema.RequestedOpenTag()).evolve({
+        tagQuery: "",
+      }),
     SelectedDraftPriority: ($, { priority }) =>
       $.emit(TasksPageEventsSchema.SelectedDraftPriority({ priority })),
     SelectedFilter: ($, { filter }) =>
@@ -461,6 +467,7 @@ export const TasksPageNoDeps = Html.component({
     UpdatedDueDraftDate: ($, { date }) => $.evolve({ draftDueDate: date }),
     UpdatedDueDraftMonth: ($, { month }) => $.evolve({ draftDueMonth: month }),
     UpdatedDueDraftTime: ($, { time }) => $.evolve({ draftDueTime: time }),
+    UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),
     UpdatedTask: ($) => $.emit(TasksPageEventsSchema.UpdatedTask()),
   },
   view: (h, model) => {
@@ -626,8 +633,11 @@ export const TasksPageNoDeps = Html.component({
                 : TasksPageMessageSchema.RequestedCloseTag(),
             onPicked: (value) =>
               TasksPageMessageSchema.PickedDraftTag({ value }),
+            onSheetQuery: (value) =>
+              TasksPageMessageSchema.UpdatedTagQuery({ value }),
             open: h.props.tagOpen,
             placeholder: "Core, Layout, Platform...",
+            sheetQuery: model.tagQuery,
             surface,
             text: h.props.draftTag,
             value: h.props.draftTag,

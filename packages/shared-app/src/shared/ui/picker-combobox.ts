@@ -36,8 +36,10 @@ export interface PickerComboboxOptions<Msg> {
   readonly onOpenChange: (open: boolean) => Msg;
   readonly onPicked: (value: string) => Msg;
   readonly onSettled?: (() => Msg) | undefined;
+  readonly onSheetQuery: (value: string) => Msg;
   readonly open: boolean;
   readonly placeholder?: string | undefined;
+  readonly sheetQuery: string;
   readonly surface: PickerSurfaceKind;
   readonly text: string;
   readonly value: string | null;
@@ -50,7 +52,9 @@ export const PickerCombobox = <Msg>(
   options: PickerComboboxOptions<Msg>
 ) => {
   if (options.surface === "sheet") {
-    const query = options.text.trim().toLowerCase();
+    const sheetText = options.sheetQuery.trim();
+
+    const query = sheetText.toLowerCase();
 
     const visible =
       query === ""
@@ -79,8 +83,8 @@ export const PickerCombobox = <Msg>(
       .class(
         "min-w-0 flex-1 border-0 bg-transparent px-2 py-2.5 text-sm text-foreground shadow-none outline-none focus-visible:ring-0 min-h-11"
       )
-      .value(options.text)
-      .on("input", ({ value }) => options.onInputValue(value));
+      .value(options.sheetQuery)
+      .on("input", ({ value }) => options.onSheetQuery(value));
 
     const searchField =
       options.id === undefined
@@ -108,12 +112,12 @@ export const PickerCombobox = <Msg>(
 
     const useRow = h.button
       .attr("type", "button")
-      .attr("aria-label", `+ Use “${options.text.trim()}”`)
+      .attr("aria-label", `+ Use “${sheetText}”`)
       .class(
         "mt-1 flex h-12 items-center rounded-lg px-3 text-left text-sm text-muted-foreground"
       )
-      .on("click", options.onPicked(options.text.trim()))
-      .children(`+ Use “${options.text.trim()}”`);
+      .on("click", options.onPicked(sheetText))
+      .children(`+ Use “${sheetText}”`);
 
     const sheet = h.dialog
       .attr("data-presentation", "sheet")
