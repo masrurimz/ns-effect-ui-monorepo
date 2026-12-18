@@ -385,6 +385,32 @@ const assertInsideDialog = async (
   check(sink, inside, `${width} ${selector}: outside composer dialog`);
 };
 
+const assertSavedTagRows = async (
+  page: Page,
+  sink: string[],
+  where: string
+): Promise<void> => {
+  const tagResults = await Promise.all(
+    ["Feature", "SweepTag"].map(async (tag) => {
+      const visible = await page
+        .getByLabel(`Category Tag ${tag}`, { exact: true })
+        .waitFor({ state: "visible", timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+
+      return { tag, visible };
+    })
+  );
+
+  for (const { tag, visible } of tagResults) {
+    check(
+      sink,
+      visible,
+      `${where}: saved tag ${tag} row not visible when the tag picker opens`
+    );
+  }
+};
+
 const cancelComposer = async (page: Page): Promise<void> => {
   const back = page.locator("#back-composer-btn");
 
@@ -407,6 +433,20 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
   await openComposer(page);
 
   await page.getByLabel("Milestone Title").fill(`Sweep task ${n}`);
+
+  if (n === 2) {
+    await page.getByLabel("Category Tag", { exact: true }).click();
+
+    await page.getByLabel("Search tags", { exact: true }).fill("SweepTag");
+
+    const useRow = page.getByLabel("+ Use “SweepTag”", { exact: true });
+
+    await useRow.waitFor();
+
+    await useRow.scrollIntoViewIfNeeded();
+
+    await useRow.click();
+  }
 
   await page.locator("#task-composer #submit-task-btn").click();
 
@@ -536,6 +576,8 @@ const runWidth = async (
     });
 
     await tagTrigger.click();
+
+    await assertSavedTagRows(page, sink, `${width}`);
 
     await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
@@ -725,6 +767,8 @@ const runCoarseCell = async (
       .waitFor({ state: "hidden" });
 
     await page.getByLabel("Category Tag", { exact: true }).click();
+
+    await assertSavedTagRows(page, sink, "1024 coarse");
 
     await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
