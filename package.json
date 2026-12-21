@@ -64,7 +64,7 @@
     "ultracite": "8.4.0",
     "vitest": "^5.1.2"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "patchedDependencies": {
     "@nativescript/core@9.1.4": "patches/@nativescript%2Fcore@9.1.4.patch",
     "@triniwiz/nativescript-masonkit@1.0.0-beta.135": "patches/@triniwiz%2Fnativescript-masonkit@1.0.0-beta.135.patch",

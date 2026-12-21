@@ -4,7 +4,7 @@ A full-stack Bun monorepo template built on Effect. One Effect UI app runs on th
 
 ## Requirements
 
-- Bun 1.4.4 for workspace commands.
+- Bun 1.5.0 for workspace commands. `package.json` pins it in `packageManager`; `mise.toml` repeats it because mise cannot read `packageManager`.
 - For local iOS or Android builds, install the NativeScript CLI. Android also needs a JDK and the Android SDK. iOS needs macOS and Xcode.
 - Native toolchains are not needed to develop and test the web app. For native builds without a local toolchain, use [CI](docs/ci.md).
 
