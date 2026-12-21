@@ -222,6 +222,20 @@ const runWebChecks = async (
       continue;
     }
 
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the binary is rebuilt so a fresh checkout proves the current code, not a stale artifact
+    const build = await exec("bun", ["run", "build:server"]);
+
+    if (!build.ok) {
+      rows.push({
+        evidence:
+          "bun run build:server failed before the compiled stack started",
+        name: entry.id,
+        ok: false,
+        rule: entry.rule,
+      });
+      continue;
+    }
+
     // oxlint-disable-next-line eslint/no-await-in-loop -- compiled checks run one at a time on their own stack
     const up = await exec("bun", [
       path.join(src, "stack.ts"),

@@ -175,7 +175,7 @@ bun packages/verify/src/stack.ts down <run>
 ```
 
 - `up` starts `postgres:17-alpine` on tmpfs, migrates, starts the API as the `ns_app` role and Vite pointed at that API. It prints `READY` only after `/api/health` answers through the Vite proxy. The database starts empty.
-- `up <run> --compiled` runs `dist/ns-server` (from `bun run build:server`) as the only app process, serving API and web from one port with no Vite. `bun run proof compiled-server` drives the `create-task` and `routing` journeys against that binary. CI runs the same entry in its `compiled` job.
+- `up <run> --compiled` runs `dist/ns-server` (from `bun run build:server`) as the only app process, serving API and web from one port with no Vite. `bun run proof compiled-server` builds the binary itself, then drives the `create-task` and `routing` journeys against it, so a fresh checkout needs no manual build. CI runs the same entry in its `compiled` job.
 - `doctor` is read-only. Every line must say `OK`. Run it first when a step looks wrong.
 - `down` stops only this run's processes and container. Evidence stays. Run it after a failed attempt, because `up` refuses a stale run.
 - Without `VERIFY_BROWSER`, the web driver uses Playwright's Chromium from `bunx playwright-core install chromium`.
