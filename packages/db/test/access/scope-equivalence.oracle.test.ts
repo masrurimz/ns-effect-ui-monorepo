@@ -1,11 +1,11 @@
 import { expect, layer } from "@effect/vitest";
-import type { Override, ResourceValue, Seat } from "@ns-effect-ui/domain";
+import type { Override, Scope, Seat } from "@ns-effect-ui/domain";
 import {
-  hierarchy,
   model,
   orgId,
   placement,
   roleName,
+  roles,
   seatId,
   subjectId,
   userSubject,
@@ -39,11 +39,29 @@ const envInteger = (name: string, fallback: number): number => {
   return value;
 };
 
-const randomCampaign = process.env.SCOPE_ORACLE_RANDOM === "1";
+interface Campaign {
+  readonly label: string;
+  readonly seed: number;
+}
 
-const seedBase = randomCampaign
-  ? (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % 1_000_000_000
-  : envInteger("SCOPE_ORACLE_SEED", 0);
+const drawnSeed =
+  (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % 1_000_000_000;
+
+let campaigns: readonly Campaign[];
+
+if (process.env.SCOPE_ORACLE_RANDOM === "1") {
+  campaigns = [{ label: "random", seed: drawnSeed }];
+} else if (
+  process.env.SCOPE_ORACLE_SEED !== undefined ||
+  process.env.SCOPE_ORACLE_RUN !== undefined
+) {
+  campaigns = [{ label: "replay", seed: envInteger("SCOPE_ORACLE_SEED", 0) }];
+} else {
+  campaigns = [
+    { label: "fixed", seed: 0 },
+    { label: "random", seed: drawnSeed },
+  ];
+}
 
 const onlyRun =
   process.env.SCOPE_ORACLE_RUN === undefined
@@ -55,7 +73,7 @@ const runList =
     ? Array.from({ length: runs }, (_, run) => run)
     : [onlyRun];
 
-const roles = ["chair", "officer", "member"];
+const rolesList = ["chair", "officer", "member"];
 
 const overrideScopes: readonly Override["scope"][] = [
   "self",
@@ -64,6 +82,8 @@ const overrideScopes: readonly Override["scope"][] = [
 ];
 
 const actions = ["task.read", "task.toggle", "task.delete"] as const;
+
+type TaskAction = (typeof actions)[number];
 
 const now = DateTime.makeUnsafe("2026-12-08T00:00:00Z");
 
@@ -112,8 +132,8 @@ interface Tree {
   }[];
 }
 
-const buildTree = (run: number): Tree => {
-  const draw = random(seedBase + run + 1);
+const buildTree = (run: number, seed: number): Tree => {
+  const draw = random(seed + run + 1);
   const prefix = `r${run}`;
   const nodes: TreeNode[] = [];
 
@@ -132,21 +152,59 @@ const buildTree = (run: number): Tree => {
     });
   }
 
+  const boundaryAnchor: TreeNode = {
+    id: `${prefix}za`,
+    parentId: null,
+    path: `${prefix}za`,
+  };
+
+  const boundarySibling: TreeNode = {
+    id: `${prefix}zax`,
+    parentId: null,
+    path: `${prefix}zax`,
+  };
+
+  const boundaryChild: TreeNode = {
+    id: `${prefix}zb`,
+    parentId: boundaryAnchor.id,
+    path: `${boundaryAnchor.path}.${prefix}zb`,
+  };
+
+  nodes.push(boundaryAnchor, boundarySibling, boundaryChild);
+
   const users = [0, 1, 2].map((index) => `${prefix}u${index}`);
 
+  const boundarySeats = [
+    {
+      id: `${prefix}bs0`,
+      node: boundaryAnchor,
+      role: "chair",
+      user: choose(users, 0),
+    },
+    {
+      id: `${prefix}bs1`,
+      node: boundaryAnchor,
+      role: "member",
+      user: choose(users, 1),
+    },
+  ];
+
   const seatRows = [
-    ...new Map(
-      Array.from({ length: 1 + draw(5) }, (_, index) => {
+    ...new Map([
+      ...Array.from({ length: 1 + draw(5) }, (_, index) => {
         const seat = {
           id: `${prefix}s${index}`,
           node: choose(nodes, draw(nodes.length)),
-          role: choose(roles, draw(roles.length)),
+          role: choose(rolesList, draw(rolesList.length)),
           user: choose(users, draw(users.length)),
         };
 
-        return [`${seat.user}|${seat.node.id}|${seat.role}`, seat];
-      })
-    ).values(),
+        return [`${seat.user}|${seat.node.id}|${seat.role}`, seat] as const;
+      }),
+      ...boundarySeats.map(
+        (seat) => [`${seat.user}|${seat.node.id}|${seat.role}`, seat] as const
+      ),
+    ]).values(),
   ];
 
   const overrideRows = new Map<string, Override>();
@@ -154,7 +212,7 @@ const buildTree = (run: number): Tree => {
 
   for (let index = 0; index < overrideCount; index += 1) {
     const node = choose(nodes, draw(nodes.length));
-    const role = choose(roles, draw(roles.length));
+    const role = choose(rolesList, draw(rolesList.length));
     const action = choose(actions, draw(actions.length));
     const scope = choose(overrideScopes, draw(overrideScopes.length));
 
@@ -166,12 +224,38 @@ const buildTree = (run: number): Tree => {
     });
   }
 
-  const taskRows = Array.from({ length: 1 + draw(6) }, (_, index) => ({
-    done: draw(2) === 1,
-    id: `${prefix}t${index}`,
-    node: choose(nodes, draw(nodes.length)),
-    owner: choose(users, draw(users.length)),
-  }));
+  const taskRows = [
+    ...Array.from({ length: 1 + draw(6) }, (_, index) => ({
+      done: draw(2) === 1,
+      id: `${prefix}t${index}`,
+      node: choose(nodes, draw(nodes.length)),
+      owner: choose(users, draw(users.length)),
+    })),
+    {
+      done: false,
+      id: `${prefix}bt0`,
+      node: boundarySibling,
+      owner: choose(users, 0),
+    },
+    {
+      done: true,
+      id: `${prefix}bt1`,
+      node: boundaryChild,
+      owner: choose(users, 2),
+    },
+    {
+      done: false,
+      id: `${prefix}bt2`,
+      node: boundaryAnchor,
+      owner: choose(users, 2),
+    },
+    {
+      done: true,
+      id: `${prefix}bt3`,
+      node: boundaryAnchor,
+      owner: choose(users, 1),
+    },
+  ];
 
   return {
     nodes,
@@ -192,14 +276,99 @@ const domainSeats = (tree: Tree): readonly Seat[] =>
     validFrom: DateTime.makeUnsafe("2020-01-01T00:00:00Z"),
   }));
 
-const resourceOf = (task: Tree["taskRows"][number]): ResourceValue => ({
-  facts: { done: task.done },
-  hierarchy: hierarchy("ledger"),
-  id: task.id,
-  ownerId: subjectId(task.owner),
-  placements: [placement("ledger", task.node.path)],
-  type: "Task",
-});
+const scopeRanks: Record<Scope, number> = {
+  none: 0,
+  own_org: 2,
+  self: 1,
+  subtree: 3,
+  tree: 4,
+};
+
+const roleScope = (role: string, action: TaskAction): Scope => {
+  const row = Object.entries(roles).find(([name]) => name === role)?.[1];
+
+  return row?.[action] ?? "none";
+};
+
+type WrongCover =
+  | "ownOrgAsSubtree"
+  | "prefixSubtree"
+  | "selfWithoutOwner"
+  | undefined;
+
+const coversTask = (
+  scope: Scope,
+  seatNode: TreeNode,
+  userId: string,
+  task: Tree["taskRows"][number],
+  wrong: WrongCover
+): boolean => {
+  const withinSubtree =
+    task.node.path === seatNode.path ||
+    task.node.path.startsWith(`${seatNode.path}.`);
+
+  if (scope === "none") {
+    return false;
+  }
+
+  if (scope === "self") {
+    return (
+      task.node.id === seatNode.id &&
+      (wrong === "selfWithoutOwner" || task.owner === userId)
+    );
+  }
+
+  if (scope === "own_org") {
+    return wrong === "ownOrgAsSubtree"
+      ? withinSubtree
+      : task.node.id === seatNode.id;
+  }
+
+  if (scope === "subtree") {
+    return wrong === "prefixSubtree"
+      ? task.node.path.startsWith(seatNode.path)
+      : withinSubtree;
+  }
+
+  return task.node.path.split(".")[0] === seatNode.path.split(".")[0];
+};
+
+const expectedIds = (
+  tree: Tree,
+  userId: string,
+  action: TaskAction,
+  wrong?: WrongCover
+): readonly string[] => {
+  const chairRank = scopeRanks[roleScope("chair", action)];
+
+  return tree.taskRows
+    .filter((task) =>
+      tree.seatRows
+        .filter((seat) => seat.user === userId)
+        .some((seat) => {
+          const scopes: Scope[] = [roleScope(seat.role, action)];
+
+          for (const override of tree.overrides) {
+            if (
+              override.action === action &&
+              override.orgId === seat.node.id &&
+              override.role === seat.role &&
+              seat.role !== "chair" &&
+              override.scope !== "tree" &&
+              scopeRanks[override.scope] <= chairRank
+            ) {
+              scopes.push(override.scope);
+            }
+          }
+
+          return scopes.some((scope) =>
+            coversTask(scope, seat.node, userId, task, wrong)
+          );
+        })
+    )
+    .map((task) => task.id)
+    .toSorted();
+};
 
 const insertTree = (tree: Tree) =>
   Effect.gen(function* insertTreeRows() {
@@ -281,9 +450,16 @@ const insertTree = (tree: Tree) =>
     );
   });
 
-const checkRun = (run: number) =>
+const sameIds = (
+  actual: readonly string[],
+  expected: readonly string[]
+): boolean =>
+  actual.length === expected.length &&
+  actual.every((id, index) => id === expected[index]);
+
+const checkRun = (campaign: Campaign, run: number) =>
   Effect.gen(function* checkOneRun() {
-    const tree = buildTree(run);
+    const tree = buildTree(run, campaign.seed);
     const db = yield* Database;
 
     yield* insertTree(tree);
@@ -299,15 +475,7 @@ const checkRun = (run: number) =>
       );
 
       for (const action of actions) {
-        const decided = tree.taskRows
-          .filter(
-            (task) =>
-              model.check(grants, [{ action, resource: resourceOf(task) }])[0]
-                ?.allowed === true
-          )
-          .map((task) => task.id)
-          .toSorted();
-
+        const expected = expectedIds(tree, userId, action);
         const filter = model.scopeFilter(grants, action);
 
         const visible = yield* db.withTenant(
@@ -318,107 +486,109 @@ const checkRun = (run: number) =>
             .where(and(inArray(tasks.id, ids), scopeWhere(tasks, filter)))
         );
 
-        expect(visible.map((row) => row.id).toSorted()).toEqual(decided);
+        expect(
+          visible.map((row) => row.id).toSorted(),
+          `SCOPE_ORACLE_SEED=${campaign.seed} SCOPE_ORACLE_RUN=${run} campaign=${campaign.label} user=${userId} action=${action} replay: SCOPE_ORACLE_SEED=${campaign.seed} SCOPE_ORACLE_RUN=${run} bun run test packages/db/test/access/scope-equivalence.oracle.test.ts`
+        ).toEqual(expected);
       }
     }
   });
 
-const calibrationRun = (run: number) =>
-  Effect.gen(function* checkCalibrationRun() {
-    const tree = buildTree(run);
+const wrongRules = [
+  "allowAll",
+  "denyAll",
+  "ownOrgAsSubtree",
+  "prefixSubtree",
+  "selfWithoutOwner",
+] as const;
 
-    const db = yield* Database;
+type WrongRule = (typeof wrongRules)[number];
 
-    yield* insertTree(tree);
+const wrongIds = (
+  tree: Tree,
+  userId: string,
+  action: TaskAction,
+  wrong: WrongRule
+): readonly string[] => {
+  if (wrong === "allowAll") {
+    return tree.taskRows.map((task) => task.id).toSorted();
+  }
 
-    const ids = tree.taskRows.map((task) => task.id);
+  if (wrong === "denyAll") {
+    return [];
+  }
 
-    let mismatches = 0;
-
-    for (const userId of tree.users) {
-      const grants = model.compileGrants(
-        domainSeats(tree),
-        tree.overrides,
-        now,
-        userSubject(userId)
-      );
-
-      const decided = tree.taskRows
-        .filter(
-          (task) =>
-            model.check(grants, [
-              { action: "task.read", resource: resourceOf(task) },
-            ])[0]?.allowed === true
-        )
-        .map((task) => task.id)
-        .toSorted();
-
-      const visible = yield* db.withTenant(
-        "tenant",
-        db.select({ id: tasks.id }).from(tasks).where(inArray(tasks.id, ids))
-      );
-
-      if (
-        JSON.stringify(visible.map((row) => row.id).toSorted()) !==
-        JSON.stringify(decided)
-      ) {
-        mismatches += 1;
-      }
-    }
-
-    return mismatches;
-  });
+  return expectedIds(tree, userId, action, wrong);
+};
 
 layer(TestPostgres.layer, {
   excludeTestServices: true,
   timeout: "120 seconds",
-})("scopeWhere agrees with decide", (it) => {
+})("scopeWhere agrees with the independent scope rule", (it) => {
   it.effect(
-    "returns the rows decide allows on random org trees",
+    "returns the rows the independent rule allows on generated org trees",
     () =>
       Effect.gen(function* checkTrees() {
-        const url = yield* (yield* TestPostgres).database;
+        for (const campaign of campaigns) {
+          const url = yield* (yield* TestPostgres).database;
 
-        const provider = ConfigProvider.fromEnv({
-          env: { DATABASE_URL: url },
-        });
+          const provider = ConfigProvider.fromEnv({
+            env: { DATABASE_URL: url },
+          });
 
-        if (randomCampaign) {
-          yield* Effect.log(`SCOPE_ORACLE_SEED=${seedBase} (random campaign)`);
+          yield* Effect.log(
+            `scope oracle campaign=${campaign.label} seed=${campaign.seed} runs=${runList.join(",")} replay: SCOPE_ORACLE_SEED=${campaign.seed} SCOPE_ORACLE_RUN=<run> bun run test packages/db/test/access/scope-equivalence.oracle.test.ts`
+          );
+
+          yield* Effect.forEach(runList, (run) => checkRun(campaign, run), {
+            discard: true,
+          }).pipe(
+            Effect.provide(Database.layer),
+            Effect.provideService(ConfigProvider.ConfigProvider, provider)
+          );
         }
-
-        yield* Effect.forEach(runList, checkRun, { discard: true }).pipe(
-          Effect.provide(Database.layer),
-          Effect.provideService(ConfigProvider.ConfigProvider, provider)
-        );
       }),
     120_000
   );
 
   it.effect(
-    "rejects an allow-all filter that ignores scope",
+    "rejects wrong scope answers at the comparison checkpoint",
     () =>
-      Effect.gen(function* calibrateChecker() {
-        const url = yield* (yield* TestPostgres).database;
+      Effect.sync(() => {
+        const counts: Record<WrongRule, number> = {
+          allowAll: 0,
+          denyAll: 0,
+          ownOrgAsSubtree: 0,
+          prefixSubtree: 0,
+          selfWithoutOwner: 0,
+        };
 
-        const provider = ConfigProvider.fromEnv({
-          env: { DATABASE_URL: url },
-        });
+        for (const campaign of campaigns) {
+          for (const run of runList) {
+            const tree = buildTree(run, campaign.seed);
 
-        const counts = yield* Effect.forEach(runList, calibrationRun, {
-          discard: false,
-        }).pipe(
-          Effect.provide(Database.layer),
-          Effect.provideService(ConfigProvider.ConfigProvider, provider)
-        );
+            for (const userId of tree.users) {
+              for (const action of actions) {
+                const expected = expectedIds(tree, userId, action);
 
-        let mismatches = 0;
-
-        for (const count of counts) {
-          mismatches += count;
+                for (const wrong of wrongRules) {
+                  if (
+                    !sameIds(wrongIds(tree, userId, action, wrong), expected)
+                  ) {
+                    counts[wrong] += 1;
+                  }
+                }
+              }
+            }
+          }
         }
 
-        expect(mismatches).toBeGreaterThan(0);
+        for (const wrong of wrongRules) {
+          expect(
+            counts[wrong],
+            `calibration ${wrong} must be rejected on the generated trees`
+          ).toBeGreaterThan(0);
+        }
       }),
     120_000
   );
