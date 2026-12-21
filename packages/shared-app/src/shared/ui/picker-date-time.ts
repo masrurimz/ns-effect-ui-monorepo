@@ -373,6 +373,8 @@ export const PickerDateTime = <Msg>(
     options.id === undefined ? plainTrigger : plainTrigger.id(options.id);
 
   if (options.surface === "popover") {
+    const fieldId = `${options.id ?? "due-date"}-field`;
+
     return DatePicker(h, {
       onEmit: {
         Picked: ({ date }) => options.onDraftDate(date),
@@ -384,6 +386,7 @@ export const PickerDateTime = <Msg>(
         RequestedOpen: () => options.onOpenChange(true),
       },
       props: {
+        anchor: fieldId,
         collisionAvoidance: { fallbackAxisSide: "none" },
         locale: options.locale,
         month: options.draftMonth,
@@ -394,29 +397,34 @@ export const PickerDateTime = <Msg>(
         value: options.draftDate,
       },
       view: (datePicker) =>
-        h.div.class("flex flex-col").children(
-          h.label
-            .attr("for", "due-date-input")
-            .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
-            .children(options.label),
-          DatePickerControl(h, { class: "w-full" }).children(
-            DatePickerInput(h, datePicker, { class: "h-11 w-full" })
-              .attr("aria-label", `${options.label} text`)
-              .id("due-date-input")
-              .on("focus", options.onOpenChange(true))
-              .on("input", ({ value }) => {
-                const date = draftDateFromText(value);
+        h.div
+          .id(fieldId)
+          .class("flex flex-col")
+          .children(
+            h.label
+              .attr("for", "due-date-input")
+              .class(
+                "mb-1.5 cursor-default text-[13px] leading-snug font-medium"
+              )
+              .children(options.label),
+            DatePickerControl(h, { class: "w-full" }).children(
+              DatePickerInput(h, datePicker, { class: "h-11 w-full" })
+                .attr("aria-label", `${options.label} text`)
+                .id("due-date-input")
+                .on("focus", options.onOpenChange(true))
+                .on("input", ({ value }) => {
+                  const date = draftDateFromText(value);
 
-                return date === null ? undefined : options.onDraftDate(date);
-              }),
-            DatePickerTrigger(h, datePicker, {
-              class: "size-11 h-11 w-11",
-            }).attr("aria-label", options.label),
-            DatePickerPopup(h, datePicker, { class: "flex-col" })
-              .attr("aria-label", "Choose due date")
-              .children(withTimeField(datePicker))
-          )
-        ),
+                  return date === null ? undefined : options.onDraftDate(date);
+                }),
+              DatePickerTrigger(h, datePicker, {
+                class: "size-11 h-11 w-11",
+              }).attr("aria-label", options.label),
+              DatePickerPopup(h, datePicker, { class: "flex-col" })
+                .attr("aria-label", "Choose due date")
+                .children(withTimeField(datePicker))
+            )
+          ),
     });
   }
 
