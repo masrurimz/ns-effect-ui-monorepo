@@ -33,6 +33,12 @@ const referencedFiles = (entry: (typeof coverage)[number]): string[] => {
       return [`packages/verify/journeys/${entry.id}.json`];
     }
 
+    case "compiled": {
+      return entry.check.journeys.map(
+        (journey) => `packages/verify/journeys/${journey}.json`
+      );
+    }
+
     case "websweep": {
       return ["packages/verify/src/websweep.ts"];
     }

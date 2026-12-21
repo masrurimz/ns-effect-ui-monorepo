@@ -175,6 +175,7 @@ bun packages/verify/src/stack.ts down <run>
 ```
 
 - `up` starts `postgres:17-alpine` on tmpfs, migrates, starts the API as the `ns_app` role and Vite pointed at that API. It prints `READY` only after `/api/health` answers through the Vite proxy. The database starts empty.
+- `up <run> --compiled` runs `dist/ns-server` (from `bun run build:server`) as the only app process, serving API and web from one port with no Vite. `bun run proof compiled-server` builds the binary itself, then drives the `create-task` and `routing` journeys against it, so a fresh checkout needs no manual build. CI runs the same entry in its `compiled` job.
 - `doctor` is read-only. Every line must say `OK`. Run it first when a step looks wrong.
 - `down` stops only this run's processes and container. Evidence stays. Run it after a failed attempt, because `up` refuses a stale run.
 - Without `VERIFY_BROWSER`, the web driver uses Playwright's Chromium from `bunx playwright-core install chromium`.
@@ -239,7 +240,7 @@ To add a journey, write the steps from the user's side and run it. Change one `h
 ```
 
 - `covers` holds globs of the code that can break the rule.
-- `check.kind` is `test`, `oracle`, `model`, `journey` or `websweep`. A journey's steps live in `packages/verify/journeys/<id>.json`, and its `needs` names journeys that must run first. A `websweep` entry runs `packages/verify/src/websweep.ts` on the same stack as the selected journeys.
+- `check.kind` is `test`, `oracle`, `model`, `journey`, `websweep` or `compiled`. A journey's steps live in `packages/verify/journeys/<id>.json`, and its `needs` names journeys that must run first. A `websweep` entry runs `packages/verify/src/websweep.ts` on the same stack as the selected journeys. A `compiled` entry runs its named journeys against the compiled server binary on its own `--compiled` stack.
 - `sawFail` records how someone saw the check fail. Models and oracles also fail on purpose on every run, through guard-off variants and calibration tests.
 
 Add an entry when you add an oracle, a model or a journey, or a test that guards a rule a later change could break without anyone noticing. `packages/verify/test/coverage.test.ts` fails when an entry names a missing file, model, journey or sweep script, when a glob matches no file, or when a journey runs before one it needs.

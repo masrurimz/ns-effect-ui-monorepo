@@ -6,6 +6,7 @@ export type Check =
       readonly witness: readonly string[];
     }
   | { readonly kind: "journey"; readonly needs: readonly string[] }
+  | { readonly kind: "compiled"; readonly journeys: readonly string[] }
   | { readonly kind: "websweep" };
 
 export interface Entry {
@@ -167,5 +168,19 @@ export const coverage: readonly Entry[] = [
     rule: "Typed routes drive the composer and charts: deep links and reloads restore the screen at /tasks/new and /charts, browser Back returns to /, and creating a task replaces the composer entry so Back does not reopen it.",
     sawFail:
       "Before routing the composer shared the / URL, so browser Back from the composer left the app to about:blank (measured on main), and the url steps expecting /tasks/new and / could not pass. The expectComposerDialog step failed at 1440px wide after opening from the task list: the composer rendered as a full page with no open dialog and no task list behind it while the snapshot query was pending, because presentation read width 0 before the snapshot arrived. A timed probe measured the same page presentation for about 150ms after reload at /tasks/new before the snapshot landed and flipped it to the dialog.",
+  },
+  {
+    check: { kind: "compiled", journeys: ["create-task", "routing"] },
+    covers: [
+      "apps/api/src/server.ts",
+      "apps/api/src/main.ts",
+      "apps/api/package.json",
+      "package.json",
+      "packages/db/src/migrate.ts",
+    ],
+    id: "compiled-server",
+    rule: "The compiled binary serves the API and the embedded web build from one port, deep links restore their screens, and unknown /api and /rpc paths still return 404 instead of the app shell.",
+    sawFail:
+      "With the embedded root resolved one level off, every web route returned 404 while /api/health stayed 200 (measured in the prototype and again in the first compiled migrator build, which failed with ENOENT scandir '/$bunfs/migrations/'). With the SPA fallback unguarded, an unknown /api path with Accept: text/html returned index.html with 200 instead of 404 (measured in the prototype). A binary built without --asset now fails at boot with EmbeddedWebMissing instead of serving 404s (measured).",
   },
 ];

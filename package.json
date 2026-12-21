@@ -40,6 +40,8 @@
     "dev:web": "bun --filter @ns-effect-ui/web dev",
     "build:web": "bun --filter @ns-effect-ui/web build",
     "preview:web": "bun --filter @ns-effect-ui/web preview",
+    "build:server": "bun run build:web && bun build --compile --trim --no-compile-autoload-dotenv --no-compile-autoload-bunfig apps/api/src/main.ts --asset apps/web/dist --outfile dist/ns-server",
+    "build:migrate": "bun build --compile --trim --no-compile-autoload-dotenv --no-compile-autoload-bunfig packages/db/src/migrate.ts --asset packages/db/migrations --outfile dist/ns-migrate",
     "ios": "bun --filter @ns-effect-ui/mobile ios",
     "android": "bun --filter @ns-effect-ui/mobile android",
     "macos": "bun --filter @ns-effect-ui/macos start",

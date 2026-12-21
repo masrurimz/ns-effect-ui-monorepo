@@ -26,9 +26,14 @@ const decodeState = Schema.decodeUnknownExit(
   Schema.fromJsonString(StateSchema)
 );
 
-const [command = "", runArg] = process.argv.slice(2);
+const [command = ""] = process.argv.slice(2);
 
-const run = runArg ?? process.env.VERIFY_RUN ?? "local";
+const compiled = process.argv.includes("--compiled");
+
+const run =
+  process.argv.slice(3).find((arg) => !arg.startsWith("--")) ??
+  process.env.VERIFY_RUN ??
+  "local";
 
 const runDir = path.join(root, ".verify", run);
 
@@ -137,11 +142,20 @@ const up = async (): Promise<void> => {
     );
   }
 
+  const serverBin =
+    process.env.VERIFY_SERVER_BIN ?? path.join(root, "dist", "ns-server");
+
+  if (compiled && !existsSync(serverBin)) {
+    fail(
+      `Compiled server not found at ${serverBin}. Run bun run build:server first.`
+    );
+  }
+
   mkdirSync(runDir, { recursive: true });
 
   const dbPort = await freePort();
   const apiPort = await freePort();
-  const webPort = await freePort();
+  const webPort = compiled ? apiPort : await freePort();
   const container = `ns-verify-${run}`;
 
   const docker =
@@ -176,34 +190,44 @@ const up = async (): Promise<void> => {
   const apiOrigin = `http://127.0.0.1:${apiPort}`;
   const webOrigin = `http://127.0.0.1:${webPort}`;
 
-  const apiPid = startDetached(
-    "api",
-    ["bun", "run", "src/main.ts"],
-    path.join(root, "apps/api"),
-    {
-      BETTER_AUTH_SECRET: "verify-secret-0123456789abcdef0123456789",
-      BETTER_AUTH_TRUSTED_ORIGINS: webOrigin,
-      BETTER_AUTH_URL: apiOrigin,
-      DATABASE_URL: `postgres://ns_app:${appPassword}@127.0.0.1:${dbPort}/app`,
-      PORT: String(apiPort),
-    }
-  );
+  const apiPid = compiled
+    ? startDetached("api", [serverBin], root, {
+        BETTER_AUTH_SECRET: "verify-secret-0123456789abcdef0123456789",
+        BETTER_AUTH_TRUSTED_ORIGINS: apiOrigin,
+        BETTER_AUTH_URL: apiOrigin,
+        DATABASE_URL: `postgres://ns_app:${appPassword}@127.0.0.1:${dbPort}/app`,
+        PORT: String(apiPort),
+      })
+    : startDetached(
+        "api",
+        ["bun", "run", "src/main.ts"],
+        path.join(root, "apps/api"),
+        {
+          BETTER_AUTH_SECRET: "verify-secret-0123456789abcdef0123456789",
+          BETTER_AUTH_TRUSTED_ORIGINS: webOrigin,
+          BETTER_AUTH_URL: apiOrigin,
+          DATABASE_URL: `postgres://ns_app:${appPassword}@127.0.0.1:${dbPort}/app`,
+          PORT: String(apiPort),
+        }
+      );
 
-  const webPid = startDetached(
-    "web",
-    [
-      "bun",
-      "x",
-      "vite",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(webPort),
-      "--strictPort",
-    ],
-    path.join(root, "apps/web"),
-    { API_BASE_URL: apiOrigin }
-  );
+  const webPid = compiled
+    ? apiPid
+    : startDetached(
+        "web",
+        [
+          "bun",
+          "x",
+          "vite",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          String(webPort),
+          "--strictPort",
+        ],
+        path.join(root, "apps/web"),
+        { API_BASE_URL: apiOrigin }
+      );
 
   const state: State = {
     apiPid,
@@ -222,11 +246,14 @@ const up = async (): Promise<void> => {
     within(60)
   );
   await until("web", () => fetchOk(webOrigin, 'id="app"'), within(60));
-  await until(
-    "web proxy",
-    () => fetchOk(`${webOrigin}/api/health`, '"ok"'),
-    within(30)
-  );
+
+  if (!compiled) {
+    await until(
+      "web proxy",
+      () => fetchOk(`${webOrigin}/api/health`, '"ok"'),
+      within(30)
+    );
+  }
 
   console.log(`READY ${webOrigin} api=${apiOrigin} db=${dbPort} run=${run}`);
 };
@@ -279,7 +306,10 @@ const stopGroup = (pid: number): void => {
 const down = async (): Promise<void> => {
   const state = await readState();
 
-  stopGroup(state.webPid);
+  if (state.webPid !== state.apiPid) {
+    stopGroup(state.webPid);
+  }
+
   stopGroup(state.apiPid);
   await $`docker rm -f ${state.container}`.nothrow().quiet();
   rmSync(runDir, { force: true, recursive: true });
@@ -294,5 +324,7 @@ if (command === "up") {
 } else if (command === "down") {
   await down();
 } else {
-  fail("Usage: bun packages/verify/src/stack.ts up|doctor|down [run]");
+  fail(
+    "Usage: bun packages/verify/src/stack.ts up|doctor|down [run] [--compiled]"
+  );
 }

@@ -15,14 +15,24 @@ import {
 import { AccessRepo, Database, TasksRepo } from "@ns-effect-ui/db";
 import { AuthBackendError } from "@ns-effect-ui/domain";
 import { BetterAuth, CurrentUserProviderLive } from "@ns-effect-ui/identity";
-import { Config, Effect, Layer, Option, Predicate } from "effect";
+import {
+  Config,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+} from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import {
   Etag,
   FetchHttpClient,
   HttpRouter,
+  HttpServerRespondable,
   HttpServerRequest,
   HttpServerResponse,
+  HttpStaticServer,
 } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
@@ -420,12 +430,82 @@ const rpcLive = RpcServer.layerHttp({
   )
 );
 
+export class EmbeddedWebMissing extends Schema.Error<
+  EmbeddedWebMissing,
+  { readonly brand: unique symbol }
+>("EmbeddedWebMissing")({
+  _tag: Schema.tag("EmbeddedWebMissing"),
+  root: Schema.String,
+}) {}
+
+const isStandaloneExecutable =
+  typeof Bun !== "undefined" && Bun.isStandaloneExecutable;
+
+const cacheControlFor = (pathname: string): string | undefined => {
+  if (pathname.startsWith("/assets/")) {
+    return "public, max-age=31536000, immutable";
+  }
+
+  const lastSegment = pathname.split("/").at(-1) ?? "";
+
+  return lastSegment.includes(".") ? undefined : "no-cache";
+};
+
+const webStaticLive = isStandaloneExecutable
+  ? Layer.unwrap(
+      Effect.gen(function* buildWebStatic() {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = `${import.meta.dirname}/dist`;
+
+        if (!(yield* fileSystem.exists(`${root}/index.html`))) {
+          return yield* new EmbeddedWebMissing({ root });
+        }
+
+        const serveStatic = yield* HttpStaticServer.make({ root, spa: true });
+
+        const handler = HttpServerRequest.HttpServerRequest.use((request) =>
+          Effect.gen(function* serveWeb() {
+            const pathname = request.url.split("?")[0] ?? request.url;
+
+            if (
+              pathname === "/api" ||
+              pathname.startsWith("/api/") ||
+              pathname === "/rpc" ||
+              pathname.startsWith("/rpc/")
+            ) {
+              return HttpServerResponse.empty({ status: 404 });
+            }
+
+            const response = yield* serveStatic.pipe(
+              Effect.catch(HttpServerRespondable.toResponse)
+            );
+
+            const cacheControl = cacheControlFor(pathname);
+
+            return cacheControl === undefined || response.status !== 200
+              ? response
+              : HttpServerResponse.setHeader(
+                  response,
+                  "cache-control",
+                  cacheControl
+                );
+          })
+        );
+
+        return HttpRouter.use((router) => router.add("GET", "/*", handler));
+      })
+    ).pipe(
+      Layer.provide(Layer.mergeAll(BunServices.layer, BunHttpPlatform.layer))
+    )
+  : Layer.empty;
+
 export const AppLive = Layer.mergeAll(
   rpcLive,
   apiLive,
   authZenApiLive,
   McpLive,
-  authRoute
+  authRoute,
+  webStaticLive
 ).pipe(
   Layer.provide(
     Layer.mergeAll(CurrentUserProviderFull, BetterAuthFull, TaskHandlersLive)
