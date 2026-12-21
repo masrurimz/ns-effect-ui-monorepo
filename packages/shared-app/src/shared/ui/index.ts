@@ -20,7 +20,6 @@ export {
 
 export type {
   PickerCompactInput,
-  PickerSurfaceInput,
   PickerSurfaceKind,
 } from "./picker-surface.ts";
 

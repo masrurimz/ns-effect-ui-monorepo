@@ -1,0 +1,2286 @@
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Exit, Schema } from "effect";
+import * as Predicate from "effect/Predicate";
+import type { Canvas } from "effect/ui/html";
+import { chromium } from "playwright-core";
+import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
+
+import {
+  categoryLabelWidth,
+  layoutChart,
+} from "../../shared-app/src/shared/ui/chart/chart-layout.ts";
+import { chartPalette } from "../../shared-app/src/shared/ui/chart/chart-palette.ts";
+import { ChartSpec } from "../../shared-app/src/shared/ui/chart/chart-spec.ts";
+import type { ChartRow } from "../../shared-app/src/shared/ui/chart/chart-spec.ts";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+
+const run = process.argv[2] ?? "ui-audit";
+
+const stateFile = path.join(root, ".verify", run, "state.json");
+
+const outputDir = path.join(root, "artifacts", "verify", "audit");
+
+const email = "audit@example.com";
+
+const password = "audit-password-123";
+
+const longTitle =
+  "Audit very long title task that should wrap gracefully across narrow viewports without pushing row actions off screen or causing horizontal overflow anywhere in the list row layout";
+
+const doneTitle = "Audit seed high task";
+
+const StateSchema = Schema.Struct({ webPort: Schema.Int });
+
+interface WidthConfig {
+  readonly coarse: boolean;
+  readonly height: number;
+  readonly token: string;
+  readonly width: number;
+}
+
+interface ElementInfo {
+  readonly bottom: number;
+  readonly clientWidth: number;
+  readonly height: number;
+  readonly hitTestable: boolean;
+  readonly inGrid: boolean;
+  readonly interactive: boolean;
+  readonly label: string;
+  readonly left: number;
+  readonly right: number;
+  readonly scrollWidth: number;
+  readonly selector: string;
+  readonly tag: string;
+  readonly text: string;
+  readonly top: number;
+  readonly width: number;
+}
+
+interface Hit {
+  readonly height: number;
+  readonly label: string;
+  readonly left: number;
+  readonly right: number;
+  readonly selector: string;
+  readonly tag: string;
+  readonly text: string;
+  readonly top: number;
+  readonly width: number;
+}
+
+interface ShotRecord {
+  readonly description: string;
+  readonly file: string;
+  readonly height: number;
+  readonly state: string;
+  readonly token: string;
+  readonly width: number;
+}
+
+interface ShotFindings {
+  readonly clippedText: Hit[];
+  readonly consoleErrors: string[];
+  readonly file: string;
+  readonly horizontalScroll: boolean;
+  readonly overlaps: { readonly a: string; readonly b: string }[];
+  readonly rightEdgeCrossers: Hit[];
+  readonly scrollWidth: number;
+  readonly state: string;
+  readonly tapTargetExemptions: Hit[];
+  readonly tapTargetsUnder44: Hit[];
+  readonly token: string;
+  readonly viewportWidth: number;
+  readonly width: number;
+}
+
+const widths: readonly WidthConfig[] = [
+  { coarse: false, height: 700, token: "320", width: 320 },
+  { coarse: false, height: 844, token: "390", width: 390 },
+  { coarse: false, height: 1024, token: "768", width: 768 },
+  { coarse: true, height: 768, token: "1024coarse", width: 1024 },
+  { coarse: false, height: 900, token: "1440", width: 1440 },
+];
+
+const shotRecords: ShotRecord[] = [];
+
+const shotFindings: ShotFindings[] = [];
+
+const failures: string[] = [];
+
+const defectChecks: {
+  readonly detail: string;
+  readonly name: string;
+  readonly pass: boolean;
+}[] = [];
+
+const recordCheck = (name: string, pass: boolean, detail: string): void => {
+  defectChecks.push({ detail, name, pass });
+
+  if (!pass) {
+    failures.push(`check ${name}: ${detail}`);
+  }
+
+  console.log(`${pass ? "PASS" : "FAIL"} ${name} ${detail}`);
+};
+
+const unreachable: readonly {
+  readonly reason: string;
+  readonly state: string;
+}[] = [];
+
+interface CaptureState {
+  counter: number;
+  errors: string[];
+}
+
+const capture: CaptureState = { counter: 0, errors: [] };
+
+const toHit = (element: ElementInfo): Hit => ({
+  height: Math.round(element.height),
+  label: element.label,
+  left: Math.round(element.left),
+  right: Math.round(element.right),
+  selector: element.selector,
+  tag: element.tag,
+  text: element.text,
+  top: Math.round(element.top),
+  width: Math.round(element.width),
+});
+
+const sweep = async (
+  page: Page
+): Promise<{
+  elements: ElementInfo[];
+  scrollWidth: number;
+  viewportWidth: number;
+}> =>
+  await page.evaluate(() => {
+    const controls = {
+      a: true,
+      button: true,
+      input: true,
+      select: true,
+      summary: true,
+      textarea: true,
+    } satisfies Record<string, true>;
+
+    const elements: ElementInfo[] = [];
+
+    for (const element of document.querySelectorAll("*")) {
+      const rect = element.getBoundingClientRect();
+
+      if (rect.width === 0 || rect.height === 0 || !element.checkVisibility()) {
+        continue;
+      }
+
+      const tag = element.tagName.toLowerCase();
+      const role = element.getAttribute("role");
+
+      const text = (element.textContent ?? "")
+        .trim()
+        .replaceAll(/\s+/gu, " ")
+        .slice(0, 60);
+
+      const id = element.getAttribute("id");
+      const aria = element.getAttribute("aria-label");
+      let selector = tag;
+
+      if (id !== null && id !== "") {
+        selector = `${tag}#${id}`;
+      } else if (aria !== null && aria !== "") {
+        selector = `${tag}[aria-label="${aria.replaceAll('"', '\\"')}"]`;
+      } else {
+        const classes = (element.getAttribute("class") ?? "")
+          .split(/\s+/u)
+          .filter((name) => name !== "")
+          .slice(0, 2);
+
+        if (classes.length > 0) {
+          selector = `${tag}.${classes.join(".")}`;
+        }
+      }
+
+      const centreX = rect.left + rect.width / 2;
+      const centreY = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(centreX, centreY);
+
+      const hitTestable =
+        hit !== null &&
+        (hit === element || element.contains(hit) || hit.contains(element));
+
+      elements.push({
+        bottom: rect.bottom,
+        clientWidth: element.clientWidth,
+        height: rect.height,
+        hitTestable,
+        inGrid: element.closest('[role="grid"]') !== null,
+        interactive:
+          Object.hasOwn(controls, tag) ||
+          role === "button" ||
+          role === "option",
+        label:
+          element.getAttribute("aria-label") ??
+          element.getAttribute("id") ??
+          text.slice(0, 48),
+        left: rect.left,
+        right: rect.right,
+        scrollWidth: element.scrollWidth,
+        selector,
+        tag,
+        text,
+        top: rect.top,
+        width: rect.width,
+      });
+    }
+
+    return {
+      elements,
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: innerWidth,
+    };
+  });
+
+const containsBox = (outer: ElementInfo, inner: ElementInfo): boolean =>
+  outer.left <= inner.left + 0.5 &&
+  outer.right >= inner.right - 0.5 &&
+  outer.top <= inner.top + 0.5 &&
+  outer.bottom >= inner.bottom - 0.5;
+
+const analyse = (
+  config: WidthConfig,
+  state: string,
+  file: string,
+  metrics: {
+    elements: ElementInfo[];
+    scrollWidth: number;
+    viewportWidth: number;
+  },
+  consoleErrors: string[]
+): ShotFindings => {
+  const rightEdgeCrossers = metrics.elements
+    .filter(
+      (element) =>
+        element.right > metrics.viewportWidth + 0.5 || element.left < -0.5
+    )
+    .map(toHit);
+
+  const clippedText = metrics.elements
+    .filter(
+      (element) =>
+        element.text !== "" &&
+        element.clientWidth > 0 &&
+        element.scrollWidth > element.clientWidth + 1
+    )
+    .map(toHit);
+
+  const under44 =
+    config.width <= 430
+      ? metrics.elements.filter(
+          (element) =>
+            element.interactive && (element.height < 44 || element.width < 44)
+        )
+      : [];
+
+  const tapTargetsUnder44 = under44
+    .filter((element) => !element.inGrid)
+    .map(toHit);
+
+  const tapTargetExemptions = under44
+    .filter((element) => element.inGrid)
+    .map(toHit);
+
+  const interactives = metrics.elements.filter(
+    (element) => element.interactive && element.hitTestable
+  );
+
+  const overlaps: { a: string; b: string }[] = [];
+
+  for (let i = 0; i < interactives.length; i += 1) {
+    for (let j = i + 1; j < interactives.length; j += 1) {
+      const a = interactives[i];
+      const b = interactives[j];
+
+      if (a === undefined || b === undefined) {
+        continue;
+      }
+
+      if (containsBox(a, b) || containsBox(b, a)) {
+        continue;
+      }
+
+      const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+
+      if (overlapX > 1 && overlapY > 1) {
+        overlaps.push({ a: a.selector, b: b.selector });
+      }
+    }
+  }
+
+  return {
+    clippedText,
+    consoleErrors,
+    file,
+    horizontalScroll: metrics.scrollWidth > metrics.viewportWidth,
+    overlaps,
+    rightEdgeCrossers,
+    scrollWidth: metrics.scrollWidth,
+    state,
+    tapTargetExemptions,
+    tapTargetsUnder44,
+    token: config.token,
+    viewportWidth: metrics.viewportWidth,
+    width: config.width,
+  };
+};
+
+const shot = async (
+  page: Page,
+  config: WidthConfig,
+  state: string,
+  description: string,
+  fullPage: boolean
+): Promise<void> => {
+  await page.waitForTimeout(250);
+  const metrics = await sweep(page);
+  capture.counter += 1;
+  const nn = String(capture.counter).padStart(2, "0");
+  const file = `${config.token}-${nn}-${state}.png`;
+  await page.screenshot({ fullPage, path: path.join(outputDir, file) });
+  const drained = capture.errors;
+  capture.errors = [];
+  shotRecords.push({
+    description,
+    file,
+    height: config.height,
+    state,
+    token: config.token,
+    width: config.width,
+  });
+  shotFindings.push(analyse(config, state, file, metrics, drained));
+  console.log(`shot ${file}`);
+};
+
+const checkTapTargets = async (
+  page: Page,
+  token: string,
+  label: string,
+  selectors: readonly string[]
+): Promise<void> => {
+  const failuresFound = await page.evaluate((sels) => {
+    const bad: string[] = [];
+
+    for (const sel of sels) {
+      const el = document.querySelector(sel);
+
+      if (el === null) {
+        bad.push(`${sel} missing`);
+        continue;
+      }
+
+      const r = el.getBoundingClientRect();
+
+      if (r.height < 44 || r.width < 44) {
+        bad.push(`${sel} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+    }
+
+    return bad;
+  }, selectors);
+
+  recordCheck(
+    `tap44-${label}-${token}`,
+    failuresFound.length === 0,
+    failuresFound.length === 0 ? "all at least 44px" : failuresFound.join(", ")
+  );
+};
+
+const checkRowMeta = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const del = [...document.querySelectorAll("button")].find((b) =>
+      (b.getAttribute("aria-label") ?? "").startsWith(
+        "Delete Audit seed due task"
+      )
+    );
+
+    if (del === undefined) {
+      return { detail: "due row not found", pass: false };
+    }
+
+    const card = del.parentElement;
+
+    const due = [...(card?.querySelectorAll("span") ?? [])].find((s) =>
+      (s.textContent ?? "").trim().startsWith("Due ")
+    );
+
+    if (card === null || card === undefined || due === undefined) {
+      return { detail: "due text not found", pass: false };
+    }
+
+    const c = card.getBoundingClientRect();
+    const d = due.getBoundingClientRect();
+    const x = del.getBoundingClientRect();
+
+    const overlap =
+      Math.min(d.right, x.right) - Math.max(d.left, x.left) > 0.5 &&
+      Math.min(d.bottom, x.bottom) - Math.max(d.top, x.top) > 0.5;
+
+    return {
+      detail: `due right ${Math.round(d.right)} card right ${Math.round(c.right)} deleteOverlap=${String(overlap)}`,
+      pass: d.right <= c.right + 0.5 && !overlap,
+    };
+  });
+
+  recordCheck(`row-meta-inside-card-${token}`, result.pass, result.detail);
+};
+
+const chartSpecFor = (title: string): ChartSpec => {
+  if (title === "Stacked Bar") {
+    return ChartSpec.Bar({ layout: "vertical", stacked: true });
+  }
+
+  if (title === "Grouped Bar") {
+    return ChartSpec.Bar({ layout: "vertical", stacked: false });
+  }
+
+  if (title === "Line with Dots") {
+    return ChartSpec.Line({ curve: "linear", dots: true });
+  }
+
+  return ChartSpec.Area({ curve: "linear", stacked: true });
+};
+
+const checkChartLabels = async (page: Page, token: string): Promise<void> => {
+  const figures = await page.evaluate(() => {
+    const titles = [
+      "Grouped Bar",
+      "Line with Dots",
+      "Stacked Area",
+      "Stacked Bar",
+    ];
+
+    const found: {
+      height: number;
+      rows: string[][];
+      title: string;
+      width: number;
+    }[] = [];
+
+    for (const title of titles) {
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        `canvas[aria-label="${title}"]`
+      );
+
+      if (canvas === null) {
+        continue;
+      }
+
+      const figure = canvas.closest("figure");
+
+      if (figure === null) {
+        continue;
+      }
+
+      const rows = [...figure.querySelectorAll("tbody tr")].map((tr) =>
+        [...tr.querySelectorAll("th, td")].map((cell) =>
+          (cell.textContent ?? "").trim()
+        )
+      );
+
+      const rect = canvas.getBoundingClientRect();
+
+      found.push({ height: rect.height, rows, title, width: rect.width });
+    }
+
+    return found;
+  });
+
+  const bad: string[] = [];
+  let checked = 0;
+
+  for (const figure of figures) {
+    if (figure.rows.length === 0 || figure.width === 0) {
+      continue;
+    }
+
+    const data: ChartRow[] = figure.rows.map((cells) => ({
+      month: cells[0] ?? "",
+      s0: Number(cells[1] ?? 0),
+      s1: Number(cells[2] ?? 0),
+    }));
+
+    const layout = layoutChart({
+      categoryKey: "month",
+      config: {},
+      data,
+      height: figure.height,
+      palette: chartPalette("light"),
+      selectedIndex: null,
+      series: ["s0", "s1"],
+      spec: chartSpecFor(figure.title),
+      width: figure.width,
+    });
+
+    const marks = layout.shapes.filter(
+      (item): item is Canvas.Text =>
+        Predicate.isTagged("Text")(item) &&
+        "align" in item &&
+        item.align === "center" &&
+        item.y > figure.height - 30
+    );
+
+    if (marks.length === 0) {
+      continue;
+    }
+
+    checked += 1;
+
+    for (let index = 0; index < marks.length - 1; index += 1) {
+      const a = marks[index];
+      const b = marks[index + 1];
+
+      if (a === undefined || b === undefined) {
+        continue;
+      }
+
+      const overlap =
+        a.x +
+        categoryLabelWidth(a.content) / 2 -
+        (b.x - categoryLabelWidth(b.content) / 2);
+
+      if (overlap > 0.5) {
+        bad.push(
+          `${figure.title} "${a.content}" x "${b.content}" overlap ${Math.round(overlap)}px`
+        );
+      }
+    }
+  }
+
+  recordCheck(
+    `chart-labels-${token}`,
+    bad.length === 0 && checked > 0,
+    bad.length === 0
+      ? `${checked} cartesian charts have non-overlapping category labels`
+      : bad.join("; ")
+  );
+};
+
+const checkTriggerHeights = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const heights = await page.evaluate(() => {
+    const dueEl =
+      document.querySelector("#draft-due-date-picker") ??
+      document.querySelector("#due-date-input");
+
+    const priorityEl = document.querySelector("#draft-priority-select");
+    const titleEl = document.querySelector("#draft-title-input");
+    const searchEl = document.querySelector('[aria-label="Search tags"]');
+    let tagEl: Element | null = document.querySelector("#draft-tag-combobox");
+
+    if (tagEl?.tagName === "INPUT") {
+      tagEl = tagEl.parentElement ?? tagEl;
+    }
+
+    if (tagEl === null && searchEl !== null) {
+      tagEl = searchEl.tagName === "BUTTON" ? searchEl : searchEl.parentElement;
+    }
+
+    return {
+      due: dueEl === null ? null : dueEl.getBoundingClientRect().height,
+      priority:
+        priorityEl === null ? null : priorityEl.getBoundingClientRect().height,
+      tag: tagEl === null ? null : tagEl.getBoundingClientRect().height,
+      title: titleEl === null ? null : titleEl.getBoundingClientRect().height,
+    };
+  });
+
+  const values = [
+    heights.title,
+    heights.tag,
+    heights.priority,
+    heights.due,
+  ].filter((v): v is number => v !== null);
+
+  const pass =
+    values.length === 4 && Math.max(...values) - Math.min(...values) <= 1;
+
+  recordCheck(
+    `trigger-heights-${token}`,
+    pass,
+    `title=${heights.title} tag=${heights.tag} priority=${heights.priority} due=${heights.due}`
+  );
+};
+
+const checkDueOpen = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const dateEl = document.querySelector('[aria-label="Due date text"]');
+    const timeEl = document.querySelector('[aria-label="Due time"]');
+
+    const dateText =
+      dateEl instanceof HTMLInputElement && dateEl.value !== ""
+        ? dateEl.value
+        : (dateEl?.textContent ?? "").trim();
+
+    const timeText =
+      timeEl instanceof HTMLInputElement && timeEl.value !== ""
+        ? timeEl.value
+        : (timeEl?.textContent ?? "").trim();
+
+    const year = String(new Date().getFullYear());
+    const emptyPass = !dateText.includes(year) && !/9:00/u.test(timeText);
+    let headings = 0;
+
+    for (const el of document.querySelectorAll("*")) {
+      if (
+        (el.textContent ?? "").trim() !== "Due date" ||
+        el.children.length > 0
+      ) {
+        continue;
+      }
+
+      const r = el.getBoundingClientRect();
+
+      if (r.width === 0 || !el.checkVisibility()) {
+        continue;
+      }
+
+      const hit = document.elementFromPoint(
+        r.left + r.width / 2,
+        r.top + r.height / 2
+      );
+
+      if (hit === el || el.contains(hit)) {
+        headings += 1;
+      }
+    }
+
+    return { dateText, emptyPass, headings, timeText };
+  });
+
+  recordCheck(
+    `due-fields-empty-${token}`,
+    result.emptyPass,
+    `date=${JSON.stringify(result.dateText)} time=${JSON.stringify(result.timeText)}`
+  );
+  recordCheck(
+    `due-heading-single-${token}`,
+    result.headings === 1,
+    `visible hit-testable Due date texts=${result.headings}`
+  );
+};
+
+const checkDialogViewport = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    if (dialog === null) {
+      const pageComposer = document.querySelector("#task-composer");
+
+      return pageComposer === null
+        ? { detail: "dialog and page composer both missing", pass: false }
+        : { detail: "no dialog present (page composer)", pass: true };
+    }
+
+    const d = dialog.getBoundingClientRect();
+    const submitEl = document.querySelector("#submit-task-btn");
+
+    const cancelEl = [...dialog.querySelectorAll("button")].find(
+      (b) => (b.textContent ?? "").trim() === "Cancel"
+    );
+
+    const submitRect = submitEl?.getBoundingClientRect();
+    const cancelRect = cancelEl?.getBoundingClientRect();
+    let submitHit = false;
+    let cancelHit = false;
+
+    if (submitEl !== null && submitRect !== undefined) {
+      const hit = document.elementFromPoint(
+        submitRect.left + submitRect.width / 2,
+        submitRect.top + submitRect.height / 2
+      );
+
+      submitHit = hit !== null && (hit === submitEl || submitEl.contains(hit));
+    }
+
+    if (cancelEl !== undefined && cancelRect !== undefined) {
+      const hit = document.elementFromPoint(
+        cancelRect.left + cancelRect.width / 2,
+        cancelRect.top + cancelRect.height / 2
+      );
+
+      cancelHit = hit !== null && (hit === cancelEl || cancelEl.contains(hit));
+    }
+
+    return {
+      detail: `dialog bottom ${Math.round(d.bottom)} vh ${innerHeight} top ${Math.round(d.top)} submitHit=${String(submitHit)} cancelHit=${String(cancelHit)}`,
+      pass:
+        d.bottom <= innerHeight + 0.5 &&
+        d.top >= -0.5 &&
+        submitHit &&
+        cancelHit,
+    };
+  });
+
+  recordCheck(`dialog-viewport-${token}`, result.pass, result.detail);
+};
+
+const checkDarkContrast = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const named: { readonly el: Element; readonly name: string }[] = [];
+
+    for (const label of ["Priority High", "Priority Normal"]) {
+      const el = document.querySelector(`[aria-label="${label}"]`);
+
+      if (el !== null) {
+        named.push({ el, name: label });
+      }
+    }
+
+    const heading = [...document.querySelectorAll("h2")].find(
+      (h) => (h.textContent ?? "").trim() === "Priority"
+    );
+
+    if (heading !== undefined) {
+      named.push({ el: heading, name: "sheet-title" });
+    }
+
+    const weights = [0.2126, 0.7152, 0.0722];
+    const ratios: string[] = [];
+    let min = Number.POSITIVE_INFINITY;
+
+    for (const target of named) {
+      let bg = "rgb(255, 255, 255)";
+      let cur: Element | null = target.el;
+
+      while (cur !== null) {
+        const candidate = getComputedStyle(cur).backgroundColor;
+        const parts = candidate.match(/[\d.]+/gu) ?? [];
+        const alpha = parts.length > 3 ? Number(parts[3]) : 1;
+
+        if (alpha > 0) {
+          bg = candidate;
+          break;
+        }
+
+        cur = cur.parentElement;
+      }
+
+      const fgParts = (
+        getComputedStyle(target.el).color.match(/[\d.]+/gu) ?? []
+      )
+        .slice(0, 3)
+        .map(Number);
+
+      const bgParts = (bg.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
+      let l1 = 0;
+      let l2 = 0;
+
+      for (let i = 0; i < 3; i += 1) {
+        const w = weights[i] ?? 0;
+        const f = (fgParts[i] ?? 0) / 255;
+        const b = (bgParts[i] ?? 0) / 255;
+
+        l1 += w * (f <= 0.03928 ? f / 12.92 : ((f + 0.055) / 1.055) ** 2.4);
+        l2 += w * (b <= 0.03928 ? b / 12.92 : ((b + 0.055) / 1.055) ** 2.4);
+      }
+
+      const hi = Math.max(l1, l2);
+      const lo = Math.min(l1, l2);
+      const value = (hi + 0.05) / (lo + 0.05);
+
+      min = Math.min(min, value);
+      ratios.push(`${target.name} ${value.toFixed(2)}`);
+    }
+
+    return { min, ratios };
+  });
+
+  recordCheck(
+    `dark-picker-contrast-${token}`,
+    result.ratios.length > 0 && result.min >= 4.5,
+    result.ratios.join(", ")
+  );
+};
+
+const popupState = async (page: Page) =>
+  await page.evaluate(() => {
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    const open = [
+      ...document.querySelectorAll<HTMLElement>("[popover]"),
+    ].filter((el) => el.matches(":popover-open"));
+
+    const [popup] = open;
+
+    if (popup === undefined) {
+      return {
+        count: open.length,
+        dialogOpen: dialog?.hasAttribute("open") ?? false,
+        hit: false,
+        rect: null,
+        vh: innerHeight,
+        vw: innerWidth,
+      };
+    }
+
+    const r = popup.getBoundingClientRect();
+
+    const hitEl = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2
+    );
+
+    return {
+      count: open.length,
+      dialogOpen: dialog?.hasAttribute("open") ?? false,
+      hit: hitEl !== null && popup.contains(hitEl),
+      rect: { bottom: r.bottom, left: r.left, right: r.right, top: r.top },
+      vh: innerHeight,
+      vw: innerWidth,
+    };
+  });
+
+const attachErrorLog = (page: Page): void => {
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      capture.errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    capture.errors.push(error.message);
+  });
+};
+
+const waitText = async (page: Page, text: string): Promise<Locator> => {
+  const locator = page.getByText(text, { exact: true }).first();
+  await locator.waitFor({ timeout: 15_000 });
+
+  return locator;
+};
+
+const openComposer = async (page: Page, base: string): Promise<boolean> => {
+  await page.goto(`${base}/tasks/new`);
+  await waitText(page, "New Milestone");
+
+  return (await page.locator("#task-composer").count()) > 0;
+};
+
+const composerSubmit = (page: Page): Locator =>
+  page.locator(
+    "#task-composer #submit-task-btn, #task-composer-dialog #submit-task-btn"
+  );
+
+const cancelComposer = async (page: Page): Promise<void> => {
+  const back = page.locator("#back-composer-btn");
+  const useBack = (await back.count()) > 0 && (await back.isVisible());
+  await (useBack
+    ? back.click()
+    : page.getByRole("button", { exact: true, name: "Cancel" }).click());
+  await page
+    .getByText("New Milestone", { exact: true })
+    .first()
+    .waitFor({ state: "hidden", timeout: 15_000 });
+};
+
+const pickPriority = async (page: Page, label: string): Promise<void> => {
+  await page.getByLabel("Priority", { exact: true }).click();
+  await page
+    .getByLabel(`Priority ${label}`, { exact: true })
+    .waitFor({ timeout: 15_000 });
+  await page.getByLabel(`Priority ${label}`, { exact: true }).click();
+  await page
+    .getByLabel(`Priority ${label}`, { exact: true })
+    .waitFor({ state: "hidden", timeout: 15_000 });
+};
+
+const fillTagSearch = async (page: Page, value: string): Promise<void> => {
+  await page.getByLabel("Search tags", { exact: true }).fill(value);
+  await page.waitForTimeout(400);
+};
+
+const pickTagBySearch = async (page: Page, tag: string): Promise<void> => {
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page
+    .getByLabel("Search tags", { exact: true })
+    .waitFor({ timeout: 15_000 });
+  await fillTagSearch(page, tag);
+  const item = page.getByLabel(`Category Tag ${tag}`, { exact: true });
+
+  const itemVisible =
+    (await item.count()) > 0 &&
+    (await item
+      .first()
+      .isVisible()
+      .catch(() => false));
+
+  await (
+    itemVisible
+      ? item.first()
+      : page.getByLabel(`+ Use “${tag}”`, { exact: true })
+  ).click();
+
+  await page.waitForTimeout(400);
+};
+
+const pickDueDate = async (
+  page: Page,
+  date: string,
+  time: string
+): Promise<void> => {
+  await page.getByLabel("Due date", { exact: true }).click();
+  await page.getByLabel("Due date Done", { exact: true }).waitFor();
+  await page.getByLabel("Due date text", { exact: true }).fill(date);
+  await page.getByLabel("Due time", { exact: true }).click();
+  await page.getByLabel("Due time", { exact: true }).fill(time);
+  await page.getByLabel("Due date Done", { exact: true }).click();
+  await page
+    .getByLabel("Due date Done", { exact: true })
+    .waitFor({ state: "hidden" });
+};
+
+const createTaskViaUi = async (
+  page: Page,
+  base: string,
+  task: {
+    due?: { readonly date: string; readonly time: string };
+    priority?: string;
+    tag: string;
+    title: string;
+  }
+): Promise<void> => {
+  await openComposer(page, base);
+  await page.getByLabel("Milestone Title", { exact: true }).fill(task.title);
+
+  if (task.priority !== undefined && task.priority !== "Normal") {
+    await pickPriority(page, task.priority);
+  }
+
+  await pickTagBySearch(page, task.tag);
+
+  if (task.due !== undefined) {
+    await pickDueDate(page, task.due.date, task.due.time);
+  }
+
+  await composerSubmit(page).click();
+  await waitText(page, task.title);
+  await page.waitForTimeout(400);
+};
+
+const toggleTask = async (page: Page, title: string): Promise<void> => {
+  const locator = page.getByText(title, { exact: true }).first();
+  await locator.scrollIntoViewIfNeeded();
+  await locator.click();
+  await page.waitForTimeout(700);
+};
+
+const signIn = async (page: Page, pass: string): Promise<void> => {
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(pass);
+  await page.getByText("Continue", { exact: true }).click();
+};
+
+const waitDashboard = async (page: Page): Promise<void> => {
+  await page.locator("#new-task-btn").waitFor({ timeout: 15_000 });
+  await page.getByText(/Rev #/u).first().waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(400);
+};
+
+const newContext = async (
+  browser: Browser,
+  config: WidthConfig,
+  colorScheme: "dark" | "light"
+): Promise<BrowserContext> =>
+  await browser.newContext({
+    colorScheme,
+    hasTouch: config.coarse,
+    isMobile: config.coarse,
+    viewport: { height: config.height, width: config.width },
+  });
+
+const seed = async (browser: Browser, base: string): Promise<void> => {
+  const config: WidthConfig = {
+    coarse: false,
+    height: 844,
+    token: "390",
+    width: 390,
+  };
+
+  const context = await newContext(browser, config, "light");
+  const page = await context.newPage();
+  attachErrorLog(page);
+
+  try {
+    await page.goto(base);
+    await page.getByText("Sign up", { exact: true }).click({ force: true });
+    await signIn(page, password);
+    await waitDashboard(page);
+    await createTaskViaUi(page, base, {
+      priority: "High",
+      tag: "AuditCore",
+      title: doneTitle,
+    });
+    await createTaskViaUi(page, base, {
+      tag: "AuditLayout",
+      title: "Audit seed normal task",
+    });
+    await createTaskViaUi(page, base, {
+      priority: "Low",
+      tag: "AuditCore",
+      title: longTitle,
+    });
+    await createTaskViaUi(page, base, {
+      priority: "High",
+      tag: "Platform",
+      title: "Audit seed platform task",
+    });
+    await createTaskViaUi(page, base, {
+      due: { date: "2027-01-15", time: "09:05" },
+      tag: "AuditDue",
+      title: "Audit seed due task",
+    });
+    await toggleTask(page, doneTitle);
+  } finally {
+    await context.close();
+  }
+};
+
+const runWidth = async (
+  browser: Browser,
+  base: string,
+  config: WidthConfig
+): Promise<void> => {
+  capture.counter = 0;
+  capture.errors = [];
+  const context = await newContext(browser, config, "light");
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  attachErrorLog(page);
+  const createdTitle = `Audit created at ${config.token} width`;
+  const freeTag = `AuditNewTag${config.token}`;
+
+  try {
+    await page.goto(base);
+    await page.locator("#auth-mode-sign-in").waitFor();
+    await shot(
+      page,
+      config,
+      "sign-in",
+      "Sign-in mode on load, Email and Password fields, Continue button, Sign in and Sign up tabs.",
+      false
+    );
+
+    if (config.width <= 430) {
+      await checkTapTargets(page, config.token, "signin", [
+        "#auth-mode-sign-in",
+        "#auth-mode-sign-up",
+        "#email-input",
+        "#password-input",
+        "#submit-auth-btn",
+      ]);
+    }
+
+    await page.locator("#auth-mode-sign-up").click();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      config,
+      "sign-up",
+      "Sign-up mode after tapping Sign up, same fields with new-password autocomplete, helper text switches to create-account copy.",
+      false
+    );
+    await page.locator("#auth-mode-sign-in").click();
+    await signIn(page, "wrong-password-999");
+    await page.locator("#auth-error").waitFor({ timeout: 15_000 });
+    await shot(
+      page,
+      config,
+      "auth-error",
+      "Sign-in submitted with a wrong password, red role=alert auth error under the fields.",
+      false
+    );
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByText("Continue", { exact: true }).click();
+    await waitDashboard(page);
+
+    await shot(
+      page,
+      config,
+      "dashboard-all",
+      "Dashboard with the default All filter, hero, stats, five seeded tasks plus any created earlier, priority badges, tags and due text on rows.",
+      false
+    );
+
+    if (config.width <= 430) {
+      await checkTapTargets(page, config.token, "filter", ["#filter-all"]);
+    }
+
+    if (config.token === "320" || config.token === "390") {
+      await page
+        .getByText("Audit seed due task", { exact: true })
+        .first()
+        .scrollIntoViewIfNeeded()
+        .catch(() => null);
+      await checkRowMeta(page, config.token);
+    }
+
+    await shot(
+      page,
+      config,
+      "dashboard-all-fullpage",
+      "Full-page variant of the default All dashboard, whole scrolling page including side panels.",
+      true
+    );
+
+    await page.locator("#filter-active").click();
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "filter-active",
+      "Active filter selected, only not-done tasks listed, Active button marked active.",
+      false
+    );
+
+    await page.locator("#filter-done").click();
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "filter-done",
+      "Done filter selected, only the toggled seed task listed.",
+      false
+    );
+
+    await toggleTask(page, doneTitle);
+    await shot(
+      page,
+      config,
+      "filter-empty",
+      "Done filter with no done tasks, empty-view message telling the user to tap New Task.",
+      false
+    );
+    await page.locator("#filter-all").click();
+    await page.waitForTimeout(400);
+    await toggleTask(page, doneTitle);
+
+    const longLocator = page.getByText(longTitle, { exact: true }).first();
+    await longLocator.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      config,
+      "task-row-long",
+      "The very long title task row scrolled into view, with its Low badge, AuditCore tag and delete action.",
+      false
+    );
+
+    if (config.token === "1440") {
+      await longLocator.hover();
+      await page.waitForTimeout(300);
+      await shot(
+        page,
+        config,
+        "task-row-hover",
+        "Long title row hovered at 1440, row actions in their hover presentation.",
+        false
+      );
+      await page.locator(`button[aria-label="Delete ${longTitle}"]`).focus();
+      await page.waitForTimeout(300);
+      await shot(
+        page,
+        config,
+        "task-row-focus-actions",
+        "Delete action of the long title row focused at 1440, focus ring on the row actions.",
+        false
+      );
+    }
+
+    await page.locator("#open-charts-btn").scrollIntoViewIfNeeded();
+    await page.locator("#open-charts-btn").click();
+    await page.locator("#back-to-tasks-btn").waitFor();
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "charts",
+      "Charts page opened from the hero Charts button, Back to Tasks button and every chart card.",
+      false
+    );
+    await checkChartLabels(page, config.token);
+    await shot(
+      page,
+      config,
+      "charts-fullpage",
+      "Full-page variant of the Charts page, all chart cards in the grid.",
+      true
+    );
+    await page.locator("#back-to-tasks-btn").click();
+    await page.locator("#open-charts-btn").waitFor();
+    await shot(
+      page,
+      config,
+      "back-from-charts",
+      "Dashboard again after Back to Tasks from Charts.",
+      false
+    );
+
+    const isPageComposer = await openComposer(page, base);
+    await shot(
+      page,
+      config,
+      "composer-empty",
+      isPageComposer
+        ? "Composer as a full page on compact presentation, Back button, New Milestone heading, Create Task action, empty title, tag, priority and due date fields."
+        : "Composer as a dialog on expansive presentation, Close button, New Milestone heading, empty title, tag, priority and due date fields, Cancel and Create Task footer.",
+      false
+    );
+    await checkTriggerHeights(page, config.token);
+
+    if (isPageComposer) {
+      await shot(
+        page,
+        config,
+        "composer-empty-fullpage",
+        "Full-page variant of the compact composer page.",
+        true
+      );
+    }
+
+    await page
+      .getByLabel("Milestone Title", { exact: true })
+      .fill(createdTitle);
+    await shot(
+      page,
+      config,
+      "composer-filled",
+      "Composer with the Milestone Title filled, tag and priority still at their defaults.",
+      false
+    );
+
+    if (isPageComposer) {
+      await shot(
+        page,
+        config,
+        "composer-filled-fullpage",
+        "Full-page variant of the filled compact composer page.",
+        true
+      );
+    }
+
+    await page.getByLabel("Priority", { exact: true }).click();
+    await page.getByLabel("Priority High", { exact: true }).waitFor();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      config,
+      "priority-open",
+      "Priority Select open with High, Normal and Low options, as a bottom sheet on compact or an anchored popover on expansive.",
+      false
+    );
+    await page.getByLabel("Priority High", { exact: true }).click();
+    await page
+      .getByLabel("Priority High", { exact: true })
+      .waitFor({ state: "hidden" });
+
+    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Search tags", { exact: true }).waitFor();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      config,
+      "tag-open",
+      "Category Tag Combobox open with the existing tag list and a search input.",
+      false
+    );
+    await fillTagSearch(page, "Audit");
+    await page
+      .getByLabel("Category Tag AuditCore", { exact: true })
+      .first()
+      .waitFor();
+    await shot(
+      page,
+      config,
+      "tag-filtered",
+      "Tag search typed as Audit, list filtered to matching existing tags.",
+      false
+    );
+    await fillTagSearch(page, freeTag);
+    await page
+      .getByLabel(`\u002B Use \u201C${freeTag}\u201D`, { exact: true })
+      .waitFor();
+    await shot(
+      page,
+      config,
+      "tag-free-entry",
+      `Tag search with a new value, the plus Use ${freeTag} free-entry row offered.`,
+      false
+    );
+    await page
+      .getByLabel(`\u002B Use \u201C${freeTag}\u201D`, { exact: true })
+      .click();
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "tag-picked",
+      "Composer after picking the free-entry tag, tag field showing the new tag and the picker closed.",
+      false
+    );
+
+    const chooseDate = page.getByLabel("Choose date", { exact: true });
+
+    await ((await chooseDate.count()) > 0
+      ? chooseDate.click()
+      : page.getByLabel("Due date", { exact: true }).click());
+    await page.getByLabel("Due date Done", { exact: true }).waitFor();
+    await shot(
+      page,
+      config,
+      "due-picker-open",
+      "Due date picker open, calendar month grid with Previous month and Next month buttons, due date text and Due time fields, Clear date, Cancel and Done actions.",
+      false
+    );
+    await checkDueOpen(page, config.token);
+
+    await checkDialogViewport(page, config.token);
+
+    await page.getByLabel("Next month", { exact: true }).click();
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "due-month-navigated",
+      "Calendar moved one month forward after Next month, heading showing the new month.",
+      false
+    );
+    await page.getByLabel("Due time", { exact: true }).click();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      config,
+      "due-time-focused",
+      "Due time field focused inside the open due date picker.",
+      false
+    );
+    await page.getByLabel("Due time", { exact: true }).fill("09:05");
+    await page.getByLabel("Due date text", { exact: true }).fill("2027-01-15");
+    await page.getByLabel("Due date Done", { exact: true }).click();
+    await page
+      .getByLabel("Due date Done", { exact: true })
+      .waitFor({ state: "hidden" });
+
+    const submit = composerSubmit(page);
+    await submit.scrollIntoViewIfNeeded();
+    await submit.click();
+    await waitText(page, createdTitle);
+    await shot(
+      page,
+      config,
+      "after-create",
+      "Dashboard after Create Task, the newly created task present in the list with its tag, priority and due text.",
+      false
+    );
+    await shot(
+      page,
+      config,
+      "after-create-fullpage",
+      "Full-page variant of the dashboard after creating the task.",
+      true
+    );
+    await page
+      .getByText(createdTitle, { exact: true })
+      .first()
+      .scrollIntoViewIfNeeded();
+    await shot(
+      page,
+      config,
+      "due-row-after-create",
+      "Created task row scrolled into view showing the due text set in the composer, with its tag and priority.",
+      false
+    );
+
+    await openComposer(page, base);
+    await cancelComposer(page);
+    await page.waitForTimeout(400);
+    await shot(
+      page,
+      config,
+      "back-from-composer",
+      "Dashboard again after Back, Close or Cancel from the composer without creating a task.",
+      false
+    );
+  } catch (error) {
+    const message = `${config.token}: ${String(error)}`;
+    failures.push(message);
+    console.error(message);
+
+    try {
+      const nn = String(capture.counter + 1).padStart(2, "0");
+      await page.screenshot({
+        path: path.join(outputDir, `${config.token}-${nn}-failed.png`),
+      });
+    } catch {
+      failures.push(`${config.token}: failure screenshot failed`);
+    }
+  } finally {
+    await context.close();
+  }
+};
+
+const runDark = async (
+  browser: Browser,
+  base: string,
+  config: WidthConfig
+): Promise<void> => {
+  const darkConfig: WidthConfig = { ...config, token: `${config.token}-dark` };
+  capture.counter = 0;
+  capture.errors = [];
+  const context = await newContext(browser, darkConfig, "dark");
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  attachErrorLog(page);
+
+  try {
+    await page.goto(base);
+    await page.locator("#auth-mode-sign-in").waitFor();
+    await signIn(page, password);
+    await waitDashboard(page);
+    await shot(
+      page,
+      darkConfig,
+      "dashboard-all-dark",
+      "Dark scheme dashboard under prefers-color-scheme dark, dark class on the root element.",
+      false
+    );
+
+    if (config.token === "390") {
+      await page
+        .getByText("Audit seed due task", { exact: true })
+        .first()
+        .scrollIntoViewIfNeeded()
+        .catch(() => null);
+      await checkRowMeta(page, darkConfig.token);
+    }
+
+    await shot(
+      page,
+      darkConfig,
+      "dashboard-all-dark-fullpage",
+      "Full-page dark scheme dashboard.",
+      true
+    );
+    const isPageComposer = await openComposer(page, base);
+    await shot(
+      page,
+      darkConfig,
+      "composer-dark",
+      isPageComposer
+        ? "Dark scheme composer as a full page."
+        : "Dark scheme composer as a dialog.",
+      false
+    );
+    await page.getByLabel("Priority", { exact: true }).click();
+    await page.getByLabel("Priority High", { exact: true }).waitFor();
+    await page.waitForTimeout(300);
+    await shot(
+      page,
+      darkConfig,
+      "picker-open-dark",
+      "Dark scheme with the Priority picker open.",
+      false
+    );
+    await checkDarkContrast(page, darkConfig.token);
+  } catch (error) {
+    const message = `${darkConfig.token}: ${String(error)}`;
+    failures.push(message);
+    console.error(message);
+  } finally {
+    await context.close();
+  }
+};
+
+type PartAKind = "priority" | "tag" | "due";
+
+const partAKinds: readonly PartAKind[] = ["priority", "tag", "due"];
+
+const partAConfigs: readonly WidthConfig[] = [
+  { coarse: false, height: 1024, token: "768pop", width: 768 },
+  { coarse: false, height: 900, token: "1440pop", width: 1440 },
+  { coarse: false, height: 640, token: "1440short", width: 1440 },
+];
+
+const openPartAPicker = async (
+  page: Page,
+  base: string,
+  kind: PartAKind
+): Promise<void> => {
+  await page.goto(`${base}/tasks/new`);
+  await waitText(page, "New Milestone");
+  await page.waitForTimeout(400);
+
+  if (kind === "priority") {
+    await page.getByLabel("Priority", { exact: true }).click();
+    await page.getByLabel("Priority High", { exact: true }).waitFor();
+  } else if (kind === "tag") {
+    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Category Tag AuditCore", { exact: true }).waitFor();
+  } else {
+    const choose = page.getByLabel("Choose date", { exact: true });
+
+    await ((await choose.count()) > 0
+      ? choose.click()
+      : page.getByLabel("Due date", { exact: true }).click());
+    await page.getByLabel("Due date Done", { exact: true }).waitFor();
+  }
+
+  await page.waitForTimeout(400);
+};
+
+const pickPartAValue = async (
+  page: Page,
+  kind: PartAKind
+): Promise<{ readonly detail: string; readonly pass: boolean }> => {
+  if (kind === "priority") {
+    await page.getByLabel("Priority High", { exact: true }).click();
+    await page.waitForTimeout(500);
+
+    const txt = await page
+      .getByLabel("Priority", { exact: true })
+      .textContent();
+
+    const ae = await page.evaluate(() => document.activeElement?.id ?? "");
+
+    return {
+      detail: `text=${JSON.stringify(txt)} active=${ae}`,
+      pass: (txt ?? "").includes("High") && ae === "draft-priority-select",
+    };
+  }
+
+  if (kind === "tag") {
+    await page.getByLabel("Search tags", { exact: true }).fill("PartA");
+    await page.getByLabel("+ Use “PartA”", { exact: true }).waitFor();
+    await page.getByLabel("+ Use “PartA”", { exact: true }).click();
+    await page.waitForTimeout(500);
+
+    const val = await page
+      .getByLabel("Search tags", { exact: true })
+      .inputValue()
+      .catch(() => "?");
+
+    return { detail: `value=${JSON.stringify(val)}`, pass: val === "PartA" };
+  }
+
+  const dayPoint = await page.evaluate(() => {
+    const popup = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    if (popup === undefined) {
+      return null;
+    }
+
+    const btn = [...popup.querySelectorAll("button")].find(
+      (b) => (b.textContent ?? "").trim() === "15"
+    );
+
+    if (btn === undefined) {
+      return null;
+    }
+
+    const r = btn.getBoundingClientRect();
+
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+
+  if (dayPoint !== null) {
+    await page.mouse.click(dayPoint.x, dayPoint.y);
+    await page.waitForTimeout(400);
+  }
+
+  await page.getByLabel("Due date Done", { exact: true }).click();
+  await page.waitForTimeout(600);
+
+  const dueVal = await page
+    .locator("#due-date-input")
+    .inputValue()
+    .catch(() => "?");
+
+  return {
+    detail: `dueInput=${JSON.stringify(dueVal)}`,
+    pass: dueVal !== "" && dueVal !== "?",
+  };
+};
+
+const tabThroughDialog = async (
+  page: Page,
+  remaining: number,
+  outside: string
+): Promise<string> => {
+  if (remaining <= 0) {
+    return outside;
+  }
+
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(70);
+
+  const f = await page.evaluate(() => {
+    const ae = document.activeElement;
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    return {
+      desc: `${ae?.tagName ?? ""}#${ae?.id ?? ""} ${ae?.getAttribute("aria-label") ?? ""}`,
+      inDialog: ae !== null && dialog !== null && dialog.contains(ae),
+      isBody: ae?.tagName === "BODY",
+    };
+  });
+
+  const st = await popupState(page);
+  let next = outside;
+
+  if (f.inDialog || f.isBody) {
+    if (!st.dialogOpen) {
+      next = "dialog closed during tabs";
+    }
+  } else {
+    next = f.desc;
+  }
+
+  return await tabThroughDialog(page, remaining - 1, next);
+};
+
+const runPartAScroll = async (
+  page: Page,
+  base: string,
+  config: WidthConfig,
+  kind: PartAKind,
+  prefix: string
+): Promise<void> => {
+  await openPartAPicker(page, base, kind);
+  const preScroll = await popupState(page);
+
+  await page.mouse.move(config.width / 2, config.height * 0.45);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(500);
+  const postScroll = await popupState(page);
+  let trigSel = "#due-date-input";
+
+  if (kind === "priority") {
+    trigSel = "#draft-priority-select";
+  } else if (kind === "tag") {
+    trigSel = "#draft-tag-combobox";
+  }
+
+  const trig = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+
+    if (el === null) {
+      return null;
+    }
+
+    const r = el.getBoundingClientRect();
+
+    return { bottom: r.bottom, top: r.top };
+  }, trigSel);
+
+  const anchored =
+    postScroll.count === 1 &&
+    postScroll.rect !== null &&
+    trig !== null &&
+    Math.min(
+      Math.abs(postScroll.rect.top - trig.bottom),
+      Math.abs(postScroll.rect.bottom - trig.top)
+    ) < 80;
+
+  recordCheck(
+    `${prefix}-g-scroll`,
+    preScroll.count === 1 && (postScroll.count === 0 || anchored),
+    `pre=${preScroll.count} post=${postScroll.count} anchored=${String(anchored)}`
+  );
+};
+
+const runPartAClick = async (
+  page: Page,
+  base: string,
+  kind: PartAKind,
+  prefix: string
+): Promise<void> => {
+  await openPartAPicker(page, base, kind);
+  const preClick = await popupState(page);
+
+  const clickPoint = await page.evaluate(() => {
+    const dlg = document.querySelector("#task-composer-dialog");
+
+    const pop = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    if (dlg === null) {
+      return null;
+    }
+
+    const d = dlg.getBoundingClientRect();
+    const p = pop?.getBoundingClientRect();
+
+    const candidates = [
+      { x: d.right - 24, y: d.top + d.height / 2 },
+      { x: d.left + 24, y: d.top + d.height / 2 },
+      { x: d.right - 24, y: d.bottom - 24 },
+      { x: d.left + d.width / 2, y: d.top + 16 },
+    ];
+
+    for (const c of candidates) {
+      if (
+        p === undefined ||
+        c.x < p.left ||
+        c.x > p.right ||
+        c.y < p.top ||
+        c.y > p.bottom
+      ) {
+        return c;
+      }
+    }
+
+    return null;
+  });
+
+  if (clickPoint !== null) {
+    await page.mouse.click(clickPoint.x, clickPoint.y);
+  }
+
+  await page.waitForTimeout(500);
+  const postClick = await popupState(page);
+
+  recordCheck(
+    `${prefix}-d-outside-click`,
+    preClick.count === 1 && postClick.count === 0 && postClick.dialogOpen,
+    `pre=${preClick.count} post=${postClick.count} dialogOpen=${String(postClick.dialogOpen)}`
+  );
+};
+
+const openTagItems = async (
+  page: Page
+): Promise<
+  readonly {
+    readonly label: string;
+    readonly selected: boolean;
+    readonly text: string;
+  }[]
+> =>
+  await page.evaluate(() => {
+    const pop = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    if (pop === undefined) {
+      return [];
+    }
+
+    return [...pop.querySelectorAll<HTMLElement>("[role='option']")].map(
+      (el) => ({
+        label: el.getAttribute("aria-label") ?? "",
+        selected: Object.hasOwn(el.dataset, "selected"),
+        text: (el.textContent ?? "").trim(),
+      })
+    );
+  });
+
+const checkTagReopen = async (
+  page: Page,
+  base: string,
+  config: WidthConfig
+): Promise<void> => {
+  await page.goto(`${base}/tasks/new`);
+  await waitText(page, "New Milestone");
+  await page.waitForTimeout(400);
+  await page
+    .getByLabel("Milestone Title", { exact: true })
+    .fill("Audit tag reopen");
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.getByLabel("Category Tag AuditCore", { exact: true }).waitFor();
+  await page.getByLabel("Category Tag AuditCore", { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByLabel("Search tags", { exact: true }).fill("PartA");
+  await page.waitForTimeout(500);
+
+  const typedItems = await openTagItems(page);
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.waitForTimeout(500);
+
+  const reopenedItems = await openTagItems(page);
+
+  const inputValue = await page
+    .getByLabel("Search tags", { exact: true })
+    .inputValue()
+    .catch(() => "?");
+
+  await shot(
+    page,
+    config,
+    "popover-tag-reopen",
+    "Composer dialog open with the tag popover reopened after typing a query without picking, listing every saved tag with the selected tag checked.",
+    false
+  );
+
+  const savedTags = ["AuditCore", "AuditLayout", "Platform"];
+
+  const typedFiltered = !typedItems.some((item) => item.text === "AuditLayout");
+
+  const allSaved = savedTags.every((tag) =>
+    reopenedItems.some((item) => item.text === tag)
+  );
+
+  const coreSelected = reopenedItems.some(
+    (item) => item.text === "AuditCore" && item.selected
+  );
+
+  const noUseRow = !reopenedItems.some((item) =>
+    item.label.startsWith("+ Use")
+  );
+
+  const queryCleared = inputValue === "";
+
+  recordCheck(
+    `popa-${config.token}-tag-h-reopen-lists-all`,
+    typedFiltered && allSaved && coreSelected && noUseRow && queryCleared,
+    `typedFiltered=${String(typedFiltered)} allSaved=${String(allSaved)} coreSelected=${String(coreSelected)} noUseRow=${String(noUseRow)} queryCleared=${String(queryCleared)} input=${JSON.stringify(inputValue)} reopened=${reopenedItems.map((item) => `${item.text}${item.selected ? "*" : ""}`).join(",")}`
+  );
+};
+
+const dueLayoutInPage = () => {
+  const found = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+    (el) => el.matches(":popover-open")
+  );
+
+  const pos = found ?? document.body;
+
+  const popup = pos.firstElementChild ?? pos;
+
+  const heading = [...pos.querySelectorAll("h2")].find(
+    (el) => (el.textContent ?? "").trim() === "Due date"
+  );
+
+  const named = {
+    grid: pos.querySelector("table"),
+    heading,
+    prev: pos.querySelector('[aria-label="Previous month"]'),
+    time: document.querySelector('[aria-label="Due time"]'),
+  };
+
+  const rects: Record<
+    string,
+    {
+      readonly bottom: number;
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+    } | null
+  > = {};
+
+  for (const [name, el] of Object.entries(named)) {
+    if (el === null || el === undefined) {
+      rects[name] = null;
+    } else {
+      const r = el.getBoundingClientRect();
+
+      rects[name] = {
+        bottom: r.bottom,
+        left: r.left,
+        right: r.right,
+        top: r.top,
+      };
+    }
+  }
+
+  const popupStyle = getComputedStyle(popup);
+
+  const radii = [
+    popupStyle.borderTopLeftRadius,
+    popupStyle.borderTopRightRadius,
+    popupStyle.borderBottomLeftRadius,
+    popupStyle.borderBottomRightRadius,
+  ];
+
+  const posBg = getComputedStyle(pos).backgroundColor;
+
+  let headings = 0;
+
+  for (const el of document.querySelectorAll("*")) {
+    if (
+      (el.textContent ?? "").trim() !== "Due date" ||
+      el.children.length > 0
+    ) {
+      continue;
+    }
+
+    const r = el.getBoundingClientRect();
+
+    if (r.width === 0 || !el.checkVisibility()) {
+      continue;
+    }
+
+    const hit = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2
+    );
+
+    if (hit === el || el.contains(hit)) {
+      headings += 1;
+    }
+  }
+
+  return {
+    grid: rects.grid ?? null,
+    heading: rects.heading ?? null,
+    headings,
+    posBg,
+    prev: rects.prev ?? null,
+    radii,
+    time: rects.time ?? null,
+  };
+};
+
+const checkDuePopoverLayout = async (
+  page: Page,
+  config: WidthConfig
+): Promise<void> => {
+  const result = await page.evaluate(dueLayoutInPage);
+
+  const aligned =
+    result.grid !== null &&
+    result.heading !== null &&
+    result.prev !== null &&
+    result.time !== null &&
+    Math.abs(result.grid.left - result.heading.left) <= 2 &&
+    Math.abs(result.grid.left - result.prev.left) <= 2 &&
+    Math.abs(result.time.left - result.grid.left) <= 2;
+
+  const rounded =
+    result.radii.length === 4 &&
+    result.radii.every(
+      (radius) => radius === result.radii[0] && radius !== "0px"
+    );
+
+  const posClear = result.posBg === "rgba(0, 0, 0, 0)";
+
+  recordCheck(
+    `popa-${config.token}-due-h-layout`,
+    aligned && result.headings === 1 && rounded && posClear,
+    `aligned=${String(aligned)} headings=${result.headings} rounded=${String(rounded)} radii=${result.radii.join("/")} posClear=${String(posClear)} headingLeft=${result.heading?.left ?? "?"} prevLeft=${result.prev?.left ?? "?"} gridLeft=${result.grid?.left ?? "?"} timeLeft=${result.time?.left ?? "?"}`
+  );
+};
+
+const runPartAPicker = async (
+  page: Page,
+  base: string,
+  config: WidthConfig,
+  kind: PartAKind
+): Promise<void> => {
+  const prefix = `popa-${config.token}-${kind}`;
+
+  await openPartAPicker(page, base, kind);
+  const opened = await popupState(page);
+
+  recordCheck(
+    `${prefix}-a-hit`,
+    opened.count === 1 && opened.hit,
+    `popovers=${opened.count} hit=${String(opened.hit)}`
+  );
+  recordCheck(
+    `${prefix}-b-viewport`,
+    opened.count === 1 &&
+      opened.rect !== null &&
+      opened.rect.left >= -0.5 &&
+      opened.rect.top >= -0.5 &&
+      opened.rect.right <= opened.vw + 0.5 &&
+      opened.rect.bottom <= opened.vh + 0.5,
+    `rect=${JSON.stringify(opened.rect)} vw=${opened.vw} vh=${opened.vh}`
+  );
+  await shot(
+    page,
+    config,
+    `popover-${kind}-open`,
+    `Composer dialog open with the ${kind} picker as an anchored popover in the top layer.`,
+    false
+  );
+
+  if (kind === "due") {
+    await checkDuePopoverLayout(page, config);
+  }
+
+  const outside = await tabThroughDialog(page, 14, "");
+
+  const endFocus = await page.evaluate(() => {
+    const ae = document.activeElement;
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    return ae !== null && dialog !== null && dialog.contains(ae);
+  });
+
+  recordCheck(
+    `${prefix}-f-tab-trap`,
+    outside === "" && endFocus,
+    `outside=${outside} endInDialog=${String(endFocus)}`
+  );
+  await runPartAScroll(page, base, config, kind, prefix);
+  await openPartAPicker(page, base, kind);
+  const preEscape = await popupState(page);
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const postEscape = await popupState(page);
+
+  recordCheck(
+    `${prefix}-c-escape`,
+    preEscape.count === 1 && postEscape.count === 0 && postEscape.dialogOpen,
+    `pre=${preEscape.count} post=${postEscape.count} dialogOpen=${String(postEscape.dialogOpen)}`
+  );
+  await runPartAClick(page, base, kind, prefix);
+  await openPartAPicker(page, base, kind);
+  const prePick = await popupState(page);
+  const picked = await pickPartAValue(page, kind);
+  const postPick = await popupState(page);
+
+  recordCheck(
+    `${prefix}-e-pick`,
+    prePick.count === 1 && picked.pass && postPick.dialogOpen,
+    `pre=${prePick.count} ${picked.detail} dialogOpen=${String(postPick.dialogOpen)}`
+  );
+
+  if (kind === "tag") {
+    await checkTagReopen(page, base, config);
+  }
+};
+
+const runPartAPickersAt = async (
+  page: Page,
+  base: string,
+  config: WidthConfig,
+  index: number
+): Promise<void> => {
+  const kind = partAKinds[index];
+
+  if (kind === undefined) {
+    return;
+  }
+
+  await runPartAPicker(page, base, config, kind);
+  await runPartAPickersAt(page, base, config, index + 1);
+};
+
+const runPartAConfig = async (
+  browser: Browser,
+  base: string,
+  config: WidthConfig
+): Promise<void> => {
+  const context = await newContext(browser, config, "light");
+  const page = await context.newPage();
+
+  page.setDefaultTimeout(15_000);
+  attachErrorLog(page);
+
+  try {
+    await page.goto(base);
+    await signIn(page, password);
+    await waitDashboard(page);
+    await runPartAPickersAt(page, base, config, 0);
+  } catch (error) {
+    const message = `${config.token} popa: ${String(error)}`;
+
+    failures.push(message);
+    console.error(message);
+  } finally {
+    await context.close();
+  }
+};
+
+const runPartAConfigsAt = async (
+  browser: Browser,
+  base: string,
+  index: number
+): Promise<void> => {
+  const config = partAConfigs[index];
+
+  if (config === undefined) {
+    return;
+  }
+
+  await runPartAConfig(browser, base, config);
+  await runPartAConfigsAt(browser, base, index + 1);
+};
+
+const runPartA = (browser: Browser, base: string): Promise<void> =>
+  runPartAConfigsAt(browser, base, 0);
+
+const runAllWidths = async (
+  browser: Browser,
+  base: string,
+  index: number
+): Promise<void> => {
+  const config = widths[index];
+
+  if (config === undefined) {
+    return;
+  }
+
+  await runWidth(browser, base, config);
+  await runAllWidths(browser, base, index + 1);
+};
+
+rmSync(outputDir, { force: true, recursive: true });
+
+mkdirSync(outputDir, { recursive: true });
+
+const stackScript = path.join(root, "packages/verify/src/stack.ts");
+
+if (existsSync(stateFile)) {
+  spawnSync("bun", [stackScript, "down", run], {
+    cwd: root,
+    encoding: "utf-8",
+  });
+}
+
+const up = spawnSync("bun", [stackScript, "up", run], {
+  cwd: root,
+  encoding: "utf-8",
+});
+
+if (!up.stdout.includes("READY")) {
+  console.error(up.stdout);
+  console.error(up.stderr);
+  process.exit(1);
+}
+
+console.log(up.stdout.trim());
+
+const stateExit = Schema.decodeUnknownExit(Schema.fromJsonString(StateSchema))(
+  readFileSync(stateFile, "utf-8")
+);
+
+if (!Exit.isSuccess(stateExit)) {
+  console.error(`Invalid state for run "${run}"`);
+  spawnSync("bun", [stackScript, "down", run], {
+    cwd: root,
+    encoding: "utf-8",
+  });
+  process.exit(1);
+}
+
+const base = `http://127.0.0.1:${stateExit.value.webPort}`;
+
+const executablePath = process.env.VERIFY_BROWSER;
+
+const browser = await chromium.launch(
+  executablePath === undefined ? {} : { executablePath }
+);
+
+try {
+  await seed(browser, base);
+
+  await runAllWidths(browser, base, 0);
+
+  const dark390 = widths.find((config) => config.token === "390");
+  const dark1440 = widths.find((config) => config.token === "1440");
+
+  if (dark390 !== undefined) {
+    await runDark(browser, base, dark390);
+  }
+
+  if (dark1440 !== undefined) {
+    await runDark(browser, base, dark1440);
+  }
+
+  await runPartA(browser, base);
+} finally {
+  await browser.close();
+  spawnSync("bun", [stackScript, "down", run], {
+    cwd: root,
+    encoding: "utf-8",
+  });
+}
+
+const count = (pick: (entry: ShotFindings) => readonly unknown[]): number =>
+  shotFindings.reduce((total, entry) => total + pick(entry).length, 0);
+
+const summary = {
+  checksFailed: defectChecks.filter((check) => !check.pass).length,
+  checksPassed: defectChecks.filter((check) => check.pass).length,
+  clippedText: count((entry) => entry.clippedText),
+  consoleErrors: count((entry) => entry.consoleErrors),
+  failures,
+  horizontalScrollShots: shotFindings.filter((entry) => entry.horizontalScroll)
+    .length,
+  overlaps: count((entry) => entry.overlaps),
+  rightEdgeCrossers: count((entry) => entry.rightEdgeCrossers),
+  shots: shotFindings.length,
+  tapTargetExemptions: count((entry) => entry.tapTargetExemptions),
+  tapTargetsUnder44: count((entry) => entry.tapTargetsUnder44),
+};
+
+writeFileSync(
+  path.join(outputDir, "findings.json"),
+  JSON.stringify(
+    { defectChecks, shots: shotFindings, summary, unreachable },
+    null,
+    2
+  )
+);
+
+const unreachableRows = unreachable.flatMap((entry) => [
+  `| — | all widths | ${entry.state} | Not captured. ${entry.reason} |`,
+]);
+
+const indexLines = [
+  "# UI audit screenshots",
+  "",
+  "Web only. Each file is one screenshot from `bun packages/verify/src/ui-audit.ts ui-audit`. Widths are 320x700, 390x844, 768x1024, 1024x768 coarse pointer, and 1440x900. Dark shots use the dark token suffix and emulate prefers-color-scheme dark, which the web entry turns into the dark class on the root element.",
+  "",
+  "Seeded tasks: a High task tagged AuditCore toggled done, a Normal task tagged AuditLayout, a Low task with a very long title tagged AuditCore, a High task tagged Platform, and a task tagged AuditDue with due date 2027-01-15 at 09:05 set through the due picker. The composer is reached at the /tasks/new route.",
+  "",
+  "| File | Width | State | What a correct screen should show |",
+  "| --- | --- | --- | --- |",
+  ...shotRecords.map(
+    (record) =>
+      `| ${record.file} | ${record.token} ${record.width}x${record.height} | ${record.state} | ${record.description} |`
+  ),
+  ...unreachableRows,
+  "",
+  `Capture failures: ${failures.length === 0 ? "none" : failures.join("; ")}`,
+  "",
+  `Defect checks passed: ${summary.checksPassed}, failed: ${summary.checksFailed}.`,
+  "",
+  `Tap targets under 44px inside a calendar grid are exempt (recorded as tapTargetExemptions in findings.json, currently ${summary.tapTargetExemptions}); every other named control must be at least 44px at widths up to 430.`,
+  "",
+  ...defectChecks.flatMap((check) =>
+    check.pass ? [] : [`- FAILED ${check.name}: ${check.detail}`]
+  ),
+  "",
+];
+
+writeFileSync(path.join(outputDir, "index.md"), indexLines.join("\n"));
+
+console.log(
+  `audit done: ${shotRecords.length} shots, ${failures.length} failure(s), findings at ${path.join(outputDir, "findings.json")}`
+);
+
+process.exit(failures.length === 0 ? 0 : 1);

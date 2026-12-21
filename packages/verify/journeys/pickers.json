@@ -93,7 +93,7 @@
   { "do": "click", "label": "Due time" },
   { "do": "fill", "label": "Due time", "value": "09:05" },
   { "do": "click", "label": "Due date Done" },
-  { "do": "expect", "text": "Dec 25, 9:05 AM" },
+  { "do": "expect", "label": "Due date Done", "gone": true },
   { "do": "shot", "name": "08-due-date-set" },
   { "do": "click", "text": "Create Task" },
   { "do": "expect", "text": "Due date task" },

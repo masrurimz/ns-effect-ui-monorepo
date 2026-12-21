@@ -83,7 +83,13 @@ export const DatePickerPopup = <Msg>(
       )
     )
     .forward((popup) =>
-      datePicker.positioner(h.div.class("z-50")).children(popup)
+      datePicker
+        .positioner(
+          h.div.class(
+            "z-50 overflow-visible border-0 bg-transparent p-0 shadow-none"
+          )
+        )
+        .children(popup)
     );
 
 export const DatePickerCalendar = <Msg>(

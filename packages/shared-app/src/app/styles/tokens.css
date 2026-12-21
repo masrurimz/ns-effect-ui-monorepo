@@ -1060,6 +1060,7 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-float: var(--shadow-float);
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  --color-popover-foreground: var(--popover-foreground);
 }
 
 @theme {

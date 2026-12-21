@@ -111,15 +111,16 @@ describe("dueDraftForValue", () => {
     expect(draft.time).toBe("09:05");
   });
 
-  it("drafts today in the zone at 09:00 when there is no value", () => {
+  it("drafts no date and no time, anchored to the current month, when there is no value", () => {
     const draft = dueDraftForValue(
       null,
       "Asia/Jakarta",
       utc("2026-06-15T16:30:00Z")
     );
 
-    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-06-15T00:00:00Z")));
-    expect(draft.time).toBe("09:00");
+    expect(draft.date).toBeNull();
+    expect(draft.time).toBeNull();
+    expect(epochOf(draft.month)).toBe(epochOf(utc("2026-06-15T00:00:00Z")));
   });
 
   it("discards draft edits on cancel by re-deriving the draft from the value", () => {

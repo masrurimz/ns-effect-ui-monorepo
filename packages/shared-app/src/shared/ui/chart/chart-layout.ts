@@ -73,6 +73,18 @@ const marginBottom = 26;
 
 const axisFont = "11px sans-serif";
 
+export const categoryLabelWidth = (content: string): number =>
+  content.length * 6.5;
+
+const categoryStride = (labels: readonly string[], step: number): number => {
+  const widest = Math.max(0, ...labels.map(categoryLabelWidth));
+
+  return widest <= step ? 1 : Math.ceil(widest / step);
+};
+
+const categoryLabelsFor = (input: ChartLayoutInput): readonly string[] =>
+  input.data.map((row) => String(row[input.categoryKey] ?? ""));
+
 const barRadius = 4;
 
 const lineStrokeWidth = 2;
@@ -385,6 +397,8 @@ const layoutBarVertical = (
 
   const bands = bandScale(input.data.length, plotWidth);
 
+  const stride = categoryStride(categoryLabelsFor(input), bands.step);
+
   const marks = yAxisMarks(input.palette, plot, ticks, scaleY);
 
   const hits: HitRect[] = [];
@@ -448,14 +462,16 @@ const layoutBarVertical = (
       cumulative += value;
     }
 
-    marks.push(
-      categoryMark(
-        input.palette,
-        String(row[input.categoryKey] ?? ""),
-        plot.left + bands.center(index),
-        plot.bottom + 6
-      )
-    );
+    if (index % stride === 0) {
+      marks.push(
+        categoryMark(
+          input.palette,
+          String(row[input.categoryKey] ?? ""),
+          plot.left + bands.center(index),
+          plot.bottom + 6
+        )
+      );
+    }
   }
 
   return {
@@ -772,6 +788,8 @@ const layoutLine = (
 
   const bands = bandScale(input.data.length, plotWidth);
 
+  const stride = categoryStride(categoryLabelsFor(input), bands.step);
+
   const marks = yAxisMarks(input.palette, plot, ticks, scaleY);
 
   const xAt = (index: number) => plot.left + bands.center(index);
@@ -822,14 +840,16 @@ const layoutLine = (
   }
 
   for (const [index, row] of input.data.entries()) {
-    marks.push(
-      categoryMark(
-        input.palette,
-        String(row[input.categoryKey] ?? ""),
-        xAt(index),
-        plot.bottom + 6
-      )
-    );
+    if (index % stride === 0) {
+      marks.push(
+        categoryMark(
+          input.palette,
+          String(row[input.categoryKey] ?? ""),
+          xAt(index),
+          plot.bottom + 6
+        )
+      );
+    }
   }
 
   const hits: HitRect[] = input.data.map((_row, index) => ({
@@ -866,6 +886,8 @@ const layoutArea = (
   const scaleY = linearScale(0, domainMax, plot.bottom, plot.top);
 
   const bands = bandScale(input.data.length, plotWidth);
+
+  const stride = categoryStride(categoryLabelsFor(input), bands.step);
 
   const marks = yAxisMarks(input.palette, plot, ticks, scaleY);
 
@@ -960,14 +982,16 @@ const layoutArea = (
   }
 
   for (const [index, row] of input.data.entries()) {
-    marks.push(
-      categoryMark(
-        input.palette,
-        String(row[input.categoryKey] ?? ""),
-        xAt(index),
-        plot.bottom + 6
-      )
-    );
+    if (index % stride === 0) {
+      marks.push(
+        categoryMark(
+          input.palette,
+          String(row[input.categoryKey] ?? ""),
+          xAt(index),
+          plot.bottom + 6
+        )
+      );
+    }
   }
 
   const hits: HitRect[] = input.data.map((_row, index) => ({

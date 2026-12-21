@@ -481,6 +481,13 @@ const applyLocalFixes = (name: string, content: string): string => {
       );
   }
 
+  if (name === "date-picker.ts") {
+    result = result.replaceAll(
+      'datePicker.positioner(h.div.class("z-50"))',
+      'datePicker.positioner(\n        h.div.class(\n          "z-50 overflow-visible border-0 bg-transparent p-0 shadow-none",\n        )\n      )'
+    );
+  }
+
   if (name === "range-calendar.ts") {
     result = result.replaceAll(
       '"p-0 text-center has-data-[in-range]:bg-brand-wash',
@@ -696,7 +703,13 @@ const themeLines = themeEntries
   .map(([key, value]) => `  --${key}: ${value};`)
   .join("\n");
 
-const region = `${regionStart}\n${effectTokens}\n${themesSource}\n@theme inline {\n${themeLines}\n}\n\n@theme {\n  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;\n}\n\n@keyframes indeterminate {\n  from {\n    transform: translateX(-100%);\n  }\n\n  to {\n    transform: translateX(350%);\n  }\n}\n${regionEnd}`;
+const popoverForegroundLine = themeEntries.some(
+  ([key]) => key === "--color-popover-foreground"
+)
+  ? ""
+  : "\n  --color-popover-foreground: var(--popover-foreground);";
+
+const region = `${regionStart}\n${effectTokens}\n${themesSource}\n@theme inline {\n${themeLines}${popoverForegroundLine}\n}\n\n@theme {\n  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;\n}\n\n@keyframes indeterminate {\n  from {\n    transform: translateX(-100%);\n  }\n\n  to {\n    transform: translateX(350%);\n  }\n}\n${regionEnd}`;
 
 const mergedTokens = handTokens.includes(regionStart)
   ? handTokens
