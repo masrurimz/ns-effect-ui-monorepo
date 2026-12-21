@@ -101,7 +101,7 @@ export const SignInPageNoDeps = Html.component({
                 .attr("type", "button")
                 .attr("data-active", String(h.props.authMode === "sign-in"))
                 .class(
-                  "ep-filter-btn px-3 py-2 rounded-lg text-xs font-semibold"
+                  "ep-filter-btn min-h-11 px-3 py-2 rounded-lg text-xs font-semibold"
                 )
                 .on(
                   "click",
@@ -113,7 +113,7 @@ export const SignInPageNoDeps = Html.component({
                 .attr("type", "button")
                 .attr("data-active", String(h.props.authMode === "sign-up"))
                 .class(
-                  "ep-filter-btn px-3 py-2 rounded-lg text-xs font-semibold"
+                  "ep-filter-btn min-h-11 px-3 py-2 rounded-lg text-xs font-semibold"
                 )
                 .on(
                   "click",
@@ -138,7 +138,7 @@ export const SignInPageNoDeps = Html.component({
                     .attr("autocomplete", "email")
                     .attr("placeholder", "you@example.com")
                     .class(
-                      "w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
+                      "h-11 w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
                     )
                     .value(h.props.email)
                     .on("input", ({ value }) =>
@@ -162,7 +162,7 @@ export const SignInPageNoDeps = Html.component({
                     )
                     .attr("placeholder", "Password")
                     .class(
-                      "w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
+                      "h-11 w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
                     )
                     .value(Redacted.value(h.props.password))
                     .on("input", ({ value }) =>
@@ -188,7 +188,7 @@ export const SignInPageNoDeps = Html.component({
                   .id("submit-auth-btn")
                   .attr("type", "submit")
                   .class(
-                    "px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
+                    "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
                   )
                   .children("Continue")
               )

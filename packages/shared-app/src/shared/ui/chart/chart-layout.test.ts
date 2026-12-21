@@ -45,7 +45,8 @@ const layoutFor = (
   spec: ChartSpec,
   data: readonly ChartRow[],
   series: readonly string[] = ["open", "done"],
-  selectedIndex: number | null = null
+  selectedIndex: number | null = null,
+  width = 320
 ) =>
   layoutChart({
     categoryKey: "day",
@@ -56,7 +57,32 @@ const layoutFor = (
     selectedIndex,
     series,
     spec,
-    width: 320,
+    width,
+  });
+
+const labelWidth = (content: string): number => content.length * 6.5;
+
+const bottomLabels = (
+  spec: ChartSpec,
+  data: readonly ChartRow[],
+  width: number
+) =>
+  layoutFor(spec, data, ["open", "done"], null, width).shapes.filter(
+    (item): item is Canvas.Text =>
+      Predicate.isTagged("Text")(item) &&
+      item.align === "center" &&
+      item.y > 170
+  );
+
+const overlaps = (marks: readonly Canvas.Text[]): boolean =>
+  marks.some((mark, index) => {
+    const next = marks[index + 1];
+
+    return (
+      next !== undefined &&
+      mark.x + labelWidth(mark.content) / 2 >
+        next.x - labelWidth(next.content) / 2
+    );
   });
 
 const pointOf = (command: Canvas.PathCommand): Point => {
@@ -508,5 +534,45 @@ describe("layoutChart empty data", () => {
     expect(layout.hasData).toBe(false);
     expect(layout.shapes).toHaveLength(0);
     expect(layout.hit(60, 60)).toBeNull();
+  });
+});
+
+describe("layoutChart category labels", () => {
+  const monthData: readonly ChartRow[] = [
+    { day: "January", done: 80, open: 186 },
+    { day: "February", done: 200, open: 305 },
+    { day: "March", done: 120, open: 237 },
+    { day: "April", done: 190, open: 73 },
+    { day: "May", done: 130, open: 209 },
+    { day: "June", done: 140, open: 214 },
+  ];
+
+  it("thins full month names at 320 so adjacent label boxes never overlap", () => {
+    const specs = [
+      ChartSpec.Bar({ layout: "vertical", stacked: true }),
+      ChartSpec.Line({ curve: "linear", dots: true }),
+      ChartSpec.Area({ curve: "linear", stacked: true }),
+    ];
+
+    for (const spec of specs) {
+      const marks = bottomLabels(spec, monthData, 320);
+
+      expect(marks.length).toBeGreaterThan(0);
+      expect(marks.length).toBeLessThan(monthData.length);
+      expect(overlaps(marks)).toBe(false);
+    }
+  });
+
+  it("keeps every month label at 1200 where the bands are wide enough", () => {
+    const marks = bottomLabels(
+      ChartSpec.Bar({ layout: "vertical", stacked: true }),
+      monthData,
+      1200
+    );
+
+    expect(marks.map((mark) => mark.content)).toEqual(
+      monthData.map((row) => String(row.day))
+    );
+    expect(overlaps(marks)).toBe(false);
   });
 });
