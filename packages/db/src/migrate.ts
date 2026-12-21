@@ -7,7 +7,10 @@ import { Config, Effect, Option, Redacted, Schema } from "effect";
 
 import { Database } from "./database.ts";
 
-const migrationsDir = fileURLToPath(new URL("../migrations/", import.meta.url));
+const migrationsDir =
+  typeof Bun !== "undefined" && Bun.isStandaloneExecutable
+    ? `${import.meta.dirname}/migrations`
+    : fileURLToPath(new URL("../migrations/", import.meta.url));
 
 const program = Effect.gen(function* migrateDatabase() {
   const db = yield* Database;
