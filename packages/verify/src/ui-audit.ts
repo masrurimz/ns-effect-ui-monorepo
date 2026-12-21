@@ -1,14 +1,8 @@
-import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { $ } from "bun";
 import { Exit, Schema } from "effect";
 import * as Predicate from "effect/Predicate";
 import type { Canvas } from "effect/ui/html";
@@ -2401,36 +2395,31 @@ mkdirSync(outputDir, { recursive: true });
 
 const stackScript = path.join(root, "packages/verify/src/stack.ts");
 
+const stackDown = async (): Promise<void> => {
+  await $`bun ${stackScript} down ${run}`.cwd(root).nothrow().quiet();
+};
+
 if (existsSync(stateFile)) {
-  spawnSync("bun", [stackScript, "down", run], {
-    cwd: root,
-    encoding: "utf-8",
-  });
+  await stackDown();
 }
 
-const up = spawnSync("bun", [stackScript, "up", run], {
-  cwd: root,
-  encoding: "utf-8",
-});
+const up = await $`bun ${stackScript} up ${run}`.cwd(root).nothrow().quiet();
 
-if (!up.stdout.includes("READY")) {
-  console.error(up.stdout);
-  console.error(up.stderr);
+if (!up.stdout.toString().includes("READY")) {
+  console.error(up.stdout.toString());
+  console.error(up.stderr.toString());
   process.exit(1);
 }
 
-console.log(up.stdout.trim());
+console.log(up.stdout.toString().trim());
 
 const stateExit = Schema.decodeUnknownExit(Schema.fromJsonString(StateSchema))(
-  readFileSync(stateFile, "utf-8")
+  await Bun.file(stateFile).text()
 );
 
 if (!Exit.isSuccess(stateExit)) {
   console.error(`Invalid state for run "${run}"`);
-  spawnSync("bun", [stackScript, "down", run], {
-    cwd: root,
-    encoding: "utf-8",
-  });
+  await stackDown();
   process.exit(1);
 }
 
@@ -2461,10 +2450,7 @@ try {
   await runPartA(browser, base);
 } finally {
   await browser.close();
-  spawnSync("bun", [stackScript, "down", run], {
-    cwd: root,
-    encoding: "utf-8",
-  });
+  await stackDown();
 }
 
 const count = (pick: (entry: ShotFindings) => readonly unknown[]): number =>
@@ -2485,7 +2471,7 @@ const summary = {
   tapTargetsUnder44: count((entry) => entry.tapTargetsUnder44),
 };
 
-writeFileSync(
+await Bun.write(
   path.join(outputDir, "findings.json"),
   JSON.stringify(
     { defectChecks, shots: shotFindings, summary, unreachable },
@@ -2525,7 +2511,7 @@ const indexLines = [
   "",
 ];
 
-writeFileSync(path.join(outputDir, "index.md"), indexLines.join("\n"));
+await Bun.write(path.join(outputDir, "index.md"), indexLines.join("\n"));
 
 console.log(
   `audit done: ${shotRecords.length} shots, ${failures.length} failure(s), findings at ${path.join(outputDir, "findings.json")}`

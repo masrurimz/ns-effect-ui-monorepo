@@ -47,8 +47,13 @@ export const TestApiLive = Layer.unwrap(
     return Layer.mergeAll(
       Layer.succeed(TestApi, { databaseUrl }),
       FetchHttpClient.layer,
-      Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
-        app.handler(new Request(input, init))
+      Layer.succeed(
+        FetchHttpClient.Fetch,
+        Object.assign(
+          (input: URL | RequestInfo, init?: RequestInit) =>
+            app.handler(new Request(input, init)),
+          { preconnect: () => Promise.resolve() }
+        )
       )
     );
   })

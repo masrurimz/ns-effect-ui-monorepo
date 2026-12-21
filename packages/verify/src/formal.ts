@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { $ } from "bun";
 import { Exit, Schema } from "effect";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
@@ -88,13 +88,10 @@ const config = (
   return `${lines.join("\n")}\n`;
 };
 
-const run = (args: readonly string[]): Result => {
-  const out = spawnSync(binary, args, {
-    encoding: "utf-8",
-    maxBuffer: 268_435_456,
-  });
+const run = async (args: readonly string[]): Promise<Result> => {
+  const out = await $`${binary} ${args}`.nothrow().quiet();
 
-  const text = out.stdout;
+  const text = out.stdout.toString();
 
   const decoded = decodeResult(text);
 
@@ -102,7 +99,7 @@ const run = (args: readonly string[]): Result => {
     return decoded.value;
   }
 
-  return { message: `${text}${out.stderr}`, status: "spawn-error" };
+  return { message: `${text}${out.stderr.toString()}`, status: "spawn-error" };
 };
 
 const failures: string[] = [];
@@ -130,6 +127,7 @@ const selected = Object.entries(models).filter(
   ([name]) => only.length === 0 || only.includes(name)
 );
 
+// oxlint-disable eslint/no-await-in-loop -- models run one at a time so PASS lines keep model order on a shared host
 for (const [name, model] of selected) {
   const tla = path.join(here, `${name}.tla`);
 
@@ -137,9 +135,9 @@ for (const [name, model] of selected) {
 
   const realCfg = path.join(dir, `${name}.cfg`);
 
-  writeFileSync(realCfg, config(model, undefined, model.rules));
+  await Bun.write(realCfg, config(model, undefined, model.rules));
 
-  const real = run([tla, "-config", realCfg, "-workers", "2", "-json"]);
+  const real = await run([tla, "-config", realCfg, "-workers", "2", "-json"]);
 
   say(
     real.status === "ok",
@@ -149,9 +147,16 @@ for (const [name, model] of selected) {
   for (const [guard, rule] of Object.entries(model.variants)) {
     const variantCfg = path.join(dir, `${name}.${guard}.cfg`);
 
-    writeFileSync(variantCfg, config(model, guard, [rule]));
+    await Bun.write(variantCfg, config(model, guard, [rule]));
 
-    const res = run([tla, "-config", variantCfg, "-workers", "2", "-json"]);
+    const res = await run([
+      tla,
+      "-config",
+      variantCfg,
+      "-workers",
+      "2",
+      "-json",
+    ]);
 
     say(
       res.status === "invariant" && res.name === rule,
@@ -162,7 +167,7 @@ for (const [name, model] of selected) {
   for (const kind of ["good", "bad"]) {
     const trace = path.join(here, "traces", `${name}.${kind}.jsonl`);
 
-    const res = run([
+    const res = await run([
       "conform",
       "-trace",
       trace,
@@ -180,5 +185,6 @@ for (const [name, model] of selected) {
     );
   }
 }
+// oxlint-enable eslint/no-await-in-loop
 
 process.exit(failures.length > 0 ? 1 : 0);

@@ -1,14 +1,8 @@
-import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { $ } from "bun";
 import { Exit, Schema } from "effect";
 import { chromium } from "playwright-core";
 import type { Locator, Page } from "playwright-core";
@@ -937,23 +931,23 @@ mkdirSync(outputDir, { recursive: true });
 const startedStack = !existsSync(stateFile);
 
 if (startedStack) {
-  const up = spawnSync(
-    "bun",
-    [path.join(root, "packages/verify/src/stack.ts"), "up", run],
-    { cwd: root, encoding: "utf-8" }
-  );
+  const up =
+    await $`bun ${path.join(root, "packages/verify/src/stack.ts")} up ${run}`
+      .cwd(root)
+      .nothrow()
+      .quiet();
 
-  if (!up.stdout.includes("READY")) {
-    console.error(up.stdout);
+  if (!up.stdout.toString().includes("READY")) {
+    console.error(up.stdout.toString());
 
-    console.error(up.stderr);
+    console.error(up.stderr.toString());
 
     process.exit(1);
   }
 }
 
 const stateExit = Schema.decodeUnknownExit(Schema.fromJsonString(StateSchema))(
-  readFileSync(stateFile, "utf-8")
+  await Bun.file(stateFile).text()
 );
 
 if (!Exit.isSuccess(stateExit)) {
@@ -1028,11 +1022,10 @@ try {
   await browser.close();
 
   if (startedStack) {
-    spawnSync(
-      "bun",
-      [path.join(root, "packages/verify/src/stack.ts"), "down", run],
-      { cwd: root, encoding: "utf-8" }
-    );
+    await $`bun ${path.join(root, "packages/verify/src/stack.ts")} down ${run}`
+      .cwd(root)
+      .nothrow()
+      .quiet();
   }
 }
 
@@ -1065,9 +1058,9 @@ const report = [
   "",
 ].join("\n");
 
-writeFileSync(path.join(outputDir, "report.md"), report);
+await Bun.write(path.join(outputDir, "report.md"), report);
 
-writeFileSync(
+await Bun.write(
   path.join(outputDir, "results.json"),
   JSON.stringify({ failures, results }, null, 2)
 );
