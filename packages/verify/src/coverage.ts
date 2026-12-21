@@ -51,9 +51,9 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/orgs/**",
     ],
     id: "scope-filter",
-    rule: "The SQL scope filter returns exactly the tasks that decide allows, for every user and action.",
+    rule: "The SQL scope filter returns exactly the tasks the independent scope rule allows, for every user and task action in the oracle grammar.",
     sawFail:
-      "The calibration test runs an allow-all filter on every run and must see mismatches.",
+      "Calibration rejects allow-all, deny-all, prefix subtree, self without owner and own_org as subtree on every campaign. A plain-prefix subtree mutant and a compiled own_org-to-subtree mutant each failed the oracle after the boundary witness and independent rule landed. Both survived the earlier oracle.",
   },
   {
     check: {
