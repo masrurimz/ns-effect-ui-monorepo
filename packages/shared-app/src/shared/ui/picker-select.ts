@@ -164,41 +164,14 @@ export const PickerSelect = <Msg>(
       name: options.name,
       open: options.open,
       placeholder: options.placeholder,
-      topLayer: options.surface === "popover",
+      topLayer: true,
       value: options.value,
     },
     view: (select) => {
-      const inlinePanel = options.surface === "inline";
-
-      const titleRow = h.div
-        .class("flex flex-row items-center justify-between gap-2 px-3 pt-3")
-        .children(
-          h.span
-            .class("min-w-0 flex-1 text-sm font-semibold text-foreground")
-            .children(options.label)
-        );
-
-      const popup = SelectPopup(
-        h,
-        select,
-        inlinePanel
-          ? { class: "w-full gap-3 border-border bg-popover shadow-none" }
-          : {}
-      ).children(
-        ...(inlinePanel ? [titleRow] : []),
-        SelectList(
-          h,
-          select,
-          inlinePanel ? { class: "p-3 pt-0" } : {}
-        ).children(
+      const popup = SelectPopup(h, select).children(
+        SelectList(h, select).children(
           options.items.map((item) =>
-            SelectItem(
-              h,
-              select,
-              inlinePanel
-                ? { class: "px-0", value: item.value }
-                : { value: item.value }
-            )
+            SelectItem(h, select, { value: item.value })
               .attr("aria-label", `${options.label} ${item.label}`)
               .children(
                 SelectItemText(h, select).children(item.label),
@@ -208,15 +181,13 @@ export const PickerSelect = <Msg>(
         )
       );
 
-      const positioned = SelectPositioner(h, select, {
-        class: inlinePanel ? "static! mt-2" : "",
-      }).children(popup);
+      const positioned = SelectPositioner(h, select).children(popup);
 
       return h.div
         .class("flex flex-col")
         .children(
           SelectLabel(h, select).children(options.label),
-          SelectTrigger(h, select).children(
+          SelectTrigger(h, select, { class: "h-11" }).children(
             SelectValue(h, select),
             SelectIcon(h, select)
           ),

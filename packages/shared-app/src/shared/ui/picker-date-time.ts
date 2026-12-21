@@ -102,17 +102,22 @@ export const dueDraftForValue = (
   timeZone: string,
   now: DateTime.Utc
 ): DueDraft => {
-  const source =
-    value === null
-      ? DateTime.setZoneNamedUnsafe(now, timeZone)
-      : DateTime.setZoneNamedUnsafe(value, timeZone);
+  if (value === null) {
+    return {
+      date: null,
+      month: wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone)),
+      time: null,
+    };
+  }
+
+  const source = DateTime.setZoneNamedUnsafe(value, timeZone);
 
   const date = wallDateUtc(source);
 
   return {
     date,
     month: date,
-    time: value === null ? defaultDueTime : wallTimeOfDay(source),
+    time: wallTimeOfDay(source),
   };
 };
 
@@ -187,9 +192,7 @@ export const DueRowSpan = <Msg>(
 
   return text === null
     ? null
-    : h.span
-        .class("whitespace-nowrap text-xs text-muted-foreground")
-        .children(text);
+    : h.span.class("min-w-0 text-xs text-muted-foreground").children(text);
 };
 
 export interface PickerDateTimeOptions<Msg> {
@@ -312,9 +315,6 @@ export const PickerDateTime = <Msg>(
 
   const dateRow = (dateParts: DateFieldParts | DatePickerParts) =>
     h.div.class("flex flex-col gap-1.5").children(
-      h.label
-        .class("text-[13px] font-semibold text-muted-foreground")
-        .children(options.label),
       DateFieldInput(h, dateParts, {
         class: tall ? "h-11 w-full" : "w-full",
       })
@@ -395,12 +395,18 @@ export const PickerDateTime = <Msg>(
       view: (datePicker) =>
         h.div.class("flex flex-col").children(
           h.label
-            .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
+            .attr("for", "due-date-input")
+            .class(
+              options.open
+                ? "invisible mb-1.5 cursor-default text-[13px] leading-snug font-medium"
+                : "mb-1.5 cursor-default text-[13px] leading-snug font-medium"
+            )
             .children(options.label),
           DatePickerControl(h, { class: "w-full" }).children(
             DatePickerInput(h, datePicker, { class: "h-11 w-full" })
               .attr("aria-label", `${options.label} text`)
               .id("due-date-input")
+              .on("focus", options.onOpenChange(true))
               .on("input", ({ value }) => {
                 const date = draftDateFromText(value);
 
@@ -408,10 +414,15 @@ export const PickerDateTime = <Msg>(
               }),
             DatePickerTrigger(h, datePicker, {
               class: "size-11 h-11 w-11",
-            }),
+            }).attr("aria-label", options.label),
             DatePickerPopup(h, datePicker)
               .attr("aria-label", "Choose due date")
-              .children(withTimeField(datePicker))
+              .children(
+                h.h2
+                  .class("mb-3 text-sm font-semibold text-foreground")
+                  .children(options.label),
+                withTimeField(datePicker)
+              )
           )
         ),
     });
@@ -438,63 +449,47 @@ export const PickerDateTime = <Msg>(
       }),
   });
 
-  if (options.surface === "sheet") {
-    const sheet = h.dialog
-      .attr("data-presentation", "sheet")
-      .attr("data-corner-radius", "28")
-      .modal(options.open)
-      .class(sheetDialogClass(options.edgeToEdge === true))
-      .style(
-        options.edgeToEdge === true
-          ? {
-              marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
-              marginLeft: "-16px",
-              marginRight: "-16px",
-              paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
-            }
-          : {
-              paddingBottom: `${16 + (options.keyboardHeight ?? 0)}px`,
-            }
+  const sheet = h.dialog
+    .attr("data-presentation", "sheet")
+    .attr("data-corner-radius", "28")
+    .modal(options.open)
+    .class(sheetDialogClass(options.edgeToEdge === true))
+    .style(
+      options.edgeToEdge === true
+        ? {
+            marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
+            marginLeft: "-16px",
+            marginRight: "-16px",
+            paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
+          }
+        : {
+            paddingBottom: `${16 + (options.keyboardHeight ?? 0)}px`,
+          }
+    )
+    .on("cancel", options.onOpenChange(false))
+    .children(
+      h.div.class("mx-auto w-full max-w-[640px]").children(
+        h.div
+          .class("flex justify-center")
+          .children(
+            h.span
+              .class("bg-border h-1 w-8 shrink-0 rounded-full")
+              .attr("aria-hidden", "true")
+          ),
+        h.div.class("flex h-12 flex-row items-center justify-between").children(
+          h.h2.class("text-base font-semibold").children(options.label),
+          h.button
+            .attr("type", "button")
+            .attr("aria-label", "Close")
+            .class(
+              "flex size-11 items-center justify-center text-muted-foreground"
+            )
+            .on("click", options.onOpenChange(false))
+            .children(LucideIcon(h, X, "text-muted-foreground size-4 shrink-0"))
+        ),
+        nestedPanel
       )
-      .on("cancel", options.onOpenChange(false))
-      .children(
-        h.div.class("mx-auto w-full max-w-[640px]").children(
-          h.div
-            .class("flex justify-center")
-            .children(
-              h.span
-                .class("bg-border h-1 w-8 shrink-0 rounded-full")
-                .attr("aria-hidden", "true")
-            ),
-          h.div
-            .class("flex h-12 flex-row items-center justify-between")
-            .children(
-              h.h2.class("text-base font-semibold").children(options.label),
-              h.button
-                .attr("type", "button")
-                .attr("aria-label", "Close")
-                .class(
-                  "flex size-11 items-center justify-center text-muted-foreground"
-                )
-                .on("click", options.onOpenChange(false))
-                .children(
-                  LucideIcon(h, X, "text-muted-foreground size-4 shrink-0")
-                )
-            ),
-          nestedPanel
-        )
-      );
-
-    return h.div
-      .class("flex flex-col")
-      .children(
-        h.label
-          .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
-          .children(options.label),
-        labelledTrigger,
-        sheet
-      );
-  }
+    );
 
   return h.div
     .class("flex flex-col")
@@ -503,14 +498,6 @@ export const PickerDateTime = <Msg>(
         .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
         .children(options.label),
       labelledTrigger,
-      ...(options.open
-        ? [
-            h.div
-              .class(
-                "mt-2 w-full rounded-lg border border-border bg-popover p-3"
-              )
-              .children(nestedPanel),
-          ]
-        : [])
+      sheet
     );
 };

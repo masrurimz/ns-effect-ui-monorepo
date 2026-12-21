@@ -134,6 +134,31 @@ export const TasksPageMessageSchema = UiSchema.TaggedEnum({
 
 export type TasksPageMessage = typeof TasksPageMessageSchema.Type;
 
+const composerCancelMessage = (input: {
+  readonly dueOpen: boolean;
+  readonly now: DateTime.Utc;
+  readonly priorityOpen: boolean;
+  readonly tagOpen: boolean;
+  readonly timeZone: string;
+}): TasksPageMessage => {
+  if (input.dueOpen) {
+    return TasksPageMessageSchema.RequestedCloseDueDate({
+      now: input.now,
+      timeZone: input.timeZone,
+    });
+  }
+
+  if (input.priorityOpen) {
+    return TasksPageMessageSchema.RequestedClosePriority();
+  }
+
+  if (input.tagOpen) {
+    return TasksPageMessageSchema.RequestedCloseTag();
+  }
+
+  return TasksPageMessageSchema.RequestedCloseComposer();
+};
+
 const priorityLabel: Record<Priority, string> = {
   high: "High",
   low: "Low",
@@ -167,6 +192,9 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
   const phoneComposer = isCompact(compactInput);
 
   return {
+    composerFieldsClass: phoneComposer
+      ? "flex flex-col gap-4"
+      : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
     composerFormClass: phoneComposer
       ? "flex flex-col gap-4"
       : "flex min-h-0 flex-1 flex-col gap-4 p-5",
@@ -174,10 +202,7 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
     phoneComposer,
     renderAllRows: snapshot?.tracksScroll === false,
     sheetEdgeToEdge: isNative,
-    surface: pickerSurface({
-      ...compactInput,
-      overlayOpen: !phoneComposer,
-    }),
+    surface: pickerSurface(compactInput),
     timeZone: snapshot?.timeZone ?? "UTC",
   };
 };
@@ -221,14 +246,16 @@ const TaskRowContent = (
             )
             .children(task.title),
           h.div
-            .class("flex flex-row items-center gap-2")
+            .class("flex min-w-0 flex-row flex-wrap items-center gap-2")
             .children(
               h.span
                 .class(
-                  `${priorityBadgeClass[task.priority]} px-2 py-0.5 rounded-full text-xs font-semibold`
+                  `${priorityBadgeClass[task.priority]} shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold`
                 )
                 .children(priorityLabel[task.priority]),
-              h.span.class("text-xs text-muted-foreground").children(task.tag),
+              h.span
+                .class("min-w-0 text-xs text-muted-foreground")
+                .children(task.tag),
               DueRowSpan(h, task.dueAt, timeZone, locale)
             )
         )
@@ -497,6 +524,7 @@ export const TasksPageNoDeps = Html.component({
 
     const {
       composerFormClass,
+      composerFieldsClass,
       locale,
       phoneComposer,
       renderAllRows,
@@ -557,7 +585,7 @@ export const TasksPageNoDeps = Html.component({
       .class(composerFormClass)
       .on("submit", TasksPageMessageSchema.SubmittedComposer())
       .children(
-        h.div.class("flex flex-col gap-4").children(
+        h.div.class(composerFieldsClass).children(
           phoneComposer
             ? h.div.class("flex h-14 flex-row items-center gap-2").children(
                 h.button
@@ -746,9 +774,20 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
+          "[open]:flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
         )
-        .on("cancel", TasksPageMessageSchema.RequestedCloseComposer())
+        .on(
+          "cancel",
+          () =>
+            composerCancelMessage({
+              dueOpen: model.dueOpen,
+              now,
+              priorityOpen: h.props.priorityOpen,
+              tagOpen: h.props.tagOpen,
+              timeZone,
+            }),
+          { preventDefault: true }
+        )
         .children(composerForm);
     }
 
@@ -867,9 +906,10 @@ export const TasksPageNoDeps = Html.component({
                           .key(key)
                           .id(`filter-${key}`)
                           .attr("type", "button")
+                          .attr("aria-label", label)
                           .attr("data-active", String(h.props.filter === key))
                           .class(
-                            "ep-filter-btn shrink-0 whitespace-nowrap px-3 py-2 max-md:py-3.5 rounded-lg text-xs font-semibold"
+                            "ep-filter-btn shrink-0 min-w-11 whitespace-nowrap px-3 py-2 max-md:py-3.5 rounded-lg text-xs font-semibold"
                           )
                           .on(
                             "click",
