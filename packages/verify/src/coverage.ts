@@ -27,7 +27,7 @@ export const coverage: readonly Entry[] = [
     id: "web-adaptive-sweep",
     rule: "The composer and pickers fit and remain usable across viewport widths.",
     sawFail:
-      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix. The sweep failed at 320 to 767px and the 1024 coarse cell with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split, and passed at dialog widths on the same stack.",
+      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix. The sweep failed at 320 to 767px and the 1024 coarse cell with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split, and passed at dialog widths on the same stack. The UI audit also failed 81 named checks on inline picker panels inside the composer dialog before expansive pickers became contained, hit-testable popovers.",
   },
   {
     check: {

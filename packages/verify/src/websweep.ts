@@ -34,6 +34,7 @@ interface RectInfo {
   readonly height: number;
   readonly inDialog: boolean;
   readonly inGrid: boolean;
+  readonly inPopover: boolean;
   readonly label: string;
   readonly leaf: boolean;
   readonly left: number;
@@ -123,6 +124,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         height: rect.height,
         inDialog: element.closest("dialog") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
+        inPopover: element.closest("[popover]") !== null,
         label:
           element.getAttribute("aria-label") ??
           element.getAttribute("id") ??
@@ -198,6 +200,9 @@ const containsBox = (outer: RectInfo, inner: RectInfo): boolean =>
   outer.top <= inner.top + 0.5 &&
   outer.bottom >= inner.bottom - 0.5;
 
+const skipPair = (a: RectInfo, b: RectInfo): boolean =>
+  a.inDialog !== b.inDialog || a.inPopover || b.inPopover;
+
 const assertState = (
   sink: string[],
   width: number,
@@ -246,7 +251,7 @@ const assertState = (
 
       const b = boxes[j];
 
-      if (a === undefined || b === undefined || a.inDialog !== b.inDialog) {
+      if (a === undefined || b === undefined || skipPair(a, b)) {
         continue;
       }
 
@@ -383,6 +388,54 @@ const assertInsideDialog = async (
   }, selector);
 
   check(sink, inside, `${width} ${selector}: outside composer dialog`);
+};
+
+const assertPopup = async (
+  page: Page,
+  sink: string[],
+  width: number,
+  selector: string,
+  target: Locator
+): Promise<void> => {
+  await target.scrollIntoViewIfNeeded();
+
+  const ok = await page.evaluate((selected) => {
+    const popup = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    const element = document.querySelector(selected);
+
+    if (popup === undefined || element === null) {
+      return false;
+    }
+
+    const p = popup.getBoundingClientRect();
+
+    const contained =
+      p.left >= -1 &&
+      p.top >= -1 &&
+      p.right <= innerWidth + 1 &&
+      p.bottom <= innerHeight + 1;
+
+    const r = element.getBoundingClientRect();
+
+    const hit = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2
+    );
+
+    const hitTestable =
+      hit !== null && (hit === element || element.contains(hit));
+
+    return contained && hitTestable;
+  }, selector);
+
+  check(
+    sink,
+    ok,
+    `${width} ${selector}: popup not viewport-contained or not hit-testable`
+  );
 };
 
 const assertSavedTagRows = async (
@@ -546,7 +599,7 @@ const runWidth = async (
         `${width}: priority unexpectedly uses a sheet`
       );
 
-      await assertInsideDialog(
+      await assertPopup(
         page,
         sink,
         width,
@@ -598,7 +651,7 @@ const runWidth = async (
         `${width}: tag unexpectedly uses a sheet`
       );
 
-      await assertInsideDialog(
+      await assertPopup(
         page,
         sink,
         width,
@@ -623,7 +676,11 @@ const runWidth = async (
 
     await useRow.click();
 
-    await page.getByLabel("Due date", { exact: true }).click();
+    const chooseDate = page.getByLabel("Choose date", { exact: true });
+
+    await ((await chooseDate.count()) > 0
+      ? chooseDate.click()
+      : page.getByLabel("Due date", { exact: true }).click());
 
     await page.getByLabel("Due date Done", { exact: true }).waitFor();
 
@@ -642,7 +699,7 @@ const runWidth = async (
         `${width}: due date unexpectedly uses a sheet`
       );
 
-      await assertInsideDialog(
+      await assertPopup(
         page,
         sink,
         width,
