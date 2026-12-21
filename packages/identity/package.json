@@ -13,7 +13,7 @@
     "@ns-effect-ui/contracts": "workspace:*",
     "@ns-effect-ui/db": "workspace:*",
     "@ns-effect-ui/domain": "workspace:*",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
