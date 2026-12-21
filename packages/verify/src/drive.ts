@@ -1,14 +1,8 @@
-import { spawnSync } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { $ } from "bun";
 import { Exit, Schema } from "effect";
 
 import { createAndroidDriver } from "./drivers/android.ts";
@@ -66,7 +60,7 @@ const createDriver = isPlatform(platform)
 const stateFile = path.join(root, ".verify", run, "state.json");
 
 const stateExit = existsSync(stateFile)
-  ? decodeState(readFileSync(stateFile, "utf-8"))
+  ? decodeState(await Bun.file(stateFile).text())
   : undefined;
 
 const state =
@@ -74,7 +68,7 @@ const state =
     ? stateExit.value
     : fail(`No healthy run "${run}". Run stack.ts up ${run} first.`);
 
-const stepsExit = decodeSteps(readFileSync(journeyFile, "utf-8"));
+const stepsExit = decodeSteps(await Bun.file(journeyFile).text());
 
 const steps = Exit.isSuccess(stepsExit)
   ? stepsExit.value
@@ -97,22 +91,14 @@ const log = (line: string): void => {
 
 const describe = (step: StepValue): string => JSON.stringify(step);
 
-const sqlValue = (query: string): string =>
-  spawnSync(
-    "docker",
-    [
-      "exec",
-      state.container,
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      "app",
-      "-tAc",
-      query,
-    ],
-    { encoding: "utf-8" }
-  ).stdout.trim();
+const sqlValue = async (query: string): Promise<string> => {
+  const result =
+    await $`docker exec ${state.container} psql -U postgres -d app -tAc ${query}`
+      .nothrow()
+      .quiet();
+
+  return result.stdout.toString().trim();
+};
 
 const base = `http://127.0.0.1:${state.webPort}`;
 
@@ -187,7 +173,7 @@ const perform = async (step: StepValue): Promise<string> => {
     }
 
     case "sql": {
-      const value = sqlValue(step.query);
+      const value = await sqlValue(step.query);
 
       if (value !== step.equals) {
         throw new Error(`sql returned "${value}", want "${step.equals}"`);

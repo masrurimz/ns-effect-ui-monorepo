@@ -1,7 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { $ } from "bun";
 
 import { coverage } from "./coverage.ts";
 import type { Check, Entry } from "./coverage.ts";
@@ -28,18 +29,14 @@ interface Row {
   readonly rule: string;
 }
 
-const exec = (command: string, commandArgs: readonly string[]) => {
-  const result = spawnSync(command, commandArgs, {
-    cwd: root,
-    encoding: "utf-8",
-    maxBuffer: 268_435_456,
-  });
+const exec = async (command: string, commandArgs: readonly string[]) => {
+  const result = await $`${command} ${commandArgs}`.cwd(root).nothrow().quiet();
 
-  const output = `${result.stdout}${result.stderr}`;
+  const output = `${result.stdout.toString()}${result.stderr.toString()}`;
 
   process.stdout.write(output);
 
-  return { ok: result.status === 0, output };
+  return { ok: result.exitCode === 0, output };
 };
 
 const lastMatch = (output: string, pattern: RegExp): string =>
@@ -51,18 +48,22 @@ const lastMatch = (output: string, pattern: RegExp): string =>
 const passCount = (output: string): number =>
   output.split("\n").filter((line) => line.startsWith("PASS ")).length;
 
-const git = (gitArgs: readonly string[]): string[] =>
-  spawnSync("git", gitArgs, { cwd: root, encoding: "utf-8" })
-    .stdout.split("\n")
-    .filter((line) => line !== "");
+const git = async (gitArgs: readonly string[]): Promise<string[]> => {
+  const result = await $`git ${gitArgs}`.cwd(root).nothrow().quiet();
 
-const changedFiles = (): string[] => {
-  const [base = "HEAD"] = git(["merge-base", "HEAD", "origin/main"]);
+  return result.stdout
+    .toString()
+    .split("\n")
+    .filter((line) => line !== "");
+};
+
+const changedFiles = async (): Promise<string[]> => {
+  const [base = "HEAD"] = await git(["merge-base", "HEAD", "origin/main"]);
 
   return [
     ...new Set([
-      ...git(["diff", "--name-only", base]),
-      ...git(["ls-files", "--others", "--exclude-standard"]),
+      ...(await git(["diff", "--name-only", base])),
+      ...(await git(["ls-files", "--others", "--exclude-standard"])),
     ]),
   ];
 };
@@ -88,16 +89,16 @@ const withNeeds = (wanted: ReadonlySet<string>): Entry[] => {
 
 const vitestLine = /Tests\s+\d+/u;
 
-const runCheck = (
+const runCheck = async (
   entry: Entry,
   check: Exclude<Check, { readonly kind: "journey" | "websweep" }>
-): Row => {
+): Promise<Row> => {
   const base = { name: entry.id, rule: entry.rule };
 
   if (check.kind === "model") {
-    const model = exec("bun", [path.join(src, "formal.ts"), check.model]);
+    const model = await exec("bun", [path.join(src, "formal.ts"), check.model]);
 
-    const witness = exec("bun", ["run", "test", ...check.witness]);
+    const witness = await exec("bun", ["run", "test", ...check.witness]);
 
     return {
       ...base,
@@ -106,7 +107,7 @@ const runCheck = (
     };
   }
 
-  const tests = exec("bun", ["run", "test", ...check.files]);
+  const tests = await exec("bun", ["run", "test", ...check.files]);
 
   return {
     ...base,
@@ -149,12 +150,14 @@ const sweepEvidence = (output: string, ok: boolean): string => {
   return `artifacts/verify/websweep/report.md, ${failures.length} failure(s)${shown === "" ? "" : `: ${shown}${more}`}`;
 };
 
-const runWebChecks = (entries: readonly Entry[]): Row[] => {
+const runWebChecks = async (
+  entries: readonly Entry[]
+): Promise<readonly Row[]> => {
   const journeys = entries.filter((entry) => entry.check.kind === "journey");
 
   const sweeps = entries.filter((entry) => entry.check.kind === "websweep");
 
-  const up = exec("bun", [path.join(src, "stack.ts"), "up", run]);
+  const up = await exec("bun", [path.join(src, "stack.ts"), "up", run]);
 
   if (!up.ok) {
     return [
@@ -177,33 +180,39 @@ const runWebChecks = (entries: readonly Entry[]): Row[] => {
     ];
   }
 
-  const journeyRows = journeys.map((entry): Row => {
-    const drive = exec("bun", [
+  const journeyRows: Row[] = [];
+
+  for (const entry of journeys) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- journeys share one stack and later journeys need the earlier ones seeded
+    const drive = await exec("bun", [
       path.join(src, "drive.ts"),
       path.join(root, "packages/verify/journeys", `${entry.id}.json`),
       run,
     ]);
 
-    return {
+    journeyRows.push({
       evidence: `artifacts/verify/${run}/${entry.id}/, ${lastMatch(drive.output, /^console errors/u)}`,
       name: entry.id,
       ok: drive.ok,
       rule: entry.rule,
-    };
-  });
+    });
+  }
 
-  const sweepRows = sweeps.map((entry): Row => {
-    const sweep = exec("bun", [path.join(src, "websweep.ts"), run]);
+  const sweepRows: Row[] = [];
 
-    return {
+  for (const entry of sweeps) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the sweep shares the stack started above
+    const sweep = await exec("bun", [path.join(src, "websweep.ts"), run]);
+
+    sweepRows.push({
       evidence: sweepEvidence(sweep.output, sweep.ok),
       name: entry.id,
       ok: sweep.ok,
       rule: entry.rule,
-    };
-  });
+    });
+  }
 
-  exec("bun", [path.join(src, "stack.ts"), "down", run]);
+  await exec("bun", [path.join(src, "stack.ts"), "down", run]);
 
   return [...journeyRows, ...sweepRows];
 };
@@ -242,9 +251,9 @@ interface Plan {
 const journeysOnly = (): Entry[] =>
   coverage.filter((entry) => entry.check.kind === "journey");
 
-const plan = (): Plan => {
+const plan = async (): Promise<Plan> => {
   if (args.includes("--all")) {
-    const gate = exec("bun", ["run", "check"]);
+    const gate = await exec("bun", ["run", "check"]);
 
     return {
       rows: [
@@ -279,13 +288,13 @@ const plan = (): Plan => {
     };
   }
 
-  const changed = changedFiles();
+  const changed = await changedFiles();
 
-  const lint = exec("bun", ["run", "lint"]);
+  const lint = await exec("bun", ["run", "lint"]);
 
-  const fmt = exec("bun", ["run", "fmt"]);
+  const fmt = await exec("bun", ["run", "fmt"]);
 
-  const types = exec("bun", ["run", "typecheck"]);
+  const types = await exec("bun", ["run", "typecheck"]);
 
   return {
     rows: [
@@ -311,28 +320,30 @@ const plan = (): Plan => {
   };
 };
 
-const { scope, selected, uncovered, ...planned } = plan();
+const { scope, selected, uncovered, ...planned } = await plan();
 
 const webChecks = selected.filter(
   (entry) => entry.check.kind === "journey" || entry.check.kind === "websweep"
 );
 
-const rows: readonly Row[] = [
-  ...planned.rows,
-  ...selected.flatMap((entry) =>
-    entry.check.kind === "journey" || entry.check.kind === "websweep"
-      ? []
-      : [runCheck(entry, entry.check)]
-  ),
-  ...(webChecks.length > 0 ? runWebChecks(webChecks) : []),
-];
+const rows: Row[] = [...planned.rows];
 
-const [head = "unknown"] = git(["rev-parse", "--short", "HEAD"]);
+for (const entry of selected) {
+  if (entry.check.kind === "journey" || entry.check.kind === "websweep") {
+    continue;
+  }
 
-const tree =
-  git(["status", "--porcelain"]).length === 0
-    ? "clean"
-    : "with uncommitted changes";
+  // oxlint-disable-next-line eslint/no-await-in-loop -- checks run one at a time so their output stays in coverage order
+  rows.push(await runCheck(entry, entry.check));
+}
+
+rows.push(...(webChecks.length > 0 ? await runWebChecks(webChecks) : []));
+
+const [head = "unknown"] = await git(["rev-parse", "--short", "HEAD"]);
+
+const statusLines = await git(["status", "--porcelain"]);
+
+const tree = statusLines.length === 0 ? "clean" : "with uncommitted changes";
 
 const passed = rows.every((row) => row.ok);
 
@@ -370,7 +381,7 @@ const reportDir = path.join(root, "artifacts/verify", run);
 
 mkdirSync(reportDir, { recursive: true });
 
-writeFileSync(path.join(reportDir, "report.md"), report);
+await Bun.write(path.join(reportDir, "report.md"), report);
 
 console.log(`\n${report}\nReport: artifacts/verify/${run}/report.md`);
 

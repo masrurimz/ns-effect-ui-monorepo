@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, it } from "@effect/vitest";
+import { Glob } from "bun";
 
 const sourceRoot = fileURLToPath(
   new URL("../packages/shared-app/src/", import.meta.url)
@@ -12,16 +13,9 @@ const layers = ["shared", "features", "pages", "app"];
 
 const slicedLayers = ["features", "pages"];
 
-const listFiles = (directory: string): readonly string[] =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const filePath = path.join(directory, entry.name);
-
-    return entry.isDirectory() ? listFiles(filePath) : [filePath];
-  });
-
-const sourceFiles = listFiles(sourceRoot).filter((filePath) =>
-  filePath.endsWith(".ts")
-);
+const sourceFiles = [
+  ...new Glob("**/*").scanSync({ absolute: true, cwd: sourceRoot }),
+].filter((filePath) => filePath.endsWith(".ts"));
 
 const importPattern =
   /(?:import|export)[^"']*?from\s+["'](?<specifier>\.{1,2}\/[^"']+)["']/gu;

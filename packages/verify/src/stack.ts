@@ -1,18 +1,12 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { $ } from "bun";
 import { Exit, Schema } from "effect";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -92,14 +86,14 @@ const fetchOk = async (url: string, needle: string): Promise<boolean> => {
   }
 };
 
-const readState = (): State => {
+const readState = async (): Promise<State> => {
   if (!existsSync(stateFile)) {
     return fail(
       `No run "${run}". Start one with: bun ${process.argv[1]} up ${run}`
     );
   }
 
-  const decoded = decodeState(readFileSync(stateFile, "utf-8"));
+  const decoded = decodeState(await Bun.file(stateFile).text());
 
   return Exit.isSuccess(decoded)
     ? decoded.value
@@ -150,47 +144,32 @@ const up = async (): Promise<void> => {
   const webPort = await freePort();
   const container = `ns-verify-${run}`;
 
-  const docker = spawnSync(
-    "docker",
-    [
-      "run",
-      "-d",
-      "--rm",
-      "--name",
-      container,
-      "-e",
-      "POSTGRES_DB=app",
-      "-e",
-      "POSTGRES_PASSWORD=postgres",
-      "-e",
-      "POSTGRES_USER=postgres",
-      "-p",
-      `127.0.0.1:${dbPort}:5432`,
-      "--tmpfs",
-      "/var/lib/postgresql/data",
-      "postgres:17-alpine",
-    ],
-    { encoding: "utf-8" }
-  );
+  const docker =
+    await $`docker run -d --rm --name ${container} -e POSTGRES_DB=app -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p ${`127.0.0.1:${dbPort}:5432`} --tmpfs /var/lib/postgresql/data postgres:17-alpine`
+      .nothrow()
+      .quiet();
 
-  if (docker.status !== 0) {
-    fail(`docker run failed: ${docker.stderr}`);
+  if (docker.exitCode !== 0) {
+    fail(`docker run failed: ${docker.stderr.toString()}`);
   }
 
   const ownerUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/app`;
 
   await until(
     "postgres migration",
-    () =>
-      spawnSync("bun", ["run", "db:migrate"], {
-        cwd: root,
-        env: {
+    async () => {
+      const migrated = await $`bun run db:migrate`
+        .cwd(root)
+        .env({
           ...process.env,
           APP_DATABASE_PASSWORD: appPassword,
           DATABASE_URL: ownerUrl,
-        },
-        stdio: "ignore",
-      }).status === 0,
+        })
+        .nothrow()
+        .quiet();
+
+      return migrated.exitCode === 0;
+    },
     within(60)
   );
 
@@ -235,7 +214,7 @@ const up = async (): Promise<void> => {
     webPort,
   };
 
-  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  await Bun.write(stateFile, JSON.stringify(state, null, 2));
 
   await until(
     "api",
@@ -253,13 +232,14 @@ const up = async (): Promise<void> => {
 };
 
 const doctor = async (): Promise<void> => {
-  const state = readState();
+  const state = await readState();
 
-  const container = spawnSync(
-    "docker",
-    ["inspect", "-f", "{{.State.Running}}", state.container],
-    { encoding: "utf-8" }
-  ).stdout.trim();
+  const inspected =
+    await $`docker inspect -f "{{.State.Running}}" ${state.container}`
+      .nothrow()
+      .quiet();
+
+  const container = inspected.stdout.toString().trim();
 
   const checks = [
     ["postgres container running", container === "true"],
@@ -296,12 +276,12 @@ const stopGroup = (pid: number): void => {
   }
 };
 
-const down = (): void => {
-  const state = readState();
+const down = async (): Promise<void> => {
+  const state = await readState();
 
   stopGroup(state.webPid);
   stopGroup(state.apiPid);
-  spawnSync("docker", ["rm", "-f", state.container], { stdio: "ignore" });
+  await $`docker rm -f ${state.container}`.nothrow().quiet();
   rmSync(runDir, { force: true, recursive: true });
 
   console.log(`STOPPED run=${run}`);
@@ -312,7 +292,7 @@ if (command === "up") {
 } else if (command === "doctor") {
   await doctor();
 } else if (command === "down") {
-  down();
+  await down();
 } else {
   fail("Usage: bun packages/verify/src/stack.ts up|doctor|down [run]");
 }

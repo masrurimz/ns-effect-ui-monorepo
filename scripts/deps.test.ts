@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { expect, it } from "@effect/vitest";
+import { Glob } from "bun";
 import { Schema } from "effect";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -23,14 +24,14 @@ const decodeManifest = Schema.decodeUnknownSync(
 );
 
 const workspaces = ["apps", "packages"].flatMap((section) =>
-  readdirSync(`${root}${section}`, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => ({
+  [...new Glob("*/package.json").scanSync(`${root}${section}`)].map(
+    (manifestPath) => ({
       manifest: decodeManifest(
-        readFileSync(`${root}${section}/${entry.name}/package.json`, "utf-8")
+        readFileSync(`${root}${section}/${manifestPath}`, "utf-8")
       ),
       section,
-    }))
+    })
+  )
 );
 
 const workspaceNames = new Set(workspaces.map(({ manifest }) => manifest.name));
