@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@ns-effect-ui/shared/tokens.css";
 @import "@ns-effect-ui/shared/styles.css";
+@import "./effectcn-base.css";
 
 @source '../../../packages/shared-app/src';
 @source '.';
@@ -8,21 +9,6 @@
 @layer base {
   #app {
     height: 100dvh;
-  }
-
-  body {
-    font-family:
-      -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui,
-      sans-serif;
-  }
-
-  button {
-    cursor: pointer;
-  }
-
-  dialog {
-    margin: auto;
-    border: none;
   }
 
   dialog.ep-sheet {

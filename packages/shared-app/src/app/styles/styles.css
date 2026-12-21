@@ -1,101 +1,18 @@
-/*
- * Shared semantic styles for Web (`BrowserHost`) and NativeScript (`MasonHost`).
- * Pure black-and-white monochrome styling inspired by ui.effect.website.
- */
-
 .ep-hero-banner {
-  background-color: #09090b;
-  border: 1px solid #27272a;
-  color: #ffffff;
-}
-
-.dark .ep-hero-banner,
-.ns-dark .ep-hero-banner {
-  background-color: #111113;
-  border: 1px solid #27272a;
-  color: #fafafa;
+  background-color: var(--primary);
+  border: 1px solid var(--border);
+  color: var(--primary-foreground);
 }
 
 .ep-hero-subtitle {
-  color: #a1a1aa;
+  color: color-mix(in oklab, var(--primary-foreground) 65%, transparent);
 }
 
 .ep-hero-pill {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: #fafafa;
-}
-
-.ep-filter-btn {
-  background-color: var(--secondary);
-  color: var(--muted-foreground);
-}
-
-.ep-filter-btn[data-active="true"] {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.ep-priority-high {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.ep-priority-normal {
-  background-color: var(--secondary);
-  color: var(--foreground);
-}
-
-.ep-priority-low {
-  background-color: var(--secondary);
-  color: var(--muted-foreground);
-}
-
-.ep-check-circle {
-  border-color: var(--input);
-  background-color: transparent;
-}
-
-.ep-check-circle[data-done="true"] {
-  border-color: var(--primary);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.ep-task-title[data-done="true"] {
-  color: var(--muted-foreground);
-  text-decoration: line-through;
-}
-
-/* effect/ui/kit Switch: flex-based thumb placement works identically on Web and MasonKit */
-.ep-switch-track {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  background-color: var(--input);
-}
-
-.ep-switch-track[data-checked] {
-  justify-content: flex-end;
-  background-color: var(--primary);
-}
-
-.ep-switch-thumb {
-  background-color: var(--primary-foreground);
-}
-
-.ep-priority-pick {
-  background-color: var(--secondary);
-  color: var(--secondary-foreground);
-  border-color: var(--border);
-}
-
-.ep-priority-pick[data-selected="true"] {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  border-color: var(--primary);
-}
-
-.ep-dot-live {
-  background-color: var(--primary);
+  background-color: color-mix(
+    in oklab,
+    var(--primary-foreground) 12%,
+    transparent
+  );
+  color: inherit;
 }

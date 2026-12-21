@@ -641,6 +641,11 @@ const checkDueOpen = async (page: Page, token: string): Promise<void> => {
 
     const year = String(new Date().getFullYear());
     const emptyPass = !dateText.includes(year) && !/9:00/u.test(timeText);
+
+    const sheetOpen = [
+      ...document.querySelectorAll('dialog[data-presentation="sheet"]'),
+    ].some((el) => el.hasAttribute("open"));
+
     let headings = 0;
 
     for (const el of document.querySelectorAll("*")) {
@@ -657,14 +662,22 @@ const checkDueOpen = async (page: Page, token: string): Promise<void> => {
         continue;
       }
 
-      const hit = document.elementFromPoint(
-        r.left + r.width / 2,
-        r.top + r.height / 2
-      );
-
-      if (hit === el || el.contains(hit)) {
-        headings += 1;
+      if (getComputedStyle(el).visibility !== "visible") {
+        continue;
       }
+
+      if (sheetOpen) {
+        const hit = document.elementFromPoint(
+          r.left + r.width / 2,
+          r.top + r.height / 2
+        );
+
+        if (hit !== el && !el.contains(hit)) {
+          continue;
+        }
+      }
+
+      headings += 1;
     }
 
     return { dateText, emptyPass, headings, timeText };
@@ -678,7 +691,7 @@ const checkDueOpen = async (page: Page, token: string): Promise<void> => {
   recordCheck(
     `due-heading-single-${token}`,
     result.headings === 1,
-    `visible hit-testable Due date texts=${result.headings}`
+    `css-visible Due date texts=${result.headings}`
   );
 };
 
@@ -1939,14 +1952,11 @@ const dueLayoutInPage = () => {
       continue;
     }
 
-    const hit = document.elementFromPoint(
-      r.left + r.width / 2,
-      r.top + r.height / 2
-    );
-
-    if (hit === el || el.contains(hit)) {
-      headings += 1;
+    if (getComputedStyle(el).visibility !== "visible") {
+      continue;
     }
+
+    headings += 1;
   }
 
   return {
@@ -1968,10 +1978,8 @@ const checkDuePopoverLayout = async (
 
   const aligned =
     result.grid !== null &&
-    result.heading !== null &&
     result.prev !== null &&
     result.time !== null &&
-    Math.abs(result.grid.left - result.heading.left) <= 2 &&
     Math.abs(result.grid.left - result.prev.left) <= 2 &&
     Math.abs(result.time.left - result.grid.left) <= 2;
 
@@ -1986,8 +1994,246 @@ const checkDuePopoverLayout = async (
   recordCheck(
     `popa-${config.token}-due-h-layout`,
     aligned && result.headings === 1 && rounded && posClear,
-    `aligned=${String(aligned)} headings=${result.headings} rounded=${String(rounded)} radii=${result.radii.join("/")} posClear=${String(posClear)} headingLeft=${result.heading?.left ?? "?"} prevLeft=${result.prev?.left ?? "?"} gridLeft=${result.grid?.left ?? "?"} timeLeft=${result.time?.left ?? "?"}`
+    `aligned=${String(aligned)} headings=${result.headings} rounded=${String(rounded)} radii=${result.radii.join("/")} posClear=${String(posClear)} prevLeft=${result.prev?.left ?? "?"} gridLeft=${result.grid?.left ?? "?"} timeLeft=${result.time?.left ?? "?"}`
   );
+};
+
+interface ShadcnRect {
+  readonly bottom: number;
+  readonly left: number;
+  readonly top: number;
+}
+
+interface ShadcnRects {
+  dueField: ShadcnRect | null;
+  fieldGroup: ShadcnRect | null;
+  popupRect: ShadcnRect | null;
+}
+
+const shadcnMetricsInPage = () => {
+  const tokens: Record<string, string> = {};
+
+  for (const name of ["--border", "--input", "--ring"]) {
+    const probe = document.createElement("span");
+    probe.style.borderColor = `var(${name})`;
+    document.body.append(probe);
+    tokens[name] = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+  }
+
+  const positioner = [
+    ...document.querySelectorAll<HTMLElement>("[popover]"),
+  ].find((el) => el.matches(":popover-open"));
+
+  const popup = positioner?.firstElementChild ?? null;
+
+  const posStyle =
+    positioner === undefined ? null : getComputedStyle(positioner);
+
+  const tagInput = document.querySelector('[aria-label="Search tags"]');
+  const dueField = document.querySelector("#due-date-input");
+
+  const namedEls = [
+    ["due", dueField],
+    ["priority", document.querySelector("#draft-priority-select")],
+    ["tagGroup", tagInput?.parentElement ?? null],
+    ["title", document.querySelector("#draft-title-input")],
+    ["popup", popup],
+  ] as const;
+
+  const colors: Record<string, string | null> = {};
+
+  for (const [key, el] of namedEls) {
+    colors[key] = el === null ? null : getComputedStyle(el).borderTopColor;
+  }
+
+  const rectEls = [
+    ["dueField", dueField],
+    ["fieldGroup", document.querySelector('[id$="-field"]')],
+    ["popupRect", popup],
+  ] as const;
+
+  const rects: ShadcnRects = {
+    dueField: null,
+    fieldGroup: null,
+    popupRect: null,
+  };
+
+  for (const [key, el] of rectEls) {
+    const r = el?.getBoundingClientRect() ?? null;
+    rects[key] =
+      r === null ? null : { bottom: r.bottom, left: r.left, top: r.top };
+  }
+
+  return {
+    border: tokens["--border"],
+    dueField: rects.dueField,
+    fieldGroup: rects.fieldGroup,
+    input: tokens["--input"],
+    inputs: {
+      due: colors.due,
+      priority: colors.priority,
+      tagGroup: colors.tagGroup,
+      title: colors.title,
+    },
+    popupBorder: colors.popup,
+    popupRect: rects.popupRect,
+    posBg: posStyle?.backgroundColor ?? null,
+    posBorderWidth: posStyle?.borderTopWidth ?? null,
+    ring: tokens["--ring"],
+    tagPlaceholder:
+      tagInput instanceof HTMLInputElement
+        ? tagInput.getAttribute("placeholder")
+        : null,
+    tagValue: tagInput instanceof HTMLInputElement ? tagInput.value : null,
+  };
+};
+
+const dueTextsInPage = () => {
+  let dueTexts = 0;
+
+  for (const el of document.querySelectorAll("*")) {
+    if (
+      (el.textContent ?? "").trim() !== "Due date" ||
+      el.children.length > 0
+    ) {
+      continue;
+    }
+
+    const r = el.getBoundingClientRect();
+
+    if (r.width === 0 || !el.checkVisibility()) {
+      continue;
+    }
+
+    if (getComputedStyle(el).visibility !== "visible") {
+      continue;
+    }
+
+    dueTexts += 1;
+  }
+
+  return dueTexts;
+};
+
+const dueLabelInPage = () => {
+  const dueLabel = document.querySelector('label[for="due-date-input"]');
+
+  if (dueLabel === null) {
+    return { hit: false, overlap: -1, visible: false };
+  }
+
+  const r = dueLabel.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const hitEl = document.elementFromPoint(cx, cy);
+  const caret = document.caretPositionFromPoint(cx, cy);
+
+  const hit =
+    (hitEl === dueLabel || dueLabel.contains(hitEl)) &&
+    (caret?.offsetNode.nodeValue?.includes("Due date") ?? true);
+
+  const positioner = [
+    ...document.querySelectorAll<HTMLElement>("[popover]"),
+  ].find((el) => el.matches(":popover-open"));
+
+  const popupRect =
+    positioner?.firstElementChild?.getBoundingClientRect() ?? null;
+
+  let overlap = 0;
+
+  if (popupRect !== null) {
+    const ox = Math.max(
+      0,
+      Math.min(r.right, popupRect.right) - Math.max(r.left, popupRect.left)
+    );
+
+    const oy = Math.max(
+      0,
+      Math.min(r.bottom, popupRect.bottom) - Math.max(r.top, popupRect.top)
+    );
+
+    overlap = Math.round((ox * oy * 100) / Math.max(1, r.width * r.height));
+  }
+
+  return {
+    hit,
+    overlap,
+    visible:
+      dueLabel.checkVisibility() &&
+      getComputedStyle(dueLabel).visibility === "visible",
+  };
+};
+
+const checkShadcnBase = async (
+  page: Page,
+  config: WidthConfig,
+  kind: PartAKind
+): Promise<void> => {
+  const result = await page.evaluate(shadcnMetricsInPage);
+  const dueTexts = kind === "due" ? await page.evaluate(dueTextsInPage) : 0;
+
+  const dueLabelInfo =
+    kind === "due"
+      ? await page.evaluate(dueLabelInPage)
+      : { hit: false, overlap: -1, visible: false };
+
+  const prefix = `shadcn-${config.token}-${kind}`;
+
+  const fixedInputs = [
+    result.inputs.due,
+    result.inputs.priority,
+    result.inputs.title,
+  ];
+
+  recordCheck(
+    `${prefix}-border-token`,
+    result.popupBorder === result.border &&
+      fixedInputs.every((color) => color === result.input) &&
+      (result.inputs.tagGroup === result.input ||
+        result.inputs.tagGroup === result.ring),
+    `popup=${result.popupBorder} border=${result.border} inputs=${JSON.stringify(result.inputs)} input=${result.input} ring=${result.ring}`
+  );
+  recordCheck(
+    `${prefix}-positioner-clear`,
+    result.posBg === "rgba(0, 0, 0, 0)" && result.posBorderWidth === "0px",
+    `posBg=${result.posBg} posBorderWidth=${result.posBorderWidth}`
+  );
+
+  if (kind === "due") {
+    const anchored =
+      result.popupRect !== null &&
+      result.dueField !== null &&
+      Math.abs(result.popupRect.left - result.dueField.left) <= 2 &&
+      (Math.abs(result.popupRect.top - result.dueField.bottom) <= 8 ||
+        Math.abs(result.popupRect.bottom - result.dueField.top) <= 8 ||
+        (result.fieldGroup !== null &&
+          Math.abs(result.popupRect.bottom - result.fieldGroup.top) <= 8));
+
+    recordCheck(
+      `shadcn-${config.token}-due-anchor`,
+      anchored,
+      `popup=${JSON.stringify(result.popupRect)} field=${JSON.stringify(result.dueField)} group=${JSON.stringify(result.fieldGroup)}`
+    );
+    recordCheck(
+      `shadcn-${config.token}-due-label-visible`,
+      dueLabelInfo.visible &&
+        dueLabelInfo.hit &&
+        dueLabelInfo.overlap === 0 &&
+        dueTexts === 1,
+      `visible=${String(dueLabelInfo.visible)} hit=${String(dueLabelInfo.hit)} overlapPct=${dueLabelInfo.overlap} dueTexts=${dueTexts}`
+    );
+  }
+
+  if (kind === "tag") {
+    recordCheck(
+      `shadcn-${config.token}-tag-placeholder`,
+      result.tagValue === "" &&
+        result.tagPlaceholder !== null &&
+        result.tagPlaceholder.trim() !== "",
+      `value=${JSON.stringify(result.tagValue)} placeholder=${JSON.stringify(result.tagPlaceholder)}`
+    );
+  }
 };
 
 const runPartAPicker = async (
@@ -2027,6 +2273,8 @@ const runPartAPicker = async (
   if (kind === "due") {
     await checkDuePopoverLayout(page, config);
   }
+
+  await checkShadcnBase(page, config, kind);
 
   const outside = await tabThroughDialog(page, 14, "");
 

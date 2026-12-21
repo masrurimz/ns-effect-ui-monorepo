@@ -101,7 +101,7 @@ export const SignInPageNoDeps = Html.component({
                 .attr("type", "button")
                 .attr("data-active", String(h.props.authMode === "sign-in"))
                 .class(
-                  "ep-filter-btn min-h-11 px-3 py-2 rounded-lg text-xs font-semibold"
+                  `${h.props.authMode === "sign-in" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"} min-h-11 px-3 py-2 rounded-lg text-xs font-semibold`
                 )
                 .on(
                   "click",
@@ -113,7 +113,7 @@ export const SignInPageNoDeps = Html.component({
                 .attr("type", "button")
                 .attr("data-active", String(h.props.authMode === "sign-up"))
                 .class(
-                  "ep-filter-btn min-h-11 px-3 py-2 rounded-lg text-xs font-semibold"
+                  `${h.props.authMode === "sign-up" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"} min-h-11 px-3 py-2 rounded-lg text-xs font-semibold`
                 )
                 .on(
                   "click",
