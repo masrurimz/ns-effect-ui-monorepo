@@ -6,7 +6,7 @@ This guide runs the NativeScript Android performance bench with adb. It does not
 
 - Android emulator or device visible to adb.
 - The debug APK built by CI, for example `android-apk/app.apk`.
-- Bun 1.4.4 and the workspace dependencies installed.
+- Bun 1.5.0 and the workspace dependencies installed.
 
 ## Launching one bench mode
 

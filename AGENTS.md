@@ -35,7 +35,7 @@
 
 ## Fence
 
-- Lint runs `oxlint` with the `ultracite` core config, the local plugins in `scripts/`, and the anti-slop rules in `tools/oxlint/anti-slop/`. Format runs `oxfmt`. Types run TypeScript 7 `tsc --noEmit` in each workspace `check` script. `postinstall` patches `tsc` with `@effect/tsgo`, so Effect diagnostics fail the same command.
+- Lint runs `oxlint` with the `ultracite` core config, the local plugins in `scripts/`, and the anti-slop rules in `tools/oxlint/anti-slop/`. Format runs `bun fmt`, which reads `oxfmt.config.ts`. Types run TypeScript 7 `tsc --noEmit` in each workspace `check` script. `postinstall` patches `tsc` with `@effect/tsgo`, so Effect diagnostics fail the same command.
 - Kept rules: no comments in code, no manual Effect runtime in tests, anti-slop pattern rules, and the Effect language-service diagnostics in `tsconfig.effect.json`. Repo projects extend it. Vendored packages extend `tsconfig.base.json` only.
 - Skipped rules: `xstate-effect` (this repo has no XState), `jsdoc/require-param-description` and `jsdoc/require-returns-description` (this repo does not use JSDoc), `unicorn/throw-new-error` (the repo throws typed errors and `Error` literals), `typescript/promise-function-async` (it contradicts the Effect `asyncFunction` diagnostic for `Effect.tryPromise` thunks).
 - The gate must report zero violations. A disable directive needs a `-- reason` and a line in the PR report.
