@@ -2006,6 +2006,7 @@ interface ShadcnRect {
 
 interface ShadcnRects {
   dueField: ShadcnRect | null;
+  fieldGroup: ShadcnRect | null;
   popupRect: ShadcnRect | null;
 }
 
@@ -2048,11 +2049,13 @@ const shadcnMetricsInPage = () => {
 
   const rectEls = [
     ["dueField", dueField],
+    ["fieldGroup", document.querySelector('[id$="-field"]')],
     ["popupRect", popup],
   ] as const;
 
   const rects: ShadcnRects = {
     dueField: null,
+    fieldGroup: null,
     popupRect: null,
   };
 
@@ -2065,6 +2068,7 @@ const shadcnMetricsInPage = () => {
   return {
     border: tokens["--border"],
     dueField: rects.dueField,
+    fieldGroup: rects.fieldGroup,
     input: tokens["--input"],
     inputs: {
       due: colors.due,
@@ -2115,10 +2119,50 @@ const dueTextsInPage = () => {
 const dueLabelInPage = () => {
   const dueLabel = document.querySelector('label[for="due-date-input"]');
 
-  return (
-    dueLabel?.checkVisibility() === true &&
-    getComputedStyle(dueLabel).visibility === "visible"
-  );
+  if (dueLabel === null) {
+    return { hit: false, overlap: -1, visible: false };
+  }
+
+  const r = dueLabel.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const hitEl = document.elementFromPoint(cx, cy);
+  const caret = document.caretPositionFromPoint(cx, cy);
+
+  const hit =
+    (hitEl === dueLabel || dueLabel.contains(hitEl)) &&
+    (caret?.offsetNode.nodeValue?.includes("Due date") ?? true);
+
+  const positioner = [
+    ...document.querySelectorAll<HTMLElement>("[popover]"),
+  ].find((el) => el.matches(":popover-open"));
+
+  const popupRect =
+    positioner?.firstElementChild?.getBoundingClientRect() ?? null;
+
+  let overlap = 0;
+
+  if (popupRect !== null) {
+    const ox = Math.max(
+      0,
+      Math.min(r.right, popupRect.right) - Math.max(r.left, popupRect.left)
+    );
+
+    const oy = Math.max(
+      0,
+      Math.min(r.bottom, popupRect.bottom) - Math.max(r.top, popupRect.top)
+    );
+
+    overlap = Math.round((ox * oy * 100) / Math.max(1, r.width * r.height));
+  }
+
+  return {
+    hit,
+    overlap,
+    visible:
+      dueLabel.checkVisibility() &&
+      getComputedStyle(dueLabel).visibility === "visible",
+  };
 };
 
 const checkShadcnBase = async (
@@ -2129,8 +2173,10 @@ const checkShadcnBase = async (
   const result = await page.evaluate(shadcnMetricsInPage);
   const dueTexts = kind === "due" ? await page.evaluate(dueTextsInPage) : 0;
 
-  const dueLabelVisible =
-    kind === "due" ? await page.evaluate(dueLabelInPage) : false;
+  const dueLabelInfo =
+    kind === "due"
+      ? await page.evaluate(dueLabelInPage)
+      : { hit: false, overlap: -1, visible: false };
 
   const prefix = `shadcn-${config.token}-${kind}`;
 
@@ -2160,17 +2206,22 @@ const checkShadcnBase = async (
       result.dueField !== null &&
       Math.abs(result.popupRect.left - result.dueField.left) <= 2 &&
       (Math.abs(result.popupRect.top - result.dueField.bottom) <= 8 ||
-        Math.abs(result.popupRect.bottom - result.dueField.top) <= 8);
+        Math.abs(result.popupRect.bottom - result.dueField.top) <= 8 ||
+        (result.fieldGroup !== null &&
+          Math.abs(result.popupRect.bottom - result.fieldGroup.top) <= 8));
 
     recordCheck(
       `shadcn-${config.token}-due-anchor`,
       anchored,
-      `popup=${JSON.stringify(result.popupRect)} field=${JSON.stringify(result.dueField)}`
+      `popup=${JSON.stringify(result.popupRect)} field=${JSON.stringify(result.dueField)} group=${JSON.stringify(result.fieldGroup)}`
     );
     recordCheck(
       `shadcn-${config.token}-due-label-visible`,
-      dueLabelVisible && dueTexts === 1,
-      `labelVisible=${String(dueLabelVisible)} dueTexts=${dueTexts}`
+      dueLabelInfo.visible &&
+        dueLabelInfo.hit &&
+        dueLabelInfo.overlap === 0 &&
+        dueTexts === 1,
+      `visible=${String(dueLabelInfo.visible)} hit=${String(dueLabelInfo.hit)} overlapPct=${dueLabelInfo.overlap} dueTexts=${dueTexts}`
     );
   }
 
