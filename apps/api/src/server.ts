@@ -470,7 +470,8 @@ const webStaticLive = isStandaloneExecutable
             if (
               pathname === "/api" ||
               pathname.startsWith("/api/") ||
-              pathname.startsWith("/rpc")
+              pathname === "/rpc" ||
+              pathname.startsWith("/rpc/")
             ) {
               return HttpServerResponse.empty({ status: 404 });
             }
