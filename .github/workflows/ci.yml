@@ -61,3 +61,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
       - run: bun run build:web
+
+  compiled:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+      - run: bun run build:server
+      - run: bun run build:migrate
+      - name: Compiled migrator against an empty database
+        run: |
+          docker run -d --rm --name ns-migrate-ci -e POSTGRES_DB=app -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 127.0.0.1:55439:5432 --tmpfs /var/lib/postgresql/data postgres:17-alpine
+          for attempt in $(seq 1 30); do docker exec ns-migrate-ci pg_isready -U postgres -d app && break; sleep 1; done
+          cd /tmp
+          DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55439/app APP_DATABASE_PASSWORD=ci-app "$GITHUB_WORKSPACE/dist/ns-migrate"
+          docker exec ns-migrate-ci psql -U postgres -d app -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
+          docker rm -f ns-migrate-ci
+      - run: bun run proof compiled-server --run ci-compiled
+        env:
+          VERIFY_BROWSER: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: compiled
+          path: artifacts/verify/ci-compiled/
+          if-no-files-found: error

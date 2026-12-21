@@ -31,6 +31,16 @@ bun run dev:api
 
 The API reads `PORT` (default 3000) and requires `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. `DATABASE_URL` connects as the `ns_app` role, which cannot bypass row-level security. Migrations run as the database owner. The migration creates `ns_app` with no password, and `db:migrate` sets it from `APP_DATABASE_PASSWORD` when that variable is present. The development Postgres service listens on host port 55432.
 
+Build standalone binaries that serve the API and the web build from one port, with no Bun install needed at run time:
+
+```sh
+bun run build:server   # dist/ns-server, web build embedded
+bun run build:migrate  # dist/ns-migrate, migrations embedded
+DATABASE_URL=... BETTER_AUTH_SECRET=... BETTER_AUTH_URL=http://your-origin dist/ns-server
+```
+
+Config comes from real environment only; the binaries do not load `.env` or `bunfig.toml`. `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` name the one public origin the binary is served from.
+
 `packages/domain` has no internal package dependencies. `packages/contracts` and `packages/db` depend only on `packages/domain` for internal package dependencies. Packages never depend on apps.
 
 Run database tests with `bun run test:db`. Database tests use Docker Postgres.
@@ -53,6 +63,8 @@ Run these commands from the repository root:
 | `bun run dev:web` | Start the web development server. |
 | `bun run build:web` | Build the web app. |
 | `bun run dev:api` | Start the API development server. |
+| `bun run build:server` | Compile the server binary with the web build embedded. |
+| `bun run build:migrate` | Compile the migrator binary with migrations embedded. |
 | `bun run db:migrate` | Apply database migrations. |
 | `bun run test:db` | Run database tests. |
 | `bun run preview:web` | Preview the web build. |
