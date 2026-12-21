@@ -1539,8 +1539,7 @@ const openPartAPicker = async (
     await page.getByLabel("Priority High", { exact: true }).waitFor();
   } else if (kind === "tag") {
     await page.getByLabel("Category Tag", { exact: true }).click();
-    await page.getByLabel("Search tags", { exact: true }).fill("PartA");
-    await page.getByLabel("+ Use “PartA”", { exact: true }).waitFor();
+    await page.getByLabel("Category Tag AuditCore", { exact: true }).waitFor();
   } else {
     const choose = page.getByLabel("Choose date", { exact: true });
 
@@ -1574,6 +1573,8 @@ const pickPartAValue = async (
   }
 
   if (kind === "tag") {
+    await page.getByLabel("Search tags", { exact: true }).fill("PartA");
+    await page.getByLabel("+ Use “PartA”", { exact: true }).waitFor();
     await page.getByLabel("+ Use “PartA”", { exact: true }).click();
     await page.waitForTimeout(500);
 
@@ -1772,6 +1773,223 @@ const runPartAClick = async (
   );
 };
 
+const openTagItems = async (
+  page: Page
+): Promise<
+  readonly {
+    readonly label: string;
+    readonly selected: boolean;
+    readonly text: string;
+  }[]
+> =>
+  await page.evaluate(() => {
+    const pop = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    if (pop === undefined) {
+      return [];
+    }
+
+    return [...pop.querySelectorAll<HTMLElement>("[role='option']")].map(
+      (el) => ({
+        label: el.getAttribute("aria-label") ?? "",
+        selected: Object.hasOwn(el.dataset, "selected"),
+        text: (el.textContent ?? "").trim(),
+      })
+    );
+  });
+
+const checkTagReopen = async (
+  page: Page,
+  base: string,
+  config: WidthConfig
+): Promise<void> => {
+  await page.goto(`${base}/tasks/new`);
+  await waitText(page, "New Milestone");
+  await page.waitForTimeout(400);
+  await page
+    .getByLabel("Milestone Title", { exact: true })
+    .fill("Audit tag reopen");
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.getByLabel("Category Tag AuditCore", { exact: true }).waitFor();
+  await page.getByLabel("Category Tag AuditCore", { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByLabel("Search tags", { exact: true }).fill("PartA");
+  await page.waitForTimeout(500);
+
+  const typedItems = await openTagItems(page);
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await page.getByLabel("Category Tag", { exact: true }).click();
+  await page.waitForTimeout(500);
+
+  const reopenedItems = await openTagItems(page);
+
+  const inputValue = await page
+    .getByLabel("Search tags", { exact: true })
+    .inputValue()
+    .catch(() => "?");
+
+  await shot(
+    page,
+    config,
+    "popover-tag-reopen",
+    "Composer dialog open with the tag popover reopened after typing a query without picking, listing every saved tag with the selected tag checked.",
+    false
+  );
+
+  const savedTags = ["AuditCore", "AuditLayout", "Platform"];
+
+  const typedFiltered = !typedItems.some((item) => item.text === "AuditLayout");
+
+  const allSaved = savedTags.every((tag) =>
+    reopenedItems.some((item) => item.text === tag)
+  );
+
+  const coreSelected = reopenedItems.some(
+    (item) => item.text === "AuditCore" && item.selected
+  );
+
+  const noUseRow = !reopenedItems.some((item) =>
+    item.label.startsWith("+ Use")
+  );
+
+  const queryCleared = inputValue === "";
+
+  recordCheck(
+    `popa-${config.token}-tag-h-reopen-lists-all`,
+    typedFiltered && allSaved && coreSelected && noUseRow && queryCleared,
+    `typedFiltered=${String(typedFiltered)} allSaved=${String(allSaved)} coreSelected=${String(coreSelected)} noUseRow=${String(noUseRow)} queryCleared=${String(queryCleared)} input=${JSON.stringify(inputValue)} reopened=${reopenedItems.map((item) => `${item.text}${item.selected ? "*" : ""}`).join(",")}`
+  );
+};
+
+const dueLayoutInPage = () => {
+  const found = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+    (el) => el.matches(":popover-open")
+  );
+
+  const pos = found ?? document.body;
+
+  const popup = pos.firstElementChild ?? pos;
+
+  const heading = [...pos.querySelectorAll("h2")].find(
+    (el) => (el.textContent ?? "").trim() === "Due date"
+  );
+
+  const named = {
+    grid: pos.querySelector("table"),
+    heading,
+    prev: pos.querySelector('[aria-label="Previous month"]'),
+    time: document.querySelector('[aria-label="Due time"]'),
+  };
+
+  const rects: Record<
+    string,
+    {
+      readonly bottom: number;
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+    } | null
+  > = {};
+
+  for (const [name, el] of Object.entries(named)) {
+    if (el === null || el === undefined) {
+      rects[name] = null;
+    } else {
+      const r = el.getBoundingClientRect();
+
+      rects[name] = {
+        bottom: r.bottom,
+        left: r.left,
+        right: r.right,
+        top: r.top,
+      };
+    }
+  }
+
+  const popupStyle = getComputedStyle(popup);
+
+  const radii = [
+    popupStyle.borderTopLeftRadius,
+    popupStyle.borderTopRightRadius,
+    popupStyle.borderBottomLeftRadius,
+    popupStyle.borderBottomRightRadius,
+  ];
+
+  const posBg = getComputedStyle(pos).backgroundColor;
+
+  let headings = 0;
+
+  for (const el of document.querySelectorAll("*")) {
+    if (
+      (el.textContent ?? "").trim() !== "Due date" ||
+      el.children.length > 0
+    ) {
+      continue;
+    }
+
+    const r = el.getBoundingClientRect();
+
+    if (r.width === 0 || !el.checkVisibility()) {
+      continue;
+    }
+
+    const hit = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2
+    );
+
+    if (hit === el || el.contains(hit)) {
+      headings += 1;
+    }
+  }
+
+  return {
+    grid: rects.grid ?? null,
+    heading: rects.heading ?? null,
+    headings,
+    posBg,
+    prev: rects.prev ?? null,
+    radii,
+    time: rects.time ?? null,
+  };
+};
+
+const checkDuePopoverLayout = async (
+  page: Page,
+  config: WidthConfig
+): Promise<void> => {
+  const result = await page.evaluate(dueLayoutInPage);
+
+  const aligned =
+    result.grid !== null &&
+    result.heading !== null &&
+    result.prev !== null &&
+    result.time !== null &&
+    Math.abs(result.grid.left - result.heading.left) <= 2 &&
+    Math.abs(result.grid.left - result.prev.left) <= 2 &&
+    Math.abs(result.time.left - result.grid.left) <= 2;
+
+  const rounded =
+    result.radii.length === 4 &&
+    result.radii.every(
+      (radius) => radius === result.radii[0] && radius !== "0px"
+    );
+
+  const posClear = result.posBg === "rgba(0, 0, 0, 0)";
+
+  recordCheck(
+    `popa-${config.token}-due-h-layout`,
+    aligned && result.headings === 1 && rounded && posClear,
+    `aligned=${String(aligned)} headings=${result.headings} rounded=${String(rounded)} radii=${result.radii.join("/")} posClear=${String(posClear)} headingLeft=${result.heading?.left ?? "?"} prevLeft=${result.prev?.left ?? "?"} gridLeft=${result.grid?.left ?? "?"} timeLeft=${result.time?.left ?? "?"}`
+  );
+};
+
 const runPartAPicker = async (
   page: Page,
   base: string,
@@ -1805,6 +2023,11 @@ const runPartAPicker = async (
     `Composer dialog open with the ${kind} picker as an anchored popover in the top layer.`,
     false
   );
+
+  if (kind === "due") {
+    await checkDuePopoverLayout(page, config);
+  }
+
   const outside = await tabThroughDialog(page, 14, "");
 
   const endFocus = await page.evaluate(() => {
@@ -1843,6 +2066,10 @@ const runPartAPicker = async (
     prePick.count === 1 && picked.pass && postPick.dialogOpen,
     `pre=${prePick.count} ${picked.detail} dialogOpen=${String(postPick.dialogOpen)}`
   );
+
+  if (kind === "tag") {
+    await checkTagReopen(page, base, config);
+  }
 };
 
 const runPartAPickersAt = async (

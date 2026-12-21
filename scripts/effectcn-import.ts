@@ -481,6 +481,13 @@ const applyLocalFixes = (name: string, content: string): string => {
       );
   }
 
+  if (name === "date-picker.ts") {
+    result = result.replaceAll(
+      'datePicker.positioner(h.div.class("z-50"))',
+      'datePicker.positioner(\n        h.div.class(\n          "z-50 overflow-visible border-0 bg-transparent p-0 shadow-none",\n        )\n      )'
+    );
+  }
+
   if (name === "range-calendar.ts") {
     result = result.replaceAll(
       '"p-0 text-center has-data-[in-range]:bg-brand-wash',

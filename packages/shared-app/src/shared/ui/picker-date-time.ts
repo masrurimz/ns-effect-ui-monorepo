@@ -415,7 +415,7 @@ export const PickerDateTime = <Msg>(
             DatePickerTrigger(h, datePicker, {
               class: "size-11 h-11 w-11",
             }).attr("aria-label", options.label),
-            DatePickerPopup(h, datePicker)
+            DatePickerPopup(h, datePicker, { class: "flex-col" })
               .attr("aria-label", "Choose due date")
               .children(
                 h.h2

@@ -36,10 +36,10 @@ export interface PickerComboboxOptions<Msg> {
   readonly onOpenChange: (open: boolean) => Msg;
   readonly onPicked: (value: string) => Msg;
   readonly onSettled?: (() => Msg) | undefined;
-  readonly onSheetQuery: (value: string) => Msg;
+  readonly onQuery: (value: string) => Msg;
   readonly open: boolean;
   readonly placeholder?: string | undefined;
-  readonly sheetQuery: string;
+  readonly query: string;
   readonly surface: PickerSurfaceKind;
   readonly text: string;
   readonly value: string | null;
@@ -47,187 +47,189 @@ export interface PickerComboboxOptions<Msg> {
 
 const ignoreHighlight = (): undefined => undefined;
 
-export const PickerCombobox = <Msg>(
+const editsQuery = (open: boolean, reason: string): boolean =>
+  open || reason === "input-change";
+
+const PickerComboboxSheet = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
-  if (options.surface === "sheet") {
-    const sheetText = options.sheetQuery.trim();
+  const sheetText = options.query.trim();
 
-    const query = sheetText.toLowerCase();
+  const query = sheetText.toLowerCase();
 
-    const visible =
-      query === ""
-        ? options.items
-        : options.items.filter((item) =>
-            item.label.toLowerCase().includes(query)
-          );
+  const visible =
+    query === ""
+      ? options.items
+      : options.items.filter((item) =>
+          item.label.toLowerCase().includes(query)
+        );
 
-    const trigger = h.button
-      .attr("type", "button")
-      .attr("aria-label", options.label)
-      .class(
-        "border-input bg-background inline-flex h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm text-foreground shadow-sm"
-      )
-      .on("click", options.onOpenChange(true))
-      .children(
-        h.span.children(
-          options.text === "" ? (options.placeholder ?? "") : options.text
-        ),
-        LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
-      );
+  const trigger = h.button
+    .attr("type", "button")
+    .attr("aria-label", options.label)
+    .class(
+      "border-input bg-background inline-flex h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm text-foreground shadow-sm"
+    )
+    .on("click", options.onOpenChange(true))
+    .children(
+      h.span.children(
+        options.text === "" ? (options.placeholder ?? "") : options.text
+      ),
+      LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
+    );
 
-    const searchInput = h.input
-      .attr("placeholder", options.placeholder ?? "")
-      .attr("aria-label", "Search tags")
-      .class(
-        "min-w-0 flex-1 border-0 bg-transparent px-2 py-2.5 text-sm text-foreground shadow-none outline-none focus-visible:ring-0 min-h-11"
-      )
-      .value(options.sheetQuery)
-      .on("input", ({ value }) => options.onSheetQuery(value));
+  const searchInput = h.input
+    .attr("placeholder", options.placeholder ?? "")
+    .attr("aria-label", "Search tags")
+    .class(
+      "min-w-0 flex-1 border-0 bg-transparent px-2 py-2.5 text-sm text-foreground shadow-none outline-none focus-visible:ring-0 min-h-11"
+    )
+    .value(options.query)
+    .on("input", ({ value }) => options.onQuery(value));
 
-    const searchField =
-      options.id === undefined
-        ? searchInput
-        : searchInput.id(`${options.id}-search`);
+  const searchField =
+    options.id === undefined
+      ? searchInput
+      : searchInput.id(`${options.id}-search`);
 
-    const search = h.div
-      .class(
-        "mb-1 flex w-full flex-row items-center rounded-xl border border-border bg-background px-3"
-      )
-      .children(
-        LucideIcon(h, Search, "text-muted-foreground size-4 shrink-0"),
-        options.open ? searchField : h.span.class("min-w-0 flex-1")
-      );
+  const search = h.div
+    .class(
+      "mb-1 flex w-full flex-row items-center rounded-xl border border-border bg-background px-3"
+    )
+    .children(
+      LucideIcon(h, Search, "text-muted-foreground size-4 shrink-0"),
+      options.open ? searchField : h.span.class("min-w-0 flex-1")
+    );
 
-    const done = h.button
-      .attr("type", "button")
-      .class("rounded-lg px-3 py-3 text-sm font-semibold text-foreground")
-      .on("click", options.onOpenChange(false))
-      .children("Done");
+  const done = h.button
+    .attr("type", "button")
+    .class("rounded-lg px-3 py-3 text-sm font-semibold text-foreground")
+    .on("click", options.onOpenChange(false))
+    .children("Done");
 
-    const showUseRow =
-      query !== "" &&
-      !options.items.some((item) => item.label.toLowerCase() === query);
+  const showUseRow =
+    query !== "" &&
+    !options.items.some((item) => item.label.toLowerCase() === query);
 
-    const useRow = h.button
-      .attr("type", "button")
-      .attr("aria-label", `+ Use “${sheetText}”`)
-      .class(
-        "mt-1 flex h-12 items-center rounded-lg px-3 text-left text-sm text-muted-foreground"
-      )
-      .on("click", options.onPicked(sheetText))
-      .children(`+ Use “${sheetText}”`);
+  const useRow = h.button
+    .attr("type", "button")
+    .attr("aria-label", `+ Use “${sheetText}”`)
+    .class(
+      "mt-1 flex h-12 items-center rounded-lg px-3 text-left text-sm text-muted-foreground"
+    )
+    .on("click", options.onPicked(sheetText))
+    .children(`+ Use “${sheetText}”`);
 
-    const sheet = h.dialog
-      .attr("data-presentation", "sheet")
-      .attr("data-dismissable", "false")
-      .attr("data-detents", "large")
-      .attr("data-corner-radius", "28")
-      .modal(options.open)
-      .class(sheetDialogClass(options.edgeToEdge === true))
-      .style(
-        options.edgeToEdge === true
-          ? {
-              marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
-              marginLeft: "-16px",
-              marginRight: "-16px",
-              paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
-            }
-          : {
-              paddingBottom: `${16 + (options.keyboardHeight ?? 0)}px`,
-            }
-      )
-      .on("cancel", options.onOpenChange(false))
-      .children(
-        h.div.class("mx-auto w-full max-w-[640px]").children(
-          h.div
-            .class("flex justify-center")
-            .children(
-              h.span
-                .class("bg-border h-1 w-8 shrink-0 rounded-full")
-                .attr("aria-hidden", "true")
-            ),
-          h.div
-            .class("flex h-12 flex-row items-center justify-between")
-            .children(
-              h.h2.class("text-base font-semibold").children(options.label),
-              options.id === undefined ? done : done.id(`${options.id}-done`)
-            ),
-          h.div.class("flex flex-col gap-1").children(
-            search,
-            h.div
-              .class("flex max-h-64 flex-col gap-1 overflow-y-auto")
-              .children(
-                ...(visible.length === 0
-                  ? [
-                      h.p
-                        .class("px-3 py-3 text-sm text-muted-foreground")
-                        .children("No matching tag"),
-                    ]
-                  : visible.map((item) => {
-                      const row = h.button
-                        .attr("type", "button")
-                        .attr("aria-label", `${options.label} ${item.label}`)
-                        .class(
-                          item.disabled === true
-                            ? "flex h-12 w-full flex-row items-center justify-between rounded-lg px-3 text-left text-sm opacity-50"
-                            : "flex h-12 w-full flex-row items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-accent"
-                        );
+  const sheet = h.dialog
+    .attr("data-presentation", "sheet")
+    .attr("data-dismissable", "false")
+    .attr("data-detents", "large")
+    .attr("data-corner-radius", "28")
+    .modal(options.open)
+    .class(sheetDialogClass(options.edgeToEdge === true))
+    .style(
+      options.edgeToEdge === true
+        ? {
+            marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
+            marginLeft: "-16px",
+            marginRight: "-16px",
+            paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
+          }
+        : {
+            paddingBottom: `${16 + (options.keyboardHeight ?? 0)}px`,
+          }
+    )
+    .on("cancel", options.onOpenChange(false))
+    .children(
+      h.div.class("mx-auto w-full max-w-[640px]").children(
+        h.div
+          .class("flex justify-center")
+          .children(
+            h.span
+              .class("bg-border h-1 w-8 shrink-0 rounded-full")
+              .attr("aria-hidden", "true")
+          ),
+        h.div
+          .class("flex h-12 flex-row items-center justify-between")
+          .children(
+            h.h2.class("text-base font-semibold").children(options.label),
+            options.id === undefined ? done : done.id(`${options.id}-done`)
+          ),
+        h.div.class("flex flex-col gap-1").children(
+          search,
+          h.div.class("flex max-h-64 flex-col gap-1 overflow-y-auto").children(
+            ...(visible.length === 0
+              ? [
+                  h.p
+                    .class("px-3 py-3 text-sm text-muted-foreground")
+                    .children("No matching tag"),
+                ]
+              : visible.map((item) => {
+                  const row = h.button
+                    .attr("type", "button")
+                    .attr("aria-label", `${options.label} ${item.label}`)
+                    .class(
+                      item.disabled === true
+                        ? "flex h-12 w-full flex-row items-center justify-between rounded-lg px-3 text-left text-sm opacity-50"
+                        : "flex h-12 w-full flex-row items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-accent"
+                    );
 
-                      const picked =
-                        item.disabled === true
-                          ? row
-                          : row.on("click", options.onPicked(item.value));
+                  const picked =
+                    item.disabled === true
+                      ? row
+                      : row.on("click", options.onPicked(item.value));
 
-                      const at = item.label.toLowerCase().indexOf(query);
+                  const at = item.label.toLowerCase().indexOf(query);
 
-                      return (
-                        options.id === undefined
-                          ? picked
-                          : picked.id(`${options.id}-option-${item.value}`)
-                      ).children(
-                        h.span.children(
-                          item.label.slice(0, at),
-                          h.span
-                            .class("font-bold")
-                            .children(item.label.slice(at, at + query.length)),
-                          item.label.slice(at + query.length)
-                        ),
-                        item.value === options.value
-                          ? LucideIcon(
-                              h,
-                              Check,
-                              "text-foreground size-4 shrink-0"
-                            )
-                          : h.span.class("size-4 shrink-0")
-                      );
-                    })),
-                ...(showUseRow ? [useRow] : [])
-              )
+                  return (
+                    options.id === undefined
+                      ? picked
+                      : picked.id(`${options.id}-option-${item.value}`)
+                  ).children(
+                    h.span.children(
+                      item.label.slice(0, at),
+                      h.span
+                        .class("font-bold")
+                        .children(item.label.slice(at, at + query.length)),
+                      item.label.slice(at + query.length)
+                    ),
+                    item.value === options.value
+                      ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
+                      : h.span.class("size-4 shrink-0")
+                  );
+                })),
+            ...(showUseRow ? [useRow] : [])
           )
         )
-      );
+      )
+    );
 
-    return h.div
-      .class("flex flex-col")
-      .children(
-        h.label
-          .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
-          .children(options.label),
-        options.id === undefined ? trigger : trigger.id(options.id),
-        sheet
-      );
-  }
+  return h.div
+    .class("flex flex-col")
+    .children(
+      h.label
+        .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
+        .children(options.label),
+      options.id === undefined ? trigger : trigger.id(options.id),
+      sheet
+    );
+};
 
-  const trimmedText = options.text.trim();
+const PickerComboboxPopover = <Msg>(
+  h: Html.H<Msg>,
+  options: PickerComboboxOptions<Msg>
+) => {
+  const queryText = options.open ? options.query : options.text;
 
-  const query = trimmedText.toLowerCase();
+  const trimmedQuery = queryText.trim();
+
+  const query = trimmedQuery.toLowerCase();
 
   const itemsWithUse =
     query !== "" &&
     !options.items.some((item) => item.label.toLowerCase() === query)
-      ? [...options.items, { label: trimmedText, value: trimmedText }]
+      ? [...options.items, { label: trimmedQuery, value: trimmedQuery }]
       : options.items;
 
   return Combobox(h, {
@@ -235,14 +237,17 @@ export const PickerCombobox = <Msg>(
       Highlighted: ignoreHighlight,
       Picked: ({ value }) => options.onPicked(String(value)),
       RequestedClose: () => options.onOpenChange(false),
-      RequestedInputValue: ({ inputValue }) => options.onInputValue(inputValue),
+      RequestedInputValue: ({ inputValue, reason }) =>
+        editsQuery(options.open, reason)
+          ? options.onQuery(inputValue)
+          : options.onInputValue(inputValue),
       RequestedOpen: () => options.onOpenChange(true),
       Settled: () => options.onSettled?.(),
     },
     props: {
       id: options.id,
       inputInPopup: false,
-      inputValue: options.text,
+      inputValue: queryText,
       items: itemsWithUse,
       open: options.open,
       placeholder: options.placeholder,
@@ -253,7 +258,7 @@ export const PickerCombobox = <Msg>(
       const list = ComboboxList(h, combobox).children(
         combobox.items.map((item) => {
           const isUseItem =
-            item.value === trimmedText &&
+            item.value === trimmedQuery &&
             !options.items.some((original) => original.value === item.value);
 
           const comboboxItem = ComboboxItem(h, combobox, {
@@ -261,7 +266,7 @@ export const PickerCombobox = <Msg>(
           });
 
           const labelledItem = isUseItem
-            ? comboboxItem.attr("aria-label", `+ Use “${trimmedText}”`)
+            ? comboboxItem.attr("aria-label", `+ Use “${trimmedQuery}”`)
             : comboboxItem.attr("aria-label", `${options.label} ${item.label}`);
 
           return labelledItem.children(
@@ -298,3 +303,11 @@ export const PickerCombobox = <Msg>(
     },
   });
 };
+
+export const PickerCombobox = <Msg>(
+  h: Html.H<Msg>,
+  options: PickerComboboxOptions<Msg>
+) =>
+  options.surface === "sheet"
+    ? PickerComboboxSheet(h, options)
+    : PickerComboboxPopover(h, options);
