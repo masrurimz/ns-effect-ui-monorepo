@@ -91,7 +91,7 @@ const vitestLine = /Tests\s+\d+/u;
 
 const runCheck = async (
   entry: Entry,
-  check: Exclude<Check, { readonly kind: "journey" | "websweep" }>
+  check: Exclude<Check, { readonly kind: "journey" | "websweep" | "compiled" }>
 ): Promise<Row> => {
   const base = { name: entry.id, rule: entry.rule };
 
@@ -157,64 +157,118 @@ const runWebChecks = async (
 
   const sweeps = entries.filter((entry) => entry.check.kind === "websweep");
 
-  const up = await exec("bun", [path.join(src, "stack.ts"), "up", run]);
+  const compiledEntries = entries.filter(
+    (entry) => entry.check.kind === "compiled"
+  );
 
-  if (!up.ok) {
-    return [
-      ...(journeys.length > 0
-        ? [
-            {
-              evidence: `stack.ts up failed, see .verify/${run}/`,
-              name: "stack",
-              ok: false,
-              rule: "The isolated web, API and Postgres stack starts.",
-            },
-          ]
-        : []),
-      ...sweeps.map((entry): Row => ({
-        evidence: `stack.ts up failed, see .verify/${run}/`,
+  const rows: Row[] = [];
+
+  if (journeys.length > 0 || sweeps.length > 0) {
+    const up = await exec("bun", [path.join(src, "stack.ts"), "up", run]);
+
+    if (up.ok) {
+      for (const entry of journeys) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- journeys share one stack and later journeys need the earlier ones seeded
+        const drive = await exec("bun", [
+          path.join(src, "drive.ts"),
+          path.join(root, "packages/verify/journeys", `${entry.id}.json`),
+          run,
+        ]);
+
+        rows.push({
+          evidence: `artifacts/verify/${run}/${entry.id}/, ${lastMatch(drive.output, /^console errors/u)}`,
+          name: entry.id,
+          ok: drive.ok,
+          rule: entry.rule,
+        });
+      }
+
+      for (const entry of sweeps) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- the sweep shares the stack started above
+        const sweep = await exec("bun", [path.join(src, "websweep.ts"), run]);
+
+        rows.push({
+          evidence: sweepEvidence(sweep.output, sweep.ok),
+          name: entry.id,
+          ok: sweep.ok,
+          rule: entry.rule,
+        });
+      }
+
+      await exec("bun", [path.join(src, "stack.ts"), "down", run]);
+    } else {
+      if (journeys.length > 0) {
+        rows.push({
+          evidence: `stack.ts up failed, see .verify/${run}/`,
+          name: "stack",
+          ok: false,
+          rule: "The isolated web, API and Postgres stack starts.",
+        });
+      }
+
+      for (const entry of sweeps) {
+        rows.push({
+          evidence: `stack.ts up failed, see .verify/${run}/`,
+          name: entry.id,
+          ok: false,
+          rule: entry.rule,
+        });
+      }
+    }
+  }
+
+  for (const entry of compiledEntries) {
+    if (entry.check.kind !== "compiled") {
+      continue;
+    }
+
+    // oxlint-disable-next-line eslint/no-await-in-loop -- compiled checks run one at a time on their own stack
+    const up = await exec("bun", [
+      path.join(src, "stack.ts"),
+      "up",
+      run,
+      "--compiled",
+    ]);
+
+    if (!up.ok) {
+      rows.push({
+        evidence: `stack.ts up --compiled failed, see .verify/${run}/`,
         name: entry.id,
         ok: false,
         rule: entry.rule,
-      })),
-    ];
-  }
+      });
+      continue;
+    }
 
-  const journeyRows: Row[] = [];
+    let ok = true;
+    const evidence: string[] = [];
 
-  for (const entry of journeys) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- journeys share one stack and later journeys need the earlier ones seeded
-    const drive = await exec("bun", [
-      path.join(src, "drive.ts"),
-      path.join(root, "packages/verify/journeys", `${entry.id}.json`),
-      run,
-    ]);
+    for (const journey of entry.check.journeys) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- journeys share one compiled stack and later journeys need the earlier ones seeded
+      const drive = await exec("bun", [
+        path.join(src, "drive.ts"),
+        path.join(root, "packages/verify/journeys", `${journey}.json`),
+        run,
+      ]);
 
-    journeyRows.push({
-      evidence: `artifacts/verify/${run}/${entry.id}/, ${lastMatch(drive.output, /^console errors/u)}`,
+      evidence.push(
+        `artifacts/verify/${run}/${journey}/, ${lastMatch(drive.output, /^console errors/u)}`
+      );
+      ok &&= drive.ok;
+    }
+
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the compiled stack stops before the next entry starts its own
+    await exec("bun", [path.join(src, "stack.ts"), "down", run]);
+
+    rows.push({
+      evidence: evidence.join(" "),
       name: entry.id,
-      ok: drive.ok,
+      ok,
       rule: entry.rule,
     });
   }
 
-  const sweepRows: Row[] = [];
-
-  for (const entry of sweeps) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the sweep shares the stack started above
-    const sweep = await exec("bun", [path.join(src, "websweep.ts"), run]);
-
-    sweepRows.push({
-      evidence: sweepEvidence(sweep.output, sweep.ok),
-      name: entry.id,
-      ok: sweep.ok,
-      rule: entry.rule,
-    });
-  }
-
-  await exec("bun", [path.join(src, "stack.ts"), "down", run]);
-
-  return [...journeyRows, ...sweepRows];
+  return rows;
 };
 
 const sourceFile = (file: string): boolean =>
@@ -323,13 +377,20 @@ const plan = async (): Promise<Plan> => {
 const { scope, selected, uncovered, ...planned } = await plan();
 
 const webChecks = selected.filter(
-  (entry) => entry.check.kind === "journey" || entry.check.kind === "websweep"
+  (entry) =>
+    entry.check.kind === "journey" ||
+    entry.check.kind === "websweep" ||
+    entry.check.kind === "compiled"
 );
 
 const rows: Row[] = [...planned.rows];
 
 for (const entry of selected) {
-  if (entry.check.kind === "journey" || entry.check.kind === "websweep") {
+  if (
+    entry.check.kind === "journey" ||
+    entry.check.kind === "websweep" ||
+    entry.check.kind === "compiled"
+  ) {
     continue;
   }
 
