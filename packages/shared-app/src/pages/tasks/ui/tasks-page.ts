@@ -25,6 +25,8 @@ import {
   PickerCombobox,
   PickerDateTime,
   PickerSelect,
+  badgeVariants,
+  buttonVariants,
   dueDraftForValue,
   isCompact,
   pickerSurface,
@@ -165,10 +167,10 @@ const priorityLabel: Record<Priority, string> = {
   normal: "Normal",
 };
 
-const priorityBadgeClass: Record<Priority, string> = {
-  high: "ep-priority-high",
-  low: "ep-priority-low",
-  normal: "ep-priority-normal",
+const priorityBadgeVariant: Record<Priority, "default" | "secondary"> = {
+  high: "default",
+  low: "secondary",
+  normal: "secondary",
 };
 
 const filterLabels: readonly (readonly [Filter, string])[] = [
@@ -233,32 +235,36 @@ const TaskRowContent = (
       h.span
         .attr("data-done", String(task.done))
         .class(
-          "ep-check-circle flex items-center justify-center w-6 h-6 rounded-full border-2 text-xs font-bold"
+          "flex items-center justify-center w-6 h-6 rounded-full border-2 text-xs font-bold border-input bg-transparent data-[done=true]:border-primary data-[done=true]:bg-primary data-[done=true]:text-primary-foreground"
         )
         .children(task.done ? "✓" : ""),
-      h.div
-        .class("flex flex-col gap-1 flex-1 min-w-0 text-left")
-        .children(
-          h.p
-            .attr("data-done", String(task.done))
-            .class(
-              "ep-task-title text-sm font-semibold text-foreground text-left"
-            )
-            .children(task.title),
-          h.div
-            .class("flex min-w-0 flex-row flex-wrap items-center gap-2")
-            .children(
-              h.span
-                .class(
-                  `${priorityBadgeClass[task.priority]} shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold`
-                )
-                .children(priorityLabel[task.priority]),
-              h.span
-                .class("min-w-0 text-xs text-muted-foreground")
-                .children(task.tag),
-              DueRowSpan(h, task.dueAt, timeZone, locale)
-            )
-        )
+      h.div.class("flex flex-col gap-1 flex-1 min-w-0 text-left").children(
+        h.p
+          .attr("data-done", String(task.done))
+          .class(
+            "text-sm font-semibold text-foreground text-left data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+          )
+          .children(task.title),
+        h.div
+          .class("flex min-w-0 flex-row flex-wrap items-center gap-2")
+          .children(
+            h.span
+              .class(
+                `${badgeVariants({
+                  class:
+                    task.priority === "low"
+                      ? "text-muted-foreground"
+                      : undefined,
+                  variant: priorityBadgeVariant[task.priority],
+                })} shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold`
+              )
+              .children(priorityLabel[task.priority]),
+            h.span
+              .class("min-w-0 text-xs text-muted-foreground")
+              .children(task.tag),
+            DueRowSpan(h, task.dueAt, timeZone, locale)
+          )
+      )
     ),
   h.button
     .attr("type", "button")
@@ -642,7 +648,7 @@ export const TasksPageNoDeps = Html.component({
               .attr("name", "title")
               .attr("placeholder", "e.g. Ship Effect UI on iOS")
               .class(
-                "h-11 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
+                "h-11 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
               )
               .value(h.props.draftTitle)
               .on("input", ({ value }) =>
@@ -777,7 +783,7 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "[open]:flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
+          "[open]:flex fixed inset-0 m-auto h-fit max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
         )
         .on(
           "cancel",
@@ -912,7 +918,14 @@ export const TasksPageNoDeps = Html.component({
                           .attr("aria-label", label)
                           .attr("data-active", String(h.props.filter === key))
                           .class(
-                            "ep-filter-btn shrink-0 min-w-11 whitespace-nowrap px-3 py-2 max-md:py-3.5 rounded-lg text-xs font-semibold"
+                            buttonVariants({
+                              class:
+                                "h-auto shrink-0 min-w-11 whitespace-nowrap px-3 py-2 max-md:py-3.5 rounded-lg text-xs font-semibold",
+                              variant:
+                                h.props.filter === key
+                                  ? "default"
+                                  : "secondary",
+                            })
                           )
                           .on(
                             "click",
@@ -1049,13 +1062,13 @@ export const TasksPageNoDeps = Html.component({
                                   .id("switch-haptics")
                                   .attr("aria-label", "Native Haptics Layer")
                                   .class(
-                                    "ep-switch-track w-12 h-7 p-1 rounded-full max-md:min-h-11"
+                                    "bg-input inline-flex shrink-0 items-center rounded-full border-0 p-[3px] h-6 w-10.5 transition-colors duration-150 data-[checked]:bg-brand data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 max-md:min-h-11"
                                   )
                               )
                               .children(
                                 parts.thumb(
                                   h.span.class(
-                                    "ep-switch-thumb w-5 h-5 rounded-full"
+                                    "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
                                   )
                                 )
                               ),
@@ -1092,13 +1105,13 @@ export const TasksPageNoDeps = Html.component({
                                   .id("switch-compact")
                                   .attr("aria-label", "Compact Density")
                                   .class(
-                                    "ep-switch-track w-12 h-7 p-1 rounded-full max-md:min-h-11"
+                                    "bg-input inline-flex shrink-0 items-center rounded-full border-0 p-[3px] h-6 w-10.5 transition-colors duration-150 data-[checked]:bg-brand data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 max-md:min-h-11"
                                   )
                               )
                               .children(
                                 parts.thumb(
                                   h.span.class(
-                                    "ep-switch-thumb w-5 h-5 rounded-full"
+                                    "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
                                   )
                                 )
                               ),
@@ -1117,9 +1130,7 @@ export const TasksPageNoDeps = Html.component({
                         h.div
                           .class("flex flex-row items-center gap-2")
                           .children(
-                            h.span.class(
-                              "ep-dot-live w-2.5 h-2.5 rounded-full"
-                            ),
+                            h.span.class("bg-primary w-2.5 h-2.5 rounded-full"),
                             h.h2
                               .class("text-base font-bold text-foreground")
                               .children("Effect Query Runtime")

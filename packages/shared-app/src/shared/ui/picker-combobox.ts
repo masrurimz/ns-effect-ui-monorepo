@@ -284,13 +284,22 @@ const PickerComboboxPopover = <Msg>(
       const positioned = ComboboxPositioner(h, combobox).children(popup);
 
       const control = ComboboxInputGroup(h, combobox, {
-        class: "w-full min-h-11 rounded-xl",
+        class: "w-full min-h-11 rounded-md",
       }).children(
         ComboboxInput(h, combobox, { class: "h-10 px-3 text-sm" })
           .attr("aria-label", "Search tags")
+          .attr(
+            "placeholder",
+            options.open && trimmedQuery === ""
+              ? "Search tags"
+              : (options.placeholder ?? "")
+          )
           .on("focus", options.onOpenChange(true)),
         ComboboxClear(h, combobox),
-        ComboboxTrigger(h, combobox).attr("aria-label", options.label)
+        ComboboxTrigger(h, combobox, {
+          class:
+            "bg-transparent hover:bg-transparent data-[popup-open]:bg-transparent",
+        }).attr("aria-label", options.label)
       );
 
       return h.div

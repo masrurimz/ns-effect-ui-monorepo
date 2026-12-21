@@ -384,6 +384,7 @@ export const PickerDateTime = <Msg>(
         RequestedOpen: () => options.onOpenChange(true),
       },
       props: {
+        collisionAvoidance: { fallbackAxisSide: "none" },
         locale: options.locale,
         month: options.draftMonth,
         open: options.open,
@@ -396,11 +397,7 @@ export const PickerDateTime = <Msg>(
         h.div.class("flex flex-col").children(
           h.label
             .attr("for", "due-date-input")
-            .class(
-              options.open
-                ? "invisible mb-1.5 cursor-default text-[13px] leading-snug font-medium"
-                : "mb-1.5 cursor-default text-[13px] leading-snug font-medium"
-            )
+            .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
             .children(options.label),
           DatePickerControl(h, { class: "w-full" }).children(
             DatePickerInput(h, datePicker, { class: "h-11 w-full" })
@@ -417,12 +414,7 @@ export const PickerDateTime = <Msg>(
             }).attr("aria-label", options.label),
             DatePickerPopup(h, datePicker, { class: "flex-col" })
               .attr("aria-label", "Choose due date")
-              .children(
-                h.h2
-                  .class("mb-3 text-sm font-semibold text-foreground")
-                  .children(options.label),
-                withTimeField(datePicker)
-              )
+              .children(withTimeField(datePicker))
           )
         ),
     });
