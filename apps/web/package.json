@@ -15,7 +15,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.0",
+    "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "catalog:",
     "vite": "catalog:"
   }

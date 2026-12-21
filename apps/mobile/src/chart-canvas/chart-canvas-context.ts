@@ -27,6 +27,8 @@ interface CapStatics {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the iOS Cap enum has no BUTT member in the shared declarations
 const capStatics = Cap as CapStatics;
 
+// SAFETY: ui-canvas bridges the Java Paint.Cap enum, whose constants are created by the Java enum constructor on the native side and typed as the Java base class here.
+// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above
 const buttCap = capStatics.BUTT ?? capStatics.BUT ?? Cap.BUTT;
 
 const createNativeFont = (font: string): Font => {
@@ -51,14 +53,19 @@ const createNativeFont = (font: string): Font => {
   return nativeFont;
 };
 
+// SAFETY: Align, Cap, Join and Style below are bridged Java Paint enums. Their statics are native enum constants created by the Java enum constructor and typed as the Java base class, and arrayToNativeArray returns the native Java array Matrix.setValues expects.
 const nativeFactories: NativeFactories = {
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
   alignCenter: Align.CENTER,
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
   alignLeft: Align.LEFT,
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
   alignRight: Align.RIGHT,
   createFont: (font) => createNativeFont(font),
   createMatrix: (values) => {
     const matrix = new Matrix();
 
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- arrayToNativeArray returns the native Java array, see SAFETY above nativeFactories
     matrix.setValues(arrayToNativeArray([...values], false, false));
 
     return matrix;
@@ -69,27 +76,35 @@ const nativeFactories: NativeFactories = {
     new RectF(left, top, right, bottom),
   parseCap: (cap) => {
     if (cap === "round") {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
       return Cap.ROUND;
     }
 
     if (cap === "square") {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
       return Cap.SQUARE;
     }
 
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
     return buttCap;
   },
   parseJoin: (join) => {
     if (join === "bevel") {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
       return Join.BEVEL;
     }
 
     if (join === "round") {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
       return Join.ROUND;
     }
 
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
     return Join.MITER;
   },
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
   styleFill: Style.FILL,
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- bridged Java enum constant, see SAFETY above nativeFactories
   styleStroke: Style.STROKE,
 };
 

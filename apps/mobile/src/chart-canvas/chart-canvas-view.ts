@@ -103,8 +103,8 @@ export class ChartCanvasView extends CanvasView {
   });
   private readonly pointerListeners = new Set<PointerEntry>();
   private readonly touchHandler = (event: EventData): void => {
-    // SAFETY: this handler is registered only for NativeScript "touch" gestures, which carry TouchGestureEventData.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- NativeScript types the generic event channel as EventData
+    // SAFETY: this handler is registered only for NativeScript "touch" gestures, which carry TouchGestureEventData, and @nativescript/core exports that class as a type only so instanceof narrowing is not available.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-class-instance-assignment -- NativeScript types the generic event channel as EventData
     const touchEvent = event as TouchGestureEventData;
     const type = pointerTypeForAction(touchEvent.action);
 
