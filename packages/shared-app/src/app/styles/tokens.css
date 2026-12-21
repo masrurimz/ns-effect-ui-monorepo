@@ -23,6 +23,7 @@
   --border: #d9d9d9;
   --input: #cecece;
   --ring: #646464;
+  --shadow-color: #18181a;
 }
 
 .dark,
@@ -50,6 +51,7 @@
   --border: #3a3a3a;
   --input: #484848;
   --ring: #b4b4b4;
+  --shadow-color: #000000;
 }
 
 @theme inline {
