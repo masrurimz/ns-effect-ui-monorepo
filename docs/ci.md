@@ -30,7 +30,7 @@ gh workflow run native.yml --ref main
 
 Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. The CLI 9.1.2 loads `nativescript.config.ts` through a private Node module API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.1.2.patch` loads the config through `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
 
-Every job checks out the repo, then runs `.github/actions/setup-bun`. That composite action pins Bun 1.4.4 and runs `bun install --frozen-lockfile`.
+Every job checks out the repo, then runs `.github/actions/setup-bun`. That composite action reads the Bun version from `package.json` (`bun-version-file`, currently 1.5.0) and runs `bun install --frozen-lockfile`.
 
 The Android command uses `--copy-to` only to write the debug APK to a named file for upload. The iOS job archives the result from `apps/mobile/platforms/ios/build/Debug-iphonesimulator`.
 
@@ -40,10 +40,10 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 
 - Vitest stays. `@effect/vitest` layer helpers and root aliases drive the suite. `bun test` fails on these files today, because the imports register into the Vitest runner. Upstream Bun test support for Effect is an open request with an unmerged compatibility PR.
 - TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.0.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which carries the plugin and its rule severities. The vendored `packages/ui-nativescript*` and the tooling in `scripts/` and `packages/verify` extend plain `tsconfig.base.json`.
-- Native `bun check` stays out. The Bun 1.4.4 checker reports 129 inference errors in shared-app that `tsc` 7.0.2 does not report on the same files.
+- Native `bun check` stays out. On Bun 1.5.0 it still reports errors in files the gated `tsc` projects never check, and it does not run the Effect language-service diagnostics the patched `tsc` runs.
 - Shared versions live in the root catalog. Workspace manifests resolve `effect`, the `@effect/platform-*` packages, `@effect/vitest`, `drizzle-orm`, `typescript`, `vite`, `tailwindcss` and `@types/node` through `catalog:`. Change a version in the root `package.json` only.
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.
-- Oxc lint and format stay. Their native binaries already beat the JS equivalents.
+- Oxlint stays for lint. Format runs Bun's built-in formatter, which reads the existing `oxfmt.config.ts`; the `oxfmt` package is gone.
 - `everystate` checks the TLA+ models. It is TLC-compatible, written in Rust, and needs no Java.
 
 ## Revisit triggers

@@ -6,8 +6,8 @@ repos:
         entry: bun run lint
         language: system
         pass_filenames: false
-      - id: oxfmt
-        name: oxfmt
+      - id: bun-fmt
+        name: bun fmt
         entry: bun run fmt
         language: system
         pass_filenames: false

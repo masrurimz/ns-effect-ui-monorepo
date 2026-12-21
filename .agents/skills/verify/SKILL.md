@@ -18,7 +18,7 @@ The repo follows the Testing Trophy. Static checks run on everything. Integratio
 
 | Layer | What it catches | Lives in | Runs in |
 | --- | --- | --- | --- |
-| Static | Type errors, Effect rule violations, lint and format, wrong imports between slices and packages | `tsc` 7, oxlint, oxfmt, `scripts/slices.test.ts`, `scripts/deps.test.ts` | `check`, CI `lint`, `types`, `test` |
+| Static | Type errors, Effect rule violations, lint and format, wrong imports between slices and packages | `tsc` 7, oxlint, `bun fmt`, `scripts/slices.test.ts`, `scripts/deps.test.ts` | `check`, CI `lint`, `types`, `test` |
 | Formal | A bad order of steps between transactions, or a deadline crossed | `packages/verify/models/` | `check`, CI `formal` |
 | Unit | A wrong result from pure logic | `packages/access/test/`, `packages/domain/test/`, `packages/contracts/test/`, `packages/llm/test/` | `check`, CI `test` |
 | Integration | Wrong behavior on real Postgres, over HTTP, or through app Layers | `packages/db/test/`, `apps/api/test/`, shared-app tests beside their slice | `check`, CI `test` |
