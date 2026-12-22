@@ -11,8 +11,8 @@ interface ClassOption {
 }
 
 const orientations = {
-  horizontal: "flex-row items-center justify-between gap-4",
   vertical: "flex-col gap-1.5",
+  horizontal: "flex-row items-center justify-between gap-4",
 } as const;
 
 export type FieldOrientation = keyof typeof orientations;

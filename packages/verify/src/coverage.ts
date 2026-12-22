@@ -183,4 +183,21 @@ export const coverage: readonly Entry[] = [
     sawFail:
       "With the embedded root resolved one level off, every web route returned 404 while /api/health stayed 200 (measured in the prototype and again in the first compiled migrator build, which failed with ENOENT scandir '/$bunfs/migrations/'). With the SPA fallback unguarded, an unknown /api path with Accept: text/html returned index.html with 200 instead of 404 (measured in the prototype). A binary built without --asset now fails at boot with EmbeddedWebMissing instead of serving 404s (measured).",
   },
+  {
+    check: {
+      files: ["scripts/effectcn-import.test.ts"],
+      kind: "test",
+    },
+    covers: [
+      "scripts/effectcn-import.ts",
+      "scripts/effectcn-snapshot.json",
+      "packages/shared-app/src/shared/ui/effectcn/**",
+      "packages/shared-app/src/app/styles/tokens.css",
+      "apps/web/src/effectcn-base.css",
+    ],
+    id: "effectcn-import-reproducible",
+    rule: "Rerunning the effectcn importer from the pinned snapshot reproduces the committed effectcn UI files, tokens region and base layer exactly, and a local fix that matches nothing fails the import.",
+    sawFail:
+      "Before the fix, a rerun left 68 files dirty and failed the second lint pass because the combobox and autocomplete icon fixes silently matched nothing in the reformatted snapshot. Reverting the calendar table-class fix in the script makes the drift test fail listing calendar.ts; restoring it passes, and breaking a fix pattern fails the import by name.",
+  },
 ];

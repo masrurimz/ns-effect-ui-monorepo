@@ -9,20 +9,20 @@ const base =
   "focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:border-ring";
 
 const variants = {
-  brand: "bg-brand-soft text-brand-soft-foreground [a&]:hover:bg-brand-soft/85",
   default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/85",
+  secondary: "bg-secondary text-secondary-foreground [a&]:hover:bg-accent",
+  outline: "border-border bg-background text-foreground [a&]:hover:bg-accent",
+  brand: "bg-brand-soft text-brand-soft-foreground [a&]:hover:bg-brand-soft/85",
   destructive:
     "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/15",
-  outline: "border-border bg-background text-foreground [a&]:hover:bg-accent",
-  secondary: "bg-secondary text-secondary-foreground [a&]:hover:bg-accent",
   success: "bg-success/12 text-success [a&]:hover:bg-success/18",
   warning: "bg-warning/14 text-warning [a&]:hover:bg-warning/20",
 } as const;
 
 const sizes = {
+  sm: "h-4.5 px-1.5 text-[10px] [&_svg]:size-2.5",
   default: "h-5 px-2 text-[11px] [&_svg]:size-3",
   lg: "h-6 px-2.5 text-xs [&_svg]:size-3.5",
-  sm: "h-4.5 px-1.5 text-[10px] [&_svg]:size-2.5",
 } as const;
 
 export type BadgeVariant = keyof typeof variants;
@@ -67,17 +67,17 @@ export const BadgeRemove = <Msg>(
         options.class
       )
     )
-    .attrs({ "aria-label": options.label, type: "button" })
+    .attrs({ type: "button", "aria-label": options.label })
     .children(
       h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
-          "stroke-linecap": "round",
           "stroke-width": "3",
-          viewBox: "0 0 24 24",
+          "stroke-linecap": "round",
+          "aria-hidden": "true",
         })
         .children(h.el("path").attr("d", "M6 6l12 12M18 6L6 18"))
     );

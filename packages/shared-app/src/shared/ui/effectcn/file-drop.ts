@@ -77,12 +77,12 @@ export const FileDropButton = <Msg>(
     fileDrop.trigger(
       h.button.class(
         buttonVariants({
+          variant: options.variant ?? "outline",
+          size: options.size,
           class: cn(
             "data-[drag-over]:border-brand data-[drag-over]:bg-brand-wash",
             options.class
           ),
-          size: options.size,
-          variant: options.variant ?? "outline",
         })
       )
     )

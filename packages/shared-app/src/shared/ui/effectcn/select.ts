@@ -16,15 +16,15 @@ const ignorePointerEvent = (_payload: Html.PointerPayload): undefined =>
   undefined;
 
 const triggerSizes = {
+  sm: "h-7 min-w-36 gap-1.5 rounded-sm pr-2 pl-2.5 text-xs",
   default: "h-8.5 min-w-48 pr-2.5 pl-3 text-[13px]",
   lg: "h-10 min-w-56 pr-3 pl-3.5 text-sm",
-  sm: "h-7 min-w-36 gap-1.5 rounded-sm pr-2 pl-2.5 text-xs",
 } as const;
 
 const popupSizes = {
+  sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
   default: "text-[13px]",
   lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
-  sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
 } as const;
 
 export const SelectLabel = <Msg>(
@@ -244,6 +244,7 @@ export const SelectScrollUpArrow = <Msg>(
   options: ClassOption = {}
 ) =>
   select.scrollUpArrow({
+    keepMounted: true,
     element: h.div.class(
       cn(
         scrollArrow,
@@ -251,7 +252,6 @@ export const SelectScrollUpArrow = <Msg>(
         options.class
       )
     ),
-    keepMounted: true,
   });
 
 export const SelectScrollDownArrow = <Msg>(
@@ -260,6 +260,7 @@ export const SelectScrollDownArrow = <Msg>(
   options: ClassOption = {}
 ) =>
   select.scrollDownArrow({
+    keepMounted: true,
     element: h.div.class(
       cn(
         scrollArrow,
@@ -267,5 +268,4 @@ export const SelectScrollDownArrow = <Msg>(
         options.class
       )
     ),
-    keepMounted: true,
   });

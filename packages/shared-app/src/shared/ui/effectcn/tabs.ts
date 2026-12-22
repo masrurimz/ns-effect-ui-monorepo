@@ -16,10 +16,10 @@ const ignorePointerEvent = (_payload: Html.PointerPayload): undefined =>
   undefined;
 
 const lists = {
-  segmented:
-    "w-fit gap-0.5 rounded-md bg-muted p-[3px] data-[orientation=vertical]:w-44",
   underline:
     "gap-1 data-[orientation=horizontal]:border-b data-[orientation=vertical]:w-44",
+  segmented:
+    "w-fit gap-0.5 rounded-md bg-muted p-[3px] data-[orientation=vertical]:w-44",
 } as const;
 
 const tab =
@@ -57,8 +57,8 @@ export const TabsList = <Msg>(
   tabs.list(
     h.div
       .attrs({
-        "data-fill": options.fill === true ? "" : undefined,
         "data-variant": options.variant ?? "underline",
+        "data-fill": options.fill === true ? "" : undefined,
       })
       .class(
         cn(

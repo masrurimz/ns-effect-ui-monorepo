@@ -19,8 +19,8 @@ const base =
 
 const sizes = {
   default: "",
-  lg: "h-10 w-52 px-3.5 text-sm",
   sm: "h-7 w-36 rounded-sm px-2 text-xs",
+  lg: "h-10 w-52 px-3.5 text-sm",
 } as const;
 
 export type DateFieldSize = keyof typeof sizes;

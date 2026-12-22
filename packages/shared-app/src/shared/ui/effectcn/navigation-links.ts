@@ -65,7 +65,6 @@ export const NavigationLinksLink = <Msg>(
   }
 ) =>
   navigationLinks.link({
-    active: options.active,
     element: h.a
       .class(
         cn(
@@ -87,6 +86,7 @@ export const NavigationLinksLink = <Msg>(
         "aria-disabled": options.disabled === true ? "true" : undefined,
         href: options.href,
       }),
+    active: options.active,
   });
 
 export const NavigationLinksTitle = <Msg>(

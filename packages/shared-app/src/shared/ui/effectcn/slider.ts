@@ -119,6 +119,6 @@ export const SliderThumb = <Msg, I extends View.PartTarget<"input">>(
         options.class
       )
     ),
-    index: options.index,
     input: options.input,
+    index: options.index,
   });

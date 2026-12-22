@@ -8,8 +8,8 @@ interface ClassOption {
 
 const variants = {
   default: "border bg-card shadow-sm",
-  muted: "border border-transparent bg-muted",
   outline: "border bg-transparent",
+  muted: "border border-transparent bg-muted",
 } as const;
 
 const sizes = {

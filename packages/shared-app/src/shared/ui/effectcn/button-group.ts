@@ -28,9 +28,9 @@ export const ButtonGroup = <Msg>(
 ) =>
   h.div
     .attrs({
+      role: "group",
       "aria-label": options.label,
       "data-orientation": options.orientation ?? "horizontal",
-      role: "group",
     })
     .class(
       cn(
@@ -50,7 +50,7 @@ export const ButtonGroupSeparator = <Msg>(
   const orientation = options.orientation ?? "vertical";
 
   return h.div
-    .attrs({ "aria-orientation": orientation, role: "separator" })
+    .attrs({ role: "separator", "aria-orientation": orientation })
     .class(
       cn(
         "bg-border shrink-0 self-stretch",

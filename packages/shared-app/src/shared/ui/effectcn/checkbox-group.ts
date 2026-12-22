@@ -13,8 +13,8 @@ interface ClassOption {
 }
 
 const orientations = {
-  horizontal: "flex flex-wrap items-center gap-x-4 gap-y-2",
   vertical: "grid gap-2.5",
+  horizontal: "flex flex-wrap items-center gap-x-4 gap-y-2",
 } as const;
 
 export const CheckboxGroupRoot = <Msg>(

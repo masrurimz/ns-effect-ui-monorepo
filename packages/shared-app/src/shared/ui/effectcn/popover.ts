@@ -11,9 +11,9 @@ interface ClassOption {
 }
 
 const sizes = {
-  auto: "w-auto",
-  default: "w-72",
   sm: "w-56",
+  default: "w-72",
+  auto: "w-auto",
 } as const;
 
 export type PopoverSize = keyof typeof sizes;

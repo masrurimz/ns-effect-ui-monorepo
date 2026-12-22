@@ -11,8 +11,8 @@ interface ClassOption {
 }
 
 const variants = {
-  card: "rounded-lg border border-border bg-card p-5",
   default: "border-0 p-0",
+  card: "rounded-lg border border-border bg-card p-5",
 } as const;
 
 export type FieldsetVariant = keyof typeof variants;

@@ -7,11 +7,11 @@ import { cn } from "./cn.ts";
 type AvatarParts = Component.Headless.Parts<typeof Avatar>;
 
 const sizes = {
-  lg: "size-12 text-base",
-  md: "size-10 text-sm",
-  sm: "size-8 text-xs",
-  xl: "size-16 text-xl",
   xs: "size-6 text-[10px]",
+  sm: "size-8 text-xs",
+  md: "size-10 text-sm",
+  lg: "size-12 text-base",
+  xl: "size-16 text-xl",
 } as const;
 
 const corners = {
@@ -21,15 +21,15 @@ const corners = {
 } as const;
 
 const variants = {
+  default: "bg-muted text-muted-foreground",
   brand:
     "bg-brand-soft text-brand-soft-foreground [&>[data-slot=fallback]]:border-transparent",
-  default: "bg-muted text-muted-foreground",
 } as const;
 
 const statuses = {
+  online: "bg-success",
   away: "bg-warning",
   offline: "bg-muted-foreground",
-  online: "bg-success",
 } as const;
 
 export type AvatarSize = keyof typeof sizes;
@@ -97,7 +97,7 @@ export const AvatarCount = <Msg>(
   h.span.class(avatarVariants(options)).children(
     h.span
       .class(fallbackClass)
-      .attrs({ "aria-label": `${options.count} more`, "data-slot": "fallback" })
+      .attrs({ "data-slot": "fallback", "aria-label": `${options.count} more` })
       .children(`+${options.count}`)
   );
 
@@ -113,7 +113,7 @@ export const AvatarStatus = <Msg>(
         options.class
       )
     )
-    .attrs({ "aria-label": options.status, role: "img" });
+    .attrs({ role: "img", "aria-label": options.status });
 
 export const AvatarGroup = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(

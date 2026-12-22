@@ -11,8 +11,8 @@ interface ClassOption {
 }
 
 const sizes = {
-  default: "w-72",
   sm: "w-52",
+  default: "w-72",
 } as const;
 
 export type PreviewCardSize = keyof typeof sizes;
@@ -28,8 +28,6 @@ export const PreviewCardLink = <Msg>(
   }
 ) =>
   previewCard.trigger({
-    closeDelay: options.closeDelay,
-    delay: options.delay,
     element: h.a
       .class(
         cn(
@@ -39,6 +37,8 @@ export const PreviewCardLink = <Msg>(
         )
       )
       .attrs({ href: options.href, id: options.id }),
+    delay: options.delay,
+    closeDelay: options.closeDelay,
   });
 
 export const PreviewCardPositioner = <Msg>(

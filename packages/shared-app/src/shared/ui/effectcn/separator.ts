@@ -10,14 +10,14 @@ const rule =
   "data-[orientation=horizontal]:h-px data-[orientation=vertical]:min-h-[1em] data-[orientation=vertical]:w-px";
 
 const variants = {
+  default: cn(rule, "bg-border"),
+  strong: cn(rule, "bg-foreground"),
   brand: cn(rule, "bg-brand"),
   dashed:
     "border-dashed border-input data-[orientation=horizontal]:border-t data-[orientation=vertical]:border-l",
-  default: cn(rule, "bg-border"),
   label:
     "flex items-center gap-3 text-xs leading-none whitespace-nowrap text-muted-foreground " +
     "before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
-  strong: cn(rule, "bg-foreground"),
 } as const;
 
 export type SeparatorVariant = keyof typeof variants;

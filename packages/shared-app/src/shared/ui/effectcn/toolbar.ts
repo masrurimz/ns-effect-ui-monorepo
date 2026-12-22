@@ -102,9 +102,9 @@ export const ToolbarInput = <Msg>(
         )
       )
       .attrs({
-        "aria-label": options.label ?? options.placeholder,
-        placeholder: options.placeholder,
         type: options.type ?? "text",
+        placeholder: options.placeholder,
+        "aria-label": options.label ?? options.placeholder,
       }),
     value: options.value,
   });

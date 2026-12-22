@@ -8,8 +8,8 @@ interface ClassOption {
 }
 
 const sizes = {
-  default: "w-full max-w-[440px]",
   sm: "w-full max-w-[340px]",
+  default: "w-full max-w-[440px]",
 } as const;
 
 export type AlertDialogSize = keyof typeof sizes;

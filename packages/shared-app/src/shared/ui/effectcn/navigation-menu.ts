@@ -66,7 +66,6 @@ export const NavigationMenuTrigger = <Msg>(
   }
 ) =>
   navigationMenu.trigger({
-    disabled: options.disabled,
     element: h.button.class(
       cn(
         itemClasses,
@@ -77,6 +76,7 @@ export const NavigationMenuTrigger = <Msg>(
       )
     ),
     value: options.value,
+    disabled: options.disabled,
   });
 
 export const NavigationMenuChevron = <Msg>(
@@ -106,8 +106,6 @@ export const NavigationMenuLink = <Msg>(
   }
 ) =>
   navigationMenu.link({
-    active: options.active,
-    closeOnClick: true,
     element: h.a
       .class(
         cn(
@@ -117,6 +115,8 @@ export const NavigationMenuLink = <Msg>(
         )
       )
       .attr("href", options.href),
+    active: options.active,
+    closeOnClick: true,
   });
 
 export const NavigationMenuPanelLink = <Msg>(
@@ -128,8 +128,6 @@ export const NavigationMenuPanelLink = <Msg>(
   }
 ) =>
   navigationMenu.link({
-    active: options.active,
-    closeOnClick: true,
     element: h.a
       .class(
         cn(
@@ -141,6 +139,8 @@ export const NavigationMenuPanelLink = <Msg>(
         )
       )
       .attr("href", options.href),
+    active: options.active,
+    closeOnClick: true,
   });
 
 export const NavigationMenuPortal = <Msg>(

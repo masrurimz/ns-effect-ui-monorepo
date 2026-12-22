@@ -12,23 +12,23 @@ const base =
   "data-[loading]:before:border-2 data-[loading]:before:border-current data-[loading]:before:border-r-transparent";
 
 const variants = {
-  brand: "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85",
   default: "bg-primary text-primary-foreground hover:bg-primary/85",
-  destructive:
-    "bg-destructive text-destructive-foreground hover:bg-destructive/85",
-  ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
-  link: "h-auto px-0 text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current",
+  secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
   outline:
     "border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+  ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
+  brand: "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85",
+  destructive:
+    "bg-destructive text-destructive-foreground hover:bg-destructive/85",
+  link: "h-auto px-0 text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current",
 } as const;
 
 const sizes = {
   default: "",
+  sm: "h-7 rounded-sm px-2.5 text-xs",
+  lg: "h-10 px-5 text-sm",
   icon: "w-8.5 px-0",
   "icon-sm": "h-7 w-7 rounded-sm px-0",
-  lg: "h-10 px-5 text-sm",
-  sm: "h-7 rounded-sm px-2.5 text-xs",
 } as const;
 
 export type ButtonVariant = keyof typeof variants;

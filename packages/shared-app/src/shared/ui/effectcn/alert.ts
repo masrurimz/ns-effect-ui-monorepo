@@ -9,11 +9,11 @@ const base =
 
 const variants = {
   default: "border-border bg-card [&>svg]:text-muted-foreground",
-  destructive:
-    "border-destructive/30 bg-destructive/6 [&>svg]:text-destructive [&>[data-slot=alert-title]]:text-destructive",
   info: "border-brand/25 bg-brand-wash [&>svg]:text-brand",
   success: "border-success/30 bg-success/8 [&>svg]:text-success",
   warning: "border-warning/35 bg-warning/8 [&>svg]:text-warning",
+  destructive:
+    "border-destructive/30 bg-destructive/6 [&>svg]:text-destructive [&>[data-slot=alert-title]]:text-destructive",
 } as const;
 
 export type AlertVariant = keyof typeof variants;
@@ -66,20 +66,20 @@ export const AlertClose = <Msg>(
       )
     )
     .attrs({
+      type: "button",
       "aria-label": options.label ?? "Dismiss",
       "data-slot": "alert-close",
-      type: "button",
     })
     .children(
       h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
-          "stroke-linecap": "round",
           "stroke-width": "2",
-          viewBox: "0 0 24 24",
+          "stroke-linecap": "round",
+          "aria-hidden": "true",
         })
         .children(h.el("path").attr("d", "M6 6l12 12M18 6L6 18"))
     );

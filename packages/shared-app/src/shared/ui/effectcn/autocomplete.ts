@@ -17,11 +17,11 @@ const iconButton =
   "hover:bg-accent hover:text-foreground data-[disabled]:pointer-events-none [&_svg]:size-3.5";
 
 const inputGroups = {
-  command: "h-10 w-full border-b pr-2",
   default:
     "min-h-8.5 w-64 rounded-md border border-input bg-background pr-1 shadow-sm " +
     "transition-[border-color,box-shadow] duration-150 " +
     "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
+  command: "h-10 w-full border-b pr-2",
 } as const;
 
 export const AutocompleteLabel = <Msg>(

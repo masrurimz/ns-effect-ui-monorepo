@@ -30,8 +30,8 @@ export const ToggleGroupRoot = <Msg>(
         )
       )
       .attrs({
-        "data-size": options.size ?? "default",
         "data-variant": options.variant ?? "default",
+        "data-size": options.size ?? "default",
       })
   );
 

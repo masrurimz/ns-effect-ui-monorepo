@@ -51,11 +51,11 @@ export const DatePickerTrigger = <Msg>(
       h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
           "stroke-width": "2",
-          viewBox: "0 0 24 24",
+          "aria-hidden": "true",
         })
         .children(
           h
@@ -95,8 +95,8 @@ export const DatePickerCalendar = <Msg>(
   } = {}
 ) =>
   CalendarRoot(h, datePicker, {
-    class: options.class,
     variant: "ghost",
+    class: options.class,
   }).children(
     CalendarHeader(h, datePicker),
     CalendarGrid(h, datePicker, { unavailable: options.unavailable })

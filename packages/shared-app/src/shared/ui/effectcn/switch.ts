@@ -5,6 +5,7 @@ import type { SwitchProps } from "effect/ui/kit";
 import { cn } from "./cn.ts";
 
 const sizes = {
+  sm: { root: "h-3.5 w-6.5", thumb: "size-2.5 data-[checked]:translate-x-3" },
   default: {
     root: "h-4.5 w-8",
     thumb: "size-3.5 data-[checked]:translate-x-3.5",
@@ -13,7 +14,6 @@ const sizes = {
     root: "h-6 w-10.5 p-[3px]",
     thumb: "size-4.5 data-[checked]:translate-x-4.5",
   },
-  sm: { root: "h-3.5 w-6.5", thumb: "size-2.5 data-[checked]:translate-x-3" },
 } as const;
 
 export type SwitchSize = keyof typeof sizes;
@@ -32,8 +32,8 @@ export const Switch = <Msg>(
   const size = sizes[options.size ?? "default"];
 
   return KitSwitch(h, {
-    onToggle: options.onToggle,
     props: options.props,
+    onToggle: options.onToggle,
     view: (parts) =>
       parts
         .root(

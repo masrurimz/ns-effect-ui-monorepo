@@ -11,12 +11,12 @@ interface ClassOption {
 }
 
 const sizes = {
+  sm: "w-full max-w-[340px]",
   default: "w-full max-w-[440px]",
+  lg: "w-full max-w-[680px]",
   full:
     "h-full w-full rounded-none border-0 data-[ending-style]:translate-y-4 data-[starting-style]:translate-y-4 " +
     "data-[ending-style]:scale-100 data-[starting-style]:scale-100",
-  lg: "w-full max-w-[680px]",
-  sm: "w-full max-w-[340px]",
 } as const;
 
 export type DialogSize = keyof typeof sizes;
@@ -140,13 +140,13 @@ export const DialogCloseIcon = <Msg>(
       h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
           class: "size-[15px]",
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
-          "stroke-linecap": "round",
           "stroke-width": "2",
-          viewBox: "0 0 24 24",
+          "stroke-linecap": "round",
+          "aria-hidden": "true",
         })
         .children(h.el("path").attr("d", "M6 6l12 12M18 6L6 18"))
     );

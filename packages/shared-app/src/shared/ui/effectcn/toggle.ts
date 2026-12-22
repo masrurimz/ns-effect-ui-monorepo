@@ -18,8 +18,8 @@ const variants = {
 
 const sizes = {
   default: "",
-  lg: "h-10 min-w-10 px-3 text-sm",
   sm: "h-7 min-w-7 rounded-sm px-1.5 text-xs",
+  lg: "h-10 min-w-10 px-3 text-sm",
 } as const;
 
 export type ToggleVariant = keyof typeof variants;
@@ -55,6 +55,6 @@ export const Toggle = <Msg, R = never>(
 ): ToggleElement<Msg, R> =>
   KitToggle<Msg, R>(h, {
     element: options.element,
-    onToggle: options.onToggle,
     props: options.props,
+    onToggle: options.onToggle,
   }).class(toggleVariants(options));

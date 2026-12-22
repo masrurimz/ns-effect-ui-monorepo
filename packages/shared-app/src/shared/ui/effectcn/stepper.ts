@@ -89,14 +89,14 @@ const check = <Msg>(h: Html.H<Msg>, path: string) =>
   h
     .el("svg")
     .attrs({
-      "aria-hidden": "true",
       class: "size-3.5",
+      viewBox: "0 0 24 24",
       fill: "none",
       stroke: "currentColor",
+      "stroke-width": "3",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
-      "stroke-width": "3",
-      viewBox: "0 0 24 24",
+      "aria-hidden": "true",
     })
     .children(h.el("path").attr("d", path));
 

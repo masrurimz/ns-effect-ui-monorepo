@@ -63,7 +63,7 @@ export const MenuTrigger = <Msg>(
   return menu.trigger({
     ...trigger,
     element: h.button.class(
-      buttonVariants({ class: cn("group", className), size, variant })
+      buttonVariants({ variant, size, class: cn("group", className) })
     ),
   });
 };
@@ -102,7 +102,6 @@ export const MenuItem = <Msg>(
   }
 ) =>
   menu.item({
-    closeOnClick: options.closeOnClick,
     element: h.div.class(
       cn(
         item,
@@ -112,6 +111,7 @@ export const MenuItem = <Msg>(
       )
     ),
     value: options.value,
+    closeOnClick: options.closeOnClick,
   });
 
 export const MenuLinkItem = <Msg>(
@@ -124,9 +124,9 @@ export const MenuLinkItem = <Msg>(
   }
 ) =>
   menu.linkItem({
-    closeOnClick: options.closeOnClick,
     element: h.a.class(cn(item, options.class)).attr("href", options.href),
     value: options.value,
+    closeOnClick: options.closeOnClick,
   });
 
 export const MenuCheckboxItem = <Msg>(
@@ -138,9 +138,9 @@ export const MenuCheckboxItem = <Msg>(
   }
 ) =>
   menu.checkboxItem({
-    closeOnClick: options.closeOnClick,
     element: h.div.class(cn(item, inset, tick, options.class)),
     value: options.value,
+    closeOnClick: options.closeOnClick,
   });
 
 export const MenuRadioGroup = <Msg>(
@@ -161,9 +161,9 @@ export const MenuRadioItem = <Msg>(
   }
 ) =>
   menu.radioItem({
-    closeOnClick: options.closeOnClick,
     element: h.div.class(cn(item, inset, dot, options.class)),
     value: options.value,
+    closeOnClick: options.closeOnClick,
   });
 
 export const MenuSubTrigger = <Msg>(
@@ -239,8 +239,8 @@ export const MenuInput = <Msg>(
         )
       )
       .attrs({
-        "aria-label": options.label ?? options.placeholder,
         placeholder: options.placeholder,
+        "aria-label": options.label ?? options.placeholder,
       })
   );
 

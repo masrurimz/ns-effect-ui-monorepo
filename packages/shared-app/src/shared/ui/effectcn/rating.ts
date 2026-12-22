@@ -11,9 +11,9 @@ interface ClassOption {
 }
 
 const sizes = {
+  sm: "[&_svg]:size-4",
   default: "[&_svg]:size-5",
   lg: "[&_svg]:size-7",
-  sm: "[&_svg]:size-4",
 } as const;
 
 export type RatingSize = keyof typeof sizes;
@@ -25,12 +25,12 @@ const star = <Msg>(h: Html.H<Msg>) =>
   h
     .el("svg")
     .attrs({
-      "aria-hidden": "true",
+      viewBox: "0 0 24 24",
       fill: "currentColor",
       stroke: "currentColor",
-      "stroke-linejoin": "round",
       "stroke-width": "1.5",
-      viewBox: "0 0 24 24",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
     })
     .children(h.el("path").attr("d", starPath));
 
@@ -107,7 +107,7 @@ export const RatingDisplay = <Msg>(
         options.class
       )
     )
-    .attrs({ "aria-label": `${options.value} out of ${max}`, role: "img" })
+    .attrs({ role: "img", "aria-label": `${options.value} out of ${max}` })
     .children(
       Array.from({ length: max }, (_, index) => {
         const share = Math.min(1, Math.max(0, options.value - index));

@@ -11,11 +11,11 @@ const base =
   "data-[swipe-direction=up]:translate-y-[calc(var(--swipe-movement-y,0px)_-_100%)]";
 
 const variants = {
-  banner:
-    "flex items-center gap-3 rounded-md border bg-brand-wash px-3.5 py-2.5 text-[13px] text-foreground",
-  card: "rounded-lg border bg-popover p-3.5 text-[13px] text-foreground shadow-sm",
   plain: "",
   row: "flex items-center gap-3 bg-card px-3.5 py-2.5 text-[13px] text-foreground",
+  card: "rounded-lg border bg-popover p-3.5 text-[13px] text-foreground shadow-sm",
+  banner:
+    "flex items-center gap-3 rounded-md border bg-brand-wash px-3.5 py-2.5 text-[13px] text-foreground",
 } as const;
 
 export type SwipeVariant = keyof typeof variants;
@@ -52,9 +52,9 @@ export const swipeUnderlayVariants = (
   );
 
 const tones = {
+  muted: "text-muted-foreground",
   brand: "text-brand",
   destructive: "text-destructive",
-  muted: "text-muted-foreground",
   success: "text-success",
 } as const;
 

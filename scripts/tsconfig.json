@@ -8,6 +8,7 @@
     "bench-android.ts",
     "bench-parse.ts",
     "deps.test.ts",
-    "effectcn-import.ts"
+    "effectcn-import.ts",
+    "effectcn-import.test.ts"
   ]
 }

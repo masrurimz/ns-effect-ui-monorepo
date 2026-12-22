@@ -90,9 +90,9 @@ export const PaginationLink = <Msg>(
 ) =>
   h.a
     .attrs({
+      href: options.disabled === true ? undefined : options.href,
       "aria-current": options.active === true ? "page" : undefined,
       "aria-disabled": options.disabled === true ? "true" : undefined,
-      href: options.disabled === true ? undefined : options.href,
       role: options.disabled === true ? "link" : undefined,
     })
     .class(paginationItemVariants(options));
@@ -103,8 +103,8 @@ export const PaginationPrevious = <Msg>(
 ) =>
   h.button
     .attrs({
-      "aria-label": options.iconOnly === true ? "Previous page" : undefined,
       type: "button",
+      "aria-label": options.iconOnly === true ? "Previous page" : undefined,
     })
     .class(
       paginationItemVariants({
@@ -123,8 +123,8 @@ export const PaginationNext = <Msg>(
 ) =>
   h.button
     .attrs({
-      "aria-label": options.iconOnly === true ? "Next page" : undefined,
       type: "button",
+      "aria-label": options.iconOnly === true ? "Next page" : undefined,
     })
     .class(
       paginationItemVariants({
