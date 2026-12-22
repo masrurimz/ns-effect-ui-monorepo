@@ -26,8 +26,8 @@ export const Timeline = <Msg>(
       )
     )
     .attrs({
-      "data-align": options.align ?? "start",
       "data-orientation": options.orientation ?? "vertical",
+      "data-align": options.align ?? "start",
     });
 
 export const TimelineItem = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
@@ -56,26 +56,26 @@ export const TimelineSeparator = <Msg>(
 
 const tones = {
   dot: {
-    brand: "bg-brand",
     default: "bg-muted-foreground/45",
-    destructive: "bg-destructive",
+    brand: "bg-brand",
     success: "bg-success",
     warning: "bg-warning",
+    destructive: "bg-destructive",
   },
   icon: {
-    brand: "border-transparent bg-brand-soft text-brand-soft-foreground",
     default: "border-border bg-background text-muted-foreground",
-    destructive: "border-destructive/30 bg-destructive/10 text-destructive",
+    brand: "border-transparent bg-brand-soft text-brand-soft-foreground",
     success: "border-success/30 bg-success/10 text-success",
     warning: "border-warning/30 bg-warning/10 text-warning",
+    destructive: "border-destructive/30 bg-destructive/10 text-destructive",
   },
 } as const;
 
 const markers = {
-  avatar:
-    "-mt-1 grid size-7 place-items-center overflow-hidden rounded-full ring-4 ring-background [&>*]:size-full",
   dot: "my-[5px] size-2.5 rounded-full ring-4 ring-background",
   icon: "-mt-1 grid size-7 place-items-center rounded-full border [&_svg]:size-3.5",
+  avatar:
+    "-mt-1 grid size-7 place-items-center overflow-hidden rounded-full ring-4 ring-background [&>*]:size-full",
 } as const;
 
 export type TimelineDotVariant = keyof typeof markers;

@@ -6,9 +6,9 @@ import { cn } from "./cn.ts";
 
 type MeterParts = Component.Headless.Parts<typeof Meter>;
 
-const sizes = { lg: "lg", md: "md", sm: "sm" } as const;
+const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
 
-const levels = { high: "high", low: "low", medium: "medium" } as const;
+const levels = { low: "low", medium: "medium", high: "high" } as const;
 
 export type MeterSize = keyof typeof sizes;
 
@@ -35,9 +35,9 @@ export const MeterRoot = <Msg>(
         )
       )
       .attrs({
+        "data-size": sizes[options.size ?? "md"],
         "data-level":
           options.level === undefined ? undefined : levels[options.level],
-        "data-size": sizes[options.size ?? "md"],
       })
   );
 

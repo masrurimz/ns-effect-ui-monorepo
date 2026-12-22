@@ -8,13 +8,13 @@ type ScrollAreaParts = Component.Headless.Parts<typeof ScrollArea>;
 
 const fades = {
   none: "",
-  x: "[mask-image:linear-gradient(to_right,transparent,black_min(40px,var(--scroll-area-overflow-x-start,0px)),black_calc(100%_-_min(40px,var(--scroll-area-overflow-x-end,0px))),transparent)]",
   y: "[mask-image:linear-gradient(to_bottom,transparent,black_min(40px,var(--scroll-area-overflow-y-start,0px)),black_calc(100%_-_min(40px,var(--scroll-area-overflow-y-end,0px))),transparent)]",
+  x: "[mask-image:linear-gradient(to_right,transparent,black_min(40px,var(--scroll-area-overflow-x-start,0px)),black_calc(100%_-_min(40px,var(--scroll-area-overflow-x-end,0px))),transparent)]",
 } as const;
 
 const visibilities = {
-  always: "opacity-100",
   hover: "opacity-0 data-[hovering]:opacity-100 data-[scrolling]:opacity-100",
+  always: "opacity-100",
 } as const;
 
 export type ScrollAreaFade = keyof typeof fades;
@@ -67,6 +67,8 @@ export const ScrollAreaScrollbar = <Msg>(
   } = {}
 ) =>
   scrollArea.scrollbar({
+    orientation: options.orientation,
+    keepMounted: options.keepMounted,
     element: h.div.class(
       cn(
         "z-10 flex touch-none p-0.5 transition-opacity duration-150 select-none " +
@@ -76,8 +78,6 @@ export const ScrollAreaScrollbar = <Msg>(
         options.class
       )
     ),
-    keepMounted: options.keepMounted,
-    orientation: options.orientation,
     thumb: h.div.class(
       "flex-1 rounded-full bg-foreground/25 transition-colors duration-150 hover:bg-foreground/40 " +
         "data-[scrolling]:bg-foreground/40"

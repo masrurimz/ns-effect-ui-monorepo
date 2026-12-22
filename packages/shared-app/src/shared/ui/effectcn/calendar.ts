@@ -135,10 +135,10 @@ export const CalendarGrid = <Msg>(
               calendar
                 .weekday({
                   element: h.th
+                    .attr("role", "columnheader")
                     .class(
                       "h-6 p-0 text-center text-xs font-normal text-muted-foreground"
-                    )
-                    .attr("role", "columnheader"),
+                    ),
                   index,
                 })
                 .children(weekday.short)
@@ -157,14 +157,14 @@ export const CalendarGrid = <Msg>(
               ...week.map((date) =>
                 month
                   .cell({
-                    date,
                     element: h.td.class(options.cellClass ?? cellClass),
+                    date,
                   })
                   .children(
                     month
                       .day({
-                        date,
                         element: h.button.class(options.dayClass ?? dayClass),
+                        date,
                         unavailable: options.unavailable?.(date),
                       })
                       .children(String(DateTime.getPartUtc(date, "day")))

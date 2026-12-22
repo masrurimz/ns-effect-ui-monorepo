@@ -11,17 +11,17 @@ const triggerBase =
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-[15px] [&_svg]:shrink-0";
 
 const triggerVariants = {
+  row:
+    "flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-foreground hover:bg-accent " +
+    "after:mr-1 after:ml-auto after:size-1.5 after:shrink-0 after:-rotate-45 after:border-r-[1.5px] " +
+    "after:border-b-[1.5px] after:border-muted-foreground after:transition-transform after:duration-200 " +
+    "data-[panel-open]:after:rotate-45",
   icon:
     "inline-flex size-8 shrink-0 items-center justify-center rounded-sm border border-input bg-background " +
     "text-foreground shadow-sm hover:bg-accent",
   link:
     "inline-flex items-center gap-1.5 rounded-xs text-muted-foreground underline-offset-4 " +
     "hover:text-foreground hover:underline",
-  row:
-    "flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-foreground hover:bg-accent " +
-    "after:mr-1 after:ml-auto after:size-1.5 after:shrink-0 after:-rotate-45 after:border-r-[1.5px] " +
-    "after:border-b-[1.5px] after:border-muted-foreground after:transition-transform after:duration-200 " +
-    "data-[panel-open]:after:rotate-45",
 } as const;
 
 export type CollapsibleTriggerVariant = keyof typeof triggerVariants;

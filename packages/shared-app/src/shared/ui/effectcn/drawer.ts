@@ -20,9 +20,9 @@ interface LayerOptions extends ClassOption {
 
 const viewports = {
   down: "items-end justify-center",
+  up: "items-start justify-center",
   left: "items-stretch justify-start",
   right: "items-stretch justify-end",
-  up: "items-start justify-center",
 } as const;
 
 const edges = {
@@ -31,6 +31,10 @@ const edges = {
     "data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full " +
     "after:inset-x-0 after:top-full after:h-[50vh] " +
     "data-[nested-drawer-open]:translate-y-[calc(var(--nested-drawers)*-14px)]",
+  up:
+    "w-full max-h-[calc(100%-3rem)] rounded-b-xl border-b " +
+    "data-[ending-style]:-translate-y-full data-[starting-style]:-translate-y-full " +
+    "after:inset-x-0 after:bottom-full after:h-[50vh]",
   left:
     "h-full w-[min(24rem,85%)] border-r " +
     "data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full " +
@@ -39,10 +43,6 @@ const edges = {
     "h-full w-[min(24rem,85%)] border-l " +
     "data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full " +
     "after:inset-y-0 after:left-full after:w-[50vw]",
-  up:
-    "w-full max-h-[calc(100%-3rem)] rounded-b-xl border-b " +
-    "data-[ending-style]:-translate-y-full data-[starting-style]:-translate-y-full " +
-    "after:inset-x-0 after:bottom-full after:h-[50vh]",
 } as const;
 
 export const DrawerBackdrop = <Msg>(

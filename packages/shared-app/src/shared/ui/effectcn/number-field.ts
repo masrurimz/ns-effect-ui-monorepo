@@ -151,13 +151,13 @@ export const NumberFieldScrubIcon = <Msg>(h: Html.H<Msg>) =>
   h
     .el("svg")
     .attrs({
-      "aria-hidden": "true",
+      viewBox: "0 0 24 24",
       fill: "none",
       stroke: "currentColor",
+      "stroke-width": "2",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
-      "stroke-width": "2",
-      viewBox: "0 0 24 24",
+      "aria-hidden": "true",
     })
     .children(h.el("path").attr("d", "M8 8l-4 4 4 4M16 8l4 4-4 4M4 12h16"));
 
@@ -169,7 +169,6 @@ export const NumberFieldScrubArea = <Msg>(
   } = {}
 ) =>
   numberField.scrubArea({
-    direction: options.direction,
     element: h.span.class(
       cn(
         "inline-flex cursor-ew-resize items-center gap-1.5 data-[disabled]:cursor-default data-[disabled]:opacity-50",
@@ -177,6 +176,7 @@ export const NumberFieldScrubArea = <Msg>(
         options.class
       )
     ),
+    direction: options.direction,
   });
 
 export const NumberFieldScrubAreaCursor = <Msg>(

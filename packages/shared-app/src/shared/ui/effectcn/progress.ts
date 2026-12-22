@@ -6,12 +6,12 @@ import { cn } from "./cn.ts";
 
 type ProgressParts = Component.Headless.Parts<typeof Progress>;
 
-const sizes = { lg: "lg", md: "md", sm: "sm" } as const;
+const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
 
 const variants = {
   default: "default",
-  destructive: "destructive",
   success: "success",
+  destructive: "destructive",
 } as const;
 
 export type ProgressSize = keyof typeof sizes;

@@ -7,17 +7,17 @@ const base =
   "motion-reduce:animate-[spin_1.5s_linear_infinite]";
 
 const variants = {
-  brand: "text-brand",
   default: "text-current",
+  brand: "text-brand",
   muted: "text-muted-foreground",
 } as const;
 
 const sizes = {
+  xs: "size-3 border-[1.5px]",
+  sm: "size-3.5 border-2",
   default: "size-4 border-2",
   lg: "size-6 border-[2.5px]",
-  sm: "size-3.5 border-2",
   xl: "size-8 border-3",
-  xs: "size-3 border-[1.5px]",
 } as const;
 
 export type SpinnerVariant = keyof typeof variants;
@@ -50,5 +50,5 @@ export const Spinner = <Msg>(
     .attrs(
       options.decorative === true
         ? { "aria-hidden": "true" }
-        : { "aria-label": options.label ?? "Loading", role: "status" }
+        : { role: "status", "aria-label": options.label ?? "Loading" }
     );

@@ -68,7 +68,7 @@ export const BreadcrumbSeparator = <Msg>(
   options: ClassOption = {}
 ) =>
   h.li
-    .attrs({ "aria-hidden": "true", role: "presentation" })
+    .attrs({ role: "presentation", "aria-hidden": "true" })
     .class(
       cn(
         "text-muted-foreground/70 inline-flex items-center select-none [&_svg]:size-3.5",
@@ -83,15 +83,15 @@ export const BreadcrumbEllipsis = <Msg>(
   options: ClassOption = {}
 ) =>
   h.span
-    .attrs({ "aria-hidden": "true", role: "presentation" })
+    .attrs({ role: "presentation", "aria-hidden": "true" })
     .class(cn("inline-flex size-5 items-center justify-center", options.class))
     .children(
       h
         .el("svg")
         .attrs({
-          class: "size-3.5",
-          fill: "currentColor",
           viewBox: "0 0 24 24",
+          fill: "currentColor",
+          class: "size-3.5",
         })
         .children(
           h.el("circle").attrs({ cx: "5", cy: "12", r: "1.75" }),

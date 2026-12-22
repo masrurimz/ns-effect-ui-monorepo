@@ -7,12 +7,12 @@ import { cn } from "./cn.ts";
 export type ToastProviderParts = Component.Headless.Parts<typeof ToastProvider>;
 
 const positions = {
-  "bottom-center": "inset-[auto_0_1rem_0] mx-auto [--toast-direction:-1]",
-  "bottom-left": "inset-[auto_auto_1rem_1rem] [--toast-direction:-1]",
-  "bottom-right": "inset-[auto_1rem_1rem_auto] [--toast-direction:-1]",
-  "top-center": "inset-[1rem_0_auto_0] mx-auto [--toast-direction:1]",
   "top-left": "inset-[1rem_auto_auto_1rem] [--toast-direction:1]",
+  "top-center": "inset-[1rem_0_auto_0] mx-auto [--toast-direction:1]",
   "top-right": "inset-[1rem_1rem_auto_auto] [--toast-direction:1]",
+  "bottom-left": "inset-[auto_auto_1rem_1rem] [--toast-direction:-1]",
+  "bottom-center": "inset-[auto_0_1rem_0] mx-auto [--toast-direction:-1]",
+  "bottom-right": "inset-[auto_1rem_1rem_auto] [--toast-direction:-1]",
 } as const;
 
 export type ToastPosition = keyof typeof positions;
@@ -153,13 +153,13 @@ export const ToastClose = <Msg>(
       h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
           class: "size-3.5",
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
-          "stroke-linecap": "round",
           "stroke-width": "2",
-          viewBox: "0 0 24 24",
+          "stroke-linecap": "round",
+          "aria-hidden": "true",
         })
         .children(h.el("path").attr("d", "M6 6l12 12M18 6 6 18"))
     );
@@ -170,21 +170,21 @@ interface ToastIconEntry {
 }
 
 const icons = {
-  error: {
-    class: "text-destructive",
-    path: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM15 9l-6 6M9 9l6 6",
-  },
-  info: {
-    class: "text-muted-foreground",
-    path: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 16v-4.5M12 8h.01",
-  },
   success: {
     class: "text-success",
     path: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.5 12.5 11 15l4.5-5.5",
   },
+  error: {
+    class: "text-destructive",
+    path: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM15 9l-6 6M9 9l6 6",
+  },
   warning: {
     class: "text-warning",
     path: "M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 16.5h.01",
+  },
+  info: {
+    class: "text-muted-foreground",
+    path: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 16v-4.5M12 8h.01",
   },
 } as const satisfies Record<string, ToastIconEntry>;
 
@@ -224,14 +224,14 @@ export const ToastIcon = <Msg>(
     : h
         .el("svg")
         .attrs({
-          "aria-hidden": "true",
           class: cn("mt-px size-4 shrink-0", icon.class, options.class),
+          viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
+          "stroke-width": "2",
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
-          "stroke-width": "2",
-          viewBox: "0 0 24 24",
+          "aria-hidden": "true",
         })
         .children(h.el("path").attr("d", icon.path));
 };

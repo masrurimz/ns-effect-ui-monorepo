@@ -7,9 +7,9 @@ const base =
   "h-auto resize-y py-2 leading-5 disabled:cursor-not-allowed disabled:opacity-50";
 
 const sizes = {
+  sm: "min-h-14 py-1.5 leading-4",
   default: "min-h-18",
   lg: "min-h-26 py-2.5 leading-6",
-  sm: "min-h-14 py-1.5 leading-4",
 } as const;
 
 export type TextareaSize = keyof typeof sizes;
@@ -23,13 +23,13 @@ interface TextareaOptions {
 
 export const textareaVariants = (options: TextareaOptions = {}): string =>
   inputVariants({
+    size: options.size,
     class: cn(
       base,
       sizes[options.size ?? "default"],
       options.autoResize === true && "field-sizing-content resize-none",
       options.class
     ),
-    size: options.size,
   });
 
 export const Textarea = <Msg>(h: Html.H<Msg>, options: TextareaOptions = {}) =>

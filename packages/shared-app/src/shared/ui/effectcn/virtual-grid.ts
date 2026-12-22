@@ -48,7 +48,7 @@ export const VirtualGridHeader = <Msg>(
         options.class
       )
     )
-    .attrs({ "aria-rowindex": "1", role: "row" });
+    .attrs({ role: "row", "aria-rowindex": "1" });
 
 export const VirtualGridHeaderCell = <Msg>(
   h: Html.H<Msg>,

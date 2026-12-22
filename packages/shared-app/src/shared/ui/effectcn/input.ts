@@ -17,8 +17,8 @@ const base =
 
 const sizes = {
   default: "",
-  lg: "h-10 px-3.5 text-sm",
   sm: "h-7 rounded-sm px-2.5 text-xs",
+  lg: "h-10 px-3.5 text-sm",
 } as const;
 
 export type InputSize = keyof typeof sizes;
@@ -48,8 +48,8 @@ export const Input = <Msg, R = never>(
 ): InputElement<Msg, R> =>
   KitInput<Msg, R>(h, {
     element: options.element,
-    onUpdate: options.onUpdate,
     props: options.props,
+    onUpdate: options.onUpdate,
   }).class(inputVariants(options));
 
 export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>

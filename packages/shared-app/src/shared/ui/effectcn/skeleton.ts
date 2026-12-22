@@ -5,9 +5,9 @@ import { cn } from "./cn.ts";
 const base = "block shrink-0 animate-pulse bg-muted motion-reduce:animate-none";
 
 const forms = {
-  circle: "rounded-full",
   default: "rounded-md",
   text: "h-3 w-full rounded-sm",
+  circle: "rounded-full",
 } as const;
 
 export type SkeletonForm = keyof typeof forms;

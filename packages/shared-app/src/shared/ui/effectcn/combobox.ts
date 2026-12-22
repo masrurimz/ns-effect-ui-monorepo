@@ -214,8 +214,8 @@ export const ComboboxSearchInput = <Msg>(
       combobox.input(
         h.input
           .attrs({
-            "aria-label": options.placeholder,
             placeholder: options.placeholder,
+            "aria-label": options.placeholder,
           })
           .class(
             "h-9 min-w-0 flex-1 bg-transparent px-2 text-[13px] text-foreground outline-none " +

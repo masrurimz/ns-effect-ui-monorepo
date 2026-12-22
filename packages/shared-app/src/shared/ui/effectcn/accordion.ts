@@ -9,8 +9,8 @@ type AccordionParts = Component.Headless.Parts<typeof Accordion>;
 type AccordionItemParts = Component.Headless.Parts<typeof AccordionItem>;
 
 const variants = {
-  card: "overflow-hidden rounded-lg border bg-card shadow-sm",
   default: "",
+  card: "overflow-hidden rounded-lg border bg-card shadow-sm",
   separated: "grid gap-2",
 } as const;
 

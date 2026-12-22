@@ -30,11 +30,11 @@ export const Positioner = <Msg>(
       )
     )
     .attrs({
+      style: Positioning.positionerStyle(args.positionMethod),
+      hidden: args.topLayer === false && !open ? "" : undefined,
+      "data-side": placement?.side ?? args.options.side,
       "data-align": placement?.align ?? args.options.align,
       "data-anchor-hidden": placement?.anchorHidden === true ? "" : undefined,
-      "data-side": placement?.side ?? args.options.side,
-      hidden: args.topLayer === false && !open ? "" : undefined,
-      style: Positioning.positionerStyle(args.positionMethod),
     });
 
   const layered =
@@ -68,12 +68,12 @@ export const PositionerPopup = <Msg>(
   );
 
 const arrowSides: Record<Positioning.Side, string> = {
+  top: "-bottom-[5px] border-t-0 border-l-0",
   bottom: "-top-[5px] border-r-0 border-b-0",
-  "inline-end": "-start-[5px] border-t-0 border-e-0 rtl:-rotate-45",
-  "inline-start": "-end-[5px] border-b-0 border-s-0 rtl:-rotate-45",
   left: "-right-[5px] border-b-0 border-l-0",
   right: "-left-[5px] border-t-0 border-r-0",
-  top: "-bottom-[5px] border-t-0 border-l-0",
+  "inline-start": "-end-[5px] border-b-0 border-s-0 rtl:-rotate-45",
+  "inline-end": "-start-[5px] border-t-0 border-e-0 rtl:-rotate-45",
 };
 
 export const PositionerArrow = <Msg>(
@@ -94,8 +94,8 @@ export const PositionerArrow = <Msg>(
       )
     )
     .attrs({
-      "aria-hidden": "true",
+      style: Positioning.arrowStyle(options.side),
       "data-side": options.side,
       "data-uncentered": options.uncentered === true ? "" : undefined,
-      style: Positioning.arrowStyle(options.side),
+      "aria-hidden": "true",
     });

@@ -7,9 +7,9 @@ const base =
   "font-mono text-[11px] leading-none font-medium text-muted-foreground shadow-[inset_0_-1px_0_var(--border)] select-none";
 
 const sizes = {
+  sm: "h-4.5 min-w-4.5 px-0.5 text-[10px]",
   default: "",
   lg: "h-6 min-w-6 px-1.5 text-xs",
-  sm: "h-4.5 min-w-4.5 px-0.5 text-[10px]",
 } as const;
 
 export type KbdSize = keyof typeof sizes;
