@@ -22,11 +22,14 @@ import * as Effect from "effect/Effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { RpcClient, RpcSerialization, RpcTest } from "effect/rpc";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
+import { Query } from "effect/ui";
 
+import { SessionQuery } from "../auth/session.ts";
 import { TokenStore } from "../auth/token-store.ts";
 import { ApiBaseUrl, normalizeApiBaseUrl } from "./api-base-url.ts";
 
@@ -119,9 +122,43 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
         )
       );
 
-      return yield* RpcClient.make(TasksRpc).pipe(
+      const clearSession = Effect.gen(function* clearSession() {
+        yield* tokenStore.set(Option.none());
+
+        const cache = yield* Effect.serviceOption(Query.Cache);
+
+        if (Option.isSome(cache)) {
+          yield* SessionQuery.invalidate().pipe(
+            Effect.provideService(Query.Cache, cache.value)
+          );
+        }
+      });
+
+      const onAuthFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          // oxlint-disable-next-line promise/prefer-await-to-callbacks -- an Effect tap handler is not a promise callback
+          Effect.tapError((error) =>
+            Predicate.isTagged("Unauthorized")(error)
+              ? clearSession
+              : Effect.void
+          )
+        );
+
+      const client = yield* RpcClient.make(TasksRpc).pipe(
         Effect.provide(protocolLayer)
       );
+
+      const wrappedClient: TasksRpcClient = {
+        "tasks.create": (payload, options) =>
+          onAuthFailure(client["tasks.create"](payload, options)),
+        "tasks.delete": (payload, options) =>
+          onAuthFailure(client["tasks.delete"](payload, options)),
+        "tasks.list": (options) => onAuthFailure(client["tasks.list"](options)),
+        "tasks.toggle": (payload, options) =>
+          onAuthFailure(client["tasks.toggle"](payload, options)),
+      };
+
+      return wrappedClient;
     })
   );
 
