@@ -4,6 +4,7 @@ import { Authenticate } from "./pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  RefreshTasksCommand,
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
 import { TasksQuery } from "./shared/api/index.ts";
@@ -68,6 +69,8 @@ export { ToggleTaskCommand } from "./pages/tasks/index.ts";
 
 export { DeleteTaskCommand } from "./pages/tasks/index.ts";
 
+export { RefreshTasksCommand } from "./pages/tasks/index.ts";
+
 export type { Snapshot } from "./shared/device/snapshot.ts";
 
 export {
@@ -93,5 +96,6 @@ export const SharedDomainLayer = Layer.mergeAll(
   Authenticate.layer,
   CreateTaskCommand.layer,
   ToggleTaskCommand.layer,
-  DeleteTaskCommand.layer
+  DeleteTaskCommand.layer,
+  RefreshTasksCommand.layer
 );

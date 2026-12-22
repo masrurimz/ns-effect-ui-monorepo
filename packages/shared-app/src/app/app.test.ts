@@ -1,9 +1,10 @@
 import type { HapticStyle } from "@effect/ui-nativescript/Platform";
 import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, layer } from "@effect/vitest";
-import { initialTasks } from "@ns-effect-ui/domain";
+import { Forbidden, initialTasks } from "@ns-effect-ui/domain";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -11,6 +12,7 @@ import { Authenticate } from "../pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
 import { ApiClient, TasksQuery } from "../shared/api/index.ts";
@@ -58,7 +60,9 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
     yield* play.expect(Locator.text("5 shown")).toExist();
   });
 
-const makeAppTestLayer = () => {
+const makeAppTestLayer = (options?: {
+  readonly failFirstTasksFetch?: boolean;
+}) => {
   const platform = TestPlatform.layer({
     device: {
       isNative: true,
@@ -89,11 +93,36 @@ const makeAppTestLayer = () => {
     keyboard.layer,
     Insets.layerTest,
     SessionQuery.layer,
-    TasksQuery.layer,
+    options?.failFirstTasksFetch === true
+      ? TasksQuery.toLayer(
+          Effect.gen(function* build() {
+            const attempts = yield* Ref.make(0);
+
+            return () =>
+              Effect.gen(function* fetchTasks() {
+                const attempt = yield* Ref.updateAndGet(
+                  attempts,
+                  (count) => count + 1
+                );
+
+                if (attempt === 1) {
+                  return yield* new Forbidden({
+                    decisionId: "refresh-test",
+                    message: "Tasks unavailable.",
+                    rules: [],
+                  });
+                }
+
+                return initialTasks.map((task) => ({ ...task }));
+              });
+          })
+        )
+      : TasksQuery.layer,
     Authenticate.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
-    DeleteTaskCommand.layer
+    DeleteTaskCommand.layer,
+    RefreshTasksCommand.layer
   ).pipe(
     Layer.provide(ApiClient.layerTest(initialTasks)),
     Layer.provide(AuthClient.layerTest()),
@@ -281,6 +310,51 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           )
         );
         yield* play.expect(Locator.text("1 shown")).toExist();
+      })
+    );
+  }
+);
+
+layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
+  "Shared sample app task refresh",
+  (it) => {
+    it.effect("Refresh refetches tasks after a failed load", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* play.fire(byId("email-input"), "input", {
+          checked: false,
+          composing: false,
+          files: [],
+          inputType: "insertText",
+          value: "user@example.com",
+        });
+        yield* play.fire(byId("password-input"), "input", {
+          checked: false,
+          composing: false,
+          files: [],
+          inputType: "insertText",
+          value: "password",
+        });
+        yield* play.fire(Locator.tag("form"), "submit", {
+          entries: [
+            ["email", "user@example.com"],
+            ["password", "password"],
+          ],
+          fields: { email: "user@example.com", password: "password" },
+        });
+        yield* play.expect(byId("new-task-btn")).toExist();
+        yield* play
+          .expect(byId("task-error"))
+          .toHaveText(/Tasks could not be loaded\./u);
+
+        yield* play.click(byId("sync-feed-btn"));
+
+        yield* play
+          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
+          .toExist();
+        yield* play.expect(Locator.text("5 shown")).toExist();
+        yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );
   }
