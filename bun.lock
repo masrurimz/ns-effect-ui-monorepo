@@ -67,14 +67,14 @@
       "dependencies": {
         "@effect/ui-nativescript": "workspace:*",
         "@nativescript-community/arraybuffers": "1.1.5",
-        "@nativescript-community/ui-canvas": "4.6.57",
+        "@nativescript-community/ui-canvas": "4.7.0",
         "@nativescript/core": "~9.1.3",
         "@ns-effect-ui/shared": "workspace:*",
         "@triniwiz/nativescript-masonkit": "1.0.0-beta.135",
         "effect": "catalog:",
       },
       "devDependencies": {
-        "@nativescript/android": "9.1.1",
+        "@nativescript/android": "9.1.3",
         "@nativescript/ios": "9.1.1",
         "@nativescript/tailwind": "4.3.0",
         "@nativescript/types": "~9.2.0",
@@ -109,7 +109,7 @@
         "effect": "catalog:",
       },
       "optionalDependencies": {
-        "@nativescript/windows-napi": "1.0.0-beta.28",
+        "@nativescript/windows-napi": "1.0.0-beta.42",
       },
     },
     "packages/access": {
@@ -626,9 +626,9 @@
 
     "@nativescript-community/arraybuffers": ["@nativescript-community/arraybuffers@1.1.5", "", {}, "sha512-Tcvb8Y+i71UUHiOd59KZefP1UmOXDYKg/Oy2KGf1CgPH7i0TlosBxYJwwczq2csuuKYG4Bde//K+I/soym+8eg=="],
 
-    "@nativescript-community/ui-canvas": ["@nativescript-community/ui-canvas@4.6.57", "", { "dependencies": { "@nativescript-community/arraybuffers": "^1.1.5" } }, "sha512-06NehiwiNemrl2EkWPPNfSJ8oTHIwzLQ//UiYRXZibKEOzDnQp0OP0fb7HAFDEc65xYSomfZlkvrmbama/HEng=="],
+    "@nativescript-community/ui-canvas": ["@nativescript-community/ui-canvas@4.7.0", "", { "dependencies": { "@nativescript-community/arraybuffers": "^1.1.5" } }, "sha512-x37BfnVNDJZG31F2LqTdreWNM8DFAVdby10RLx+W77mrnwwtBuDPf/MwkdJQdn0fPwAyvNcMOt6j04n0fRyRuw=="],
 
-    "@nativescript/android": ["@nativescript/android@9.1.1", "", {}, "sha512-oDWfVnQtgQ0ctbfFWSugqGEZnYVjls82FqlO5UbA9HNwTNqdP4gqWwqHR80WKQngrbxlRHYDIuYv5S9kQfKhcw=="],
+    "@nativescript/android": ["@nativescript/android@9.1.3", "", {}, "sha512-CLn+Blh7SISmw/9c8EU7g/lHGrkEPYYCM1s64lu5bhiHWxe+jUwnweGpnMRXrwKIBhzFPePDh++BJ+Zc5cRHkg=="],
 
     "@nativescript/core": ["@nativescript/core@9.1.4", "", { "dependencies": { "@csstools/css-calc": "~2.1.4", "@csstools/css-color-parser": "^3.0.10", "@csstools/css-parser-algorithms": "^3.0.5", "@csstools/css-tokenizer": "^3.0.4", "@nativescript/hook": "~3.0.4", "acorn": "^8.15.0", "css-tree": "^3.1.0", "css-what": "^7.0.0", "emoji-regex": "^10.2.1", "semver": "^7.0.0", "source-map": "0.7.6", "source-map-js": "^1.2.1", "tslib": "^2.0.0" }, "hasInstallScript": true }, "sha512-S8HQDKi7Md9SIr7rzBHvobS3X3HC9RG5qMCLqnXsOzW1u8Kp8W4TuCVIdjoyRoj5/V8xLMv+ZpMYsJ7K5iE9Ug=="],
 
@@ -655,8 +655,6 @@
     "@nativescript/types-ios": ["@nativescript/types-ios@9.2.0", "", {}, "sha512-Fo6LdRKMnZjxFKIOHhHG92WM19uzl8ER0jeOGEA8HqpW7MFe2NZY4QFI0KpTg5jPxUMjpdHyNv9mks7gM3Majg=="],
 
     "@nativescript/vite": ["@nativescript/vite@8.0.24", "", { "dependencies": { "@babel/core": "^7.28.0", "@babel/generator": "^7.28.0", "@babel/parser": "^7.28.0", "@babel/plugin-transform-typescript": "^7.28.0", "@babel/plugin-transform-unicode-property-regex": "^7.25.9", "@babel/traverse": "^7.28.0", "@babel/types": "^7.28.0", "@jridgewell/sourcemap-codec": "^1.5.0", "@rollup/plugin-alias": "^6.0.0", "@rollup/plugin-commonjs": "^29.0.0", "@rollup/plugin-replace": "^6.0.2", "css": "^3.0.0", "esbuild": "^0.27.4", "minimist": "^1.2.8", "sass": ">=1.70.0 <2", "vite": "^8.0.0", "vite-plugin-static-copy": "^4.0.1", "ws": "^8.18.0" }, "peerDependencies": { "@analogjs/vite-plugin-angular": "^2.0.0", "@angular/build": "^21.0.0 || ^22.0.0", "@vitejs/plugin-vue": "^6.0.5", "@vitejs/plugin-vue-jsx": "^5.1.5", "@vue/compiler-sfc": "^3.5.0", "react-reconciler": "^0.32.0", "typescript": "*", "vite-plugin-solid": "^2.11.11", "vue-tsc": "^3.2.0" }, "optionalPeers": ["@analogjs/vite-plugin-angular", "@angular/build", "@vitejs/plugin-vue", "@vitejs/plugin-vue-jsx", "@vue/compiler-sfc", "react-reconciler", "typescript", "vite-plugin-solid", "vue-tsc"], "bin": { "nativescript-vite": "bin/cli.cjs" } }, "sha512-a7+7OAY/uT1tORhbYoV6DeKY4o2jmtT7gyFBV09+GJEnR24hGmQmeU8an1pUpu5fo666z0n/CwPlHC3cDRHkpA=="],
-
-    "@nativescript/windows-napi": ["@nativescript/windows-napi@1.0.0-beta.28", "", { "os": "win32" }, "sha512-Dg7xXodJVdyLf7FXNhWBOFFLt6Cjt0P+vinifgo2gPkpFYtAdM61I6B5rys+NAX0ypi4z6Kn88kznnRlrpmeLw=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.4.0", "", {}, "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw=="],
 
