@@ -4,6 +4,8 @@
  * items, one per element drawn, and opens a dialog window per open modal.
  */
 import type * as Renderer from "effect/ui/Renderer"
+import * as Effect from "effect/Effect"
+import * as Stream from "effect/Stream"
 import { estimateTextSize, type LayoutNode, layoutTree, measureNode, type Rect } from "./desktopLayout.ts"
 import { type ComputedBoxStyle, paletteOf, resolveDesktopStyle, type RgbaColor } from "./desktopStyles.ts"
 import {
@@ -20,6 +22,9 @@ import {
   setLayout,
   userEdit
 } from "./desktopTree.ts"
+
+/** @internal */
+export const CANVAS_SCENE_PROP = "@desktop/canvasScene"
 
 /** @internal */
 export interface FrameItem<N> {
@@ -88,7 +93,8 @@ export const hitTest = <Item extends FrameItem<unknown>>(
 export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
   readonly getViewportWidth: () => number
   readonly getDarkMode: () => boolean
-  readonly runsMounts: boolean
+  readonly runsMounts: Renderer.Host<N>["runsMounts"]
+  readonly desktopMounts?: boolean | undefined
   readonly onTitle?: ((title: string) => void) | undefined
   readonly toItem: (item: FrameItem<N>, index: number) => Item
   readonly render: (items: ReadonlyArray<Item>, contentHeight: number, viewportWidth: number, dark: boolean) => void
@@ -114,7 +120,7 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
   let latestItems: ReadonlyArray<Item> = []
 
   const buildLayoutNode = (node: N, inheritedColor: RgbaColor, dark: boolean, isDialogRoot: boolean): LayoutNode => {
-    const style = resolveDesktopStyle(node.tag, node.className, node.attrs, inheritedColor, dark)
+    const style = resolveDesktopStyle(node.tag, node.className, node.attrs, inheritedColor, dark, config.getViewportWidth())
     if (isDialogRoot) {
       style.display = "flex"
       style.flexDirection = "column"
@@ -219,10 +225,36 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
     syncDialogs(dark)
   }
 
+  const desktopMounts: Renderer.Host<N>["runsMounts"] = (mount, send, changes) => {
+    if (mount.mount.name === "MeasureChartWidth") {
+      let lastWidth = 0
+      const measure = Effect.gen(function* () {
+        const width = Math.round(layoutOf(mount.node)?.frame.width ?? 0)
+        if (width > 0 && width !== lastWidth) {
+          lastWidth = width
+          yield* send(width)
+        }
+      })
+      return Effect.gen(function* () {
+        yield* measure
+        yield* Stream.runForEach(Stream.tick("300 millis"), () => measure)
+      })
+    }
+    if (mount.mount.name === "Canvas.Paint") {
+      return Stream.runForEach(changes, (args) =>
+        Effect.sync(() => {
+          mount.node.props[CANVAS_SCENE_PROP] = args
+          relayout()
+        })
+      )
+    }
+    return Effect.void
+  }
+
   const host = makeTreeHost<N>({
     make,
     commit: relayout,
-    runsMounts: config.runsMounts,
+    runsMounts: config.desktopMounts === true && config.runsMounts !== true ? desktopMounts : config.runsMounts,
     onTitle: config.onTitle
   })
 

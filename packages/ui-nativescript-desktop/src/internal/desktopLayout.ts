@@ -109,6 +109,19 @@ export const measureNode = (
   }
 
   if (s.flexDirection === "row") {
+    if (s.flexWrap) {
+      const lines = rowLines(visibleChildren, maxInnerW, s.gap, measureText, cache)
+      const linesH =
+        lines.reduce((acc, line) => acc + line.height, 0) + s.gap * Math.max(0, lines.length - 1)
+      const maxLineW = lines.reduce((acc, line) => Math.max(acc, line.width), 0)
+      const lineGrows = visibleChildren.some((child) => child.style.flexGrow > 0)
+      const needFullW =
+        s.fullWidth || s.justifyContent === "space-between" || s.justifyContent === "flex-end" || lineGrows
+      return store({
+        width: s.width ?? (needFullW ? availableWidth : Math.min(availableWidth, maxLineW + padX)),
+        height: s.height ?? linesH + padY
+      })
+    }
     const sizes = measureRow(visibleChildren, maxInnerW, s.gap, measureText, cache)
     const totalGaps = s.gap * Math.max(0, visibleChildren.length - 1)
     let sumW = totalGaps
@@ -135,8 +148,7 @@ export const measureNode = (
     totalH += m.height + child.style.marginTop + child.style.marginBottom
     if (idx < visibleChildren.length - 1) totalH += s.gap
   })
-  const w = s.width ??
-    (s.fullWidth || s.alignItems === "stretch" ? availableWidth : Math.min(availableWidth, maxW + padX))
+  const w = s.width ?? (s.fullWidth ? availableWidth : Math.min(availableWidth, maxW + padX))
   return store({ width: w, height: s.height ?? totalH + padY })
 }
 
@@ -168,6 +180,63 @@ const measureRow = (
     }
   }
   return sizes
+}
+
+interface RowLineItem {
+  readonly child: LayoutNode
+  width: number
+  height: number
+}
+
+interface RowLine {
+  readonly items: Array<RowLineItem>
+  width: number
+  height: number
+}
+
+const rowLines = (
+  children: ReadonlyArray<LayoutNode>,
+  innerW: number,
+  gap: number,
+  measureText: TextMeasurer,
+  cache?: MeasureCache
+): Array<RowLine> => {
+  const lines: Array<RowLine> = []
+  for (const child of children) {
+    const m = measureNode(child, innerW, measureText, cache)
+    const item: RowLineItem = {
+      child,
+      width: child.style.flexBasisFull ? innerW : m.width,
+      height: m.height
+    }
+    let line = lines.at(-1)
+    const extra = (line === undefined || line.items.length === 0 ? 0 : gap) + item.width
+    if (line === undefined || line.width + extra > innerW) {
+      line = { items: [], width: 0, height: 0 }
+      lines.push(line)
+    }
+    line.items.push(item)
+    line.width += (line.items.length > 1 ? gap : 0) + item.width
+  }
+  for (const line of lines) {
+    const growTotal = line.items.reduce((acc, item) => acc + Math.max(0, item.child.style.flexGrow), 0)
+    if (growTotal > 0) {
+      const remaining = Math.max(0, innerW - line.width)
+      for (const item of line.items) {
+        const grow = item.child.style.flexGrow
+        if (grow > 0) {
+          item.width += (remaining * grow) / growTotal
+          item.height = measureNode(item.child, item.width, measureText, cache).height
+        }
+      }
+      line.width = innerW
+    }
+    line.height = line.items.reduce(
+      (acc, item) => Math.max(acc, item.height + item.child.style.marginTop + item.child.style.marginBottom),
+      0
+    )
+  }
+  return lines
 }
 
 /**
@@ -220,6 +289,33 @@ export const layoutTree = (
   }
 
   if (s.flexDirection === "row") {
+    if (s.flexWrap) {
+      const lines = rowLines(visibleChildren, innerW, s.gap, measureText, cache)
+      let lineY = innerY
+      for (const line of lines) {
+        const totalGaps = s.gap * Math.max(0, line.items.length - 1)
+        let curX = innerX
+        let gap = s.gap
+        if (s.justifyContent === "space-between" && line.items.length > 1) {
+          gap = Math.max(s.gap, (innerW - line.width + totalGaps) / (line.items.length - 1))
+        } else if (s.justifyContent === "flex-end") {
+          curX = innerX + Math.max(0, innerW - line.width)
+        } else if (s.justifyContent === "center") {
+          curX = innerX + Math.max(0, (innerW - line.width) / 2)
+        }
+        for (const item of line.items) {
+          const child = item.child
+          const ch = s.alignItems === "stretch" ? line.height : item.height
+          let cy = lineY + child.style.marginTop
+          if (s.alignItems === "center") cy = lineY + Math.max(0, (line.height - ch) / 2)
+          else if (s.alignItems === "flex-end") cy = lineY + Math.max(0, line.height - ch)
+          layoutTree(child, curX, cy, item.width, ch, measureText, cache)
+          curX += item.width + gap
+        }
+        lineY += line.height + s.gap
+      }
+      return
+    }
     const measured = measureRow(visibleChildren, innerW, s.gap, measureText, cache)
     const totalGaps = s.gap * Math.max(0, visibleChildren.length - 1)
     const totalChildrenW = visibleChildren.reduce((acc, c) => acc + measured.get(c)!.width, 0)

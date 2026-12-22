@@ -225,7 +225,7 @@ export const collectDialogs = <N extends DesktopNode<N>>(root: N): Array<N> => {
 export const makeTreeHost = <N extends DesktopNode<N>>(config: {
   readonly make: (kind: DesktopNode<N>["kind"], tag: string, text: string) => N
   readonly commit: () => void
-  readonly runsMounts: boolean
+  readonly runsMounts: Renderer.Host<N>["runsMounts"]
   readonly onTitle?: ((title: string) => void) | undefined
   readonly detached?: ((node: N) => void) | undefined
 }): Renderer.Host<N> => {

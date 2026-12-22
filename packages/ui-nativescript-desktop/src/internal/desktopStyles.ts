@@ -21,6 +21,8 @@ export interface ComputedBoxStyle {
   alignItems: "stretch" | "center" | "flex-start" | "flex-end"
   justifyContent: "flex-start" | "center" | "flex-end" | "space-between"
   flexGrow: number
+  flexWrap?: boolean | undefined
+  flexBasisFull?: boolean | undefined
   gap: number
   padTop: number
   padRight: number
@@ -103,6 +105,27 @@ const spacingScale = (token: string): number | undefined => {
 const isHidden = (tag: string, attrs: Readonly<Record<string, string | undefined>>): boolean =>
   attrs["hidden"] !== undefined || (tag === "input" && attrs["type"]?.toLowerCase() === "hidden")
 
+const variantBreakpoints: Readonly<Record<string, number>> = { sm: 640, md: 768, lg: 1024, xl: 1280 }
+
+const variantOf = (
+  cls: string,
+  viewportWidth: number | undefined
+): { readonly utility: string | undefined; readonly applies: boolean } => {
+  const cut = cls.lastIndexOf(":")
+  if (cut < 0) return { utility: cls, applies: true }
+  const variant = cls.slice(0, cut)
+  const utility = cls.slice(cut + 1)
+  if (variant.includes(":") || viewportWidth === undefined) return { utility, applies: false }
+  const minPx = /^min-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
+  if (minPx !== undefined) return { utility, applies: viewportWidth >= Number(minPx) }
+  const maxPx = /^max-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
+  if (maxPx !== undefined) return { utility, applies: viewportWidth < Number(maxPx) }
+  const named = variantBreakpoints[variant.slice(4)]
+  if (variant.startsWith("min-") && named !== undefined) return { utility, applies: viewportWidth >= named }
+  if (variant.startsWith("max-") && named !== undefined) return { utility, applies: viewportWidth < named }
+  return { utility, applies: false }
+}
+
 /**
  * Resolves a tag's defaults, then its classes, then its inline `style`.
  * Unknown classes and declarations are ignored.
@@ -114,7 +137,8 @@ export const resolveDesktopStyle = (
   className: string,
   attrs: Readonly<Record<string, string | undefined>>,
   inheritedColor: RgbaColor,
-  dark: boolean
+  dark: boolean,
+  viewportWidth?: number | undefined
 ): ComputedBoxStyle => {
   const pal = paletteOf(dark)
 
@@ -126,6 +150,8 @@ export const resolveDesktopStyle = (
     alignItems: tag === "button" ? "center" : "stretch",
     justifyContent: tag === "button" ? "center" : "flex-start",
     flexGrow: 0,
+    flexWrap: false,
+    flexBasisFull: false,
     gap: 0,
     padTop: 0,
     padRight: 0,
@@ -171,8 +197,29 @@ export const resolveDesktopStyle = (
 
   const classes = className.split(/\s+/).filter(Boolean)
 
-  for (const cls of classes) {
+  for (const rawCls of classes) {
+    const variant = variantOf(rawCls, viewportWidth)
+    if (!variant.applies || variant.utility === undefined) continue
+    const cls = variant.utility
     if (cls === "flex") style.display = "flex"
+    else if (cls === "hidden" || cls === "sr-only") style.display = "none"
+    else if (cls === "inline" || cls === "inline-flex" || cls === "inline-block" || cls === "block") style.display = "flex"
+    else if (cls === "flex-wrap") style.flexWrap = true
+    else if (cls === "basis-full") style.flexBasisFull = true
+    else if (cls === "basis-auto") style.flexBasisFull = false
+    else if (cls.startsWith("size-")) {
+      const token = cls.slice("size-".length)
+      if (token === "auto") {
+        style.width = undefined
+        style.height = undefined
+      } else {
+        const v = spacingScale(token)
+        if (v !== undefined) {
+          style.width = v
+          style.height = v
+        }
+      }
+    }
     else if (cls === "flex-col") style.flexDirection = "column"
     else if (cls === "flex-row") {
       style.flexDirection = "row"
@@ -194,6 +241,9 @@ export const resolveDesktopStyle = (
     } else if (cls === "justify-end") style.justifyContent = "flex-end"
     else if (cls === "flex-1") style.flexGrow = 1
     else if (cls === "w-full") style.fullWidth = true
+    else if (cls === "w-auto") style.width = undefined
+    else if (cls === "h-full") style.height = undefined
+    else if (cls === "h-auto") style.height = undefined
     else if (cls.startsWith("w-")) {
       const v = spacingScale(cls.slice(2))
       if (v !== undefined) style.width = v
