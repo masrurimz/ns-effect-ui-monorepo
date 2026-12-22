@@ -32,6 +32,8 @@ bun scripts/bench-android.ts --apk android-apk/app.apk --runs 5 --out bench.json
 
 The runner installs the APK with adb, starts each mode, reads `BENCH_RESULT` and `BENCH_CHECK` lines from logcat, adds M1 from `am start -W`, adds M5 from `dumpsys meminfo`, and writes `bench.json`. It fails when any `BENCH_CHECK` reports `"ok": false`.
 
+`bench.json` gives each metric a median per mode, under `modes`. M1 and M5 are measured on every launch, so they have one median for each of the five modes. Each mode mounts different content before its first frame, and one median across all of them would hide a slow mode.
+
 ## Metrics
 
 - M1 is total app start time in milliseconds from `am start -W`.

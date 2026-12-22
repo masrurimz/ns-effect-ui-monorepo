@@ -148,26 +148,42 @@ export const parsePssMb = (text: string): number => {
   return Number(match.groups.pss) / 1024;
 };
 
-interface MetricSummary {
+export interface ModeResult extends BenchResult {
+  readonly mode: string;
+}
+
+interface ModeSummary {
   median: number;
+  samples: ModeResult[];
+}
+
+interface MetricSummary {
+  modes: Record<string, ModeSummary>;
   unit: Unit;
-  samples: BenchResult[];
 }
 
 export const summarize = (
-  results: readonly BenchResult[]
+  results: readonly ModeResult[]
 ): Partial<Record<Metric, MetricSummary>> => {
   const summary: Partial<Record<Metric, MetricSummary>> = {};
 
   for (const metric of metricList) {
-    const samples = results.filter((result) => result.metric === metric);
+    const byMode = Object.groupBy(
+      results.filter((result) => result.metric === metric),
+      (result) => result.mode
+    );
 
-    if (samples.length > 0) {
-      summary[metric] = {
+    const modes: Record<string, ModeSummary> = {};
+
+    for (const [mode, samples = []] of Object.entries(byMode)) {
+      modes[mode] = {
         median: median(samples.map((sample) => sample.value)),
         samples,
-        unit: units[metric],
       };
+    }
+
+    if (Object.keys(modes).length > 0) {
+      summary[metric] = { modes, unit: units[metric] };
     }
   }
 

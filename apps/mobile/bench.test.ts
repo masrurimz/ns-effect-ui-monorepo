@@ -36,17 +36,36 @@ describe("bench parser", () => {
       { metric: "M3", run: 3, unit: "ms", value: 19 },
     ]);
 
-    const summary = summarize(results);
+    const summary = summarize(
+      results.map((result) => ({ ...result, mode: "rows" }))
+    );
+
     expect(summary.M2).toEqual({
-      median: 501.125,
-      samples: [
-        { metric: "M2", run: 1, unit: "ms", value: 512.25 },
-        { metric: "M2", run: 2, unit: "ms", value: 490 },
-      ],
+      modes: {
+        rows: {
+          median: 501.125,
+          samples: [
+            { metric: "M2", mode: "rows", run: 1, unit: "ms", value: 512.25 },
+            { metric: "M2", mode: "rows", run: 2, unit: "ms", value: 490 },
+          ],
+        },
+      },
       unit: "ms",
     });
-    expect(summary.M2v?.median).toBe(109.75);
-    expect(summary.M3?.median).toBe(21);
+    expect(summary.M2v?.modes.rows?.median).toBe(109.75);
+    expect(summary.M3?.modes.rows?.median).toBe(21);
+  });
+
+  it("keeps start time apart for each launch mode", () => {
+    const summary = summarize([
+      { metric: "M1", mode: "rows", run: 1, unit: "ms", value: 1900 },
+      { metric: "M1", mode: "rows", run: 2, unit: "ms", value: 2000 },
+      { metric: "M1", mode: "vlist", run: 1, unit: "ms", value: 5100 },
+      { metric: "M1", mode: "vlist", run: 2, unit: "ms", value: 5200 },
+    ]);
+
+    expect(summary.M1?.modes.rows?.median).toBe(1950);
+    expect(summary.M1?.modes.vlist?.median).toBe(5150);
   });
 
   it("calculates medians for odd and even sample counts", () => {
