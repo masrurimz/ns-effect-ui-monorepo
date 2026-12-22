@@ -130,13 +130,13 @@ button:active {
 `@keyframes` and the `animation-*` properties come from NativeScript core, which plays opacity, background color, transforms, width and height. MasonKit adds `mask-position` and `mask-size` to the properties a keyframe can animate, interpolated per frame on the same timeline (delay, duration, iterations, timing functions and `animation-fill-mode` are honored).
 
 ```css
-@keyframes fade {
+@keyframes pulse {
   from { opacity: 1; }
   to { opacity: 0.4; }
 }
 
 .loading {
-  animation: fade 0.8s ease-in-out infinite alternate;
+  animation: pulse 0.8s ease-in-out infinite alternate;
 }
 ```
 

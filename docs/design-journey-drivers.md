@@ -197,7 +197,7 @@ U1 and U2 touch disjoint files and run in parallel. U3 needs both.
 ## What implementation found
 
 - Every device write went out with an empty body. `@nativescript/core` 9.1.4 XHR `send` drops typed-array bodies, and Effect's fetch sends `Uint8Array`. Fixed with a bun patch (`patches/@nativescript%2Fcore@9.1.4.patch`). A capture proxy showed `content-length: 0` before and the JSON body after.
-- Typed text never reached app state. MasonKit beta.135's Android `isComposing` getter calls a native method the shipped library lacks, and the `TypeError` aborted every input event. Fixed with a bun patch (`patches/@triniwiz%2Fnativescript-masonkit@1.0.0-beta.135.patch`).
+- Typed text never reached app state. MasonKit beta.135's Android `isComposing` getter calls a native method the shipped library lacks, and the `TypeError` aborted every input event. Fixed with a bun patch (`patches/@triniwiz%2Fnativescript-masonkit@1.0.0-beta.135.patch`). MasonKit 1.0.0-rc.8 calls the native `isComposing()` method, so the pin moved to rc.8 and the patch was dropped.
 - The driver sets a standard phone display (1080x2400 at density 420), so journeys run at the same size on every emulator.
 - The priority chart series label `Done` collided with the `Done` filter on the web. It became `Completed`.
 

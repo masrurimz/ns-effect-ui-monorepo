@@ -69,7 +69,6 @@
   "packageManager": "bun@1.5.0",
   "patchedDependencies": {
     "@nativescript/core@9.1.4": "patches/@nativescript%2Fcore@9.1.4.patch",
-    "@triniwiz/nativescript-masonkit@1.0.0-beta.135": "patches/@triniwiz%2Fnativescript-masonkit@1.0.0-beta.135.patch",
     "nativescript@9.1.2": "patches/nativescript@9.1.2.patch",
     "effect@4.2.1": "patches/effect@4.2.1.patch"
   },

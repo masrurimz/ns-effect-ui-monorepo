@@ -70,7 +70,7 @@
         "@nativescript-community/ui-canvas": "4.7.0",
         "@nativescript/core": "~9.1.3",
         "@ns-effect-ui/shared": "workspace:*",
-        "@triniwiz/nativescript-masonkit": "1.0.0-beta.135",
+        "@triniwiz/nativescript-masonkit": "1.0.0-rc.8",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -262,7 +262,6 @@
   ],
   "patchedDependencies": {
     "@nativescript/core@9.1.4": "patches/@nativescript%2Fcore@9.1.4.patch",
-    "@triniwiz/nativescript-masonkit@1.0.0-beta.135": "patches/@triniwiz%2Fnativescript-masonkit@1.0.0-beta.135.patch",
     "nativescript@9.1.2": "patches/nativescript@9.1.2.patch",
     "effect@4.2.1": "patches/effect@4.2.1.patch",
   },
@@ -1971,6 +1970,8 @@
     "@npmcli/agent/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
 
     "@ns-effect-ui/mobile/@nativescript/tailwind": ["@nativescript/tailwind@4.3.0", "", { "dependencies": { "@csstools/postcss-is-pseudo-class": "~5.0.1", "@csstools/postcss-oklab-function": "^4.0.0", "@hookun/parse-animation-shorthand": "^0.1.4", "@tailwindcss/postcss": "^4.0.0", "postcss-preset-env": "^10.1.3" }, "peerDependencies": { "postcss": "^8.0.0" } }, "sha512-Z003sxi1OAG/YydUMlBSKYzlWR0Ud5+zbvxD/FbMD6S8O3i1GKBD5wOH9AYbaS1xTkuIb1UjgV/bG+E+u+9idg=="],
+
+    "@ns-effect-ui/mobile/@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-rc.8", "", { "dependencies": { "@nativescript/font-manager": "^1.0.25" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-8xFCAPAoq1tLXpdIz2XakkjBsu3GUxpQrlYLVWaWhRLgHYA6g6wjTT21qrq8cPNVCcEhVGhNt4U9V66/aVEbyw=="],
 
     "@rollup/plugin-commonjs/estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
 
