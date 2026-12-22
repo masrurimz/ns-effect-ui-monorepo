@@ -35,6 +35,11 @@ export interface GtkApi {
   readonly gtk_scrolled_window_new: () => GObject
   readonly gtk_scrolled_window_set_child: (scroller: GObject, child: GObject) => void
   readonly gtk_widget_add_css_class?: ((widget: GObject, cssClass: string) => void) | undefined
+  readonly gtk_widget_set_can_target?: ((widget: GObject, canTarget: number) => void) | undefined
+  readonly gtk_widget_set_overflow?: ((widget: GObject, overflow: number) => void) | undefined
+  readonly gtk_widget_set_opacity?: ((widget: GObject, opacity: number) => void) | undefined
+  readonly gtk_event_controller_focus_new?: (() => GObject) | undefined
+  readonly gtk_widget_add_controller?: ((widget: GObject, controller: GObject) => void) | undefined
   readonly gtk_widget_set_size_request?: ((widget: GObject, width: number, height: number) => void) | undefined
   readonly gtk_css_provider_new: () => GObject
   readonly gtk_css_provider_load_from_string?: ((provider: GObject, css: string) => void) | undefined
@@ -83,6 +88,7 @@ export interface GtkApi {
   readonly gtk_label_set_wrap?: ((label: GObject, wrap: number) => void) | undefined
   readonly gtk_label_set_xalign?: ((label: GObject, xalign: number) => void) | undefined
   readonly gtk_box_new: (orientation: number, spacing: number) => GObject
+  readonly gtk_box_append?: ((box: GObject, child: GObject) => void) | undefined
   readonly gdk_display_get_default?: (() => GObject) | undefined
   readonly gdk_display_get_clipboard?: ((display: GObject) => GObject) | undefined
   readonly gdk_clipboard_set_text?: ((clipboard: GObject, text: string) => void) | undefined

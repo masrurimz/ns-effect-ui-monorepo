@@ -1,4 +1,4 @@
-import { type LayoutNode, layoutTree } from "@effect/ui-nativescript-desktop/internal/desktopLayout"
+import { type LayoutNode, layoutTree, measureNode } from "@effect/ui-nativescript-desktop/internal/desktopLayout"
 import { lightPalette, resolveDesktopStyle } from "@effect/ui-nativescript-desktop/internal/desktopStyles"
 import { describe, expect, it } from "vitest"
 
@@ -86,5 +86,197 @@ describe("layoutTree", () => {
       264,
       120
     ]])
+  })
+})
+
+describe("responsive variants", () => {
+  it("applies min-[360px] utilities only at or above 360px", () => {
+    const narrow = resolveDesktopStyle("span", "hidden min-[360px]:inline", {}, lightPalette.foreground, false, 320)
+    expect(narrow.display).toBe("none")
+    const wide = resolveDesktopStyle("span", "hidden min-[360px]:inline", {}, lightPalette.foreground, false, 460)
+    expect(wide.display).toBe("flex")
+    const atKnee = resolveDesktopStyle("span", "size-5 min-[360px]:hidden", {}, lightPalette.foreground, false, 360)
+    expect(atKnee).toMatchObject({ display: "none", width: 20, height: 20 })
+    const belowKnee = resolveDesktopStyle("span", "size-5 min-[360px]:hidden", {}, lightPalette.foreground, false, 359)
+    expect(belowKnee).toMatchObject({ display: "flex", width: 20, height: 20 })
+  })
+
+  it("applies max-md utilities only below 768px", () => {
+    const phone = resolveDesktopStyle("button", "max-md:size-11", {}, lightPalette.foreground, false, 460)
+    expect(phone).toMatchObject({ width: 44, height: 44 })
+    const desktop = resolveDesktopStyle("button", "max-md:size-11", {}, lightPalette.foreground, false, 1024)
+    expect(desktop.width).toBeUndefined()
+    expect(desktop.height).toBeUndefined()
+  })
+
+  it("sets width and height together for size-* and clears both for size-auto", () => {
+    const sized = resolveDesktopStyle("svg", "size-5", {}, lightPalette.foreground, false, 460)
+    expect(sized).toMatchObject({ width: 20, height: 20 })
+    const cleared = resolveDesktopStyle("svg", "size-5 size-auto", {}, lightPalette.foreground, false, 460)
+    expect(cleared.width).toBeUndefined()
+    expect(cleared.height).toBeUndefined()
+  })
+})
+
+describe("hidden and sr-only", () => {
+  it("keeps sr-only out of layout while marking it for assistive technology", () => {
+    const srOnly = resolveDesktopStyle("table", "sr-only", {}, lightPalette.foreground, false, 460)
+    expect(srOnly.display).toBe("none")
+    expect(srOnly.srOnly).toBe(true)
+    expect(srOnly).toMatchObject({ width: 0, height: 0 })
+    const hidden = resolveDesktopStyle("div", "hidden", {}, lightPalette.foreground, false, 460)
+    expect(hidden.display).toBe("none")
+    expect(hidden.srOnly).not.toBe(true)
+    const visible = resolveDesktopStyle("div", "flex", {}, lightPalette.foreground, false, 460)
+    expect(visible.srOnly).not.toBe(true)
+  })
+
+  it("measures an sr-only subtree at zero size", () => {
+    const style = resolveDesktopStyle("div", "sr-only", {}, lightPalette.foreground, false, 460)
+    const node: LayoutNode = {
+      tag: "div",
+      isPortal: false,
+      style,
+      text: "Chart data",
+      children: [],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    }
+    expect(measureNode(node, 400, (text) => ({ width: text.length * 8, height: 14 }))).toEqual({ width: 0, height: 0 })
+  })
+
+  it("never takes layout space, even when a later display class follows sr-only", () => {
+    const style = resolveDesktopStyle("div", "sr-only flex", {}, lightPalette.foreground, false, 460)
+    const node: LayoutNode = {
+      tag: "div",
+      isPortal: false,
+      style,
+      text: "Chart data",
+      children: [],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    }
+    expect(measureNode(node, 400, (text) => ({ width: text.length * 8, height: 14 }))).toEqual({ width: 0, height: 0 })
+  })
+})
+
+describe("data variants and color tokens", () => {
+  const circleClass =
+    "flex items-center justify-center w-6 h-6 rounded-full border-2 text-xs font-bold border-input bg-transparent data-[done=true]:border-primary data-[done=true]:bg-primary data-[done=true]:text-primary-foreground"
+
+  it("paints the filled circle only when data-done is true", () => {
+    const done = resolveDesktopStyle("span", circleClass, { "data-done": "true" }, lightPalette.foreground, false, 460)
+    expect(done.backgroundColor).toEqual(lightPalette.primary)
+    expect(done.borderColor).toEqual(lightPalette.primary)
+    expect(done.color).toEqual(lightPalette.primaryForeground)
+    expect(done).toMatchObject({ width: 24, height: 24, borderWidth: 2, borderRadius: 999 })
+    const open = resolveDesktopStyle("span", circleClass, { "data-done": "false" }, lightPalette.foreground, false, 460)
+    expect(open.backgroundColor).toEqual({ r: 0, g: 0, b: 0, a: 0 })
+    expect(open.borderColor).toEqual(lightPalette.border)
+    expect(open.color).toEqual(lightPalette.foreground)
+  })
+
+  it("resolves the hero banner, pill and subtitle from the palette", () => {
+    const banner = resolveDesktopStyle(
+      "section",
+      "ep-hero-banner flex flex-col gap-3 p-5 rounded-2xl",
+      {},
+      lightPalette.foreground,
+      false,
+      460
+    )
+    expect(banner.backgroundColor).toEqual(lightPalette.primary)
+    expect(banner.color).toEqual(lightPalette.primaryForeground)
+    expect(banner).toMatchObject({ borderWidth: 1, borderRadius: 16 })
+    expect(banner.borderColor).toEqual(lightPalette.border)
+    const pill = resolveDesktopStyle("span", "ep-hero-pill px-3 py-1 rounded-full", {}, lightPalette.primaryForeground, false, 460)
+    expect(pill.backgroundColor).toEqual({ ...lightPalette.primaryForeground, a: 0.12 })
+    const subtitle = resolveDesktopStyle("p", "ep-hero-subtitle text-sm", {}, lightPalette.primaryForeground, false, 460)
+    expect(subtitle.color).toEqual({ ...lightPalette.primaryForeground, a: 0.65 })
+  })
+
+  it("resolves rounded-sm", () => {
+    const dot = resolveDesktopStyle("span", "h-2.5 w-2.5 rounded-sm", {}, lightPalette.foreground, false, 460)
+    expect(dot).toMatchObject({ width: 10, height: 10, borderRadius: 2 })
+  })
+})
+
+describe("flex-wrap lines", () => {
+  const leaf = (className: string, text: string): LayoutNode => ({
+    tag: "div",
+    isPortal: false,
+    style: resolveDesktopStyle("div", className, {}, lightPalette.foreground, false, 460),
+    text,
+    children: [],
+    frame: { x: 0, y: 0, width: 0, height: 0 }
+  })
+  const measurer = (text: string) => ({ width: text.length * 10, height: 14 })
+
+  it("puts a basis-full item on its own line and wraps the rest below it", () => {
+    const root = leaf("flex flex-row flex-wrap gap-2", "")
+    root.text = undefined
+    root.children = [leaf("basis-full", "wide"), leaf("", "two"), leaf("", "six")]
+    layoutTree(root, 0, 0, 200, 100, measurer)
+    const [wide, two, six] = root.children
+    expect(wide!.frame).toMatchObject({ x: 0, y: 0, width: 200 })
+    expect(two!.frame.y).toBeGreaterThan(0)
+    expect(two!.frame.x).toBe(0)
+    expect(six!.frame.y).toBe(two!.frame.y)
+    expect(six!.frame.x).toBeGreaterThan(0)
+  })
+
+  it("keeps items on one line without flex-wrap", () => {
+    const root = leaf("flex flex-row gap-2", "")
+    root.text = undefined
+    root.children = [leaf("basis-full", "wide"), leaf("", "two")]
+    layoutTree(root, 0, 0, 200, 100, measurer)
+    expect(root.children[1]!.frame.y).toBe(root.children[0]!.frame.y)
+  })
+})
+
+describe("shrink-to-fit columns", () => {
+  const measurer = (text: string) => ({ width: text.length * 8, height: 14 })
+  const textLeaf = (text: string): LayoutNode => ({
+    tag: "span",
+    isPortal: false,
+    style: resolveDesktopStyle("span", "", {}, lightPalette.foreground, false, 460),
+    text,
+    children: [],
+    frame: { x: 0, y: 0, width: 0, height: 0 }
+  })
+
+  it("measures a plain column container at its content width", () => {
+    const column: LayoutNode = {
+      tag: "div",
+      isPortal: false,
+      style: resolveDesktopStyle("div", "flex flex-col", {}, lightPalette.foreground, false, 460),
+      text: undefined,
+      children: [textLeaf("hello")],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    }
+    expect(measureNode(column, 400, measurer).width).toBe(40)
+  })
+
+  it("measures a w-full column container at the available width", () => {
+    const column: LayoutNode = {
+      tag: "div",
+      isPortal: false,
+      style: resolveDesktopStyle("div", "flex flex-col w-full", {}, lightPalette.foreground, false, 460),
+      text: undefined,
+      children: [textLeaf("hello")],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    }
+    expect(measureNode(column, 400, measurer).width).toBe(400)
+  })
+
+  it("still stretches children of a stretched column to the inner width", () => {
+    const root: LayoutNode = {
+      tag: "div",
+      isPortal: false,
+      style: resolveDesktopStyle("div", "flex flex-col w-full", {}, lightPalette.foreground, false, 460),
+      text: undefined,
+      children: [textLeaf("hello")],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    }
+    layoutTree(root, 0, 0, 400, 100, measurer)
+    expect(root.children[0]!.frame.width).toBe(400)
   })
 })

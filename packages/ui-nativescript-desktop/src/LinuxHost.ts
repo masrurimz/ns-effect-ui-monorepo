@@ -122,6 +122,7 @@ export interface BoxStyle {
   readonly alignItems: "stretch" | "center" | "flex-start" | "flex-end"
   readonly justifyContent: "flex-start" | "center" | "flex-end" | "space-between"
   readonly flexGrow: number
+  readonly srOnly?: boolean | undefined
   readonly gap: number
   readonly padTop: number
   readonly padRight: number
@@ -324,8 +325,27 @@ const cssRuleOf = (cssClass: string, style: BoxStyle): string => {
   ]
   if (style.borderRadius > 0) decls.push(`border-radius: ${style.borderRadius}px;`)
   decls.push(`padding: ${style.padTop}px ${style.padRight}px ${style.padBottom}px ${style.padLeft}px;`)
+  if (style.strikethrough) decls.push("text-decoration-line: line-through;")
   decls.push("box-shadow: none;")
-  return `.${cssClass} { ${decls.join(" ")} }`
+  const boxDecls = [
+    `background-color: ${style.backgroundColor ? toCssRgba(style.backgroundColor) : "transparent"};`,
+    "background-image: none;",
+    style.borderColor && style.borderWidth > 0
+      ? `border: ${style.borderWidth}px solid ${toCssRgba(style.borderColor)};`
+      : "border: none;"
+  ]
+  if (style.borderRadius > 0) boxDecls.push(`border-radius: ${style.borderRadius}px;`)
+  boxDecls.push(`padding: ${style.padTop}px ${style.padRight}px ${style.padBottom}px ${style.padLeft}px;`)
+  boxDecls.push("box-shadow: none;")
+  const textDecls = [
+    `color: ${toCssRgba(style.color)};`,
+    `font-size: ${Math.round(style.fontSize)}px;`,
+    `font-weight: ${fontWeightOf(style.fontWeight)};`
+  ]
+  if (style.strikethrough) textDecls.push("text-decoration-line: line-through;")
+  return `.${cssClass} { ${decls.join(" ")} }\n.${cssClass}-box { ${boxDecls.join(" ")} }\n.${cssClass}-text { ${
+    textDecls.join(" ")
+  } }`
 }
 
 const stylesheetOf = (items: ReadonlyArray<WidgetItem>, dark: boolean): string => {
@@ -485,16 +505,17 @@ const connectSignal = (
     // Referencing the callback keeps it alive for as long as GTK can call it.
     void callback
     try {
-      gtk.g_signal_handler_disconnect?.(instance, handlerId)
+      if (handlerId > 0) gtk.g_signal_handler_disconnect?.(instance, handlerId)
     } catch {
       // The widget may already be destroyed.
     }
   }
 }
 
-// GTK_STYLE_PROVIDER_PRIORITY_APPLICATION and GTK_ORIENTATION_VERTICAL.
+// GTK_STYLE_PROVIDER_PRIORITY_APPLICATION, GTK_ORIENTATION_VERTICAL and GTK_OVERFLOW_HIDDEN.
 const PRIORITY_APPLICATION = 600
 const ORIENTATION_VERTICAL = 1
+const OVERFLOW_HIDDEN = 1
 
 interface DialogHandle {
   readonly id: number
@@ -518,6 +539,15 @@ const hasLabeledAncestor = (node: LinuxNode, labeledButtons: ReadonlySet<LinuxNo
   while (parent !== undefined) {
     if (labeledButtons.has(parent)) return true
     parent = parent.parent
+  }
+  return false
+}
+
+const hasBlockDescendant = (node: LinuxNode): boolean => {
+  for (const child of node.children) {
+    if (child.kind !== "element" || child.tag === "svg") continue
+    if (child.tag !== "span") return true
+    if (hasBlockDescendant(child)) return true
   }
   return false
 }
@@ -810,7 +840,19 @@ const createGtk4Backend = (
     const labeledButtons = new Set<LinuxNode>()
     for (const item of items) {
       let widget: GObject
-      if (item.isInput) {
+      let innerLabel: GObject | undefined
+      let widgetCssClass = item.cssClass
+      if (item.style.srOnly) {
+        const clip = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+        const label = gtk.gtk_label_new(item.text ?? descendantText(item.node))
+        gtk.gtk_label_set_wrap?.(label, 0)
+        gtk.gtk_label_set_xalign?.(label, 0)
+        gtk.gtk_widget_set_can_target?.(label, 0)
+        gtk.gtk_box_append?.(clip, label)
+        gtk.gtk_widget_set_overflow?.(clip, OVERFLOW_HIDDEN)
+        gtk.gtk_widget_set_opacity?.(clip, 0)
+        widget = clip
+      } else if (item.isInput) {
         const entry = gtk.gtk_entry_new()
         if (item.placeholder) gtk.gtk_entry_set_placeholder_text?.(entry, item.placeholder)
         if (item.node.attrs["type"]?.toLowerCase() === "password") {
@@ -821,9 +863,13 @@ const createGtk4Backend = (
           editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
           handle()?.input(item.node, String(gtk.gtk_editable_get_text?.(entry) ?? ""))
         }))
-        disconnects.push(connectSignal(gtk, entry, "focus-in-event", () => {
-          editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
-        }))
+        const focusController = gtk.gtk_event_controller_focus_new?.()
+        if (focusController) {
+          gtk.gtk_widget_add_controller?.(entry, focusController)
+          disconnects.push(connectSignal(gtk, focusController, "enter", () => {
+            editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
+          }))
+        }
         widget = entry
       } else if (item.node.tag === "canvas") {
         const area = gtk.gtk_drawing_area_new?.() ?? gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
@@ -840,7 +886,7 @@ const createGtk4Backend = (
           gtk.gtk_button_set_child?.(button, label)
         } else {
           const text = descendantText(item.node).trim()
-          if (text) {
+          if (text && !hasBlockDescendant(item.node)) {
             gtk.gtk_button_set_label?.(button, text)
             labeledButtons.add(item.node)
           }
@@ -857,12 +903,25 @@ const createGtk4Backend = (
           label,
           item.style.textAlign === "center" ? 0.5 : item.style.textAlign === "right" ? 1 : 0
         )
-        widget = label
+        const needsBox = (item.style.backgroundColor !== undefined && item.style.backgroundColor.a > 0) ||
+          (item.style.borderWidth > 0 && item.style.borderColor !== undefined)
+        if (needsBox) {
+          const box = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+          gtk.gtk_box_append?.(box, label)
+          innerLabel = label
+          widgetCssClass = `${item.cssClass}-box`
+          widget = box
+        } else widget = label
       } else {
         widget = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
       }
       widgets.set(item.node, widget)
-      gtk.gtk_widget_add_css_class?.(widget, item.cssClass)
+      if (!item.isInteractive && !item.isInput) gtk.gtk_widget_set_can_target?.(widget, 0)
+      gtk.gtk_widget_add_css_class?.(widget, widgetCssClass)
+      if (innerLabel) {
+        gtk.gtk_widget_add_css_class?.(innerLabel, `${item.cssClass}-text`)
+        gtk.gtk_widget_set_can_target?.(innerLabel, 0)
+      }
       gtk.gtk_widget_set_size_request?.(
         widget,
         Math.max(1, Math.round(item.frame.width)),
