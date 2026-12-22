@@ -20,7 +20,7 @@ import {
   parseStartTime,
   summarize,
 } from "./bench-parse.ts";
-import type { BenchResult, Metric } from "./bench-parse.ts";
+import type { BenchResult, Metric, ModeResult } from "./bench-parse.ts";
 
 const PACKAGE_NAME = "org.nativescript.effectui";
 
@@ -242,7 +242,7 @@ const runOnce: (
   mode: BenchMode,
   run: number
 ) => Effect.Effect<
-  BenchResult[],
+  ModeResult[],
   BenchError,
   ChildProcessSpawner.ChildProcessSpawner
 > = Effect.fn("bench.runOnce")(function* runOnce(
@@ -282,9 +282,9 @@ const runOnce: (
 
   return [
     { metric: "M1", run, unit: "ms", value: parseStartTime(startOutput) },
-    ...results.map((result) => ({ ...result, metric: result.metric, run })),
+    ...results.map((result) => ({ ...result, run })),
     { metric: "M5", run, unit: "MB", value: parsePssMb(meminfo) },
-  ];
+  ].map((result) => ({ ...result, mode }));
 });
 
 const bench = Command.make(
@@ -340,7 +340,7 @@ const bench = Command.make(
       );
     }
 
-    const all: BenchResult[] = [];
+    const all: ModeResult[] = [];
 
     for (const mode of MODES) {
       for (let run = 1; run <= active.runs; run += 1) {

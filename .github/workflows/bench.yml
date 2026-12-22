@@ -16,15 +16,10 @@ jobs:
         id: source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          run_id="$WORKFLOW_RUN_ID"
-          head_sha="$WORKFLOW_HEAD_SHA"
-          if [ -z "$run_id" ]; then
-            read -r run_id head_sha <<< "$(gh run list --workflow native.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[0] | [(.databaseId // empty | tostring), (.headSha // empty)] | @tsv')"
-          fi
+          read -r run_id head_sha <<< "$(gh run list --workflow native.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[0] | [(.databaseId // empty | tostring), (.headSha // empty)] | @tsv')"
           if [ -z "$run_id" ] || [ -z "$head_sha" ]; then
             echo "::error::No successful Native builds run on main was found. Start native.yml on main first."
             exit 1
