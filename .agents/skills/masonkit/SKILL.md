@@ -7,7 +7,7 @@ description: MasonKit, the CSS layout engine behind MasonHost on iOS, Android, W
 
 MasonHost renders every `Html.component` tag as a MasonKit view (`packages/ui-nativescript/src/internal/elements.ts` holds the mapping). MasonKit lays the views out with a Rust CSS engine (taffy), so the web and the phone share one stylesheet. A web-only CSS feature is a device bug.
 
-This repo pins `@triniwiz/nativescript-masonkit@1.0.0-beta.135`. The references are the upstream docs at commit `9b3f75b`, the last `main` commit before that release. Newer upstream docs describe features we do not have yet.
+This repo pins `@triniwiz/nativescript-masonkit@1.0.0-rc.8`. The references are the upstream docs at the `1.0.0-rc.8` tag (commit `a94868aa9b0e`). Newer upstream docs describe features we do not have yet.
 
 Doc links such as `/styling/grid` point to `references/styling/grid.md`.
 

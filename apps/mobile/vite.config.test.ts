@@ -59,7 +59,9 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
       /\.leading-8\s*\{[^}]*line-height:\s*32\s*;/u
     );
     expect(result.css).toMatch(/\.leading-none\s*\{[^}]*line-height:\s*1\b/u);
-    expect(result.css).toMatch(/\.gap-4\s*\{[^}]*gap:\s*16\b/u);
+    expect(result.css).toMatch(
+      /\.gap-4\s*\{[^}]*gap:\s*calc\(var\(--spacing\) \* 4\)/u
+    );
     expect(result.css).toMatch(
       /\.grid-cols-3\s*\{[^}]*grid-template-columns:\s*1fr 1fr 1fr/u
     );
