@@ -36,6 +36,8 @@ export interface GtkApi {
   readonly gtk_scrolled_window_set_child: (scroller: GObject, child: GObject) => void
   readonly gtk_widget_add_css_class?: ((widget: GObject, cssClass: string) => void) | undefined
   readonly gtk_widget_set_can_target?: ((widget: GObject, canTarget: number) => void) | undefined
+  readonly gtk_widget_set_overflow?: ((widget: GObject, overflow: number) => void) | undefined
+  readonly gtk_widget_set_opacity?: ((widget: GObject, opacity: number) => void) | undefined
   readonly gtk_event_controller_focus_new?: (() => GObject) | undefined
   readonly gtk_widget_add_controller?: ((widget: GObject, controller: GObject) => void) | undefined
   readonly gtk_widget_set_size_request?: ((widget: GObject, width: number, height: number) => void) | undefined

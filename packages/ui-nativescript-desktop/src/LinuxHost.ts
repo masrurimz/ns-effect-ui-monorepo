@@ -512,9 +512,10 @@ const connectSignal = (
   }
 }
 
-// GTK_STYLE_PROVIDER_PRIORITY_APPLICATION and GTK_ORIENTATION_VERTICAL.
+// GTK_STYLE_PROVIDER_PRIORITY_APPLICATION, GTK_ORIENTATION_VERTICAL and GTK_OVERFLOW_HIDDEN.
 const PRIORITY_APPLICATION = 600
 const ORIENTATION_VERTICAL = 1
+const OVERFLOW_HIDDEN = 1
 
 interface DialogHandle {
   readonly id: number
@@ -842,10 +843,15 @@ const createGtk4Backend = (
       let innerLabel: GObject | undefined
       let widgetCssClass = item.cssClass
       if (item.style.srOnly) {
+        const clip = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
         const label = gtk.gtk_label_new(item.text ?? descendantText(item.node))
         gtk.gtk_label_set_wrap?.(label, 0)
         gtk.gtk_label_set_xalign?.(label, 0)
-        widget = label
+        gtk.gtk_widget_set_can_target?.(label, 0)
+        gtk.gtk_box_append?.(clip, label)
+        gtk.gtk_widget_set_overflow?.(clip, OVERFLOW_HIDDEN)
+        gtk.gtk_widget_set_opacity?.(clip, 0)
+        widget = clip
       } else if (item.isInput) {
         const entry = gtk.gtk_entry_new()
         if (item.placeholder) gtk.gtk_entry_set_placeholder_text?.(entry, item.placeholder)
