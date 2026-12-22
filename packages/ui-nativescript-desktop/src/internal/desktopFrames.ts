@@ -64,6 +64,13 @@ const inlineText = <N extends DesktopNode<N>>(node: N): string => {
   return out
 }
 
+const allText = <N extends DesktopNode<N>>(node: N): string => {
+  if (node.kind === "text") return node.text
+  let out = ""
+  for (const child of node.children) out += allText(child)
+  return out
+}
+
 const hasBlockChildren = <N extends DesktopNode<N>>(node: N): boolean =>
   elementChildren(node).some((child) => child.tag !== "span")
 
@@ -134,13 +141,26 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
     }
     const isPortal = !isDialogRoot && node.tag === "dialog"
     const blocks = hasBlockChildren(node)
-    const text = !blocks && node.tag !== "input" ? inlineText(node).trim() : ""
+    const styledInlineChild = style.flexDirection === "row" && elementChildren(node).some((child) => {
+      const childStyle = resolveDesktopStyle(
+        child.tag,
+        child.className,
+        child.attrs,
+        style.color,
+        dark,
+        config.getViewportWidth()
+      )
+      return childStyle.backgroundColor !== undefined || childStyle.borderWidth > 0 ||
+        childStyle.width !== undefined || childStyle.height !== undefined || childStyle.srOnly === true
+    })
+    const recurses = !isPortal && (blocks || styledInlineChild)
+    const text = !recurses && node.tag !== "input" ? inlineText(node).trim() : ""
     const ln: LayoutNode = {
       tag: node.tag,
       isPortal,
       style,
       text: text.length > 0 ? text : undefined,
-      children: blocks && !isPortal
+      children: recurses
         ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false))
         : [],
       frame: { x: 0, y: 0, width: 0, height: 0 }
@@ -151,7 +171,23 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
 
   const flatten = (node: N, offsetX: number, offsetY: number, out: Array<Item>, isDialogRoot: boolean): void => {
     const ln = layoutOf(node)
-    if (!ln || ln.style.display === "none" || (ln.isPortal && !isDialogRoot)) return
+    if (!ln || (ln.isPortal && !isDialogRoot)) return
+    if (ln.style.display === "none") {
+      if (ln.style.srOnly) {
+        const text = allText(node).replace(/\s+/g, " ").trim()
+        out.push(config.toItem({
+          node,
+          frame: { x: offsetX + ln.frame.x, y: offsetY + ln.frame.y, width: 0, height: 0 },
+          style: ln.style,
+          text: text.length > 0 ? text : undefined,
+          isInteractive: false,
+          isInput: false,
+          inputValue: "",
+          placeholder: ""
+        }, out.length))
+      }
+      return
+    }
     const frame: Rect = {
       x: offsetX + ln.frame.x,
       y: offsetY + ln.frame.y,
@@ -168,7 +204,7 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       inputValue: currentValue(node),
       placeholder: node.attrs["placeholder"] ?? ""
     }, out.length))
-    if (hasBlockChildren(node)) {
+    if (hasBlockChildren(node) || ln.children.length > 0) {
       for (const child of elementChildren(node)) flatten(child, frame.x, frame.y, out, false)
     }
   }

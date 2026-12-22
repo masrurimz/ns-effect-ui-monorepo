@@ -23,6 +23,7 @@ export interface ComputedBoxStyle {
   flexGrow: number
   flexWrap?: boolean | undefined
   flexBasisFull?: boolean | undefined
+  srOnly?: boolean | undefined
   gap: number
   padTop: number
   padRight: number
@@ -109,7 +110,8 @@ const variantBreakpoints: Readonly<Record<string, number>> = { sm: 640, md: 768,
 
 const variantOf = (
   cls: string,
-  viewportWidth: number | undefined
+  viewportWidth: number | undefined,
+  attrs: Readonly<Record<string, string | undefined>>
 ): { readonly utility: string | undefined; readonly applies: boolean } => {
   const cut = cls.lastIndexOf(":")
   if (cut < 0) return { utility: cls, applies: true }
@@ -120,6 +122,11 @@ const variantOf = (
   if (minPx !== undefined) return { utility, applies: viewportWidth >= Number(minPx) }
   const maxPx = /^max-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
   if (maxPx !== undefined) return { utility, applies: viewportWidth < Number(maxPx) }
+  const dataMatch = /^data-\[([a-zA-Z0-9_-]+)(?:=([^\]]*))?\]$/.exec(variant)
+  if (dataMatch) {
+    const actual = attrs[`data-${dataMatch[1]}`]
+    return { utility, applies: dataMatch[2] === undefined ? actual !== undefined : actual === dataMatch[2] }
+  }
   const named = variantBreakpoints[variant.slice(4)]
   if (variant.startsWith("min-") && named !== undefined) return { utility, applies: viewportWidth >= named }
   if (variant.startsWith("max-") && named !== undefined) return { utility, applies: viewportWidth < named }
@@ -152,6 +159,7 @@ export const resolveDesktopStyle = (
     flexGrow: 0,
     flexWrap: false,
     flexBasisFull: false,
+    srOnly: false,
     gap: 0,
     padTop: 0,
     padRight: 0,
@@ -198,11 +206,24 @@ export const resolveDesktopStyle = (
   const classes = className.split(/\s+/).filter(Boolean)
 
   for (const rawCls of classes) {
-    const variant = variantOf(rawCls, viewportWidth)
+    const variant = variantOf(rawCls, viewportWidth, attrs)
     if (!variant.applies || variant.utility === undefined) continue
     const cls = variant.utility
     if (cls === "flex") style.display = "flex"
-    else if (cls === "hidden" || cls === "sr-only") style.display = "none"
+    else if (cls === "hidden") style.display = "none"
+    else if (cls === "sr-only") {
+      style.display = "none"
+      style.srOnly = true
+      style.width = 0
+      style.height = 0
+    }
+    else if (cls === "ep-hero-banner") {
+      style.backgroundColor = pal.primary
+      style.color = pal.primaryForeground
+      style.borderWidth = 1
+      style.borderColor = pal.border
+    } else if (cls === "ep-hero-pill") style.backgroundColor = { ...pal.primaryForeground, a: 0.12 }
+    else if (cls === "ep-hero-subtitle") style.color = { ...pal.primaryForeground, a: 0.65 }
     else if (cls === "inline" || cls === "inline-flex" || cls === "inline-block" || cls === "block") style.display = "flex"
     else if (cls === "flex-wrap") style.flexWrap = true
     else if (cls === "basis-full") style.flexBasisFull = true
@@ -278,13 +299,18 @@ export const resolveDesktopStyle = (
       const v = spacingScale(cls.slice(3))
       if (v !== undefined) style.marginTop = v
     } else if (cls === "rounded-full") style.borderRadius = 999
+    else if (cls === "rounded-sm") style.borderRadius = 2
+    else if (cls === "rounded-md") style.borderRadius = 6
     else if (cls === "rounded-2xl") style.borderRadius = 16
     else if (cls === "rounded-xl") style.borderRadius = 12
     else if (cls === "rounded-lg") style.borderRadius = 8
     else if (cls === "border") style.borderWidth = 1
     else if (cls === "border-2") style.borderWidth = 2
     else if (cls === "border-border") style.borderColor = pal.border
+    else if (cls === "border-input") style.borderColor = pal.border
+    else if (cls === "border-primary") style.borderColor = pal.primary
     else if (cls === "bg-background") style.backgroundColor = pal.background
+    else if (cls === "bg-transparent") style.backgroundColor = { r: 0, g: 0, b: 0, a: 0 }
     else if (cls === "bg-card") style.backgroundColor = pal.card
     else if (cls === "bg-primary") style.backgroundColor = pal.primary
     else if (cls === "bg-secondary") style.backgroundColor = pal.secondary

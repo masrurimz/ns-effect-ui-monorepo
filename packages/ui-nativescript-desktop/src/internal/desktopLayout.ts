@@ -30,7 +30,8 @@ export type TextMeasurer = (
   maxWidth: number
 ) => { readonly width: number; readonly height: number }
 
-const isLaidOut = (node: LayoutNode): boolean => node.style.display !== "none" && !node.isPortal
+const isLaidOut = (node: LayoutNode): boolean =>
+  node.style.display !== "none" && node.style.srOnly !== true && !node.isPortal
 
 type MeasureCache = Map<LayoutNode, Map<number, { readonly width: number; readonly height: number }>>
 
