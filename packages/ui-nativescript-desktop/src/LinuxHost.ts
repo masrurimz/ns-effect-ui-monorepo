@@ -33,7 +33,7 @@ import type * as Component from "effect/ui/Component"
 import type * as Html from "effect/ui/html/Html"
 import type * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
-import { makeFrameHost } from "./internal/desktopFrames.ts"
+import { CANVAS_SCENE_PROP, makeFrameHost } from "./internal/desktopFrames.ts"
 import { paletteOf, toCssRgba } from "./internal/desktopStyles.ts"
 import { dialogTitle, makeDesktopContext, mountWith } from "./internal/desktopTree.ts"
 import { type GObject, type GtkApi, gtkGlobals, useGtkModule } from "./internal/linuxRuntime.ts"
@@ -351,6 +351,7 @@ export const makeHost = (options: MakeHostOptions): Handle => {
     getViewportWidth: options.getViewportWidth,
     getDarkMode: options.getDarkMode,
     runsMounts: options.runsMounts ?? false,
+    desktopMounts: true,
     onTitle: (title) => {
       backend.setTitle?.(title)
       options.onTitle?.(title)
@@ -500,6 +501,249 @@ interface DialogHandle {
   readonly dialogWin: GObject
   readonly windowDisconnect: () => void
   readonly contentDisconnects: Array<() => void>
+  widgets: Map<LinuxNode, GObject>
+}
+
+const descendantText = (node: LinuxNode): string => {
+  let out = ""
+  for (const child of node.children) {
+    if (child.kind === "text") out += child.text
+    else out += descendantText(child)
+  }
+  return out
+}
+
+const hasLabeledAncestor = (node: LinuxNode, labeledButtons: ReadonlySet<LinuxNode>): boolean => {
+  let parent = node.parent
+  while (parent !== undefined) {
+    if (labeledButtons.has(parent)) return true
+    parent = parent.parent
+  }
+  return false
+}
+
+interface FocusCapture {
+  readonly node: LinuxNode
+  readonly position: number
+}
+
+const captureFocus = (
+  gtk: GtkApi,
+  widgets: ReadonlyMap<LinuxNode, GObject>
+): Array<FocusCapture> => {
+  const captured: Array<FocusCapture> = []
+  for (const [node, widget] of widgets) {
+    if (node.tag !== "input") continue
+    if (gtk.gtk_widget_has_focus?.(widget)) {
+      captured.push({ node, position: gtk.gtk_editable_get_position?.(widget) ?? -1 })
+    }
+  }
+  return captured
+}
+
+const restoreFocus = (
+  gtk: GtkApi,
+  widgets: ReadonlyMap<LinuxNode, GObject>,
+  captured: ReadonlyArray<FocusCapture>
+): void => {
+  for (const { node, position } of captured) {
+    const widget = widgets.get(node)
+    if (!widget) continue
+    gtk.gtk_widget_grab_focus?.(widget)
+    if (position >= 0) gtk.gtk_editable_set_position?.(widget, position)
+  }
+}
+
+const paintNumber = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0
+
+const paintString = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined
+
+const parsePaintColor = (value: string): RgbaColor | undefined => {
+  const trimmed = value.trim().toLowerCase()
+  const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(trimmed)
+  if (long) {
+    const n = Number.parseInt(long[1]!, 16)
+    return {
+      r: Math.floor(n / 65536) % 256 / 255,
+      g: Math.floor(n / 256) % 256 / 255,
+      b: n % 256 / 255,
+      a: long[2] === undefined ? 1 : Number.parseInt(long[2], 16) / 255
+    }
+  }
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(trimmed)
+  if (short) {
+    return {
+      r: Number.parseInt(short[1]! + short[1]!, 16) / 255,
+      g: Number.parseInt(short[2]! + short[2]!, 16) / 255,
+      b: Number.parseInt(short[3]! + short[3]!, 16) / 255,
+      a: 1
+    }
+  }
+  const fn = /^rgba?\(([^)]*)\)$/.exec(trimmed)
+  if (!fn) return undefined
+  const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean).map((part) =>
+    part.endsWith("%") ? Number.parseFloat(part) / 100 : Number.parseFloat(part)
+  )
+  if (parts.length < 3 || parts.some((part) => !Number.isFinite(part))) return undefined
+  return { r: parts[0]!, g: parts[1]!, b: parts[2]!, a: parts[3] ?? 1 }
+}
+
+const setPaintSource = (gtk: GtkApi, cr: GObject, color: string | undefined): boolean => {
+  if (color === undefined) return false
+  const parsed = parsePaintColor(color)
+  if (parsed === undefined) return false
+  gtk.cairo_set_source_rgba?.(cr, parsed.r, parsed.g, parsed.b, parsed.a)
+  return true
+}
+
+const paintShape = (gtk: GtkApi, cr: GObject, shape: Record<string, unknown>): void => {
+  const tag = paintString(shape["_tag"])
+  const fill = paintString(shape["fill"])
+  const stroke = paintString(shape["stroke"])
+  const lineWidth = paintNumber(shape["lineWidth"]) || 1
+  if (tag === "Rect") {
+    const x = paintNumber(shape["x"])
+    const y = paintNumber(shape["y"])
+    const w = paintNumber(shape["width"])
+    const h = paintNumber(shape["height"])
+    if (setPaintSource(gtk, cr, fill)) {
+      gtk.cairo_rectangle?.(cr, x, y, w, h)
+      gtk.cairo_fill?.(cr)
+    }
+    if (setPaintSource(gtk, cr, stroke)) {
+      gtk.cairo_set_line_width?.(cr, lineWidth)
+      gtk.cairo_rectangle?.(cr, x, y, w, h)
+      gtk.cairo_stroke?.(cr)
+    }
+    return
+  }
+  if (tag === "Circle") {
+    const x = paintNumber(shape["x"])
+    const y = paintNumber(shape["y"])
+    const r = paintNumber(shape["radius"])
+    if (setPaintSource(gtk, cr, fill)) {
+      gtk.cairo_arc?.(cr, x, y, r, 0, Math.PI * 2)
+      gtk.cairo_fill?.(cr)
+    }
+    if (setPaintSource(gtk, cr, stroke)) {
+      gtk.cairo_set_line_width?.(cr, lineWidth)
+      gtk.cairo_arc?.(cr, x, y, r, 0, Math.PI * 2)
+      gtk.cairo_stroke?.(cr)
+    }
+    return
+  }
+  if (tag === "Path") {
+    const commands = Array.isArray(shape["commands"]) ? shape["commands"] : []
+    gtk.cairo_new_path?.(cr)
+    let curX = 0
+    let curY = 0
+    let startX = 0
+    let startY = 0
+    for (const command of commands) {
+      if (typeof command !== "object" || command === null) continue
+      const cmd = command as Record<string, unknown>
+      const cmdTag = paintString(cmd["_tag"])
+      if (cmdTag === "MoveTo") {
+        curX = paintNumber(cmd["x"])
+        curY = paintNumber(cmd["y"])
+        startX = curX
+        startY = curY
+        gtk.cairo_move_to?.(cr, curX, curY)
+      } else if (cmdTag === "LineTo") {
+        curX = paintNumber(cmd["x"])
+        curY = paintNumber(cmd["y"])
+        gtk.cairo_line_to?.(cr, curX, curY)
+      } else if (cmdTag === "QuadTo") {
+        const cpx = paintNumber(cmd["cpx"])
+        const cpy = paintNumber(cmd["cpy"])
+        const x = paintNumber(cmd["x"])
+        const y = paintNumber(cmd["y"])
+        gtk.cairo_curve_to?.(
+          cr,
+          curX + (2 / 3) * (cpx - curX),
+          curY + (2 / 3) * (cpy - curY),
+          x + (2 / 3) * (cpx - x),
+          y + (2 / 3) * (cpy - y),
+          x,
+          y
+        )
+        curX = x
+        curY = y
+      } else if (cmdTag === "BezierTo") {
+        curX = paintNumber(cmd["x"])
+        curY = paintNumber(cmd["y"])
+        gtk.cairo_curve_to?.(
+          cr,
+          paintNumber(cmd["cp1x"]),
+          paintNumber(cmd["cp1y"]),
+          paintNumber(cmd["cp2x"]),
+          paintNumber(cmd["cp2y"]),
+          curX,
+          curY
+        )
+      } else if (cmdTag === "Close") {
+        gtk.cairo_close_path?.(cr)
+        curX = startX
+        curY = startY
+      }
+    }
+    if (setPaintSource(gtk, cr, fill)) gtk.cairo_fill?.(cr)
+    if (setPaintSource(gtk, cr, stroke)) {
+      gtk.cairo_set_line_width?.(cr, lineWidth)
+      gtk.cairo_stroke?.(cr)
+    }
+    return
+  }
+  if (tag === "Text") {
+    const content = paintString(shape["content"]) ?? ""
+    if (!content) return
+    const font = paintString(shape["font"]) ?? ""
+    const sizeMatch = /(\d+(?:\.\d+)?)px/.exec(font)
+    const size = sizeMatch ? Number.parseFloat(sizeMatch[1]!) : 12
+    const family = font.replace(/^\s*(bold|semibold|medium|normal|italic|\d+(?:\.\d+)?px)\s+/i, "").trim() || "sans-serif"
+    const bold = /\bbold\b/i.test(font) || /\b[6-9]00\b/.test(font)
+    gtk.cairo_select_font_face?.(cr, family, 0, bold ? 1 : 0)
+    gtk.cairo_set_font_size?.(cr, size)
+    const width = content.length * size * 0.6
+    const align = paintString(shape["align"]) ?? "left"
+    let x = paintNumber(shape["x"])
+    if (align === "center") x -= width / 2
+    else if (align === "right" || align === "end") x -= width
+    const baseline = paintString(shape["baseline"]) ?? "alphabetic"
+    let y = paintNumber(shape["y"])
+    if (baseline === "top" || baseline === "hanging") y += size * 0.8
+    else if (baseline === "middle") y += size * 0.35
+    else if (baseline === "bottom" || baseline === "ideographic") y -= size * 0.2
+    if (setPaintSource(gtk, cr, fill)) {
+      gtk.cairo_move_to?.(cr, x, y)
+      gtk.cairo_show_text?.(cr, content)
+    }
+    return
+  }
+  if (tag === "Group") {
+    const children = Array.isArray(shape["shapes"]) ? shape["shapes"] : []
+    gtk.cairo_save?.(cr)
+    const translate = shape["translate"] as Record<string, unknown> | undefined
+    if (translate) gtk.cairo_translate?.(cr, paintNumber(translate["x"]), paintNumber(translate["y"]))
+    const rotate = shape["rotate"]
+    if (typeof rotate === "number") gtk.cairo_rotate?.(cr, rotate)
+    const scale = shape["scale"] as Record<string, unknown> | undefined
+    if (scale) gtk.cairo_scale?.(cr, paintNumber(scale["x"]) || 1, paintNumber(scale["y"]) || 1)
+    for (const child of children) {
+      if (typeof child === "object" && child !== null) paintShape(gtk, cr, child as Record<string, unknown>)
+    }
+    gtk.cairo_restore?.(cr)
+  }
+}
+
+const paintShapes = (gtk: GtkApi, cr: GObject, shapes: ReadonlyArray<unknown>): void => {
+  for (const shape of shapes) {
+    if (typeof shape === "object" && shape !== null) {
+      paintShape(gtk, cr, shape as Record<string, unknown>)
+    }
+  }
 }
 
 const createGtk4Backend = (
@@ -531,37 +775,82 @@ const createGtk4Backend = (
     list.length = 0
   }
   const active: Array<() => void> = []
+  let mainWidgets: ReadonlyMap<LinuxNode, GObject> = new Map()
+  let editedFocus: FocusCapture | undefined
+
+  const connectDraw = (area: GObject, shapes: ReadonlyArray<unknown>): void => {
+    const interop = gtk.interop ?? (globalThis as { interop?: GtkApi["interop"] }).interop
+    if (interop === undefined || gtk.gtk_drawing_area_set_draw_func === undefined) return
+    const callbackOf = interop.callback as unknown as (
+      fn: (widget: unknown, cr: GObject) => undefined,
+      signature: { readonly returns: unknown; readonly args: ReadonlyArray<unknown> }
+    ) => unknown
+    const callback = callbackOf(
+      (_widget, cr) => {
+        paintShapes(gtk, cr, shapes)
+        return undefined
+      },
+      {
+        returns: interop.types.void,
+        args: [interop.types.pointer, interop.types.pointer, interop.types.int32, interop.types.int32, interop.types.pointer]
+      }
+    )
+    gtk.gtk_drawing_area_set_draw_func(area, callback, null, null)
+  }
 
   const buildFixed = (
     items: ReadonlyArray<WidgetItem>,
     width: number,
     height: number,
-    disconnects: Array<() => void>
+    disconnects: Array<() => void>,
+    widgets: Map<LinuxNode, GObject>
   ): GObject => {
     const fixed = gtk.gtk_fixed_new()
     gtk.gtk_widget_set_size_request?.(fixed, Math.round(width), Math.round(height))
+    const labeledButtons = new Set<LinuxNode>()
     for (const item of items) {
       let widget: GObject
       if (item.isInput) {
         const entry = gtk.gtk_entry_new()
         if (item.placeholder) gtk.gtk_entry_set_placeholder_text?.(entry, item.placeholder)
+        if (item.node.attrs["type"]?.toLowerCase() === "password") {
+          gtk.gtk_entry_set_visibility?.(entry, 0)
+        }
         if (item.inputValue) gtk.gtk_editable_set_text?.(entry, item.inputValue)
         disconnects.push(connectSignal(gtk, entry, "changed", () => {
+          editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
           handle()?.input(item.node, String(gtk.gtk_editable_get_text?.(entry) ?? ""))
         }))
+        disconnects.push(connectSignal(gtk, entry, "focus-in-event", () => {
+          editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
+        }))
         widget = entry
+      } else if (item.node.tag === "canvas") {
+        const area = gtk.gtk_drawing_area_new?.() ?? gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+        const scene = item.node.props[CANVAS_SCENE_PROP] as
+          | { readonly shapes?: ReadonlyArray<unknown> | undefined }
+          | undefined
+        if (scene?.shapes) connectDraw(area, scene.shapes)
+        widget = area
       } else if (item.isInteractive) {
         const button = gtk.gtk_button_new()
         if (item.text) {
           const label = gtk.gtk_label_new(item.text)
           gtk.gtk_label_set_wrap?.(label, 1)
           gtk.gtk_button_set_child?.(button, label)
+        } else {
+          const text = descendantText(item.node).trim()
+          if (text) {
+            gtk.gtk_button_set_label?.(button, text)
+            labeledButtons.add(item.node)
+          }
         }
         disconnects.push(connectSignal(gtk, button, "clicked", () => {
           handle()?.click(item.node)
         }))
         widget = button
       } else if (item.text) {
+        if (hasLabeledAncestor(item.node, labeledButtons)) continue
         const label = gtk.gtk_label_new(item.text)
         gtk.gtk_label_set_wrap?.(label, 1)
         gtk.gtk_label_set_xalign?.(
@@ -572,6 +861,7 @@ const createGtk4Backend = (
       } else {
         widget = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
       }
+      widgets.set(item.node, widget)
       gtk.gtk_widget_add_css_class?.(widget, item.cssClass)
       gtk.gtk_widget_set_size_request?.(
         widget,
@@ -586,10 +876,18 @@ const createGtk4Backend = (
   return {
     mode: "gtk4",
     renderFrame: (items, stylesheet, contentHeight, viewportWidth) => {
+      const captured = editedFocus !== undefined && mainWidgets.has(editedFocus.node)
+        ? [editedFocus]
+        : captureFocus(gtk, mainWidgets)
       disconnectAll(active)
       mainCss = stylesheet
       syncCss()
-      gtk.gtk_scrolled_window_set_child(scroller, buildFixed(items, viewportWidth, contentHeight, active))
+      const widgets = new Map<LinuxNode, GObject>()
+      gtk.gtk_scrolled_window_set_child(scroller, buildFixed(items, viewportWidth, contentHeight, active, widgets))
+      mainWidgets = widgets
+      restoreFocus(gtk, widgets, captured)
+      const hadjustment = gtk.gtk_scrolled_window_get_hadjustment?.(scroller)
+      if (hadjustment) gtk.gtk_adjustment_set_value?.(hadjustment, 0)
     },
     openDialog: (dialog, items, stylesheet, width, height, _dark, onClose) => {
       const id = nextDialogId++
@@ -607,21 +905,28 @@ const createGtk4Backend = (
         return false
       }, true)
       const contentDisconnects: Array<() => void> = []
-      gtk.gtk_window_set_child(dialogWin, buildFixed(items, width, height, contentDisconnects))
+      const widgets = new Map<LinuxNode, GObject>()
+      gtk.gtk_window_set_child(dialogWin, buildFixed(items, width, height, contentDisconnects, widgets))
       gtk.gtk_window_present(dialogWin)
-      const dialogHandle: DialogHandle = { id, dialogWin, windowDisconnect, contentDisconnects }
+      const dialogHandle: DialogHandle = { id, dialogWin, windowDisconnect, contentDisconnects, widgets }
       return dialogHandle
     },
     updateDialog: (raw, items, stylesheet, width, height) => {
       const dialogHandle = raw as DialogHandle | undefined
       if (!dialogHandle?.dialogWin) return
+      const captured = editedFocus !== undefined && dialogHandle.widgets.has(editedFocus.node)
+        ? [editedFocus]
+        : captureFocus(gtk, dialogHandle.widgets)
       disconnectAll(dialogHandle.contentDisconnects)
       dialogCss.set(dialogHandle.id, scopeDialogCss(dialogHandle.id, stylesheet))
       syncCss()
+      const widgets = new Map<LinuxNode, GObject>()
       gtk.gtk_window_set_child(
         dialogHandle.dialogWin,
-        buildFixed(items, width, height, dialogHandle.contentDisconnects)
+        buildFixed(items, width, height, dialogHandle.contentDisconnects, widgets)
       )
+      dialogHandle.widgets = widgets
+      restoreFocus(gtk, widgets, captured)
     },
     closeDialog: (raw) => {
       const dialogHandle = raw as DialogHandle | undefined
@@ -705,6 +1010,10 @@ export const run = async <
   api.gtk_window_set_default_size?.(window, width, height)
   api.gtk_widget_add_css_class?.(window, "efui-root")
   const scroller = api.gtk_scrolled_window_new()
+  // GtkPolicyType NEVER (3) horizontally: the layout is fixed-width, so an
+  // overflowing child must clip instead of scrolling the page sideways.
+  // AUTOMATIC (1) vertically keeps long pages scrollable.
+  api.gtk_scrolled_window_set_policy?.(scroller, 3, 1)
   api.gtk_window_set_child(window, scroller)
 
   let handle: Handle | undefined
