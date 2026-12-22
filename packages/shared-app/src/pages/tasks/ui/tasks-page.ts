@@ -33,6 +33,7 @@ import {
 } from "../../../shared/ui/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
 import { DeleteTaskCommand } from "./delete-task.ts";
+import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
 export const TasksPagePropsSchema = Schema.Struct({
@@ -310,6 +311,52 @@ const TaskList = (
       ),
   });
 
+const TaskStatus = (
+  h: Html.H<TasksPageMessage>,
+  {
+    failed,
+    loading,
+    message,
+  }: {
+    readonly failed: boolean;
+    readonly loading: boolean;
+    readonly message: string;
+  }
+) => {
+  if (loading) {
+    return h.p
+      .id("tasks-loading")
+      .class("py-6 text-center text-sm text-muted-foreground")
+      .children("Loading tasks...");
+  }
+
+  if (message === "") {
+    return null;
+  }
+
+  if (failed) {
+    return h.p
+      .id("task-error")
+      .attr("role", "alert")
+      .class("py-6 text-center text-sm text-red-500")
+      .children(
+        message,
+        h.button
+          .id("retry-tasks-btn")
+          .attr("type", "button")
+          .class("ml-3 font-semibold text-primary underline")
+          .on("click", TasksPageMessageSchema.ClickedSyncFeed())
+          .children("Retry")
+      );
+  }
+
+  return h.p
+    .id("task-error")
+    .attr("role", "alert")
+    .class("py-6 text-center text-sm text-red-500")
+    .children(message);
+};
+
 export const TasksPageNoDeps = Html.component({
   events: TasksPageEventsSchema,
   message: TasksPageMessageSchema,
@@ -367,7 +414,10 @@ export const TasksPageNoDeps = Html.component({
     ClickedOpenCharts: ($) => $.emit(TasksPageEventsSchema.ClickedOpenCharts()),
     ClickedOpenComposer: ($) =>
       $.emit(TasksPageEventsSchema.ClickedOpenComposer()),
-    ClickedSyncFeed: ($) => $.emit(TasksPageEventsSchema.ClickedSyncFeed()),
+    ClickedSyncFeed: ($) =>
+      $.run(RefreshTasksCommand.make()).emit(
+        TasksPageEventsSchema.ClickedSyncFeed()
+      ),
     CommittedDraftDueDate: ($, { now, timeZone, value }) => {
       const draft = dueDraftForValue(value, timeZone, now);
 
@@ -555,22 +605,11 @@ export const TasksPageNoDeps = Html.component({
       ? "Tasks could not be loaded."
       : h.props.taskError;
 
-    let taskStatus;
-
-    if (tasksLoading) {
-      taskStatus = h.p
-        .id("tasks-loading")
-        .class("py-6 text-center text-sm text-muted-foreground")
-        .children("Loading tasks...");
-    } else if (tasksError === "") {
-      taskStatus = undefined;
-    } else {
-      taskStatus = h.p
-        .id("task-error")
-        .attr("role", "alert")
-        .class("py-6 text-center text-sm text-red-500")
-        .children(tasksError);
-    }
+    const taskStatus = TaskStatus(h, {
+      failed: AsyncResult.isFailure(h.queries.tasks),
+      loading: tasksLoading,
+      message: tasksError,
+    });
 
     const rowPad = h.props.compactMode ? "px-3 py-2" : "px-4 py-3";
 
@@ -1179,7 +1218,8 @@ export const TasksPage = TasksPageNoDeps.pipe(
       FetchSnapshot.layer,
       CreateTaskCommand.layer,
       ToggleTaskCommand.layer,
-      DeleteTaskCommand.layer
+      DeleteTaskCommand.layer,
+      RefreshTasksCommand.layer
     )
   )
 );
