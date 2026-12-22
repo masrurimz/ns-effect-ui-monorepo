@@ -46,13 +46,14 @@ const layoutFor = (
   data: readonly ChartRow[],
   series: readonly string[] = ["open", "done"],
   selectedIndex: number | null = null,
-  width = 320
+  width = 320,
+  height = 200
 ) =>
   layoutChart({
     categoryKey: "day",
     config,
     data,
-    height: 200,
+    height,
     palette: chartPalette("light"),
     selectedIndex,
     series,
@@ -521,6 +522,53 @@ describe("layoutChart radar", () => {
     expect(layout.hit(200, 100)).toBe(1);
     expect(layout.hit(160, 130)).toBe(2);
     expect(layout.hit(120, 100)).toBe(3);
+  });
+
+  it("keeps every axis label inside the canvas at narrow widths", () => {
+    const skillData: readonly ChartRow[] = [
+      { day: "TypeScript", open: 186 },
+      { day: "Effect UI", open: 165 },
+      { day: "NativeScript", open: 145 },
+      { day: "CSS", open: 190 },
+      { day: "Testing", open: 132 },
+      { day: "Backend", open: 158 },
+    ];
+
+    for (const width of [185, 240, 288, 320, 800]) {
+      const layout = layoutFor(
+        ChartSpec.Radar({ dots: false }),
+        skillData,
+        ["open"],
+        null,
+        width,
+        240
+      );
+
+      const marks = layout.shapes.filter((item): item is Canvas.Text =>
+        Predicate.isTagged("Text")(item)
+      );
+
+      expect(marks.map((mark) => mark.content)).toEqual(
+        skillData.map((row) => String(row.day))
+      );
+
+      for (const mark of marks) {
+        const textWidth = labelWidth(mark.content);
+
+        let left = mark.x - textWidth / 2;
+
+        if (mark.align === "left") {
+          left = mark.x;
+        } else if (mark.align === "right") {
+          left = mark.x - textWidth;
+        }
+
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + textWidth).toBeLessThanOrEqual(width);
+        expect(mark.y - 6).toBeGreaterThanOrEqual(0);
+        expect(mark.y + 6).toBeLessThanOrEqual(240);
+      }
+    }
   });
 });
 

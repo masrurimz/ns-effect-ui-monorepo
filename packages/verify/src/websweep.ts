@@ -458,6 +458,90 @@ const assertSavedTagRows = async (
   }
 };
 
+const assertRadarLabels = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  const canvas = page.locator("#radar-chart canvas");
+
+  const count = await canvas.count();
+
+  check(sink, count === 1, `${width}: radar canvas not found`);
+
+  if (count !== 1) {
+    return;
+  }
+
+  await canvas.scrollIntoViewIfNeeded();
+
+  const sampleEdgeInk = async (attempt: number): Promise<number> => {
+    const { edgeInk: sampledEdgeInk, ink } = await canvas.evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement)) {
+        return { edgeInk: -1, ink: 0 };
+      }
+
+      const context = node.getContext("2d");
+
+      if (context === null || node.width === 0) {
+        return { edgeInk: -1, ink: 0 };
+      }
+
+      const { data } = context.getImageData(0, 0, node.width, node.height);
+
+      const band = Math.max(
+        1,
+        Math.round(node.width / Math.max(1, node.clientWidth))
+      );
+
+      let edgeCount = 0;
+
+      let inkCount = 0;
+
+      for (let y = 0; y < node.height; y += 1) {
+        for (let x = 0; x < node.width; x += 1) {
+          if (data[(y * node.width + x) * 4 + 3] === 0) {
+            continue;
+          }
+
+          inkCount += 1;
+
+          if (
+            x < band ||
+            y < band ||
+            x >= node.width - band ||
+            y >= node.height - band
+          ) {
+            edgeCount += 1;
+          }
+        }
+      }
+
+      return { edgeInk: edgeCount, ink: inkCount };
+    });
+
+    if (ink > 100) {
+      return sampledEdgeInk;
+    }
+
+    if (attempt >= 49) {
+      return -1;
+    }
+
+    await page.waitForTimeout(100);
+
+    return await sampleEdgeInk(attempt + 1);
+  };
+
+  const edgeInk = await sampleEdgeInk(0);
+
+  check(
+    sink,
+    edgeInk === 0,
+    `${width}: radar label ink touches the canvas edge (edgeInk=${edgeInk})`
+  );
+};
+
 const cancelComposer = async (page: Page): Promise<void> => {
   const back = page.locator("#back-composer-btn");
 
@@ -551,6 +635,8 @@ const runWidth = async (
     await page.locator("#back-to-tasks-btn").waitFor();
 
     await captureState(page, sink, states, width, "charts", screenshot);
+
+    await assertRadarLabels(page, sink, width);
 
     await page.locator("#back-to-tasks-btn").click();
 
