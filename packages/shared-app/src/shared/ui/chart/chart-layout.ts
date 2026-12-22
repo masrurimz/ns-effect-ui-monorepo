@@ -76,6 +76,12 @@ const axisFont = "11px sans-serif";
 export const categoryLabelWidth = (content: string): number =>
   content.length * 6.5;
 
+const radarLabelGap = 12;
+
+const radarLabelEdge = 2;
+
+const radarLabelHalfHeight = 6;
+
 const categoryStride = (labels: readonly string[], step: number): number => {
   const widest = Math.max(0, ...labels.map(categoryLabelWidth));
 
@@ -1289,6 +1295,78 @@ const polarPoint = (
   y: cy + radius * Math.sin(angle),
 });
 
+const radarLabelAlign = (cosine: number): "center" | "left" | "right" => {
+  if (cosine > 0.35) {
+    return "left";
+  }
+
+  if (cosine < -0.35) {
+    return "right";
+  }
+
+  return "center";
+};
+
+const radarRadiusMax = (input: ChartLayoutInput, step: number): number => {
+  const cx = input.width / 2;
+
+  const cy = input.height / 2;
+
+  let radiusMax = Math.max(1, Math.min(input.width, input.height) / 2 - 28);
+
+  for (const [index, row] of input.data.entries()) {
+    const angle = startAngle + index * step;
+
+    const cosine = Math.cos(angle);
+
+    const sine = Math.sin(angle);
+
+    const textWidth = categoryLabelWidth(String(row[input.categoryKey] ?? ""));
+
+    const align = radarLabelAlign(cosine);
+
+    let leftExtent = textWidth / 2;
+
+    let rightExtent = textWidth / 2;
+
+    if (align === "left") {
+      leftExtent = 0;
+      rightExtent = textWidth;
+    } else if (align === "right") {
+      leftExtent = textWidth;
+      rightExtent = 0;
+    }
+
+    if (cosine > 0.001) {
+      radiusMax = Math.min(
+        radiusMax,
+        (input.width - radarLabelEdge - rightExtent - cx) / cosine -
+          radarLabelGap
+      );
+    } else if (cosine < -0.001) {
+      radiusMax = Math.min(
+        radiusMax,
+        (cx - leftExtent - radarLabelEdge) / -cosine - radarLabelGap
+      );
+    }
+
+    if (sine > 0.001) {
+      radiusMax = Math.min(
+        radiusMax,
+        (input.height - radarLabelEdge - radarLabelHalfHeight - cy) / sine -
+          radarLabelGap
+      );
+    } else if (sine < -0.001) {
+      radiusMax = Math.min(
+        radiusMax,
+        (cy - radarLabelHalfHeight - radarLabelEdge) / -sine - radarLabelGap
+      );
+    }
+  }
+
+  return Math.max(1, radiusMax);
+};
+
 const layoutRadar = (
   input: ChartLayoutInput,
   spec: Extract<ChartSpec, { _tag: "Radar" }>
@@ -1296,11 +1374,9 @@ const layoutRadar = (
   const cx = input.width / 2;
 
   const cy = input.height / 2;
-
-  const radiusMax = Math.max(1, Math.min(input.width, input.height) / 2 - 28);
-
   const count = input.data.length;
 
+  const step = count > 0 ? fullTurn / count : fullTurn;
   const matrix = valueMatrix(input.data, input.series);
 
   let maxValue = 0;
@@ -1309,7 +1385,7 @@ const layoutRadar = (
     maxValue = Math.max(maxValue, ...values);
   }
 
-  const step = count > 0 ? fullTurn / count : fullTurn;
+  const radiusMax = radarRadiusMax(input, step);
 
   const marks: CanvasDrawItem[] = [];
 
@@ -1422,17 +1498,11 @@ const layoutRadar = (
   for (const [index, row] of input.data.entries()) {
     const angle = startAngle + index * step;
 
-    const point = polarPoint(cx, cy, radiusMax + 12, angle);
+    const point = polarPoint(cx, cy, radiusMax + radarLabelGap, angle);
 
     const cosine = Math.cos(angle);
 
-    let align: "center" | "left" | "right" = "center";
-
-    if (cosine > 0.35) {
-      align = "left";
-    } else if (cosine < -0.35) {
-      align = "right";
-    }
+    const align = radarLabelAlign(cosine);
 
     marks.push(
       Canvas.Text({
@@ -1464,7 +1534,7 @@ const layoutRadar = (
 
       return Math.round(offset / step) % count;
     },
-    plotLeft: Math.max(0, cx - radiusMax - 12),
+    plotLeft: Math.max(0, cx - radiusMax - radarLabelGap),
     // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
