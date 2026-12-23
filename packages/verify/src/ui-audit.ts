@@ -2348,6 +2348,1236 @@ const checkDarkContrast = async (page: Page, token: string): Promise<void> => {
   );
 };
 
+const approx = (
+  actual: number | null,
+  expected: number,
+  tolerance: number
+): boolean => actual !== null && Math.abs(actual - expected) <= tolerance;
+
+const parseColor = (color: string) => {
+  const parts = (color.match(/[\d.]+/gu) ?? []).map(Number);
+
+  return {
+    alpha: parts.length > 3 ? (parts[3] ?? 1) : 1,
+    rgb: [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0],
+  };
+};
+
+const srgbChannel = (value: number): number => {
+  const scaled = value / 255;
+
+  return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+};
+
+const luminanceOf = (rgb: readonly number[]): number =>
+  0.2126 * srgbChannel(rgb[0] ?? 0) +
+  0.7152 * srgbChannel(rgb[1] ?? 0) +
+  0.0722 * srgbChannel(rgb[2] ?? 0);
+
+const contrastOf = (foreground: string, background: string): number => {
+  const fg = parseColor(foreground);
+  const bg = parseColor(background);
+
+  const blended = fg.rgb.map((value, index) => {
+    const base = bg.rgb[index] ?? 0;
+
+    return fg.alpha * value + (1 - fg.alpha) * base;
+  });
+
+  const l1 = luminanceOf(blended);
+  const l2 = luminanceOf(bg.rgb);
+
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+};
+
+interface BoxMetrics {
+  readonly bottom: number;
+  readonly height: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly width: number;
+}
+
+interface SheetRowMetrics {
+  readonly ariaSelected: string | null;
+  readonly bg: string;
+  readonly fontWeight: string;
+  readonly hasSvg: boolean;
+  readonly height: number;
+  readonly svgRight: number | null;
+  readonly text: string;
+  readonly textLeft: number | null;
+}
+
+interface SheetDueFieldMetrics {
+  readonly bg: string;
+  readonly borderTopColor: string;
+  readonly fontSize: string;
+  readonly height: number;
+}
+
+interface SheetMetrics {
+  readonly calendarInCard: boolean;
+  readonly cardBg: string | null;
+  readonly cardBorders: readonly number[];
+  readonly cardRect: BoxMetrics | null;
+  readonly closeButtonHeight: number | null;
+  readonly closeSvgRight: number | null;
+  readonly doneButtonHeight: number | null;
+  readonly doneTextRight: number | null;
+  readonly dueFieldsInCard: readonly SheetDueFieldMetrics[];
+  readonly missing: string;
+  readonly noMatchVisible: boolean;
+  readonly probes: {
+    readonly accent: string;
+    readonly background: string;
+    readonly card: string;
+    readonly foreground: string;
+    readonly input: string;
+  };
+  readonly rows: readonly SheetRowMetrics[];
+  readonly search: null | {
+    readonly bg: string;
+    readonly borderTopWidth: string;
+    readonly height: number;
+    readonly width: number;
+  };
+  readonly separatorsLeft: readonly number[];
+  readonly sheetBg: string | null;
+  readonly sheetRect: BoxMetrics | null;
+  readonly titleLeft: number | null;
+  readonly useRow: null | {
+    readonly hasSvg: boolean;
+    readonly height: number;
+    readonly inCard: boolean;
+  };
+}
+
+/* oxlint-disable eslint/complexity -- sheet snapshot branches on many independent grouped measurements in one DOM pass */
+const sheetMetricsInPage = (kind: string): SheetMetrics => {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const rectOf = (el: Element | null) => {
+    if (el === null) {
+      return null;
+    }
+
+    const r = el.getBoundingClientRect();
+
+    return {
+      bottom: r.bottom,
+      height: r.height,
+      left: r.left,
+      right: r.right,
+      top: r.top,
+      width: r.width,
+    };
+  };
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const probe = (property: "backgroundColor" | "color", value: string) => {
+    const span = document.createElement("span");
+    span.style[property] = value;
+    document.body.append(span);
+
+    const computed =
+      property === "backgroundColor"
+        ? getComputedStyle(span).backgroundColor
+        : getComputedStyle(span).color;
+
+    span.remove();
+
+    return computed;
+  };
+
+  const probes = {
+    accent: probe("backgroundColor", "var(--accent)"),
+    background: probe("backgroundColor", "var(--background)"),
+    card: probe("backgroundColor", "var(--card)"),
+    foreground: probe("color", "var(--foreground)"),
+    input: probe("backgroundColor", "var(--input)"),
+  };
+
+  const sheet = [
+    ...document.querySelectorAll('dialog[data-presentation="sheet"]'),
+  ].find((el) => el.hasAttribute("open"));
+
+  const empty: SheetMetrics = {
+    calendarInCard: false,
+    cardBg: null,
+    cardBorders: [],
+    cardRect: null,
+    closeButtonHeight: null,
+    closeSvgRight: null,
+    doneButtonHeight: null,
+    doneTextRight: null,
+    dueFieldsInCard: [],
+    missing: "",
+    noMatchVisible: false,
+    probes,
+    rows: [],
+    search: null,
+    separatorsLeft: [],
+    sheetBg: null,
+    sheetRect: null,
+    titleLeft: null,
+    useRow: null,
+  };
+
+  if (sheet === undefined) {
+    return { ...empty, missing: "no open sheet" };
+  }
+
+  const card = sheet.querySelector("[data-sheet-card]");
+  const cardStyle = card === null ? null : getComputedStyle(card);
+
+  const title = [...sheet.querySelectorAll("h2")].find(
+    (el) => el.getBoundingClientRect().width > 0
+  );
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const textLeftOf = (row: Element): number | null => {
+    const span = row.querySelector("span");
+
+    if (span === null) {
+      return null;
+    }
+
+    const range = document.createRange();
+    range.selectNodeContents(span);
+
+    return range.getBoundingClientRect().left;
+  };
+
+  const rows =
+    card === null
+      ? []
+      : [...card.querySelectorAll('[role="option"]')].map((row) => {
+          const svg = row.querySelector("svg");
+          const style = getComputedStyle(row);
+          const svgRect = svg?.getBoundingClientRect();
+
+          return {
+            ariaSelected: row.getAttribute("aria-selected"),
+            bg: style.backgroundColor,
+            fontWeight: style.fontWeight,
+            hasSvg: svg !== null,
+            height: row.getBoundingClientRect().height,
+            svgRight: svgRect === undefined ? null : svgRect.right,
+            text: (row.textContent ?? "").trim(),
+            textLeft: textLeftOf(row),
+          };
+        });
+
+  const separatorsLeft =
+    card === null
+      ? []
+      : [...card.querySelectorAll("[data-row-separator]")].map((wrap) => {
+          const sep = wrap.querySelector('[role="separator"]') ?? wrap;
+
+          return sep.getBoundingClientRect().left;
+        });
+
+  const closeButton = sheet.querySelector('button[aria-label="Close"]');
+  const closeSvg = closeButton?.querySelector("svg");
+
+  const doneButton =
+    kind === "tag"
+      ? [...sheet.querySelectorAll("button")].find(
+          (button) => (button.textContent ?? "").trim() === "Done"
+        )
+      : undefined;
+
+  let doneTextRight: number | null = null;
+
+  if (doneButton !== undefined) {
+    const range = document.createRange();
+    range.selectNodeContents(doneButton);
+    doneTextRight = range.getBoundingClientRect().right;
+  }
+
+  const searchInput = sheet.querySelector('input[aria-label="Search tags"]');
+  const searchContainer = searchInput?.parentElement ?? null;
+
+  const searchStyle =
+    searchContainer === null ? null : getComputedStyle(searchContainer);
+
+  const searchRect =
+    searchContainer === null ? null : searchContainer.getBoundingClientRect();
+
+  const useCandidate =
+    card === null
+      ? undefined
+      : [...card.querySelectorAll("button")].find((button) =>
+          (button.getAttribute("aria-label") ?? "").startsWith("+ Use")
+        );
+
+  let noMatchVisible = false;
+
+  for (const el of sheet.querySelectorAll("*")) {
+    if (
+      el.children.length === 0 &&
+      (el.textContent ?? "").trim() === "No matching tag" &&
+      el.getBoundingClientRect().width > 0 &&
+      el.checkVisibility()
+    ) {
+      noMatchVisible = true;
+    }
+  }
+
+  const dueFieldsInCard =
+    card === null
+      ? []
+      : [...card.querySelectorAll("input")].map((input) => {
+          const style = getComputedStyle(input);
+
+          return {
+            bg: style.backgroundColor,
+            borderTopColor: style.borderTopColor,
+            fontSize: style.fontSize,
+            height: input.getBoundingClientRect().height,
+          };
+        });
+
+  return {
+    calendarInCard: card?.querySelector("table") !== null,
+    cardBg: cardStyle?.backgroundColor ?? null,
+    cardBorders:
+      cardStyle === null
+        ? []
+        : [
+            cardStyle.borderTopWidth,
+            cardStyle.borderRightWidth,
+            cardStyle.borderBottomWidth,
+            cardStyle.borderLeftWidth,
+          ].map((value) => Number(value.replace("px", ""))),
+    cardRect: rectOf(card),
+    closeButtonHeight:
+      closeButton === null ? null : closeButton.getBoundingClientRect().height,
+    closeSvgRight:
+      closeSvg === undefined || closeSvg === null
+        ? null
+        : closeSvg.getBoundingClientRect().right,
+    doneButtonHeight:
+      doneButton === undefined
+        ? null
+        : doneButton.getBoundingClientRect().height,
+    doneTextRight,
+    dueFieldsInCard,
+    missing: card === null ? "no sheet card" : "",
+    noMatchVisible,
+    probes,
+    rows,
+    search:
+      searchStyle === null || searchRect === null
+        ? null
+        : {
+            bg: searchStyle.backgroundColor,
+            borderTopWidth: searchStyle.borderTopWidth,
+            height: searchRect.height,
+            width: searchRect.width,
+          },
+    separatorsLeft,
+    sheetBg: getComputedStyle(sheet).backgroundColor,
+    sheetRect: rectOf(sheet),
+    titleLeft: title === undefined ? null : title.getBoundingClientRect().left,
+    useRow:
+      useCandidate === undefined
+        ? null
+        : {
+            hasSvg: useCandidate.querySelector("svg") !== null,
+            height: useCandidate.getBoundingClientRect().height,
+            inCard: true,
+          },
+  };
+};
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- sheet audit branches on many independent grouped measurements from one DOM snapshot */
+const checkSheetGrouped = async (
+  page: Page,
+  token: string,
+  kind: "priority" | "tag" | "due",
+  expectPicked = true
+): Promise<void> => {
+  const metrics = await page.evaluate(sheetMetricsInPage, kind);
+  const prefix = `sheet-${kind}-${token}`;
+
+  if (
+    metrics.missing !== "" ||
+    metrics.sheetRect === null ||
+    metrics.cardRect === null
+  ) {
+    recordCheck(
+      prefix,
+      false,
+      metrics.missing === "" ? "sheet or card rect missing" : metrics.missing
+    );
+
+    return;
+  }
+
+  const { sheetRect } = metrics;
+  const { cardRect } = metrics;
+
+  recordCheck(
+    `${prefix}-surface`,
+    metrics.sheetBg === metrics.probes.background &&
+      metrics.cardBg === metrics.probes.card &&
+      metrics.sheetBg !== metrics.cardBg &&
+      metrics.cardBorders.every((width) => width === 0) &&
+      approx(cardRect.left - sheetRect.left, 16, 1),
+    `sheet=${metrics.sheetBg} card=${metrics.cardBg} page=${metrics.probes.background} cardProbe=${metrics.probes.card} borders=${metrics.cardBorders.join("/")} cardInset=${(cardRect.left - sheetRect.left).toFixed(1)}`
+  );
+
+  if (kind === "due") {
+    const fieldsPass =
+      metrics.dueFieldsInCard.length >= 2 &&
+      metrics.dueFieldsInCard.every(
+        (field) =>
+          approx(field.height, 44, 1) &&
+          field.bg === metrics.probes.card &&
+          field.borderTopColor === metrics.probes.input &&
+          field.fontSize === "14px"
+      );
+
+    recordCheck(
+      `${prefix}-card`,
+      metrics.calendarInCard && fieldsPass,
+      `calendarInCard=${String(metrics.calendarInCard)} fields=${metrics.dueFieldsInCard.map((field) => `${field.height.toFixed(0)}/${field.bg}/${field.fontSize}`).join(",")}`
+    );
+
+    return;
+  }
+
+  const firstTextLeft = metrics.rows[0]?.textLeft ?? null;
+
+  recordCheck(
+    `${prefix}-inset`,
+    approx(
+      metrics.titleLeft === null ? null : metrics.titleLeft - sheetRect.left,
+      36,
+      1.5
+    ) &&
+      approx(
+        firstTextLeft === null ? null : firstTextLeft - cardRect.left,
+        20,
+        1.5
+      ),
+    `titleFromSheet=${metrics.titleLeft === null ? "?" : (metrics.titleLeft - sheetRect.left).toFixed(1)} textFromCard=${firstTextLeft === null ? "?" : (firstTextLeft - cardRect.left).toFixed(1)}`
+  );
+
+  recordCheck(
+    `${prefix}-hairline`,
+    metrics.separatorsLeft.length === Math.max(0, metrics.rows.length - 1) &&
+      metrics.separatorsLeft.every((left) =>
+        approx(firstTextLeft === null ? null : left - cardRect.left, 20, 1.5)
+      ),
+    `separators=${metrics.separatorsLeft.map((left) => (left - cardRect.left).toFixed(1)).join(",")} rows=${metrics.rows.length}`
+  );
+
+  const picked = metrics.rows.filter((row) => row.ariaSelected === "true");
+
+  if (expectPicked) {
+    recordCheck(
+      `${prefix}-picked`,
+      metrics.rows.length > 0 &&
+        picked.length === 1 &&
+        picked[0]?.bg === "rgba(0, 0, 0, 0)" &&
+        Number(picked[0]?.fontWeight) >= 600 &&
+        picked[0]?.hasSvg &&
+        metrics.rows
+          .filter((row) => row.ariaSelected !== "true")
+          .every((row) => row.ariaSelected === "false"),
+      `picked=${picked.map((row) => `${row.text}@${row.bg}/w${row.fontWeight}/svg${String(row.hasSvg)}`).join(",")}`
+    );
+  }
+
+  recordCheck(
+    `${prefix}-rows`,
+    metrics.rows.length > 0 && metrics.rows.every((row) => row.height >= 48),
+    `heights=${metrics.rows.map((row) => row.height.toFixed(1)).join(",")}`
+  );
+
+  const trailingRight =
+    kind === "tag" ? metrics.doneTextRight : metrics.closeSvgRight;
+
+  const trailingHeight =
+    kind === "tag" ? metrics.doneButtonHeight : metrics.closeButtonHeight;
+
+  recordCheck(
+    `${prefix}-trailing`,
+    approx(
+      trailingRight === null ? null : sheetRect.right - trailingRight,
+      36,
+      1.5
+    ) &&
+      approx(
+        picked[0]?.svgRight === null || picked[0]?.svgRight === undefined
+          ? null
+          : sheetRect.right - (picked[0]?.svgRight ?? 0),
+        36,
+        1.5
+      ) &&
+      (trailingHeight ?? 0) >= 44,
+    `trailingFromSheetEdge=${trailingRight === null ? "?" : (sheetRect.right - trailingRight).toFixed(1)} height=${trailingHeight ?? "?"}`
+  );
+
+  if (kind === "tag") {
+    recordCheck(
+      `${prefix}-search`,
+      metrics.search !== null &&
+        approx(metrics.search.height, 44, 1) &&
+        metrics.search.bg === metrics.probes.card &&
+        metrics.search.borderTopWidth === "0px" &&
+        approx(metrics.search.width, cardRect.width, 1.5),
+      metrics.search === null
+        ? "search field missing"
+        : `h=${metrics.search.height.toFixed(1)} bg=${metrics.search.bg} border=${metrics.search.borderTopWidth} w=${metrics.search.width.toFixed(1)} cardW=${cardRect.width.toFixed(1)}`
+    );
+  }
+
+  if (kind === "priority") {
+    const label = page.getByLabel("Priority Normal", { exact: true });
+    const box = await label.boundingBox();
+
+    if (box !== null) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(200);
+
+      const pressedBg = await page.evaluate(() => {
+        const row = document.querySelector('[aria-label="Priority Normal"]');
+
+        return row === null ? "" : getComputedStyle(row).backgroundColor;
+      });
+
+      await page.mouse.move(sheetRect.left + 20, sheetRect.top + 8);
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+
+      const ratio = contrastOf(pressedBg, metrics.probes.card);
+
+      recordCheck(
+        `${prefix}-pressed`,
+        pressedBg !== "" && ratio >= 1.15,
+        `pressedBg=${pressedBg} card=${metrics.probes.card} contrast=${ratio.toFixed(2)}`
+      );
+    }
+  }
+};
+
+/* oxlint-enable eslint/complexity */
+
+const checkTagUseRow = async (page: Page, token: string): Promise<void> => {
+  const metrics = await page.evaluate(sheetMetricsInPage, "tag");
+
+  const pass =
+    metrics.missing === "" &&
+    metrics.useRow !== null &&
+    metrics.useRow.inCard &&
+    metrics.useRow.hasSvg &&
+    metrics.useRow.height >= 48 &&
+    !metrics.noMatchVisible;
+
+  recordCheck(
+    `sheet-tag-use-${token}`,
+    pass,
+    `use=${JSON.stringify(metrics.useRow)} noMatchVisible=${String(metrics.noMatchVisible)} missing=${metrics.missing}`
+  );
+};
+
+/* oxlint-disable eslint/complexity -- field audit branches on many independent style measurements from one DOM snapshot */
+const checkFieldStylesComposer = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+    const probe = (cssVar: string) => {
+      const span = document.createElement("span");
+      span.style.backgroundColor = `var(${cssVar})`;
+      document.body.append(span);
+      const computed = getComputedStyle(span).backgroundColor;
+
+      span.remove();
+
+      return computed;
+    };
+
+    const fgSpan = document.createElement("span");
+    fgSpan.style.color = "var(--foreground)";
+    document.body.append(fgSpan);
+    const foreground = getComputedStyle(fgSpan).color;
+    fgSpan.remove();
+
+    const probes = {
+      card: probe("--card"),
+      foreground,
+      input: probe("--input"),
+    };
+
+    const tagInPage = document.querySelector("#draft-tag-combobox");
+
+    const tagGroup =
+      tagInPage?.tagName === "INPUT"
+        ? (tagInPage.parentElement ?? tagInPage)
+        : tagInPage;
+
+    const tagInput =
+      tagInPage?.tagName === "INPUT"
+        ? tagInPage
+        : (tagGroup?.querySelector("input") ?? tagGroup);
+
+    const dueEl =
+      document.querySelector("#draft-due-date-picker") ??
+      document.querySelector("#due-date-input");
+
+    const fields = [
+      {
+        el: document.querySelector("#draft-title-input"),
+        fontEl: document.querySelector("#draft-title-input"),
+        label: "Task Title",
+        name: "title",
+      },
+      { el: tagGroup, fontEl: tagInput, label: "Category Tag", name: "tag" },
+      {
+        el: document.querySelector("#draft-priority-select"),
+        fontEl: document.querySelector("#draft-priority-select"),
+        label: "Priority",
+        name: "priority",
+      },
+      { el: dueEl, fontEl: dueEl, label: "Due date", name: "due" },
+    ];
+
+    const problems: string[] = [];
+    const details: string[] = [];
+    const radii = new Set<string>();
+
+    for (const field of fields) {
+      if (field.el === null || field.el === undefined) {
+        problems.push(`${field.name} missing`);
+        continue;
+      }
+
+      const style = getComputedStyle(field.el);
+
+      const fontStyle =
+        field.fontEl === null || field.fontEl === undefined
+          ? style
+          : getComputedStyle(field.fontEl);
+
+      const rect = field.el.getBoundingClientRect();
+      radii.add(style.borderTopLeftRadius);
+      details.push(
+        `${field.name} h${rect.height.toFixed(1)} bg${style.backgroundColor} bord${style.borderTopColor}/${style.borderTopWidth} font${fontStyle.fontSize} r${style.borderTopLeftRadius}`
+      );
+
+      if (
+        Math.abs(rect.height - 44) > 1 ||
+        style.backgroundColor !== probes.card ||
+        style.borderTopColor !== probes.input ||
+        style.borderTopWidth !== "1px" ||
+        fontStyle.fontSize !== "14px"
+      ) {
+        problems.push(`${field.name} field style`);
+      }
+
+      let labelEl: Element | null = null;
+
+      for (const candidate of document.querySelectorAll("*")) {
+        if (
+          candidate.children.length === 0 &&
+          (candidate.textContent ?? "").trim() === field.label &&
+          candidate.getBoundingClientRect().width > 0 &&
+          candidate.checkVisibility()
+        ) {
+          labelEl = candidate;
+          break;
+        }
+      }
+
+      if (labelEl === null) {
+        problems.push(`${field.name} label missing`);
+        continue;
+      }
+
+      const labelStyle = getComputedStyle(labelEl);
+      const gap = rect.top - labelEl.getBoundingClientRect().bottom;
+      details.push(
+        `${field.name}Label fs${labelStyle.fontSize} w${labelStyle.fontWeight} color${labelStyle.color} ls${labelStyle.letterSpacing} gap${gap.toFixed(1)}`
+      );
+
+      if (
+        labelStyle.fontSize !== "13px" ||
+        Number(labelStyle.fontWeight) < 500 ||
+        Number(labelStyle.fontWeight) > 600 ||
+        labelStyle.color !== probes.foreground ||
+        (labelStyle.letterSpacing !== "normal" &&
+          labelStyle.letterSpacing !== "0px") ||
+        gap < 5 ||
+        gap > 9
+      ) {
+        problems.push(`${field.name} label style`);
+      }
+    }
+
+    if (radii.size !== 1) {
+      problems.push(`radii differ ${[...radii].join(",")}`);
+    }
+
+    return {
+      detail: details.join("; "),
+      pass: problems.length === 0,
+      problems,
+    };
+  });
+
+  recordCheck(
+    `field-style-composer-${token}`,
+    result.pass,
+    result.pass
+      ? result.detail
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+  await page.locator("#draft-title-input").click();
+  await page.waitForTimeout(200);
+
+  const shadow = await page.evaluate(() => {
+    const el = document.querySelector("#draft-title-input");
+
+    return el === null ? "" : getComputedStyle(el).boxShadow;
+  });
+
+  recordCheck(
+    `field-focus-ring-${token}`,
+    shadow !== "" && shadow !== "none",
+    `title boxShadow=${shadow}`
+  );
+};
+
+const checkSigninFields = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+    const probeBg = (cssVar: string) => {
+      const span = document.createElement("span");
+      span.style.backgroundColor = `var(${cssVar})`;
+      document.body.append(span);
+      const computed = getComputedStyle(span).backgroundColor;
+
+      span.remove();
+
+      return computed;
+    };
+
+    const card = probeBg("--card");
+    const input = probeBg("--input");
+    const secondary = probeBg("--secondary");
+    const problems: string[] = [];
+    const details: string[] = [];
+    const radii = new Set<string>();
+
+    for (const [name, id, labelText] of [
+      ["email", "#email-input", "Email"],
+      ["password", "#password-input", "Password"],
+    ] as const) {
+      const el = document.querySelector(id);
+      const labelEl = document.querySelector(`label[for="${id.slice(1)}"]`);
+
+      if (el === null || labelEl === null) {
+        problems.push(`${name} missing`);
+        continue;
+      }
+
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      const labelStyle = getComputedStyle(labelEl);
+      const gap = rect.top - labelEl.getBoundingClientRect().bottom;
+      radii.add(style.borderTopLeftRadius);
+      details.push(
+        `${name} h${rect.height.toFixed(1)} bg${style.backgroundColor} font${style.fontSize} labelFs${labelStyle.fontSize} w${labelStyle.fontWeight} gap${gap.toFixed(1)}`
+      );
+
+      if (
+        Math.abs(rect.height - 44) > 1 ||
+        style.backgroundColor !== card ||
+        style.borderTopColor !== input ||
+        style.borderTopWidth !== "1px" ||
+        style.fontSize !== "14px" ||
+        labelStyle.fontSize !== "13px" ||
+        Number(labelStyle.fontWeight) < 500 ||
+        Number(labelStyle.fontWeight) > 600 ||
+        gap < 5 ||
+        gap > 9 ||
+        (labelEl.textContent ?? "").trim() !== labelText
+      ) {
+        problems.push(`${name} style`);
+      }
+    }
+
+    if (radii.size !== 1) {
+      problems.push("radii differ");
+    }
+
+    const signInBtn = document.querySelector<HTMLElement>("#auth-mode-sign-in");
+    const signUpBtn = document.querySelector<HTMLElement>("#auth-mode-sign-up");
+    const track = signInBtn?.parentElement ?? null;
+
+    const activeBtn = document.querySelector<HTMLElement>(
+      '[data-active="true"]'
+    );
+
+    const activeSpan = activeBtn?.querySelector("span") ?? activeBtn;
+
+    const trackBg =
+      track === null ? "" : getComputedStyle(track).backgroundColor;
+
+    const activeBg =
+      activeSpan === null ? "" : getComputedStyle(activeSpan).backgroundColor;
+
+    const ratio =
+      trackBg === "" || activeBg === ""
+        ? 0
+        : (Math.max(luminance(activeBg), luminance(trackBg)) + 0.05) /
+          (Math.min(luminance(activeBg), luminance(trackBg)) + 0.05);
+
+    const segmentedPass =
+      signInBtn !== null &&
+      signUpBtn !== null &&
+      track !== null &&
+      track.getAttribute("role") === "group" &&
+      signInBtn.dataset.active !== undefined &&
+      signUpBtn.dataset.active !== undefined &&
+      trackBg === secondary &&
+      activeBg === card &&
+      ratio >= 1.15;
+
+    return {
+      detail: details.join("; "),
+      pass: problems.length === 0,
+      problems,
+      segmentedDetail: `track=${trackBg} secondary=${secondary} active=${activeBg} card=${card} ratio=${ratio.toFixed(2)} role=${track?.getAttribute("role") ?? "?"}`,
+      segmentedPass,
+    };
+  });
+
+  recordCheck(
+    `field-style-signin-${token}`,
+    result.pass,
+    result.pass
+      ? result.detail
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+  recordCheck(
+    `segmented-signin-${token}`,
+    result.segmentedPass,
+    result.segmentedDetail
+  );
+};
+
+const checkTintContrast = async (page: Page, token: string): Promise<void> => {
+  const ratio = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+    const luminance = (color: string): number => {
+      const parts = (color.match(/[\d.]+/gu) ?? []).map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+    const probe = (cssVar: string) => {
+      const span = document.createElement("span");
+      span.style.backgroundColor = `var(${cssVar})`;
+      document.body.append(span);
+      const computed = getComputedStyle(span).backgroundColor;
+
+      span.remove();
+
+      return computed;
+    };
+
+    const accent = luminance(probe("--accent"));
+    const card = luminance(probe("--card"));
+
+    return (Math.max(accent, card) + 0.05) / (Math.min(accent, card) + 0.05);
+  });
+
+  recordCheck(
+    `tint-contrast-${token}`,
+    ratio >= 1.15,
+    `accent vs card contrast ${ratio.toFixed(2)}`
+  );
+};
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- popover snapshot branches on many independent grouped measurements in one DOM pass */
+const popoverMetricsInPage = (kind: string) => {
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const probeBg = (cssVar: string) => {
+    const span = document.createElement("span");
+    span.style.backgroundColor = `var(${cssVar})`;
+    document.body.append(span);
+    const computed = getComputedStyle(span).backgroundColor;
+
+    span.remove();
+
+    return computed;
+  };
+
+  const positioner = [
+    ...document.querySelectorAll<HTMLElement>("[popover]"),
+  ].find((el) => el.matches(":popover-open"));
+
+  const popup = positioner?.firstElementChild ?? null;
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const textLeftOf = (el: Element): number | null => {
+    const first = el.querySelector("span, div");
+
+    if (first === null) {
+      return null;
+    }
+
+    const range = document.createRange();
+    range.selectNodeContents(first);
+
+    return range.getBoundingClientRect().left;
+  };
+
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live at module scope
+  const inputTextLeft = (input: Element): number => {
+    const style = getComputedStyle(input);
+    const rect = input.getBoundingClientRect();
+
+    return (
+      rect.left +
+      Number(style.borderLeftWidth.replace("px", "")) +
+      Number(style.paddingLeft.replace("px", ""))
+    );
+  };
+
+  const tagCandidate = document.querySelector("#draft-tag-combobox");
+
+  const tagInput =
+    tagCandidate instanceof HTMLInputElement ? tagCandidate : null;
+
+  const priorityTrigger = document.querySelector("#draft-priority-select");
+  const dueInput = document.querySelector("#due-date-input");
+
+  let field: Element | null = null;
+
+  if (kind === "priority") {
+    field = priorityTrigger;
+  } else if (kind === "tag") {
+    field =
+      tagInput?.parentElement ?? document.querySelector("#draft-tag-combobox");
+  } else {
+    field = dueInput;
+  }
+
+  let fieldTextLeft: number | null = null;
+
+  if (kind === "priority" && priorityTrigger !== null) {
+    fieldTextLeft = textLeftOf(priorityTrigger);
+  } else if (kind === "tag" && tagInput !== null) {
+    fieldTextLeft = inputTextLeft(tagInput);
+  } else if (dueInput !== null) {
+    fieldTextLeft = inputTextLeft(dueInput);
+  }
+
+  let chevronButton: Element | null = null;
+
+  if (kind === "priority") {
+    chevronButton = priorityTrigger;
+  } else if (kind === "tag") {
+    const buttons = field?.querySelectorAll("button");
+
+    chevronButton =
+      buttons === undefined ? null : ([...buttons].at(-1) ?? null);
+  } else {
+    chevronButton = dueInput?.parentElement?.querySelector("button") ?? null;
+  }
+
+  const chevronSvg = chevronButton?.querySelector("svg") ?? null;
+
+  const rows =
+    popup === null
+      ? []
+      : [...popup.querySelectorAll<HTMLElement>('[role="option"]')].map(
+          (row) => {
+            const style = getComputedStyle(row);
+            const textEl = row.querySelector("div, span");
+
+            return {
+              fontSize:
+                textEl === null
+                  ? style.fontSize
+                  : getComputedStyle(textEl).fontSize,
+              fontWeight: style.fontWeight,
+              hasSvg: row.querySelector("svg") !== null,
+              height: row.getBoundingClientRect().height,
+              selected: Object.hasOwn(row.dataset, "selected"),
+              text: (row.textContent ?? "").trim(),
+              textLeft: textLeftOf(row),
+            };
+          }
+        );
+
+  const list = popup?.querySelector('[role="listbox"]') ?? null;
+  const popupStyle = popup === null ? null : getComputedStyle(popup);
+  const listStyle = list === null ? null : getComputedStyle(list);
+  const timeInput = popup?.querySelector('[aria-label="Due time"]') ?? null;
+  const timeStyle = timeInput === null ? null : getComputedStyle(timeInput);
+
+  return {
+    cardProbe: probeBg("--card"),
+    chevronInset:
+      field === null ||
+      field === undefined ||
+      chevronSvg === null ||
+      chevronSvg === undefined
+        ? null
+        : field.getBoundingClientRect().right -
+          chevronSvg.getBoundingClientRect().right,
+    fieldTextLeft,
+    insetTop:
+      popupStyle !== null && listStyle !== null
+        ? Number(popupStyle.paddingTop.replace("px", "")) +
+          Number(listStyle.paddingTop.replace("px", ""))
+        : null,
+    popupBg: popupStyle?.backgroundColor ?? null,
+    popupRadius: popupStyle?.borderTopLeftRadius ?? null,
+    rows,
+    separators: popup?.querySelectorAll('[role="separator"]').length ?? -1,
+    timeInput:
+      timeInput === null || timeStyle === null
+        ? null
+        : {
+            bg: timeStyle.backgroundColor,
+            borderTopColor: timeStyle.borderTopColor,
+            fontSize: timeStyle.fontSize,
+            height: timeInput.getBoundingClientRect().height,
+          },
+  };
+};
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- popover audit branches on row, highlight and chevron measurements from one DOM snapshot */
+const checkPopoverGrouped = async (
+  page: Page,
+  prefix: string,
+  kind: "priority" | "tag" | "due"
+): Promise<void> => {
+  const metrics = await page.evaluate(popoverMetricsInPage, kind);
+
+  if (kind === "due") {
+    const pass =
+      metrics.popupBg === metrics.cardProbe &&
+      metrics.popupRadius === "12px" &&
+      metrics.timeInput !== null &&
+      approx(metrics.timeInput.height, 44, 1) &&
+      metrics.timeInput.bg === metrics.cardProbe &&
+      metrics.timeInput.fontSize === "14px";
+
+    recordCheck(
+      `${prefix}-grouped`,
+      pass,
+      `popupBg=${metrics.popupBg} card=${metrics.cardProbe} radius=${metrics.popupRadius} time=${JSON.stringify(metrics.timeInput)}`
+    );
+  } else {
+    const selected = metrics.rows.filter((row) => row.selected);
+
+    const textDiff =
+      metrics.fieldTextLeft === null || metrics.rows.length === 0
+        ? -1
+        : Math.abs((metrics.rows[0]?.textLeft ?? -1) - metrics.fieldTextLeft);
+
+    recordCheck(
+      `${prefix}-grouped`,
+      metrics.rows.length >= 2 &&
+        metrics.rows.every(
+          (row) => approx(row.height, 36, 1) && row.fontSize === "14px"
+        ) &&
+        metrics.separators === 0 &&
+        selected.length === 1 &&
+        Number(selected[0]?.fontWeight) >= 600 &&
+        selected[0]?.hasSvg === true &&
+        textDiff >= 0 &&
+        textDiff <= 1,
+      `rows=${metrics.rows.map((row) => `${row.text}@h${row.height.toFixed(1)}/${row.fontSize}/w${row.fontWeight}/svg${String(row.hasSvg)}${row.selected ? "*" : ""}`).join(",")} separators=${metrics.separators} textDiff=${textDiff.toFixed(1)}`
+    );
+
+    const hoverPoint = await page.evaluate(() => {
+      const popup = [
+        ...document.querySelectorAll<HTMLElement>("[popover]"),
+      ].find((el) => el.matches(":popover-open"));
+
+      const row = popup?.querySelectorAll<HTMLElement>('[role="option"]')[0];
+
+      const target =
+        [
+          ...(popup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
+        ].find((el) => !Object.hasOwn(el.dataset, "selected")) ?? row;
+
+      if (target === undefined || target === null) {
+        return null;
+      }
+
+      const rect = target.getBoundingClientRect();
+
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+
+    if (hoverPoint !== null) {
+      await page.mouse.move(hoverPoint.x, hoverPoint.y);
+      await page.waitForTimeout(300);
+
+      const highlighted = await page.evaluate(() => {
+        const popup = [
+          ...document.querySelectorAll<HTMLElement>("[popover]"),
+        ].find((el) => el.matches(":popover-open"));
+
+        const row = popup?.querySelector<HTMLElement>(
+          '[data-highlighted], [aria-selected="true"]'
+        );
+
+        const named =
+          popup?.querySelector<HTMLElement>("[data-highlighted]") ?? row;
+
+        if (named === undefined || named === null || popup === undefined) {
+          return { bg: "", popupBg: "", radius: "" };
+        }
+
+        const first = popup.firstElementChild;
+        const style = getComputedStyle(named);
+
+        return {
+          bg: style.backgroundColor,
+          popupBg:
+            first === null ? "" : getComputedStyle(first).backgroundColor,
+          radius: style.borderTopLeftRadius,
+        };
+      });
+
+      const ratio =
+        highlighted.bg === "" || highlighted.popupBg === ""
+          ? 0
+          : contrastOf(highlighted.bg, highlighted.popupBg);
+
+      const radiusNumber = Number(highlighted.radius.replace("px", ""));
+
+      const popupRadiusNumber = Number(
+        (metrics.popupRadius ?? "").replace("px", "")
+      );
+
+      recordCheck(
+        `${prefix}-highlight`,
+        highlighted.bg !== "" &&
+          ratio >= 1.15 &&
+          highlighted.radius === "8px" &&
+          approx(metrics.insetTop, 4, 0.5) &&
+          approx(popupRadiusNumber - radiusNumber, 4, 0.5),
+        `bg=${highlighted.bg} popup=${highlighted.popupBg} contrast=${ratio.toFixed(2)} rowRadius=${highlighted.radius} popupRadius=${metrics.popupRadius} inset=${metrics.insetTop ?? "?"}`
+      );
+    }
+  }
+
+  recordCheck(
+    `${prefix}-chevron`,
+    approx(metrics.chevronInset, 13, 1.5),
+    `chevronInset=${metrics.chevronInset?.toFixed(1) ?? "?"}`
+  );
+};
+
+const checkUnbrokenTitle = async (
+  page: Page,
+  base: string,
+  token: string
+): Promise<void> => {
+  const title = `https://example.com/${"a".repeat(64)}-${token}`;
+
+  await openComposer(page, base);
+  await page.getByLabel("Task Title", { exact: true }).fill(title);
+  await composerSubmit(page).click();
+  await waitText(page, title);
+  await page.waitForTimeout(400);
+
+  const result = await page.evaluate((text) => {
+    const titleEl = [...document.querySelectorAll("[data-done]")].find(
+      (el) => (el.textContent ?? "").trim() === text
+    );
+
+    if (titleEl === undefined) {
+      return { detail: "title missing", pass: false };
+    }
+
+    const row = titleEl.closest("[data-task-row]");
+    const del = row?.querySelector('button[aria-label^="Delete "]');
+    const range = document.createRange();
+    range.selectNodeContents(titleEl);
+    const textRect = range.getBoundingClientRect();
+    const delRect = del?.getBoundingClientRect();
+
+    const pass =
+      delRect !== undefined &&
+      textRect.right <= delRect.left + 1 &&
+      textRect.height > 24 &&
+      document.documentElement.scrollWidth <= innerWidth + 1;
+
+    return {
+      detail: `textRight=${textRect.right.toFixed(1)} delLeft=${delRect?.left.toFixed(1) ?? "?"} textH=${textRect.height.toFixed(1)} docScrollW=${document.documentElement.scrollWidth} vw=${innerWidth}`,
+      pass,
+    };
+  }, title);
+
+  recordCheck(`unbroken-title-${token}`, result.pass, result.detail);
+  await shot(
+    page,
+    { coarse: false, height: 844, token, width: Number(token) },
+    "task-row-unbroken-title",
+    "Task created with a 100-character unbroken URL title, breaking inside its column without running under the delete button.",
+    false
+  );
+};
+/* oxlint-enable eslint/complexity */
+
 const popupState = async (page: Page) =>
   await page.evaluate(() => {
     const dialog = document.querySelector("#task-composer-dialog");
@@ -2522,7 +3752,35 @@ const createTaskViaUi = async (
 
 const toggleTask = async (page: Page, title: string): Promise<void> => {
   const locator = page.getByText(title, { exact: true }).first();
-  await locator.scrollIntoViewIfNeeded();
+
+  /* oxlint-disable eslint/no-await-in-loop -- the virtual list must render the scrolled rows before the next visibility check */
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const visible =
+      (await locator.count()) > 0 &&
+      (await locator.isVisible().catch(() => false));
+
+    if (visible) {
+      break;
+    }
+
+    await page.evaluate(() => {
+      const row = document.querySelector("[data-task-row]");
+      let el = row === null ? null : row.parentElement;
+
+      while (el !== null && el.scrollHeight <= el.clientHeight) {
+        el = el.parentElement;
+      }
+
+      if (el !== null) {
+        el.scrollTop = el.scrollHeight;
+      }
+
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+    await page.waitForTimeout(300);
+  }
+  /* oxlint-enable eslint/no-await-in-loop */
+
   await locator.click();
   await page.waitForTimeout(700);
 };
@@ -2624,6 +3882,8 @@ const runWidth = async (
       false
     );
 
+    await checkSigninFields(page, config.token);
+
     if (config.width <= 430) {
       await checkTapTargets(page, config.token, "signin", [
         "#auth-mode-sign-in",
@@ -2676,6 +3936,7 @@ const runWidth = async (
     await checkContentInset(page, config.token);
     await checkSettings(page, config.token);
     await checkMutedContrast(page, config.token);
+    await checkTintContrast(page, config.token);
 
     if (config.token === "1440") {
       await checkStatColumnEdges(page, config.token);
@@ -2887,6 +4148,7 @@ const runWidth = async (
       false
     );
     await checkTriggerHeights(page, config.token);
+    await checkFieldStylesComposer(page, config.token);
 
     if (isPageComposer) {
       await shot(
@@ -2927,6 +4189,11 @@ const runWidth = async (
       "Priority Select open with High, Normal and Low options, as a bottom sheet on compact or an anchored popover on expansive.",
       false
     );
+
+    if (isPageComposer) {
+      await checkSheetGrouped(page, config.token, "priority");
+    }
+
     await page.getByLabel("Priority High", { exact: true }).click();
     await page
       .getByLabel("Priority High", { exact: true })
@@ -2942,6 +4209,11 @@ const runWidth = async (
       "Category Tag Combobox open with the existing tag list and a search input.",
       false
     );
+
+    if (isPageComposer) {
+      await checkSheetGrouped(page, config.token, "tag", false);
+    }
+
     await fillTagSearch(page, "Audit");
     await page
       .getByLabel("Category Tag AuditCore", { exact: true })
@@ -2954,6 +4226,23 @@ const runWidth = async (
       "Tag search typed as Audit, list filtered to matching existing tags.",
       false
     );
+
+    if (isPageComposer) {
+      await page
+        .getByLabel("Category Tag AuditCore", { exact: true })
+        .first()
+        .click();
+      await page.waitForTimeout(400);
+      await page.getByLabel("Category Tag", { exact: true }).click();
+      await page.getByLabel("Search tags", { exact: true }).waitFor();
+      await page.waitForTimeout(300);
+      await checkSheetGrouped(page, config.token, "tag");
+      await page.locator("#draft-tag-combobox-done").click();
+      await page.waitForTimeout(400);
+      await page.getByLabel("Category Tag", { exact: true }).click();
+      await page.getByLabel("Search tags", { exact: true }).waitFor();
+    }
+
     await fillTagSearch(page, freeTag);
     await page
       .getByLabel(`\u002B Use \u201C${freeTag}\u201D`, { exact: true })
@@ -2965,6 +4254,11 @@ const runWidth = async (
       `Tag search with a new value, the plus Use ${freeTag} free-entry row offered.`,
       false
     );
+
+    if (isPageComposer) {
+      await checkTagUseRow(page, config.token);
+    }
+
     await page
       .getByLabel(`\u002B Use \u201C${freeTag}\u201D`, { exact: true })
       .click();
@@ -2991,6 +4285,10 @@ const runWidth = async (
       false
     );
     await checkDueOpen(page, config.token);
+
+    if (isPageComposer) {
+      await checkSheetGrouped(page, config.token, "due");
+    }
 
     await checkDialogViewport(page, config.token);
 
@@ -3059,6 +4357,10 @@ const runWidth = async (
       "Dashboard again after Back, Close or Cancel from the composer without creating a task.",
       false
     );
+
+    if (config.token === "320" || config.token === "390") {
+      await checkUnbrokenTitle(page, base, config.token);
+    }
   } catch (error) {
     const message = `${config.token}: ${String(error)}`;
     failures.push(message);
@@ -3112,6 +4414,7 @@ const runDark = async (
     await checkContentInset(page, darkConfig.token);
     await checkSettings(page, darkConfig.token);
     await checkMutedContrast(page, darkConfig.token);
+    await checkTintContrast(page, darkConfig.token);
 
     if (config.token === "390") {
       await checkRowSupporting(page, darkConfig.token);
@@ -3160,6 +4463,85 @@ const runDark = async (
       false
     );
     await checkDarkContrast(page, darkConfig.token);
+
+    if (config.token === "390") {
+      await checkSheetGrouped(page, darkConfig.token, "priority");
+      await page
+        .locator(
+          'dialog[data-presentation="sheet"][open] button[aria-label="Close"]'
+        )
+        .click();
+      await page.waitForTimeout(400);
+      await page.getByLabel("Category Tag", { exact: true }).click();
+      await page.getByLabel("Search tags", { exact: true }).waitFor();
+      await page.waitForTimeout(300);
+      await checkSheetGrouped(page, darkConfig.token, "tag", false);
+      await shot(
+        page,
+        darkConfig,
+        "tag-sheet-dark",
+        "Dark scheme tag sheet open with the search field and grouped option card.",
+        false
+      );
+      await page.locator("#draft-tag-combobox-done").click();
+      await page.waitForTimeout(400);
+      await page.getByLabel("Due date", { exact: true }).click();
+      await page.getByLabel("Due date Done", { exact: true }).waitFor();
+      await page.waitForTimeout(300);
+      await checkSheetGrouped(page, darkConfig.token, "due");
+      await shot(
+        page,
+        darkConfig,
+        "due-sheet-dark",
+        "Dark scheme due sheet open with the calendar in a white card on the tinted sheet.",
+        false
+      );
+      await page
+        .locator(
+          'dialog[data-presentation="sheet"][open] button[aria-label="Close"]'
+        )
+        .click();
+    } else {
+      await checkPopoverGrouped(
+        page,
+        `grouped-${darkConfig.token}-priority`,
+        "priority"
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await page.getByLabel("Category Tag", { exact: true }).click();
+      await page
+        .getByLabel("Category Tag AuditCore", { exact: true })
+        .first()
+        .waitFor();
+      await page.waitForTimeout(300);
+      await shot(
+        page,
+        darkConfig,
+        "tag-popover-dark",
+        "Dark scheme tag popover open.",
+        false
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      const choose = page.getByLabel("Choose date", { exact: true });
+
+      await ((await choose.count()) > 0
+        ? choose.click()
+        : page.getByLabel("Due date", { exact: true }).click());
+      await page.getByLabel("Due date Done", { exact: true }).waitFor();
+      await page.waitForTimeout(300);
+      await shot(
+        page,
+        darkConfig,
+        "due-popover-dark",
+        "Dark scheme due popover open.",
+        false
+      );
+      await page.keyboard.press("Escape");
+    }
+
+    await page.waitForTimeout(400);
   } catch (error) {
     const message = `${darkConfig.token}: ${String(error)}`;
     failures.push(message);
@@ -3433,6 +4815,8 @@ const openTagItems = async (
   page: Page
 ): Promise<
   readonly {
+    readonly hasSvg: boolean;
+    readonly height: number;
     readonly label: string;
     readonly selected: boolean;
     readonly text: string;
@@ -3449,6 +4833,8 @@ const openTagItems = async (
 
     return [...pop.querySelectorAll<HTMLElement>("[role='option']")].map(
       (el) => ({
+        hasSvg: el.querySelector("svg") !== null,
+        height: el.getBoundingClientRect().height,
         label: el.getAttribute("aria-label") ?? "",
         selected: Object.hasOwn(el.dataset, "selected"),
         text: (el.textContent ?? "").trim(),
@@ -3514,6 +4900,16 @@ const checkTagReopen = async (
 
   const queryCleared = inputValue === "";
 
+  const useItem = typedItems.find((item) => item.label.startsWith("+ Use"));
+
+  recordCheck(
+    `popa-${config.token}-tag-use-row`,
+    useItem !== undefined &&
+      useItem.hasSvg &&
+      approx(useItem.height, 36, 1) &&
+      useItem.text.startsWith("Use"),
+    `use=${JSON.stringify(useItem)}`
+  );
   recordCheck(
     `popa-${config.token}-tag-h-reopen-lists-all`,
     typedFiltered && allSaved && coreSelected && noUseRow && queryCleared,
@@ -3916,6 +5312,7 @@ const runPartAPicker = async (
   }
 
   await checkShadcnBase(page, config, kind);
+  await checkPopoverGrouped(page, prefix, kind);
 
   const outside = await tabThroughDialog(page, 14, "");
 
@@ -4021,6 +5418,74 @@ const runPartAConfigsAt = async (
 const runPartA = (browser: Browser, base: string): Promise<void> =>
   runPartAConfigsAt(browser, base, 0);
 
+const runShortDue = async (browser: Browser, base: string): Promise<void> => {
+  const config: WidthConfig = {
+    coarse: false,
+    height: 640,
+    token: "320short",
+    width: 320,
+  };
+
+  const context = await newContext(browser, config, "light");
+  const page = await context.newPage();
+
+  page.setDefaultTimeout(15_000);
+  attachErrorLog(page);
+
+  try {
+    await page.goto(base);
+    await signIn(page, password);
+    await waitDashboard(page);
+    await page.goto(`${base}/tasks/new`);
+    await waitText(page, "New Task");
+    await page.getByLabel("Due date", { exact: true }).click();
+    await page.getByLabel("Due date Done", { exact: true }).waitFor();
+    await page.waitForTimeout(400);
+
+    const result = await page.evaluate(() => {
+      const done = document.querySelector('[aria-label="Due date Done"]');
+
+      if (done === null) {
+        return { detail: "done missing", pass: false };
+      }
+
+      done.scrollIntoView({ block: "nearest" });
+      const rect = done.getBoundingClientRect();
+
+      const hit = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2
+      );
+
+      const pass =
+        rect.bottom <= innerHeight + 0.5 &&
+        rect.top >= -0.5 &&
+        (hit === done || done.contains(hit));
+
+      return {
+        detail: `done rect ${rect.left.toFixed(0)},${rect.top.toFixed(0)}-${rect.right.toFixed(0)},${rect.bottom.toFixed(0)} vh=${innerHeight} hit=${hit?.tagName ?? "?"}#${hit?.id ?? ""}`,
+        pass,
+      };
+    });
+
+    recordCheck("sheet-due-short-320", result.pass, result.detail);
+    await shot(
+      page,
+      config,
+      "due-sheet-320x640",
+      "Due sheet at 320x640 with the footer Done action reachable inside the viewport.",
+      false
+    );
+  } catch (error) {
+    const message = `320short due: ${String(error)}`;
+
+    failures.push(message);
+    console.error(message);
+  } finally {
+    await context.close();
+  }
+};
+
 const runAllWidths = async (
   browser: Browser,
   base: string,
@@ -4095,6 +5560,7 @@ try {
   }
 
   await runPartA(browser, base);
+  await runShortDue(browser, base);
 } finally {
   await browser.close();
   await stackDown();
