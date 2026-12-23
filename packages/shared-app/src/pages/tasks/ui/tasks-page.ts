@@ -355,7 +355,7 @@ const TaskStatus = (
   if (loading) {
     return h.p
       .id("tasks-loading")
-      .class("py-6 text-center text-sm text-muted-foreground")
+      .class("px-5 py-6 text-center text-sm text-muted-foreground")
       .children("Loading tasks...");
   }
 
@@ -367,7 +367,7 @@ const TaskStatus = (
     return h.p
       .id("task-error")
       .attr("role", "alert")
-      .class("py-6 text-center text-sm text-red-500")
+      .class("px-5 py-6 text-center text-sm text-red-500")
       .children(
         message,
         h.button
@@ -382,7 +382,7 @@ const TaskStatus = (
   return h.p
     .id("task-error")
     .attr("role", "alert")
-    .class("py-6 text-center text-sm text-red-500")
+    .class("px-5 py-6 text-center text-sm text-red-500")
     .children(message);
 };
 
@@ -604,7 +604,7 @@ export const TasksPageNoDeps = Html.component({
         valueClass: "text-foreground",
       },
       {
-        context: `of ${total} tasks`,
+        context: `of ${total}`,
         id: "stat-done",
         label: "Done",
         labelFor: "Completed tasks",
@@ -948,7 +948,7 @@ export const TasksPageNoDeps = Html.component({
                     )
                     .children(stat.value)
                 ),
-                CardFooter(h, { class: "px-2" }).children(
+                CardFooter(h).children(
                   h.p
                     .class("text-xs tracking-tight text-muted-foreground")
                     .children(stat.context)
@@ -1031,7 +1031,7 @@ export const TasksPageNoDeps = Html.component({
                     (visibleTasks.length === 0
                       ? h.p
                           .class(
-                            "py-6 text-center text-sm text-muted-foreground"
+                            "px-5 py-6 text-center text-sm text-muted-foreground"
                           )
                           .children(
                             'No tasks in this view. Tap "+ New Task" to add one.'

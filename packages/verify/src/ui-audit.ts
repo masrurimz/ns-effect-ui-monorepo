@@ -873,9 +873,7 @@ const checkStatType = async (page: Page, token: string): Promise<void> => {
             );
 
       const context = leaves.find((el) =>
-        /open$|of \d+ done|of \d+ tasks|complete$/u.test(
-          (el.textContent ?? "").trim()
-        )
+        /open$|^of \d+|complete$/u.test((el.textContent ?? "").trim())
       );
 
       if (context === undefined) {
@@ -894,6 +892,28 @@ const checkStatType = async (page: Page, token: string): Promise<void> => {
       if (contextHeight > lineHeight * 1.5) {
         problems.push(
           `${id} context wraps height ${Math.round(contextHeight)} line ${Math.round(lineHeight)}`
+        );
+      }
+
+      const contextText = context.firstChild;
+
+      const original = contextText?.nodeValue ?? "";
+
+      if (contextText !== null) {
+        contextText.nodeValue = original.replace(/\d+/u, "127");
+      }
+
+      const longHeight = context.getBoundingClientRect().height;
+
+      const longOverflow = context.scrollWidth - context.clientWidth;
+
+      if (contextText !== null) {
+        contextText.nodeValue = original;
+      }
+
+      if (longHeight > lineHeight * 1.5 || longOverflow > 1) {
+        problems.push(
+          `${id} context does not fit 127 tasks: height ${Math.round(longHeight)} overflow ${longOverflow}`
         );
       }
 
@@ -944,9 +964,7 @@ const checkStatCards = async (page: Page, token: string): Promise<void> => {
       );
 
       const context = leaves.find((el) =>
-        /open$|of \d+ done|of \d+ tasks|complete$/u.test(
-          (el.textContent ?? "").trim()
-        )
+        /open$|^of \d+|complete$/u.test((el.textContent ?? "").trim())
       );
 
       if (context === undefined) {
