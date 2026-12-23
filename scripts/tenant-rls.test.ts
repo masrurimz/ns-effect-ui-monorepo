@@ -39,13 +39,25 @@ const tenantTablesOf = (sql: string): string[] => {
 };
 
 describe("tenant table row-level security", () => {
-  it("forces row-level security on every tenant table", () => {
+  it("grants and isolates every tenant table", () => {
     const sql = migrationSql();
     const tables = tenantTablesOf(sql);
 
     expect(tables.length).toBeGreaterThan(5);
 
+    const blanketGrant = sql.lastIndexOf("GRANT ALL ON ALL TABLES");
+
     for (const table of tables) {
+      const grantedLater = new RegExp(
+        `GRANT ALL ON TABLE\\s+"?${table}"?\\s+TO ns_app`,
+        "u"
+      ).test(sql);
+
+      const createdBefore =
+        sql.search(new RegExp(`CREATE TABLE\\s+"?${table}"?\\s`, "u")) <
+        blanketGrant;
+
+      expect(grantedLater || createdBefore, `${table} GRANT`).toBe(true);
       expect(
         new RegExp(
           `ALTER TABLE\\s+"?${table}"?\\s+ENABLE ROW LEVEL SECURITY`,

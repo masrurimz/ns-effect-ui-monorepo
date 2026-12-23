@@ -40,14 +40,19 @@ Check: `bun run --filter @ns-effect-ui/contracts check`
 - `packages/db/src/schema.ts`: the export rename.
 - `packages/db/src/index.ts`: the export rename.
 
-Generate the migration. `bun run db:generate` needs no database connection and no environment variable.
+Generate the migration. It needs no database and no environment variable. The hint tells Drizzle that your table is new and not a rename of `tasks`. Replace `<table>` with your table name.
 
-Then append the row-level security statements for the new tenant table to the generated SQL in `packages/db/migrations`. Replace `<table>` with the new table name. The new table needs all four statements, in this order:
+```sh
+bun run db:generate --hints '[{"type":"create","kind":"table","entity":["public","<table>"]}]'
+```
+
+Then append these statements to the end of the new `migration.sql` in `packages/db/migrations`. Without the grant, the app cannot read the table. Without the rest, one tenant can read the rows of another. Keep each `--> statement-breakpoint` marker, because the migration fails when two statements share a step.
 
 ```sql
-ALTER TABLE <table> ENABLE ROW LEVEL SECURITY;
-ALTER TABLE <table> FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS <table>_tenant_isolation ON <table>;
+--> statement-breakpoint
+GRANT ALL ON TABLE <table> TO ns_app;--> statement-breakpoint
+ALTER TABLE <table> ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE <table> FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY <table>_tenant_isolation ON <table> USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), ''));
 ```
 
@@ -108,6 +113,6 @@ Check: `bun run proof`
 
 ## 8. Docs sweep
 
-Rename the sample references in `README.md`, `AGENTS.md`, `scripts/doc-check.ts` and the design notes under `docs/design-access.md` and `docs/design-fullstack.md`. Finish with a grep for the sample entity name. Only historical migrations should still match.
+Rename the sample references in `README.md`, `AGENTS.md`, `scripts/doc-check.ts` and the design notes under `docs/design-access.md` and `docs/design-fullstack.md`. Delete this guide, its link in `README.md` and `scripts/replace-sample.test.ts`, which fails once the sample files are gone. Finish with a grep for the sample entity name. Only historical migrations should still match.
 
 Check: `bun run check`
