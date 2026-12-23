@@ -246,20 +246,22 @@ export const createAndroidDriver = async ({
     const name = target.label ?? target.text ?? "";
 
     const candidatesOf = (nodes: SnapshotNode[]): SnapshotNode[] => {
-      const byIndexOf = new Map(nodes.map((candidate) => [candidate.index, candidate]));
+      const byIndexOf = new Map(
+        nodes.map((candidate) => [candidate.index, candidate])
+      );
 
       const hiddenTextOf = (node: SnapshotNode): string => {
         const parts: string[] = [];
 
         for (const descendant of nodes) {
-          if (descendant.index === node.index || descendant.rect === undefined) {
+          if (
+            descendant.index === node.index ||
+            descendant.rect === undefined
+          ) {
             continue;
           }
 
-          if (
-            descendant.rect.width !== 0 ||
-            (descendant.label ?? "") === ""
-          ) {
+          if (descendant.rect.width !== 0 || (descendant.label ?? "") === "") {
             continue;
           }
 
@@ -685,19 +687,6 @@ export const createAndroidDriver = async ({
       }
 
       return `sheet [0,${screenWidth}]`;
-    },
-    expectMinHeight: async (target, dp) => {
-      const { node } = await resolve(target, "fill");
-
-      const heightDp = (node.rect?.height ?? 0) * (160 / 420);
-
-      if (heightDp < dp - 0.5) {
-        throw new Error(
-          `Height ${heightDp.toFixed(1)}dp for ${JSON.stringify(target)}, want at least ${dp}dp`
-        );
-      }
-
-      return `height ${heightDp.toFixed(1)}dp`;
     },
     expectThumbInside: async (target) => {
       const name = target.label ?? target.text ?? "";

@@ -6,80 +6,7 @@
  * input type (secure text entry in particular).
  */
 import type { View as NSView } from "@nativescript/core"
-import { androidRuntime, apple, isAndroid, isApple, type UITextInputLike, type UITouchLike, type UIViewLike } from "./platform.ts"
-
-interface AndroidTextChildLike {
-  getWidth(): number
-  getHeight(): number
-  getChildCount(): number
-  getChildAt(index: number): AndroidTextChildLike | undefined
-  getClass(): { getName(): string }
-  layout(left: number, top: number, right: number, bottom: number): void
-  addOnLayoutChangeListener(listener: unknown): void
-  setBackground(drawable: unknown): void
-}
-
-const stretchedTextChildren = new WeakSet<object>()
-
-interface AndroidTextChildFound {
-  readonly parent: AndroidTextChildLike
-  readonly child: AndroidTextChildLike
-}
-
-function findAndroidTextChild(view: NSView): AndroidTextChildFound | undefined {
-  const queue: Array<{ readonly node: AndroidTextChildLike; readonly parent: AndroidTextChildLike | undefined }> = [
-    { node: (view as unknown as { android: AndroidTextChildLike }).android, parent: undefined }
-  ]
-  for (let i = 0; i < queue.length && i < 64; i++) {
-    const { node, parent } = queue[i]!
-    const name = node.getClass().getName()
-    if (parent !== undefined && (name.endsWith(".TextInput") || name.endsWith("EditText"))) {
-      return { parent, child: node }
-    }
-    for (let j = 0; j < node.getChildCount(); j++) {
-      const child = node.getChildAt(j)
-      if (child !== undefined) queue.push({ node: child, parent: node })
-    }
-  }
-  return undefined
-}
-
-function syncAndroidTextInput(view: NSView): void {
-  let found: AndroidTextChildFound | undefined
-  try {
-    found = findAndroidTextChild(view)
-  } catch {
-    return
-  }
-  if (found === undefined) return
-  const { parent, child } = found
-  const stretch = (): void => {
-    const width = parent.getWidth()
-    const height = parent.getHeight()
-    if (width > 0 && height > 0 && (child.getWidth() !== width || child.getHeight() !== height)) {
-      child.layout(0, 0, width, height)
-    }
-  }
-  stretch()
-  if (stretchedTextChildren.has(child)) return
-  stretchedTextChildren.add(child)
-  try {
-    child.setBackground(null)
-  } catch {
-    // Background clearing is best-effort; the stretched layout still applies.
-  }
-  try {
-    const { android } = androidRuntime()
-    const listener = new android.view.View.OnLayoutChangeListener({
-      onLayoutChange() {
-        stretch()
-      }
-    })
-    child.addOnLayoutChangeListener(listener)
-  } catch {
-    stretchedTextChildren.delete(child)
-  }
-}
+import { apple, isApple, type UITextInputLike, type UITouchLike, type UIViewLike } from "./platform.ts"
 
 export interface NativeInputHooks {
   /** The text changed natively. */
@@ -299,10 +226,6 @@ const hooksByView = new WeakMap<NSView, NativeInputHooks>()
  * when `type` changes, so call again after every type/trait attribute change.
  */
 export function syncNativeInput(view: NSView, tag: string): void {
-  if (isAndroid()) {
-    if (tag === "input") syncAndroidTextInput(view)
-    return
-  }
   if (!isApple()) return
   const { UITextField } = apple()
   let control: UITextInputLike | undefined

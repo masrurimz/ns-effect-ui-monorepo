@@ -26,11 +26,6 @@ export const Step = Schema.Union([
     has: Schema.optional(Schema.String),
   }),
   Schema.Struct({ ...Target.fields, do: Schema.Literal("expectFullWidth") }),
-  Schema.Struct({
-    ...Target.fields,
-    do: Schema.Literal("expectMinHeight"),
-    dp: Schema.Number,
-  }),
   Schema.Struct({ ...Target.fields, do: Schema.Literal("expectThumbInside") }),
   Schema.Struct({ ...Target.fields, do: Schema.Literal("expectCentered") }),
   Schema.Struct({ do: Schema.Literal("expectCalendarColumns") }),
@@ -67,10 +62,6 @@ export interface Driver {
   ) => Promise<string>;
   readonly expectGone: (target: TargetValue) => Promise<void>;
   readonly expectFullWidth: (target: TargetValue) => Promise<string>;
-  readonly expectMinHeight: (
-    target: TargetValue,
-    dp: number
-  ) => Promise<string>;
   readonly expectThumbInside: (target: TargetValue) => Promise<string>;
   readonly expectCentered: (target: TargetValue) => Promise<string>;
   readonly expectCalendarColumns: () => Promise<string>;

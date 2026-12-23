@@ -229,21 +229,6 @@ export const createWebDriver = async ({
 
       return `sheet width ${want}`;
     },
-    expectMinHeight: async (target, dp) => {
-      const locator = locate(target).first();
-
-      await locator.waitFor({ state: "visible", timeout: 10_000 });
-
-      const box = await locator.boundingBox();
-
-      if (box === null || box.height < dp - 0.5) {
-        throw new Error(
-          `Height ${box?.height ?? 0}px for ${JSON.stringify(target)}, want at least ${dp}px`
-        );
-      }
-
-      return `height ${box.height.toFixed(1)}px`;
-    },
     expectThumbInside: async (target) => {
       const locator = locate(target).first();
 
