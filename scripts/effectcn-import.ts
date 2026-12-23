@@ -704,21 +704,6 @@ const applyLocalFixes = (name: string, content: string): string => {
     );
   }
 
-  if (name === "switch.ts") {
-    result = fix(
-      result,
-      "inline-flex shrink-0 items-center rounded-full border-0 bg-input",
-      "inline-flex shrink-0 items-center justify-start rounded-full border-0 bg-input",
-      "track justify start"
-    );
-    result = fix(
-      result,
-      /parts\.thumb\(\n(?<indent>\s*)h\.span\.class\(/gu,
-      "parts.thumb(\n$<indent>h.div.class(",
-      "thumb div"
-    );
-  }
-
   return result;
 };
 

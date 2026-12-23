@@ -40,6 +40,8 @@ export interface GtkApi {
   readonly gtk_widget_set_overflow?: ((widget: GObject, overflow: number) => void) | undefined
   readonly gtk_widget_set_opacity?: ((widget: GObject, opacity: number) => void) | undefined
   readonly gtk_event_controller_focus_new?: (() => GObject) | undefined
+  readonly gtk_gesture_click_new?: (() => GObject) | undefined
+  readonly gtk_entry_grab_focus_without_selecting?: ((entry: GObject) => number) | undefined
   readonly gtk_event_controller_key_new?: (() => GObject) | undefined
   readonly gtk_widget_add_controller?: ((widget: GObject, controller: GObject) => void) | undefined
   readonly gtk_widget_set_size_request?: ((widget: GObject, width: number, height: number) => void) | undefined

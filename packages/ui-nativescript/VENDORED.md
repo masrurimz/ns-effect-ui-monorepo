@@ -7,6 +7,7 @@
 - Delete this folder when @effect/ui-nativescript is published.
 
 ## Local patches
+- `src/internal/inputNative.ts`, `src/internal/platform.ts`, `src/internal/platformKit.ts`: Focus an Android text input and show the keyboard when its padding is tapped. Upstream issue: MasonKit lays the native `EditText` out inside the padding, so a padded search field ignored taps on its icon side.
 
 - `src/MasonHost.ts`, `src/NativeScriptHost.ts`: Add `RunOptions.onPage` before native view creation. Upstream issue: each host `run` owns its `Page` but does not expose it before native view creation, so apps cannot configure Android inset handling before the `Page` applies system bar padding.
 - `src/internal/sheet.ts`: Enable edge-to-edge on Android sheet dialog windows. Upstream issue: NativeScript enables edge-to-edge for fullscreen modals only. Sheets use non-fullscreen dialog windows, so their backgrounds stop above the gesture navigation area.

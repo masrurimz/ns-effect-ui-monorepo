@@ -7,6 +7,8 @@
 - Delete this folder when @effect/ui-nativescript-desktop is published.
 
 ## Local patches
+- `src/LinuxHost.ts`, `src/internal/linuxRuntime.ts`, `src/internal/desktopStyles.ts`: Focus an entry when its padding is pressed, and honour `border-0`. Upstream issue: GTK focuses only from the text, so a padded search field ignored presses on its icon side, and inputs kept their default border. Test: `test/desktopLayout.test.ts` ("draws an input with a transparent background without its default border").
+
 - `src/internal/desktopStyles.ts`, `src/internal/desktopLayout.ts`, `src/internal/desktopFrames.ts`: Resolve `pl-*`/`pr-*`/`pt-*`, `min-h-*`, `h-px`, `inline-flex` as a row, `text-[13px]`, `bg-border`, `text-destructive`, `opacity-*` on text, and stacked or `not-data-[…]` variants. Inherit font size and weight. Keep a stretched child inside its column's margins. Lay out every child of a flex row on its own. Leave `sr-only` text out of visible labels, drop items wholly outside an `overflow-hidden` box, and draw no border on a `bg-transparent` input. Upstream issue: these classes were ignored, so rows, hairlines, insets and task details lost their spacing. Tests: `test/desktopLayout.test.ts` ("arbitrary values, margins and text flags").
 
 - `src/LinuxHost.ts`, `src/internal/linuxRuntime.ts`: Read `rgba()` paint channels as 0-255, close a dialog on Escape, and drop GTK's minimum height for buttons and entries. Upstream issue: icons painted white, Escape did nothing in a dialog, and buttons grew past their padding. Test: `test/LinuxHost.test.ts` ("parsePaintColor").

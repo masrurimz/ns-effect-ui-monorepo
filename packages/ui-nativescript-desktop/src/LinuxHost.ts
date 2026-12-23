@@ -930,6 +930,14 @@ const createGtk4Backend = (
           editedFocus = { node: item.node, position: gtk.gtk_editable_get_position?.(entry) ?? -1 }
           handle()?.input(item.node, String(gtk.gtk_editable_get_text?.(entry) ?? ""))
         }))
+        // GTK takes focus only on the text itself, so a press on the entry's padding would do nothing.
+        const press = gtk.gtk_gesture_click_new?.()
+        if (press) {
+          gtk.gtk_widget_add_controller?.(entry, press)
+          disconnects.push(connectSignal(gtk, press, "pressed", () => {
+            gtk.gtk_entry_grab_focus_without_selecting?.(entry)
+          }))
+        }
         const focusController = gtk.gtk_event_controller_focus_new?.()
         if (focusController) {
           gtk.gtk_widget_add_controller?.(entry, focusController)

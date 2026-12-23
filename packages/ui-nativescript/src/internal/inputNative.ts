@@ -6,7 +6,17 @@
  * input type (secure text entry in particular).
  */
 import type { View as NSView } from "@nativescript/core"
-import { apple, isApple, type UITextInputLike, type UITouchLike, type UIViewLike } from "./platform.ts"
+import {
+  type AndroidEditTextLike,
+  androidRuntime,
+  apple,
+  isAndroid,
+  isApple,
+  type UITextInputLike,
+  type UITouchLike,
+  type UIViewLike
+} from "./platform.ts"
+import { androidKit, type AndroidInputMethodManagerLike } from "./platformKit.ts"
 
 export interface NativeInputHooks {
   /** The text changed natively. */
@@ -220,12 +230,57 @@ interface Attached {
 const attached = new WeakMap<NSView, Attached>()
 const hooksByView = new WeakMap<NSView, NativeInputHooks>()
 
+interface AndroidInputHostLike {
+  getChildCount(): number
+  getChildAt(index: number): unknown
+  setOnClickListener(listener: unknown): void
+}
+
+function findAndroidEditText(host: AndroidInputHostLike): AndroidEditTextLike | undefined {
+  const { EditText } = androidRuntime().android.widget
+  for (let i = 0; i < host.getChildCount(); i++) {
+    const child = host.getChildAt(i)
+    if (child instanceof EditText) return child
+  }
+  return undefined
+}
+
+const paddingFocusInstalled = new WeakSet<NSView>()
+
+/**
+ * MasonKit lays the native `EditText` out inside the input's padding, so taps
+ * on the padding reach only the wrapper. Focuses the text from there, as a
+ * browser does.
+ */
+function installAndroidPaddingFocus(view: NSView): void {
+  if (paddingFocusInstalled.has(view)) return
+  const host = (view as unknown as { android?: AndroidInputHostLike }).android
+  if (!host || !findAndroidEditText(host)) return
+  paddingFocusInstalled.add(view)
+  host.setOnClickListener(
+    new (androidRuntime().android.view.View.OnClickListener)({
+      onClick() {
+        const text = findAndroidEditText(host)
+        if (!text?.requestFocus()) return
+        const imm = text.getContext().getSystemService(
+          androidKit().android.content.Context.INPUT_METHOD_SERVICE
+        ) as AndroidInputMethodManagerLike | null
+        imm?.showSoftInput(text, 0)
+      }
+    })
+  )
+}
+
 /**
  * Applies keyboard traits and (re)attaches edit/Return notifications to the
  * native control currently backing `view`. MasonKit can replace that control
  * when `type` changes, so call again after every type/trait attribute change.
  */
 export function syncNativeInput(view: NSView, tag: string): void {
+  if (isAndroid()) {
+    installAndroidPaddingFocus(view)
+    return
+  }
   if (!isApple()) return
   const { UITextField } = apple()
   let control: UITextInputLike | undefined

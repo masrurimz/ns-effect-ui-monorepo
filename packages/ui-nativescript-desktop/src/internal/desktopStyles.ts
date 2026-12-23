@@ -451,6 +451,7 @@ export const resolveDesktopStyle = (
     else if (cls === "rounded-xl") style.borderRadius = 12
     else if (cls === "rounded-lg") style.borderRadius = 8
     else if (cls === "border") style.borderWidth = 1
+    else if (cls === "border-0") style.borderWidth = 0
     else if (cls === "border-2") style.borderWidth = 2
     else if (cls === "border-border") style.borderColor = pal.border
     else if (cls === "border-input") style.borderColor = pal.input

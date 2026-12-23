@@ -460,6 +460,12 @@ export interface AndroidWindowInsetsLike {
 }
 
 /** @internal */
+export interface AndroidEditTextLike {
+  getContext(): { getSystemService(name: string): unknown }
+  requestFocus(): boolean
+}
+
+/** @internal */
 export interface AndroidViewLike {
   getWidth(): number
   getHeight(): number
@@ -600,6 +606,7 @@ export interface AndroidGlobals {
         readonly FrameCallback: new(impl: { doFrame(frameTimeNanos: number): void }) => unknown
       }
       readonly View: {
+        readonly OnClickListener: new(implementation: { onClick(view: unknown): void }) => unknown
         readonly OnLayoutChangeListener: new(implementation: {
           onLayoutChange(view: unknown, left: number, top: number, right: number, bottom: number): void
         }) => unknown
@@ -616,6 +623,7 @@ export interface AndroidGlobals {
       readonly Gravity: { readonly BOTTOM: number }
     }
     readonly widget: {
+      readonly EditText: InstanceOf<AndroidEditTextLike>
       readonly FrameLayout: {
         readonly LayoutParams: new(width: number, height: number) => unknown
       }

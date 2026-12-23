@@ -775,21 +775,12 @@ export const createAndroidDriver = async ({
         );
       }
 
-      for (let i = 0; i < 4; i++) {
-        adb(
-          "-s",
-          serial,
-          "shell",
-          "input",
-          "swipe",
-          "540",
-          "700",
-          "540",
-          "1800",
-          "300"
-        );
-        await delay(200);
-      }
+      adb(
+        "-s",
+        serial,
+        "shell",
+        "for i in 1 2 3 4; do input swipe 540 700 540 1800 300; sleep 0.2; done"
+      );
 
       return `thumb inside by ${marginDp.toFixed(1)}dp`;
     },

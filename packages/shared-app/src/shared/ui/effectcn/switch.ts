@@ -39,7 +39,7 @@ export const Switch = <Msg>(
         .root(
           h.button.class(
             cn(
-              "bg-input inline-flex shrink-0 items-center justify-start rounded-full border-0 p-0.5 transition-colors duration-150 " +
+              "bg-input inline-flex shrink-0 items-center rounded-full border-0 p-0.5 transition-colors duration-150 " +
                 "data-[checked]:bg-brand data-[readonly]:cursor-default " +
                 "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
               size.root,
@@ -49,7 +49,7 @@ export const Switch = <Msg>(
         )
         .children(
           parts.thumb(
-            h.div.class(
+            h.span.class(
               cn(
                 "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 " +
                   "dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground",

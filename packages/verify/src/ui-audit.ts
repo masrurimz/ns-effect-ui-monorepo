@@ -1041,7 +1041,7 @@ const checkContentInset = async (page: Page, token: string): Promise<void> => {
     );
 
     const deleteSvg = row?.querySelector('button[aria-label^="Delete "] svg');
-    const trackEl = switchBtn?.querySelector(":scope > span");
+    const trackEl = switchBtn?.querySelector(":scope > div");
 
     if (
       heading === undefined ||
@@ -1469,7 +1469,7 @@ const checkSettings = async (page: Page, token: string): Promise<void> => {
     }
 
     const track = switchBtn
-      .querySelector<HTMLElement>(":scope > span")
+      .querySelector<HTMLElement>(":scope > div")
       ?.getBoundingClientRect();
 
     const tap = switchBtn.getBoundingClientRect();
@@ -2597,13 +2597,12 @@ const sheetMetricsInPage = (kind: string): SheetMetrics => {
   }
 
   const searchInput = sheet.querySelector('input[aria-label="Search tags"]');
-  const searchContainer = searchInput?.parentElement ?? null;
 
   const searchStyle =
-    searchContainer === null ? null : getComputedStyle(searchContainer);
+    searchInput === null ? null : getComputedStyle(searchInput);
 
   const searchRect =
-    searchContainer === null ? null : searchContainer.getBoundingClientRect();
+    searchInput === null ? null : searchInput.getBoundingClientRect();
 
   const useCandidate =
     card === null
@@ -3814,6 +3813,92 @@ const fillTagSearch = async (page: Page, value: string): Promise<void> => {
   await page.waitForTimeout(400);
 };
 
+const checkSearchField = async (page: Page, token: string): Promise<void> => {
+  const field = page.getByLabel("Search tags", { exact: true });
+  await field.fill("Audit");
+  await field.blur();
+
+  const layout = await field.evaluate((input) => {
+    const sheet = input.closest("dialog");
+
+    const row = sheet?.querySelector(
+      '[role="option"][aria-label^="Category Tag"]'
+    );
+
+    const icon = [...(sheet?.querySelectorAll("svg") ?? [])].find((svg) => {
+      const box = svg.getBoundingClientRect();
+      const bounds = input.getBoundingClientRect();
+
+      return (
+        box.top >= bounds.top &&
+        box.bottom <= bounds.bottom &&
+        box.right < bounds.left + bounds.width / 2
+      );
+    });
+
+    const text = document.createRange();
+
+    if (row !== null && row !== undefined) {
+      text.selectNodeContents(row);
+    }
+
+    const iconBox = icon?.getBoundingClientRect();
+    const fieldBox = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+
+    return {
+      iconLeft: iconBox?.left ?? -1,
+      iconX: (iconBox?.left ?? 0) + (iconBox?.width ?? 0) / 2,
+      iconY: (iconBox?.top ?? 0) + (iconBox?.height ?? 0) / 2,
+      rowTextLeft: text.getBoundingClientRect().left,
+      textGap:
+        fieldBox.left +
+        Number(style.paddingLeft.replace("px", "")) -
+        (iconBox?.right ?? 0),
+    };
+  });
+
+  recordCheck(
+    `search-align-${token}`,
+    Math.abs(layout.iconLeft - layout.rowTextLeft) <= 1 &&
+      layout.textGap >= 6 &&
+      layout.textGap <= 12,
+    `icon ${layout.iconLeft.toFixed(1)} row text ${layout.rowTextLeft.toFixed(1)} icon-to-text ${layout.textGap.toFixed(1)}`
+  );
+
+  await page.mouse.click(layout.iconX, layout.iconY);
+
+  const iconFocuses = await field.evaluate(
+    (input) => document.activeElement === input
+  );
+
+  recordCheck(
+    `search-icon-focus-${token}`,
+    iconFocuses,
+    `focused=${String(iconFocuses)}`
+  );
+
+  const clear = page.getByLabel("Clear search", { exact: true });
+  const offered = await clear.isVisible();
+
+  if (offered) {
+    await field.focus();
+    await clear.click();
+  }
+
+  const value = await field.inputValue();
+
+  const keepsFocus = await field.evaluate(
+    (input) => document.activeElement === input
+  );
+
+  recordCheck(
+    `search-clear-${token}`,
+    offered && value === "" && keepsFocus && !(await clear.isVisible()),
+    `offered=${String(offered)} value=${JSON.stringify(value)} focused=${String(keepsFocus)}`
+  );
+};
+
 const pickTagBySearch = async (page: Page, tag: string): Promise<void> => {
   await page.getByLabel("Category Tag", { exact: true }).click();
   await page
@@ -4373,6 +4458,7 @@ const runWidth = async (
       await page.waitForTimeout(400);
       await page.getByLabel("Category Tag", { exact: true }).click();
       await page.getByLabel("Search tags", { exact: true }).waitFor();
+      await checkSearchField(page, config.token);
     }
 
     await fillTagSearch(page, freeTag);
