@@ -191,6 +191,7 @@ const makeAppTestLayer = (options?: {
       : MembersQuery.toLayer(
           Effect.succeed(() => {
             const delayMs = options.delayMembersMs ?? 400;
+
             const view = options.members ?? {
               assignableRoles: ["member"],
               canInvite: true,
