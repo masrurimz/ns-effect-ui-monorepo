@@ -366,17 +366,15 @@ const desktopErrors = (files: readonly SourceFile[]): string[] => {
     return ["init: --drop-desktop given but no desktop apps are present"];
   }
 
-  return desktopEdits
-    .filter(
-      (edit) =>
-        !files.some(
-          (file) => file.path === edit.path && file.text.includes(edit.from)
-        )
+  return desktopEdits.flatMap((edit) =>
+    files.some(
+      (file) => file.path === edit.path && file.text.includes(edit.from)
     )
-    .map(
-      (edit) =>
-        `init: ${edit.path} no longer contains "${edit.from.slice(0, 60)}". Update desktopEdits in scripts/init.ts`
-    );
+      ? []
+      : [
+          `init: ${edit.path} no longer contains "${edit.from.slice(0, 60)}". Update desktopEdits in scripts/init.ts`,
+        ]
+  );
 };
 
 const validateInput = (

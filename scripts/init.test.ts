@@ -137,7 +137,7 @@ describe("planInit", () => {
       expect(text, path).not.toContain("ui-nativescript-desktop");
     }
 
-    expect(files.get("vitest.config.ts")).toContain("export const alias");
+    expect(files.get("vitest.config.ts")).toContain("defineConfig");
     expect(files.get("tsconfig.effect.json")).toContain("effect/ai");
     expect(() => {
       JSON.parse(files.get("tsconfig.effect.json") ?? "");
