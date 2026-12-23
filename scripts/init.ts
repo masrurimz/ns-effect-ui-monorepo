@@ -275,6 +275,7 @@ const withoutOwnFootprint = (
   if (path === "README.md") {
     const kept: string[] = [];
     let skipping = false;
+    let guideLink: string | undefined;
 
     for (const line of lines) {
       if (line.startsWith("## Start a new app")) {
@@ -282,8 +283,17 @@ const withoutOwnFootprint = (
         continue;
       }
 
+      if (skipping && line.includes("(docs/replace-sample.md)")) {
+        guideLink = line;
+        continue;
+      }
+
       if (skipping && line.startsWith("## ")) {
         skipping = false;
+
+        if (guideLink !== undefined) {
+          kept.push(guideLink, "");
+        }
       }
 
       if (!skipping) {

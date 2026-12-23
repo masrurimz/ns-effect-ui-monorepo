@@ -15,6 +15,8 @@ bun run init --name acme --title "Acme" --app-id com.acme.app
 
 The script refuses to run on a dirty git tree, on invalid arguments, or on an already initialised tree. It rewrites the package scope and app identity everywhere, refreshes `bun.lock`, runs the formatter, then deletes itself, this section, and its CI job. Credits in `LICENSE` and `PROVENANCE.md` stay untouched. Next steps are printed when it finishes.
 
+To replace the sample Tasks entity with your own entity, follow the [replace-sample guide](docs/replace-sample.md).
+
 ## Requirements
 
 - Bun 1.5.0 for workspace commands. `package.json` pins it in `packageManager`; `mise.toml` repeats it because mise cannot read `packageManager`.
@@ -86,6 +88,7 @@ Run these commands from the repository root:
 | --- | --- |
 | `bun run dev` | Start the API and the web app together. |
 | `bun run check` | Run lint, format, types, formal models and tests. |
+| `bun run proof` | Run the checks that cover changed files and prove them in the browser. |
 | `bun run test` | Run the Vitest suite. |
 | `bun run test:watch` | Run Vitest in watch mode. |
 | `bun run dev:web` | Start the web development server. |

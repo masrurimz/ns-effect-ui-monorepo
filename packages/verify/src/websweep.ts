@@ -69,6 +69,19 @@ const check = (sink: string[], condition: boolean, message: string): void => {
   }
 };
 
+const requireSurface = async (
+  locator: Locator,
+  surface: string,
+  sink: string[]
+): Promise<void> => {
+  try {
+    await locator.waitFor({ timeout: 5000 });
+  } catch {
+    sink.push(`missing surface: ${surface}`);
+    throw new Error(`missing surface: ${surface}`);
+  }
+};
+
 const describeRect = (rect: RectInfo): string =>
   `${rect.tag} "${rect.label}" [${Math.round(rect.left)},${Math.round(rect.right)}]x${Math.round(rect.width)}@${Math.round(rect.height)}h`;
 
@@ -275,10 +288,18 @@ const shot = async (page: Page, width: number, name: string): Promise<void> => {
   });
 };
 
-const openComposer = async (page: Page): Promise<void> => {
+const openComposer = async (
+  page: Page,
+  sink: string[] = failures
+): Promise<void> => {
+  await requireSurface(page.locator("#new-task-btn"), "new task button", sink);
   await page.locator("#new-task-btn").click();
 
-  await page.getByText("New Task", { exact: true }).waitFor();
+  await requireSurface(
+    page.getByText("New Task", { exact: true }),
+    "composer (New Task heading)",
+    sink
+  );
 };
 
 const dialogFlashesOnLoad = async (page: Page): Promise<boolean> => {
@@ -649,15 +670,31 @@ const runWidth = async (
 
     await page.goto(base);
 
-    await page.locator("#new-task-btn").waitFor();
-
-    await page.locator("#telemetry-status").waitFor();
+    await requireSurface(
+      page.locator("#new-task-btn"),
+      "dashboard (new task button)",
+      sink
+    );
+    await requireSurface(
+      page.locator("#telemetry-status"),
+      "telemetry status",
+      sink
+    );
 
     await captureState(page, sink, states, width, "dashboard", screenshot);
 
+    await requireSurface(
+      page.locator("#open-charts-btn"),
+      "open charts button",
+      sink
+    );
     await page.locator("#open-charts-btn").click();
 
-    await page.locator("#back-to-tasks-btn").waitFor();
+    await requireSurface(
+      page.locator("#back-to-tasks-btn"),
+      "charts page (back to tasks button)",
+      sink
+    );
 
     await captureState(page, sink, states, width, "charts", screenshot);
 
@@ -665,9 +702,13 @@ const runWidth = async (
 
     await page.locator("#back-to-tasks-btn").click();
 
-    await page.locator("#open-charts-btn").waitFor();
+    await requireSurface(
+      page.locator("#open-charts-btn"),
+      "open charts button",
+      sink
+    );
 
-    await openComposer(page);
+    await openComposer(page, sink);
 
     presentation = await composerPresentation(page);
 
@@ -685,9 +726,18 @@ const runWidth = async (
 
     await captureState(page, sink, states, width, "composer", screenshot);
 
+    await requireSurface(
+      page.getByLabel("Priority", { exact: true }),
+      "priority picker",
+      sink
+    );
     await page.getByLabel("Priority", { exact: true }).click();
 
-    await page.getByLabel("Priority High", { exact: true }).waitFor();
+    await requireSurface(
+      page.getByLabel("Priority High", { exact: true }),
+      "priority picker (Priority High option)",
+      sink
+    );
 
     if (width < 768) {
       check(
@@ -868,9 +918,16 @@ const runCoarseCell = async (
 
     await page.getByText("Continue", { exact: true }).click({ force: true });
 
-    await page.locator("#new-task-btn").waitFor();
-
-    await page.locator("#telemetry-status").waitFor();
+    await requireSurface(
+      page.locator("#new-task-btn"),
+      "dashboard (new task button)",
+      sink
+    );
+    await requireSurface(
+      page.locator("#telemetry-status"),
+      "telemetry status",
+      sink
+    );
 
     const coarse = await page.evaluate(
       () => matchMedia("(pointer: coarse)").matches
@@ -878,7 +935,7 @@ const runCoarseCell = async (
 
     check(sink, coarse, "1024 coarse cell: pointer is not coarse");
 
-    await openComposer(page);
+    await openComposer(page, sink);
 
     const presentation = await composerPresentation(page);
 
@@ -907,9 +964,18 @@ const runCoarseCell = async (
       path: path.join(outputDir, "1024-coarse-composer.png"),
     });
 
+    await requireSurface(
+      page.getByLabel("Priority", { exact: true }),
+      "priority picker",
+      sink
+    );
     await page.getByLabel("Priority", { exact: true }).click();
 
-    await page.getByLabel("Priority High", { exact: true }).waitFor();
+    await requireSurface(
+      page.getByLabel("Priority High", { exact: true }),
+      "priority picker (Priority High option)",
+      sink
+    );
 
     check(
       sink,
@@ -1102,9 +1168,16 @@ try {
 
   await page.getByText("Continue", { exact: true }).click({ force: true });
 
-  await page.locator("#new-task-btn").waitFor();
-
-  await page.locator("#telemetry-status").waitFor();
+  await requireSurface(
+    page.locator("#new-task-btn"),
+    "dashboard (new task button)",
+    failures
+  );
+  await requireSurface(
+    page.locator("#telemetry-status"),
+    "telemetry status",
+    failures
+  );
 
   await seedTasks(page, 1);
 

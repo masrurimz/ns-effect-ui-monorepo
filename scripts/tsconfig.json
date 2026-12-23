@@ -9,6 +9,8 @@
     "bench-parse.ts",
     "init.ts",
     "init.test.ts",
+    "replace-sample.test.ts",
+    "tenant-rls.test.ts",
     "deps.test.ts",
     "effectcn-import.ts",
     "effectcn-import.test.ts"

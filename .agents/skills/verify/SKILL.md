@@ -229,6 +229,8 @@ A journey file is a JSON array of steps, run in a fresh browser or a freshly ins
 
 The driver writes `artifacts/verify/<run>/<journey>/` with `steps.log`, one PNG per `shot`, `failed-NN.png` on failure, and the console errors (browser console on the web, error lines of the app log on Android). A journey proves a write only with a `reload` and a `sql` read of the stored row, never with the counter alone. Set state through journey steps, never through API or database writes. Report every console error.
 
+An `expect` step with `text` matches the whole element text. A longer sentence that starts with the expected text does not match, and the step fails with a timeout. Journeys that share one stack see rows created by earlier journeys on that stack, so a journey must not assume that a name it creates does not exist yet.
+
 | Journey | What it shows | Needs |
 | --- | --- | --- |
 | `create-task` | Sign-up of `verify@example.com`, an empty list, a created task that survives a reload and exists in Postgres | nothing |
