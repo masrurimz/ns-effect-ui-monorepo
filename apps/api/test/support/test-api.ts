@@ -27,47 +27,49 @@ export class TestApi extends Context.Service<
   { readonly databaseUrl: string }
 >()("test/TestApi") {}
 
-const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) =>
-  Layer.unwrap(
+const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) => {
+  const live = Layer.unwrap(
     Effect.gen(function* startApi() {
       const databaseUrl = yield* (yield* TestPostgres).database;
 
+      const withConfig = Layer.provide(
+        AppLive,
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            BETTER_AUTH_SECRET: "test-secret-for-api-tests-only-32",
+            BETTER_AUTH_URL: baseUrl,
+            DATABASE_URL: databaseUrl,
+          })
+        )
+      );
+
+      const withMailer = Layer.provide(withConfig, mailerLayer);
+      const withServices = Layer.provide(withMailer, HttpServer.layerServices);
+
       const app = yield* Effect.acquireRelease(
         Effect.sync(() =>
-          HttpRouter.toWebHandler(
-            AppLive.pipe(
-              Layer.provide(
-                ConfigProvider.layer(
-                  ConfigProvider.fromUnknown({
-                    BETTER_AUTH_SECRET: "test-secret-for-api-tests-only-32",
-                    BETTER_AUTH_URL: baseUrl,
-                    DATABASE_URL: databaseUrl,
-                  })
-                )
-              ),
-              Layer.provide(mailerLayer),
-              Layer.provide(HttpServer.layerServices)
-            ),
-            { disableLogger: true }
-          )
+          HttpRouter.toWebHandler(withServices, { disableLogger: true })
         ),
         (handler) => Effect.promise(() => handler.dispose())
       );
 
+      const fetchImpl = (input: URL | RequestInfo, init?: RequestInit) =>
+        app.handler(new Request(input, init));
+
+      const fetchWithPreconnect = Object.assign(fetchImpl, {
+        preconnect: () => Promise.resolve(),
+      });
+
       return Layer.mergeAll(
         Layer.succeed(TestApi, { databaseUrl }),
         FetchHttpClient.layer,
-        Layer.succeed(
-          FetchHttpClient.Fetch,
-          Object.assign(
-            (input: URL | RequestInfo, init?: RequestInit) =>
-              app.handler(new Request(input, init)),
-            { preconnect: () => Promise.resolve() }
-          )
-        )
+        Layer.succeed(FetchHttpClient.Fetch, fetchWithPreconnect)
       );
     })
-  ).pipe(Layer.provide(TestPostgres.layer));
+  );
+
+  return Layer.provide(live, TestPostgres.layer);
+};
 
 export const TestApiLive = makeTestApiLive(Mailer.layerTest(testMails));
 

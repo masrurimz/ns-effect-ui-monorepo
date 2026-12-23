@@ -9,7 +9,7 @@ import { Html } from "effect/ui/html";
 import { Switch, TimeOfDay, VirtualList } from "effect/ui/kit";
 import { ChevronLeft, X } from "lucide";
 
-import { TasksQuery } from "../../../shared/api/index.ts";
+import { TasksQuery, WorkspacesQuery } from "../../../shared/api/index.ts";
 import {
   browserViewport,
   FetchSnapshot,
@@ -174,6 +174,28 @@ const composerCancelMessage = (input: {
   }
 
   return TasksPageMessageSchema.RequestedCloseComposer();
+};
+
+const currentWorkspaceHeader = (
+  view: {
+    readonly currentTenantId: string | null;
+    readonly workspaces: readonly {
+      readonly name: string;
+      readonly tenantId: string;
+    }[];
+  } | null
+) => {
+  const current =
+    view === null
+      ? undefined
+      : view.workspaces.find(
+          (workspace) => workspace.tenantId === view.currentTenantId
+        );
+
+  return {
+    name: current?.name ?? "",
+    show: view !== null && view.workspaces.length >= 2 && current !== undefined,
+  };
 };
 
 const priorityLabel: Record<Priority, string> = {
@@ -447,6 +469,10 @@ export const TasksPageNoDeps = Html.component({
       args: () => ({}),
       query: TasksQuery,
     },
+    workspaces: {
+      args: () => ({ cycle: 0 }),
+      query: WorkspacesQuery,
+    },
   },
 }).make({
   head: ({ queries }) => {
@@ -705,6 +731,12 @@ export const TasksPageNoDeps = Html.component({
 
     const syncing = AsyncResult.isWaiting(h.queries.snapshot);
     const tasksLoading = AsyncResult.isWaiting(h.queries.tasks);
+
+    const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
+      ? h.queries.workspaces.value
+      : null;
+
+    const workspaceHeader = currentWorkspaceHeader(workspacesView);
 
     const tasksError = AsyncResult.isFailure(h.queries.tasks)
       ? "Tasks could not be loaded."
@@ -990,7 +1022,13 @@ export const TasksPageNoDeps = Html.component({
               .class("ep-hero-subtitle text-sm landscape:max-lg:hidden")
               .children(
                 "One Effect UI component tree and shared Tailwind CSS, rendered natively with MasonKit on iOS/Android and BrowserHost on Web."
-              )
+              ),
+            workspaceHeader.show
+              ? h.p
+                  .id("current-workspace-name")
+                  .class("ep-hero-subtitle text-sm font-semibold")
+                  .children(workspaceHeader.name)
+              : h.span.class("hidden")
           ),
 
         h.section

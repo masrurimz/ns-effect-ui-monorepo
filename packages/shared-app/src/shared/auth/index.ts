@@ -20,4 +20,10 @@ export { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from "./password.ts";
 
 export { SessionQuery, SessionUserSchema } from "./session.ts";
 
+export { AuthModeSchema, Authenticate } from "./authenticate.ts";
+
+export type { AuthMode } from "./authenticate.ts";
+
+export { SignOut } from "./sign-out.ts";
+
 export type { SessionUser } from "./auth-client.ts";

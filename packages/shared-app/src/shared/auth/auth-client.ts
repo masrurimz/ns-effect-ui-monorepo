@@ -274,7 +274,12 @@ export class AuthClient extends Context.Service<
 
           yield* call("/sign-out", {}, bearer).pipe(
             Effect.ignore,
-            Effect.ensuring(tokenStore.set(Option.none()))
+            Effect.ensuring(
+              Effect.gen(function* clearStored() {
+                yield* tokenStore.set(Option.none());
+                yield* tokenStore.setTenant(Option.none());
+              })
+            )
           );
         }),
         signUp: (input) => authenticate("/sign-up/email", input),
@@ -332,7 +337,11 @@ export class AuthClient extends Context.Service<
           resetPassword: () => Effect.void,
           sendVerificationEmail: () => Effect.void,
           signIn: authenticate,
-          signOut: () => tokenStore.set(Option.none()),
+          signOut: () =>
+            Effect.gen(function* clearTestStored() {
+              yield* tokenStore.set(Option.none());
+              yield* tokenStore.setTenant(Option.none());
+            }),
           signUp: authenticate,
           verifyEmail: () => Effect.void,
         });

@@ -7,5 +7,3 @@ export type {
 } from "./ui/account-page.ts";
 
 export { ResendVerification } from "./ui/resend-verification.ts";
-
-export { SignOut } from "./ui/sign-out.ts";

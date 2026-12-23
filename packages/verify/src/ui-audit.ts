@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 
 import { checkChartCards, checkChartLabels } from "./ui-audit/chart.ts";
+import { checkMembersForm, inviteLinkFor } from "./ui-audit/invite.ts";
 import { pickPriority } from "./ui-audit/priority.ts";
 import { checkSettings } from "./ui-audit/settings.ts";
 import { defectChecks, failures, recordCheck } from "./ui-audit/shared.ts";
@@ -35,7 +36,10 @@ const longTitle =
 
 const doneTitle = "Audit seed high task";
 
-const StateSchema = Schema.Struct({ webPort: Schema.Int });
+const StateSchema = Schema.Struct({
+  mailPort: Schema.Int,
+  webPort: Schema.Int,
+});
 
 interface WidthConfig {
   readonly coarse: boolean;
@@ -119,9 +123,10 @@ const unreachable: readonly {
 interface CaptureState {
   counter: number;
   errors: string[];
+  mailPort: number;
 }
 
-const capture: CaptureState = { counter: 0, errors: [] };
+const capture: CaptureState = { counter: 0, errors: [], mailPort: 0 };
 
 const toHit = (element: ElementInfo): Hit => ({
   height: Math.round(element.height),
@@ -3560,10 +3565,19 @@ const shotAccountPages = async (
     "Verify email page with an invalid token showing the expired or invalid message.",
     false
   );
+  await page.goto(`${base}/invite?token=audit-bogus-token`);
+  await page.getByText("This invite is not valid.", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "invite-invalid",
+    "Invite page with an invalid token showing the not valid message.",
+    false
+  );
   recordCheck(
     `account-pages-${config.token}`,
     true,
-    "forgot, reset and verify pages rendered with their expected states"
+    "forgot, reset, verify and invite pages rendered with their expected states"
   );
 };
 
@@ -3583,7 +3597,128 @@ const shotAccountPage = async (
     "Account page from the dashboard header, email row, email status row and Sign out button.",
     false
   );
+  await page.goto(`${base}/members`);
+  await page.locator("#send-invite-btn").waitFor();
+  await shot(
+    page,
+    config,
+    "members",
+    "Members page with the member list and the invite form for the workspace chair.",
+    false
+  );
+  await checkMembersForm(page, config.token, config.width);
+
+  if (config.width === 390 || config.width === 1440) {
+    await shotInviteStates(page, config, base);
+  }
+
   await page.goto(base);
+  await waitDashboard(page);
+};
+
+const shotInviteStates = async (
+  page: Page,
+  config: WidthConfig,
+  base: string
+): Promise<void> => {
+  const suffix = config.token.replaceAll("-", "");
+  const inviteeEmail = `audit-invite-${suffix}@example.com`;
+  const revokedEmail = `audit-revoked-${suffix}@example.com`;
+  const inviteePassword = "audit-invite-password-123";
+
+  await page.goto(`${base}/members`);
+  await page.locator("#invite-email-input").waitFor();
+  await page.locator("#invite-email-input").fill(inviteeEmail);
+  await page.locator("#send-invite-btn").click();
+  await page.getByText("Invite sent.", { exact: true }).waitFor();
+
+  const inviteLink = await inviteLinkFor(capture.mailPort, inviteeEmail);
+
+  await page.goto(`${base}/account`);
+  await page.locator("#sign-out-btn").click();
+  await page.locator("#auth-mode-sign-in").waitFor();
+  await page.goto(`${base}${inviteLink}`);
+  await page
+    .getByText("You were invited as Member.", { exact: true })
+    .waitFor();
+  await shot(
+    page,
+    config,
+    "invite-signed-out",
+    "Invite page signed out, workspace and Member role preview with the sign-up form.",
+    false
+  );
+
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.locator("#invite-auth-btn").click();
+  await page.locator("#invite-mismatch").waitFor();
+  await shot(
+    page,
+    config,
+    "invite-mismatch",
+    "Invite page signed in as the owner, mismatch alert naming the invited email and a Sign out button.",
+    false
+  );
+
+  await page.locator("#invite-sign-out-btn").click();
+  await page.locator("#invite-auth-btn").waitFor();
+  await page.getByText("Create an account instead", { exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill(inviteeEmail);
+  await page.getByLabel("Password", { exact: true }).fill(inviteePassword);
+  await page.locator("#invite-auth-btn").click();
+  await page.locator("#accept-invite-btn").waitFor();
+  await shot(
+    page,
+    config,
+    "invite-signed-in",
+    "Invite page signed in as the invited person, Accept invite button ready.",
+    false
+  );
+
+  await page.locator("#accept-invite-btn").click();
+  await waitDashboard(page);
+  await page.goto(`${base}/account`);
+  await page.getByText("Workspaces", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "account-two-workspaces",
+    "Account page with two workspaces, the invited workspace current and a switch row for the personal one.",
+    false
+  );
+
+  await page.locator("#sign-out-btn").click();
+  await page.locator("#auth-mode-sign-in").waitFor();
+  await page.goto(base);
+  await signIn(page, password);
+  await waitDashboard(page);
+  await page.goto(`${base}/members`);
+  await page.locator("#invite-email-input").fill(revokedEmail);
+  await page.locator("#send-invite-btn").click();
+  await page.getByText("Invite sent.", { exact: true }).waitFor();
+  await page
+    .locator(`button[aria-label="Revoke invite for ${revokedEmail}"]`)
+    .click();
+  await page.getByText("Invite revoked.", { exact: true }).waitFor();
+
+  const revokedLink = await inviteLinkFor(capture.mailPort, revokedEmail);
+
+  await page.goto(`${base}/account`);
+  await page.locator("#sign-out-btn").click();
+  await page.locator("#auth-mode-sign-in").waitFor();
+  await page.goto(`${base}${revokedLink}`);
+  await page.getByText("This invite was revoked.", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "invite-revoked",
+    "Invite page for a revoked invite showing the revoked message.",
+    false
+  );
+
+  await page.goto(base);
+  await signIn(page, password);
   await waitDashboard(page);
 };
 
@@ -5345,6 +5480,10 @@ if (!Exit.isSuccess(stateExit)) {
 }
 
 const base = `http://127.0.0.1:${stateExit.value.webPort}`;
+
+const { mailPort: stackMailPort } = stateExit.value;
+
+capture.mailPort = stackMailPort;
 
 const executablePath = process.env.VERIFY_BROWSER;
 

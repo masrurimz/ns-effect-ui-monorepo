@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest";
-import { Access } from "@ns-effect-ui/contracts";
+import { Access, Invites } from "@ns-effect-ui/contracts";
 import {
   AccessRepo,
   Database,
@@ -17,7 +17,8 @@ import {
 } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import type { ScopeFilter } from "@ns-effect-ui/domain";
-import { userSubject } from "@ns-effect-ui/domain";
+import { CurrentUser, userSubject } from "@ns-effect-ui/domain";
+import { Mailer } from "@ns-effect-ui/identity";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
   ConfigProvider,
@@ -33,6 +34,7 @@ import { Digest, SecureRandom } from "effect/crypto";
 
 import { AccessLive } from "../../src/access/access-live.ts";
 import { CurrentSubject } from "../../src/access/current-subject.ts";
+import { InvitesLive } from "../../src/access/invites-live.ts";
 
 const expectPending = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
@@ -70,6 +72,7 @@ const accessAs = (userId: string) =>
     Layer.provide(AccessRepo.layer),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(Digest.layerWebCrypto),
+    Layer.provide(Mailer.layerTest([])),
     Layer.provide(currentSubjectLive(userId))
   );
 
@@ -83,6 +86,29 @@ const asUser = <A, E, R>(
     return yield* operation(access);
   }).pipe(Effect.provide(accessAs(userId)));
 
+const invitesAs = (userId: string) =>
+  InvitesLive.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        AccessRepo.layer,
+        SecureRandom.layerWebCrypto,
+        Digest.layerWebCrypto,
+        Layer.succeed(CurrentUser, { id: userId })
+      )
+    ),
+    Layer.provide(Database.layer)
+  );
+
+const asInvites = <A, E, R>(
+  userId: string,
+  operation: (invites: Invites["Service"]) => Effect.Effect<A, E, R>
+) =>
+  Effect.gen(function* runAsInvites() {
+    const svc = yield* Invites;
+
+    return yield* operation(svc);
+  }).pipe(Effect.provide(invitesAs(userId)));
+
 const inTree = <A, E>(self: Effect.Effect<A, E, Database>) =>
   Effect.gen(function* withDatabase() {
     const url = yield* (yield* TestPostgres).database;
@@ -95,8 +121,8 @@ const inTree = <A, E>(self: Effect.Effect<A, E, Database>) =>
   });
 
 const acceptInviteAs = (userId: string) =>
-  asUser(userId, (access) =>
-    access.acceptInvite({
+  asInvites(userId, (svc) =>
+    svc.acceptInvite({
       email: "invitee@example.com",
       tokenHash: "c".repeat(64),
       userId,
@@ -1073,8 +1099,8 @@ layer(TestPostgres.layer, {
         );
 
         const error = yield* Effect.flip(
-          asUser("chair", (access) =>
-            access.acceptInvite({
+          asInvites("chair", (svc) =>
+            svc.acceptInvite({
               email: "chair@example.com",
               tokenHash: "a".repeat(64),
               userId: "chair",
@@ -1123,8 +1149,8 @@ layer(TestPostgres.layer, {
         );
 
         const error = yield* Effect.flip(
-          asUser("invitee", (access) =>
-            access.acceptInvite({
+          asInvites("invitee", (svc) =>
+            svc.acceptInvite({
               email: "invitee@example.com",
               tokenHash: "b".repeat(64),
               userId: "invitee",

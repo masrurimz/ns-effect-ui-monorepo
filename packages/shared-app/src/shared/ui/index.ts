@@ -32,6 +32,8 @@ export type {
 
 export { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
 
+export { roleLabel } from "./role-label.ts";
+
 export {
   groupedRowClass,
   groupedSeparatorInsetPx,

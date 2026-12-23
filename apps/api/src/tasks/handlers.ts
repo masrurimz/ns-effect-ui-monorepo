@@ -6,28 +6,22 @@ import {
   DatabaseError,
   Forbidden,
   model,
+  roleRank,
   TaskNotFound,
   TaskSchema,
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
 import type { DateTime } from "effect";
 
+import { CurrentSubject } from "../access/current-subject.ts";
+
 const dieDatabaseError = (error: DatabaseError) => Effect.die(error);
 
 export const listHandler = Effect.fn("tasks.list")(function* listHandler() {
   const access = yield* Access;
-  const accessRepo = yield* AccessRepo;
   const db = yield* Database;
   const repo = yield* TasksRepo;
-  const subject = yield* CurrentUser;
-  const [member] = yield* accessRepo.loadTenantMembers(subject.id);
-  const tenantId = member?.tenantId;
-
-  if (tenantId === undefined) {
-    return yield* new DatabaseError({
-      cause: new Error("tenant context missing"),
-    });
-  }
+  const { tenantId } = yield* CurrentSubject;
 
   return yield* db
     .withTenant(
@@ -58,16 +52,23 @@ export const createHandler = Effect.fn("tasks.create")(
           ? yield* accessRepo.loadTenantMembers(subject.id)
           : [];
 
-      const root = members.find(
-        (member) =>
-          member.orgId === member.tenantId && member.roleKey === "chair"
-      );
+      const { tenantId } = yield* CurrentSubject;
 
-      const targetOrgId = input.orgId ?? root?.orgId ?? null;
+      const [strongest] = members
+        .filter((member) => member.tenantId === tenantId)
+        .toSorted(
+          (a, b) =>
+            roleRank(a.roleKey ?? "") - roleRank(b.roleKey ?? "") ||
+            (a.orgId ?? "").localeCompare(b.orgId ?? "")
+        );
+
+      const targetOrgId = input.orgId ?? strongest?.orgId ?? null;
 
       if (targetOrgId === null) {
-        return yield* new DatabaseError({
-          cause: new Error("personal org missing"),
+        return yield* new Forbidden({
+          decisionId: "task.create",
+          message: "no seat in this workspace",
+          rules: ["org:no-seat"],
         });
       }
 

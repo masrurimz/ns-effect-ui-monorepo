@@ -21,6 +21,10 @@
   { "do": "click", "label": "Delete Verify the web journey" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },
   { "do": "expect", "label": "Total tasks", "has": "0" },
-  { "do": "sql", "query": "SELECT count(*) FROM tasks", "equals": "0" },
+  {
+    "do": "sql",
+    "query": "SELECT count(*) FROM tasks WHERE title = 'Verify the web journey'",
+    "equals": "0"
+  },
   { "do": "shot", "name": "02-deleted" }
 ]

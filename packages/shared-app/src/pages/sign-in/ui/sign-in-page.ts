@@ -5,6 +5,8 @@ import { Html } from "effect/ui/html";
 
 import {
   AuthFailureReasonSchema,
+  Authenticate,
+  AuthModeSchema,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
 import {
@@ -15,7 +17,6 @@ import {
   FIELD_LABEL_CLASS,
   SegmentedControl,
 } from "../../../shared/ui/index.ts";
-import { Authenticate, AuthModeSchema } from "./authenticate.ts";
 
 export const SignInPagePropsSchema = Schema.Struct({
   authError: Schema.String,

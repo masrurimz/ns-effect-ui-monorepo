@@ -24,7 +24,8 @@ import type {
 import { Context, Effect, Layer } from "effect";
 import type { DateTime as DateTimeType } from "effect";
 
-import { InviteRejected } from "./invite-rejected.ts";
+import type { InviteMailFailed } from "./invite-mail-failed.ts";
+import type { InviteRejected } from "./invite-rejected.ts";
 
 export interface AgentRecord {
   readonly id: string;
@@ -99,7 +100,57 @@ export interface WriteManyContext {
   readonly approvalId?: string;
 }
 
+export { InviteMailFailed } from "./invite-mail-failed.ts";
+
 export { InviteRejected } from "./invite-rejected.ts";
+
+export interface WorkspaceSummary {
+  readonly tenantId: string;
+  readonly name: string;
+  readonly roleKey: string;
+}
+
+export interface MemberSummary {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string;
+  readonly roleKey: string;
+}
+
+export interface PendingInvite {
+  readonly id: string;
+  readonly email: string;
+  readonly roleKey: string;
+  readonly expiresAt: DateTimeType.Utc;
+}
+
+export interface MembersView {
+  readonly members: readonly MemberSummary[];
+  readonly myRoleKey: string;
+  readonly canInvite: boolean;
+  readonly assignableRoles: readonly string[];
+}
+
+export type InvitePreviewStatus =
+  | "pending"
+  | "expired"
+  | "used"
+  | "revoked"
+  | "not-found";
+
+export interface InvitePreview {
+  readonly status: InvitePreviewStatus;
+  readonly email: string;
+  readonly roleKey: string;
+  readonly workspaceName: string;
+  readonly tenantId: string;
+}
+
+export interface AcceptedInvite {
+  readonly tenantId: string;
+  readonly orgId: string;
+  readonly roleKey: string;
+}
 
 export interface WriteChange {
   readonly after: unknown;
@@ -154,11 +205,27 @@ export interface AccessService {
       readonly context?: ConditionValue;
     }[]
   ) => Effect.Effect<readonly Decision[], DatabaseError>;
-  readonly acceptInvite: (input: {
+  readonly listMembers: () => Effect.Effect<
+    MembersView,
+    Forbidden | DatabaseError
+  >;
+  readonly createInvite: (input: {
     readonly email: string;
-    readonly tokenHash: string;
-    readonly userId: string;
-  }) => Effect.Effect<void, InviteRejected | DatabaseError>;
+    readonly roleKey: string;
+  }) => Effect.Effect<
+    PendingInvite,
+    Forbidden | InviteRejected | InviteMailFailed | NotFound | DatabaseError
+  >;
+  readonly listPendingInvites: () => Effect.Effect<
+    readonly PendingInvite[],
+    Forbidden | NotFound | DatabaseError
+  >;
+  readonly revokeInvite: (input: {
+    readonly id: string;
+  }) => Effect.Effect<
+    boolean,
+    Forbidden | InviteRejected | NotFound | DatabaseError
+  >;
   readonly grants: Effect.Effect<Grants>;
   readonly createAgent: (input: {
     readonly name: string;
@@ -295,8 +362,24 @@ export class Access extends Context.Service<Access, AccessService>()(
       });
 
     const service: AccessService = {
-      acceptInvite: () =>
-        Effect.fail(new InviteRejected({ reason: "invite-not-found" })),
+      createInvite: () =>
+        Effect.fail(
+          new Forbidden({
+            decisionId: "test",
+            message: "Forbidden",
+            rules: ["no-grant"],
+          })
+        ),
+      listMembers: () =>
+        Effect.fail(
+          new Forbidden({
+            decisionId: "test",
+            message: "Forbidden",
+            rules: ["no-grant"],
+          })
+        ),
+      listPendingInvites: () => Effect.succeed([]),
+      revokeInvite: () => Effect.succeed(false),
       approveApproval: () =>
         Effect.fail(
           new Forbidden({

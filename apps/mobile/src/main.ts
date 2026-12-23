@@ -215,6 +215,13 @@ const tokenStoreLayer = Layer.sync(TokenStore, () =>
           : null
       )
     ),
+    getTenant: Effect.sync(() =>
+      decodeStoredToken(
+        ApplicationSettings.hasKey("app-tenant")
+          ? ApplicationSettings.getString("app-tenant")
+          : null
+      )
+    ),
     set: (token) =>
       Effect.sync(() => {
         if (Option.isSome(token)) {
@@ -224,6 +231,17 @@ const tokenStoreLayer = Layer.sync(TokenStore, () =>
           );
         } else {
           ApplicationSettings.remove("app-token");
+        }
+      }),
+    setTenant: (tenant) =>
+      Effect.sync(() => {
+        if (Option.isSome(tenant)) {
+          ApplicationSettings.setString(
+            "app-tenant",
+            Redacted.value(tenant.value)
+          );
+        } else {
+          ApplicationSettings.remove("app-tenant");
         }
       }),
   })

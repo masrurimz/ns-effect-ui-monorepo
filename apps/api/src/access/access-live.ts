@@ -1,4 +1,8 @@
-import { Access, InviteRejected } from "@ns-effect-ui/contracts";
+import {
+  Access,
+  InviteMailFailed,
+  InviteRejected,
+} from "@ns-effect-ui/contracts";
 import type {
   Authorized,
   DelegationCreateInput,
@@ -18,9 +22,11 @@ import {
   DeniedSchema,
   Forbidden,
   NotFound,
+  assignActionForRole,
   hierarchy,
   model,
   path,
+  roleRank,
   subjectUserId,
   userSubject,
 } from "@ns-effect-ui/domain";
@@ -32,10 +38,13 @@ import type {
   ResourceValue,
   WriteAction,
 } from "@ns-effect-ui/domain";
+import { Mailer } from "@ns-effect-ui/identity";
 import {
+  Config as RuntimeConfig,
   Data,
   DateTime,
   Effect,
+  Exit,
   Layer,
   Option,
   Predicate,
@@ -74,6 +83,40 @@ class RowsRefused extends Data.TaggedError("RowsRefused")<{
 }> {}
 
 const toDatabaseError = (cause: unknown) => new DatabaseError({ cause });
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+const sanitizeName = (value: string) => {
+  let cleaned = "";
+
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+
+    cleaned += code < 32 || code === 127 ? " " : char;
+  }
+
+  return cleaned.replaceAll(/\s+/gu, " ").trim();
+};
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+const isUniqueViolation = (error: DatabaseError): boolean => {
+  let text = "";
+
+  try {
+    text = JSON.stringify(error.cause) ?? "";
+  } catch {
+    text = String(error.cause);
+  }
+
+  return text.includes("23505") || text.includes("duplicate key");
+};
 
 const tenantMissing = () =>
   new DatabaseError({
@@ -193,6 +236,7 @@ export const AccessLive = Layer.effect(
     const db = yield* Database;
     const random = yield* SecureRandom.SecureRandom;
     const digestService = yield* Digest.Digest;
+    const mailer = yield* Mailer;
 
     const withTenant = <A, E, R>(
       tenantId: string | undefined,
@@ -637,101 +681,473 @@ export const AccessLive = Layer.effect(
       );
     };
 
-    const assignActionByRole = {
-      chair: "org.seat.assign_chair",
-      member: "org.seat.assign_member",
-      officer: "org.seat.assign_officer",
-    } as const;
+    const hashToken = (token: string) =>
+      digestService.digestHex(Digest.sha256, new TextEncoder().encode(token));
 
-    const assignActionForRole = (roleKey: string) => {
-      switch (roleKey) {
-        case "chair": {
-          return assignActionByRole.chair;
-        }
+    const strongestSeatOrg = (ownerId: string) =>
+      Effect.gen(function* loadStrongestSeat() {
+        const seats = yield* repo.loadSeats(ownerId, true);
 
-        case "member": {
-          return assignActionByRole.member;
-        }
-
-        case "officer": {
-          return assignActionByRole.officer;
-        }
-
-        default: {
-          return null;
-        }
-      }
-    };
-
-    const acceptInvite = (input: {
-      readonly email: string;
-      readonly tokenHash: string;
-      readonly userId: string;
-    }) =>
-      Effect.gen(function* acceptInviteEffect() {
-        const invite = Option.getOrUndefined(
-          yield* repo.lookupInvite(input.tokenHash)
+        const [targetSeat] = seats.toSorted(
+          (a, b) =>
+            roleRank(a.role) - roleRank(b.role) ||
+            a.orgId.localeCompare(b.orgId)
         );
 
-        if (invite === undefined) {
-          return yield* new InviteRejected({ reason: "invite-not-found" });
+        return targetSeat?.orgId;
+      });
+
+    const listMembers = () =>
+      withTenant(
+        tenantId,
+        Effect.gen(function* listMembersEffect() {
+          const ownerId = yield* humanSubjectId();
+          const lockedGrants = yield* compileForSubject(subject);
+          const members = yield* repo.listTenantMembers();
+          const seats = yield* repo.loadSeats(ownerId);
+
+          const myRoleKey =
+            seats
+              .map((seat) => seat.role)
+              .toSorted((a, b) => roleRank(a) - roleRank(b))[0] ?? "";
+
+          const targetOrgId = yield* strongestSeatOrg(ownerId);
+
+          const facts =
+            targetOrgId === undefined
+              ? []
+              : yield* repo.loadFacts([{ id: targetOrgId, type: "Org" }]);
+
+          const canInvite =
+            facts.length > 0 &&
+            facts.every(
+              (resource) =>
+                evaluate(lockedGrants, "org.invite", resource).allowed
+            );
+
+          const assignableRoles = (
+            ["chair", "officer", "member"] as const
+          ).filter((roleKey) => {
+            const action = assignActionForRole(roleKey);
+
+            return (
+              action !== null &&
+              facts.every(
+                (resource) =>
+                  evaluate(
+                    lockedGrants,
+                    action,
+                    resource,
+                    action === "org.seat.assign_member"
+                      ? { targetUserId: "pending-invite" }
+                      : undefined
+                  ).allowed
+              )
+            );
+          });
+
+          return {
+            assignableRoles,
+            canInvite,
+            members: members.map((member) => ({
+              email: member.email,
+              name: member.name,
+              roleKey: member.roleKey,
+              userId: member.userId,
+            })),
+            myRoleKey,
+          };
+        })
+      );
+
+    const refuseWithAudit = (
+      entries: readonly AuditEntry[],
+      failure: Forbidden | NotFound
+    ) =>
+      new RowsRefused({
+        entries,
+        failure: Predicate.isTagged("Forbidden")(failure)
+          ? failure
+          : new Forbidden({
+              decisionId: grants.version,
+              message: "Forbidden",
+              rules: ["no_grant"],
+            }),
+      });
+
+    const onRowsRefused = <A, E, R>(
+      effect: Effect.Effect<A, E | RowsRefused, R>
+    ) =>
+      effect.pipe(
+        Effect.catchIf(
+          (error): error is RowsRefused => error instanceof RowsRefused,
+          (refused) =>
+            Effect.gen(function* recordRefused() {
+              yield* recordAudits(refused.entries);
+
+              return yield* refused.failure;
+            })
+        )
+      );
+
+    const createInvite = (input: {
+      readonly email: string;
+      readonly roleKey: string;
+    }) =>
+      Effect.gen(function* createInviteOuter() {
+        const created = yield* onRowsRefused(
+          withTenant(
+            tenantId,
+            Effect.gen(function* createInviteEffect() {
+              const ownerId = yield* humanSubjectId();
+              const email = normalizeEmail(input.email);
+              const assignAction = assignActionForRole(input.roleKey);
+
+              if (assignAction === null) {
+                return yield* new InviteRejected({
+                  reason: "invite-role-unknown",
+                });
+              }
+
+              const lockedGrants = yield* compileForSubject(subject);
+              const targetOrgId = yield* strongestSeatOrg(ownerId);
+
+              if (targetOrgId === undefined) {
+                return yield* refuseWithAudit(
+                  [
+                    denial(
+                      "org.invite",
+                      subjectUserId(subject),
+                      { id: tenantId, type: "Org" },
+                      ["org:no-seat"]
+                    ),
+                  ],
+                  new Forbidden({
+                    decisionId: grants.version,
+                    message: "no seat in this workspace",
+                    rules: ["org:no-seat"],
+                  })
+                );
+              }
+
+              const [resource] = yield* repo.loadFactsLocked([
+                { id: targetOrgId, type: "Org" },
+              ]);
+
+              if (resource === undefined) {
+                return yield* new NotFound({
+                  id: targetOrgId,
+                  resourceType: "Org",
+                });
+              }
+
+              const existingUserId = Option.getOrUndefined(
+                yield* repo.loadUserIdByEmail(email)
+              );
+
+              const context =
+                assignAction === "org.seat.assign_member"
+                  ? { targetUserId: existingUserId ?? "pending-invite" }
+                  : undefined;
+
+              const inviteDecision = evaluate(
+                lockedGrants,
+                "org.invite",
+                resource
+              );
+
+              if (!inviteDecision.allowed) {
+                const failure = yield* Effect.flip(
+                  denyError(lockedGrants, resource, inviteDecision)
+                );
+
+                return yield* refuseWithAudit(
+                  [
+                    denial(
+                      "org.invite",
+                      subjectUserId(subject),
+                      { id: resource.id, type: resource.type },
+                      inviteDecision.reasons
+                    ),
+                  ],
+                  failure
+                );
+              }
+
+              const assignDecision = evaluate(
+                lockedGrants,
+                assignAction,
+                resource,
+                context
+              );
+
+              if (!assignDecision.allowed) {
+                const failure = yield* Effect.flip(
+                  denyError(lockedGrants, resource, assignDecision)
+                );
+
+                return yield* refuseWithAudit(
+                  [
+                    denial(
+                      assignAction,
+                      subjectUserId(subject),
+                      { id: resource.id, type: resource.type },
+                      assignDecision.reasons
+                    ),
+                  ],
+                  failure
+                );
+              }
+
+              const now = yield* DateTime.now;
+
+              const since = DateTime.toDateUtc(
+                DateTime.subtract(now, { hours: 24 })
+              );
+
+              const recentCount = yield* repo.countInvitesCreatedSince(since);
+
+              if (recentCount >= 50) {
+                return yield* new InviteRejected({ reason: "invite-limit" });
+              }
+
+              yield* repo.lockInviteEmail(tenantId, email);
+
+              if (existingUserId !== undefined) {
+                const existingSeats = yield* repo.loadSeats(
+                  existingUserId,
+                  true
+                );
+
+                if (existingSeats.length > 0) {
+                  return yield* new InviteRejected({
+                    reason: "already-member",
+                  });
+                }
+              }
+
+              yield* repo.revokePendingByEmail(email);
+
+              const token = `inv_${yield* random.uuidV4()}`;
+              const tokenHash = yield* hashToken(token);
+              const id = `invite-${yield* random.uuidV4()}`;
+              const expiresAt = DateTime.add(now, { days: 7 });
+
+              yield* repo
+                .insertInvite({
+                  email,
+                  expiresAt: DateTime.toDateUtc(expiresAt),
+                  id,
+                  invitedBy: ownerId,
+                  roleKey: input.roleKey,
+                  targetOrgId,
+                  tenantId,
+                  tokenHash,
+                })
+                .pipe(
+                  Effect.catchTag(
+                    "DatabaseError",
+                    (
+                      error: DatabaseError
+                    ): Effect.Effect<never, InviteRejected | DatabaseError> =>
+                      isUniqueViolation(error)
+                        ? Effect.fail(
+                            new InviteRejected({ reason: "invite-pending" })
+                          )
+                        : Effect.fail(error)
+                  )
+                );
+
+              yield* recordAudits([
+                {
+                  action: "org.invite",
+                  after: { email, inviteId: id, roleKey: input.roleKey },
+                  before: null,
+                  decision: "allow",
+                  reasons: inviteDecision.reasons,
+                  resourceId: resource.id,
+                  resourceType: "Org",
+                  subjectId: subjectUserId(subject),
+                },
+                {
+                  action: assignAction,
+                  after: { email, inviteId: id, roleKey: input.roleKey },
+                  before: null,
+                  decision: "allow",
+                  reasons: assignDecision.reasons,
+                  resourceId: resource.id,
+                  resourceType: "Org",
+                  subjectId: subjectUserId(subject),
+                },
+              ]);
+
+              return {
+                email,
+                expiresAt,
+                id,
+                ownerId,
+                roleKey: input.roleKey,
+                targetOrgId,
+                token,
+              };
+            })
+          )
+        );
+
+        const baseUrl = yield* RuntimeConfig.URL("BETTER_AUTH_URL").pipe(
+          RuntimeConfig.option,
+          Effect.orElseSucceed(() => Option.none<URL>())
+        );
+
+        const origin = Option.getOrUndefined(baseUrl)?.origin;
+
+        if (origin === undefined) {
+          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
+
+          return yield* new InviteMailFailed({ reason: "mail-failed" });
         }
 
-        return yield* db.withTenant(
-          invite.tenantId,
-          Effect.gen(function* acceptLocked() {
-            const lockedInvite = yield* repo.lockInviteForAccept(invite.id);
+        const inviterName =
+          Option.getOrUndefined(
+            yield* repo.loadUserNameById(created.ownerId)
+          ) ?? created.ownerId;
 
-            if (lockedInvite === null || lockedInvite === undefined) {
-              return yield* new InviteRejected({ reason: "invite-not-found" });
+        const workspaceName =
+          Option.getOrUndefined(
+            yield* db.withTenant(
+              tenantId,
+              repo.loadOrgName(created.targetOrgId)
+            )
+          ) ?? created.targetOrgId;
+
+        const link = `${origin}/invite?token=${encodeURIComponent(created.token)}`;
+        const subjectLine = `${sanitizeName(inviterName)} invited you to ${sanitizeName(workspaceName)}`;
+
+        const sent = yield* Effect.exit(
+          mailer.send({
+            html: `<p>${escapeHtml(sanitizeName(inviterName))} invited you to ${escapeHtml(sanitizeName(workspaceName))}. Accept the invite: <a href="${link}">${link}</a></p>`,
+            subject: subjectLine,
+            text: `${sanitizeName(inviterName)} invited you to ${sanitizeName(workspaceName)}. Accept the invite: ${link}`,
+            to: created.email,
+          })
+        );
+
+        if (Exit.isFailure(sent)) {
+          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
+
+          return yield* new InviteMailFailed({ reason: "mail-failed" });
+        }
+
+        return {
+          email: created.email,
+          expiresAt: created.expiresAt,
+          id: created.id,
+          roleKey: created.roleKey,
+        };
+      });
+
+    const listPendingInvites = () =>
+      onRowsRefused(
+        withTenant(
+          tenantId,
+          Effect.gen(function* listPendingEffect() {
+            const ownerId = yield* humanSubjectId();
+            const lockedGrants = yield* compileForSubject(subject);
+            const targetOrgId = yield* strongestSeatOrg(ownerId);
+
+            if (targetOrgId === undefined) {
+              return yield* refuseWithAudit(
+                [
+                  denial(
+                    "org.invite",
+                    subjectUserId(subject),
+                    { id: tenantId, type: "Org" },
+                    ["org:no-seat"]
+                  ),
+                ],
+                new Forbidden({
+                  decisionId: grants.version,
+                  message: "no seat in this workspace",
+                  rules: ["org:no-seat"],
+                })
+              );
             }
 
-            const now = yield* DateTime.now;
-            const nowMs = DateTime.toEpochMillis(now);
-            const expiresAt = lockedInvite.expiresAt.getTime();
-            const usedAt = lockedInvite.usedAt?.getTime();
-            const revokedAt = lockedInvite.revokedAt?.getTime();
-
-            if (
-              revokedAt !== undefined ||
-              usedAt !== undefined ||
-              expiresAt <= nowMs ||
-              lockedInvite.email !== input.email ||
-              lockedInvite.invitedBy === input.userId
-            ) {
-              return yield* new InviteRejected({
-                reason: "invite-rejected",
-              });
-            }
-
-            const inviterSeats = yield* repo.loadSeats(
-              lockedInvite.invitedBy,
-              true
-            );
-
-            const inviterOverrides = yield* repo.loadOverrides(
-              inviterSeats,
-              true
-            );
-
-            const inviterGrants = model.compileGrants(
-              inviterSeats,
-              inviterOverrides,
-              now,
-              userSubject(lockedInvite.invitedBy)
-            ) satisfies Grants;
-
-            const orgFacts = yield* repo.loadFactsLocked([
-              { id: lockedInvite.targetOrgId, type: "Org" },
+            const [resource] = yield* repo.loadFacts([
+              { id: targetOrgId, type: "Org" },
             ]);
 
-            if (orgFacts.length === 0) {
-              return yield* new InviteRejected({
-                reason: "invite-target-missing",
+            if (resource === undefined) {
+              return yield* new NotFound({
+                id: targetOrgId,
+                resourceType: "Org",
               });
             }
 
-            const assignAction = assignActionForRole(lockedInvite.roleKey);
+            const decision = evaluate(lockedGrants, "org.invite", resource);
+
+            if (!decision.allowed) {
+              const failure = yield* Effect.flip(
+                denyError(lockedGrants, resource, decision)
+              );
+
+              return yield* refuseWithAudit(
+                [
+                  denial(
+                    "org.invite",
+                    subjectUserId(subject),
+                    { id: resource.id, type: resource.type },
+                    decision.reasons
+                  ),
+                ],
+                failure
+              );
+            }
+
+            const rows = yield* repo.listPendingInvites();
+
+            return rows.map((row) => ({
+              email: row.email,
+              expiresAt: DateTime.makeUnsafe(row.expiresAt.toISOString()),
+              id: row.id,
+              roleKey: row.roleKey,
+            }));
+          })
+        )
+      );
+
+    const revokeInvite = (input: { readonly id: string }) =>
+      onRowsRefused(
+        withTenant(
+          tenantId,
+          Effect.gen(function* revokeInviteEffect() {
+            yield* humanSubjectId();
+
+            const invite = Option.getOrUndefined(
+              yield* repo.loadInviteById(input.id)
+            );
+
+            if (invite === undefined) {
+              return yield* new NotFound({
+                id: input.id,
+                resourceType: "Invite",
+              });
+            }
+
+            const lockedGrants = yield* compileForSubject(subject);
+
+            const [resource] = yield* repo.loadFactsLocked([
+              { id: invite.targetOrgId, type: "Org" },
+            ]);
+
+            if (resource === undefined) {
+              return yield* new NotFound({
+                id: invite.targetOrgId,
+                resourceType: "Org",
+              });
+            }
+
+            const assignAction = assignActionForRole(invite.roleKey);
 
             if (assignAction === null) {
               return yield* new InviteRejected({
@@ -739,69 +1155,91 @@ export const AccessLive = Layer.effect(
               });
             }
 
-            const context =
-              assignAction === "org.seat.assign_member"
-                ? { targetUserId: input.userId }
-                : undefined;
+            const inviteDecision = evaluate(
+              lockedGrants,
+              "org.invite",
+              resource
+            );
 
-            for (const resource of orgFacts) {
-              const inviteDecision = evaluate(
-                inviterGrants,
-                "org.invite",
-                resource
+            if (!inviteDecision.allowed) {
+              const failure = yield* Effect.flip(
+                denyError(lockedGrants, resource, inviteDecision)
               );
 
-              const assignDecision = evaluate(
-                inviterGrants,
-                assignAction,
-                resource,
-                context
+              return yield* refuseWithAudit(
+                [
+                  denial(
+                    "org.invite",
+                    subjectUserId(subject),
+                    { id: resource.id, type: resource.type },
+                    inviteDecision.reasons
+                  ),
+                ],
+                failure
               );
-
-              if (!inviteDecision.allowed || !assignDecision.allowed) {
-                return yield* new InviteRejected({
-                  reason: "invite-not-allowed",
-                });
-              }
             }
 
-            const seatId = yield* random
-              .uuidV4()
-              .pipe(Effect.map((id) => `seat-${id}`));
+            const context =
+              assignAction === "org.seat.assign_member"
+                ? { targetUserId: "pending-invite" }
+                : undefined;
 
-            const inserted = yield* repo.insertSeat({
-              id: seatId,
-              orgId: lockedInvite.targetOrgId,
-              roleKey: lockedInvite.roleKey,
-              tenantId: lockedInvite.tenantId,
-              userId: input.userId,
-            });
+            const assignDecision = evaluate(
+              lockedGrants,
+              assignAction,
+              resource,
+              context
+            );
 
-            const [seat] = inserted;
+            if (!assignDecision.allowed) {
+              const failure = yield* Effect.flip(
+                denyError(lockedGrants, resource, assignDecision)
+              );
 
-            yield* repo.recordDecision({
-              actChain: [],
-              action: assignAction,
-              actorId: input.userId,
-              after: {
-                roleKey: lockedInvite.roleKey,
-                seatId: seat?.id ?? seatId,
-              },
-              approvalId: undefined,
-              before: null,
-              decision: "allow",
-              id: yield* random.uuidV4(),
-              reasons: ["invite:accepted"],
-              resourceId: lockedInvite.targetOrgId,
-              resourceType: "Org",
-              subjectId: input.userId,
-            });
-            yield* repo.markInviteUsed(lockedInvite.id);
+              return yield* refuseWithAudit(
+                [
+                  denial(
+                    assignAction,
+                    subjectUserId(subject),
+                    { id: resource.id, type: resource.type },
+                    assignDecision.reasons
+                  ),
+                ],
+                failure
+              );
+            }
 
-            return yield* Effect.void;
+            const revoked = yield* repo.revokeInvite(input.id);
+
+            if (revoked) {
+              yield* recordAudits([
+                {
+                  action: "org.invite",
+                  after: { inviteId: input.id },
+                  before: null,
+                  decision: "allow",
+                  reasons: inviteDecision.reasons,
+                  resourceId: resource.id,
+                  resourceType: "Org",
+                  subjectId: subjectUserId(subject),
+                },
+                {
+                  action: assignAction,
+                  after: { inviteId: input.id },
+                  before: null,
+                  decision: "allow",
+                  reasons: assignDecision.reasons,
+                  resourceId: resource.id,
+                  resourceType: "Org",
+                  subjectId: subjectUserId(subject),
+                },
+              ]);
+            }
+
+            return revoked;
           })
-        );
-      });
+        )
+      );
 
     const humanSubjectId = (): Effect.Effect<string, Forbidden> =>
       Effect.gen(function* readHumanSubject() {
@@ -1128,7 +1566,10 @@ export const AccessLive = Layer.effect(
       );
 
     const service: Access["Service"] = {
-      acceptInvite,
+      createInvite,
+      listMembers,
+      listPendingInvites,
+      revokeInvite,
       approveApproval: (approvalId) =>
         withTenant(
           tenantId,

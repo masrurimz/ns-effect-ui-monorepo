@@ -26,6 +26,9 @@ const tokenStoreLayer = Layer.sync(TokenStore, () =>
     get: Effect.sync(() =>
       decodeStoredToken(globalThis.localStorage.getItem("app-token"))
     ),
+    getTenant: Effect.sync(() =>
+      decodeStoredToken(globalThis.localStorage.getItem("app-tenant"))
+    ),
     set: (token) =>
       Effect.sync(() => {
         if (Option.isSome(token)) {
@@ -35,6 +38,17 @@ const tokenStoreLayer = Layer.sync(TokenStore, () =>
           );
         } else {
           globalThis.localStorage.removeItem("app-token");
+        }
+      }),
+    setTenant: (tenant) =>
+      Effect.sync(() => {
+        if (Option.isSome(tenant)) {
+          globalThis.localStorage.setItem(
+            "app-tenant",
+            Redacted.value(tenant.value)
+          );
+        } else {
+          globalThis.localStorage.removeItem("app-tenant");
         }
       }),
   })
