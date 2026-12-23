@@ -43,7 +43,7 @@ The device pass is one Android run. A passing build does not replace it, because
 1. Run the `create-task` and `pickers` journeys on Android, as in End to end journeys.
 2. Open each changed screen in light and dark. Tap every changed control and look at the screenshots.
 3. Check each recorded gap on the device. List them with `gh pr list --state merged --search '"Native gap:" in:body'`.
-4. Report each fault with its screenshot. Fix a fault that blocks a user from finishing a task, and leave cosmetic ones for the native release.
+4. Report each fault with its screenshot. Fix a fault that blocks a user from finishing a task, and leave cosmetic ones until you prepare the native release, which fixes them all.
 
 Desktop hosts get no visual run while they are frozen. `bun run check` covers them.
 
@@ -283,7 +283,7 @@ The scoped run is never the only safety net. CI runs every check on every PR, so
 
 ## Limits
 
-- Native apps are only built, and desktop hosts have no driver.
+- Android journeys run only by hand. iOS and desktop hosts have no driver.
 - Formal models hold only at their small sizes, and they can drift from the code. The coverage list makes a covered change run its model, but someone still has to update the model.
 - The formal traces are hand-written.
 - `bun test` cannot run the `@effect/vitest` suites today. Tooling decisions and their revisit triggers live in `docs/ci.md`.
