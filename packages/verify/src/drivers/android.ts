@@ -285,10 +285,14 @@ export const createAndroidDriver = async ({
 
           const hidden = normalizeSpace(hiddenTextOf(node));
 
+          const wanted = normalizeSpace(name);
+
           return (
-            own === normalizeSpace(name) ||
-            normalizeSpace(`${hidden}${own}`) === normalizeSpace(name) ||
-            normalizeSpace(`${own}${hidden}`) === normalizeSpace(name)
+            own === wanted ||
+            own.endsWith(`·${wanted}`) ||
+            own.endsWith(` ${wanted}`) ||
+            normalizeSpace(`${hidden}${own}`) === wanted ||
+            normalizeSpace(`${own}${hidden}`) === wanted
           );
         }
 
@@ -344,7 +348,10 @@ export const createAndroidDriver = async ({
     const fits = {
       click: (node: SnapshotNode) => node.hittable === true,
       expect: () => true,
-      fill: containsEditable,
+      fill: (node: SnapshotNode) =>
+        node.editable === true ||
+        (containsEditable(node) &&
+          !candidates.some((candidate) => candidate.editable === true)),
     } satisfies Record<typeof action, (node: SnapshotNode) => boolean>;
 
     const suitable = candidates.filter(fits[action]);
@@ -777,6 +784,22 @@ export const createAndroidDriver = async ({
         throw new Error(
           `Switch thumb margin ${marginDp.toFixed(1)}dp in ${JSON.stringify(target)}, want at least 1dp inside the track`
         );
+      }
+
+      for (let i = 0; i < 4; i++) {
+        adb(
+          "-s",
+          serial,
+          "shell",
+          "input",
+          "swipe",
+          "540",
+          "700",
+          "540",
+          "1800",
+          "300"
+        );
+        await delay(200);
       }
 
       return `thumb inside by ${marginDp.toFixed(1)}dp`;
