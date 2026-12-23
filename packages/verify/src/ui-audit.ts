@@ -439,6 +439,7 @@ const checkRowMeta = async (page: Page, token: string): Promise<void> => {
   recordCheck(`row-meta-inside-card-${token}`, result.pass, result.detail);
 };
 
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent row measurements in one DOM snapshot */
 const checkFlushList = async (
   page: Page,
   token: string,
@@ -524,19 +525,19 @@ const checkFlushList = async (
     let cardFound = false;
 
     for (const row of rows) {
-      if (hasAllSideBorder(row) || hasRadius(row)) {
+      if (hasAllSideBorder(row)) {
         rowProblems.push(
-          `row "${(row.textContent ?? "").trim().slice(0, 24)}" border=${borderWidths(row).join("/")} radius=${radiusValues(row).join("/")}`
+          `row "${(row.textContent ?? "").trim().slice(0, 24)}" border=${borderWidths(row).join("/")}`
         );
       }
 
       let ancestor = row.parentElement;
 
-      while (ancestor !== null) {
+      while (ancestor !== null && !Object.hasOwn(ancestor.dataset, "size")) {
         if (hasAllSideBorder(ancestor)) {
-          cardFound = true;
-          cardBackground = getComputedStyle(ancestor).backgroundColor;
-          break;
+          rowProblems.push(
+            `intermediate border on ${ancestor.tagName.toLowerCase()}`
+          );
         }
 
         if (hasRadius(ancestor)) {
@@ -547,10 +548,18 @@ const checkFlushList = async (
 
         ancestor = ancestor.parentElement;
       }
+
+      if (ancestor !== null) {
+        cardFound = true;
+        cardBackground = getComputedStyle(ancestor).backgroundColor;
+      }
     }
 
+    const listCard = rows.at(0)?.closest<HTMLElement>("[data-size]");
+
     const separators = [
-      ...document.querySelectorAll<HTMLElement>("[data-row-separator]"),
+      ...(listCard?.querySelectorAll<HTMLElement>("[data-row-separator]") ??
+        []),
     ]
       .filter((el) => {
         const rect = el.getBoundingClientRect();
@@ -621,7 +630,7 @@ const checkFlushList = async (
     `flush-rows-${token}`,
     result.rowCount > 0 && result.cardFound && result.rowProblems.length === 0,
     result.rowProblems.length === 0
-      ? `${result.rowCount} rows borderless and radiusless inside one bordered card, heights ${result.heights.join(",")}`
+      ? `${result.rowCount} rows borderless inside one card, heights ${result.heights.join(",")}`
       : result.rowProblems.join("; ")
   );
   recordCheck(
@@ -684,8 +693,35 @@ const checkFlushList = async (
   }
 };
 
-const checkFlushBleed = async (page: Page, token: string): Promise<void> => {
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent grouped-list measurements in one DOM snapshot */
+const checkGroupedList = async (page: Page, token: string): Promise<void> => {
   const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
     const deletes = [
       ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].filter((button) =>
@@ -708,130 +744,931 @@ const checkFlushBleed = async (page: Page, token: string): Promise<void> => {
 
     const firstRow = rows.at(0);
 
+    const missing = {
+      alignDetail: "no rows",
+      alignPass: false,
+      gapDetail: "no rows",
+      gapPass: false,
+      headerDetail: "no rows",
+      headerPass: false,
+      surfacesDetail: "no rows",
+      surfacesPass: false,
+    };
+
     if (firstRow === undefined) {
+      return missing;
+    }
+
+    const card = firstRow.closest<HTMLElement>("[data-size]");
+
+    if (card === null || card === undefined) {
+      return { ...missing, headerDetail: "no list card" };
+    }
+
+    const cardStyle = getComputedStyle(card);
+    const cardRect = card.getBoundingClientRect();
+    const firstRect = firstRow.getBoundingClientRect();
+    const problems: string[] = [];
+    const details: string[] = [];
+
+    const heading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Tasks"
+    );
+
+    const header = document.querySelector("[data-list-header]");
+
+    if (heading === undefined || header === null) {
+      problems.push("Tasks heading or list header missing");
+    } else {
+      if (card.contains(heading) || card.contains(header)) {
+        problems.push("list header inside the card");
+      }
+
+      const headingRect = heading.getBoundingClientRect();
+
+      if (headingRect.bottom > cardRect.top + 0.5) {
+        problems.push("Tasks heading not above the card");
+      }
+
+      details.push(
+        `heading left ${headingRect.left.toFixed(1)} top ${headingRect.top.toFixed(1)}`
+      );
+
+      const countSpan = heading.parentElement?.querySelector("span");
+      const countText = (countSpan?.textContent ?? "").trim();
+      const srShown = countSpan?.querySelector(".sr-only")?.textContent.trim();
+
+      if (!/^\d+ shown$/u.test(countText)) {
+        problems.push(`count text is '${countText}'`);
+      }
+
+      if (srShown !== "shown") {
+        problems.push("count has no sr-only shown");
+      }
+
+      if (countSpan?.getAttribute("aria-label") !== null) {
+        problems.push("count span carries an aria-label");
+      }
+    }
+
+    let firstTextInsideRow = false;
+
+    for (const el of card.querySelectorAll("*")) {
+      if (firstRow.contains(el)) {
+        firstTextInsideRow = true;
+        break;
+      }
+
+      if (el.children.length === 0 && (el.textContent ?? "").trim() !== "") {
+        break;
+      }
+    }
+
+    if (!firstTextInsideRow) {
+      problems.push("card text before the first row");
+    }
+
+    const headerSeps = [...card.querySelectorAll('[role="separator"]')].filter(
+      (el) => el.getBoundingClientRect().bottom <= firstRect.top + 1
+    );
+
+    if (headerSeps.length > 0) {
+      problems.push(`${headerSeps.length} header separator(s) in the card`);
+    }
+
+    const main = document.querySelector("main");
+    const pageBg = main === null ? "" : getComputedStyle(main).backgroundColor;
+    const cardBg = cardStyle.backgroundColor;
+
+    const borderWidths = [
+      cardStyle.borderTopWidth,
+      cardStyle.borderRightWidth,
+      cardStyle.borderBottomWidth,
+      cardStyle.borderLeftWidth,
+    ].map((value) => Number(value.replace("px", "")));
+
+    const lumDiff = Math.abs(luminance(pageBg) - luminance(cardBg));
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const channelDiff = (a: string, b: string): number => {
+      const pa = a
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      const pb = b
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      return Math.max(
+        Math.abs((pa[0] ?? 0) - (pb[0] ?? 0)),
+        Math.abs((pa[1] ?? 0) - (pb[1] ?? 0)),
+        Math.abs((pa[2] ?? 0) - (pb[2] ?? 0))
+      );
+    };
+
+    const step = channelDiff(pageBg, cardBg);
+
+    const surfacesPass =
+      pageBg !== cardBg &&
+      step >= 8 &&
+      borderWidths.every((width) => width === 0);
+
+    const headerRect = header?.getBoundingClientRect();
+
+    const gap =
+      headerRect === undefined ? -1 : cardRect.top - headerRect.bottom;
+
+    const circle = firstRow.querySelector("[data-done]");
+
+    const align =
+      heading === undefined || circle === null
+        ? -1
+        : Math.abs(
+            circle.getBoundingClientRect().left -
+              heading.getBoundingClientRect().left
+          );
+
+    return {
+      alignDetail: `circle-title align ${align.toFixed(1)}`,
+      alignPass: align >= 0 && align <= 1,
+      gapDetail: `header to card gap ${gap.toFixed(1)}`,
+      gapPass: gap >= 11 && gap <= 13,
+      headerDetail:
+        problems.length === 0
+          ? details.join("; ")
+          : `${problems.join("; ")} | ${details.join("; ")}`,
+      headerPass: problems.length === 0,
+      surfacesDetail: `page ${pageBg} card ${cardBg} lumDiff ${lumDiff.toFixed(3)} step ${step} borders ${borderWidths.join("/")}`,
+      surfacesPass,
+    };
+  });
+
+  recordCheck(
+    `grouped-header-${token}`,
+    result.headerPass,
+    result.headerDetail
+  );
+  recordCheck(
+    `grouped-surfaces-${token}`,
+    result.surfacesPass,
+    result.surfacesDetail
+  );
+  recordCheck(`grouped-gap-${token}`, result.gapPass, result.gapDetail);
+  recordCheck(`title-circle-${token}`, result.alignPass, result.alignDetail);
+};
+
+const checkControlHeights = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const track = document.querySelector("#task-filters");
+    const fresh = document.querySelector("#new-task-btn");
+
+    if (track === null || fresh === null) {
+      return { detail: "track or new task missing", pass: false };
+    }
+
+    const t = track.getBoundingClientRect();
+    const n = fresh.getBoundingClientRect();
+    const diff = Math.abs(t.height - n.height);
+
+    const rangePass =
+      innerWidth >= 768
+        ? t.height >= 32 && t.height <= 36 && n.height >= 32 && n.height <= 36
+        : t.height >= 43 && t.height <= 45 && n.height >= 43 && n.height <= 45;
+
+    return {
+      detail: `track ${t.height.toFixed(1)} newtask ${n.height.toFixed(1)} diff ${diff.toFixed(1)} vw ${innerWidth}`,
+      pass: diff <= 1 && rangePass,
+    };
+  });
+
+  recordCheck(`control-heights-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-enable eslint/complexity */
+
+const checkSegmentedRaised = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    const track = document.querySelector("#task-filters");
+
+    const selected = document.querySelector(
+      '#task-filters [data-active="true"]'
+    );
+
+    if (track === null || selected === null) {
+      return { detail: "track or selected segment missing", pass: false };
+    }
+
+    const surface = selected.querySelector("span") ?? selected;
+    const trackBg = getComputedStyle(track).backgroundColor;
+    const selectedBg = getComputedStyle(surface).backgroundColor;
+    const ratio = (luminance(selectedBg) + 0.05) / (luminance(trackBg) + 0.05);
+
+    return {
+      detail: `selected ${selectedBg} track ${trackBg} contrast ${ratio.toFixed(2)}`,
+      pass:
+        selectedBg !== "rgba(0, 0, 0, 0)" &&
+        selectedBg !== "transparent" &&
+        ratio >= 1.2,
+    };
+  });
+
+  recordCheck(`segmented-raised-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent inset measurements in one DOM snapshot */
+const checkContentInset = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const heading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Tasks"
+    );
+
+    const row = document.querySelector<HTMLElement>("[data-task-row]");
+    const listCard = row?.closest<HTMLElement>("[data-size]");
+    const circle = row?.querySelector("[data-done]");
+
+    const chartCard = document
+      .querySelector('canvas[aria-label="Tasks by Priority"]')
+      ?.closest<HTMLElement>("figure")
+      ?.closest<HTMLElement>("[data-size]");
+
+    const chartTitle = [...(chartCard?.querySelectorAll("h2") ?? [])].find(
+      (el) => (el.textContent ?? "").trim() === "Tasks by Priority"
+    );
+
+    const settingsHeading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Settings"
+    );
+
+    const switchBtn = document.querySelector("#switch-haptics");
+    const settingsCard = switchBtn?.closest<HTMLElement>("[data-size]");
+
+    const settingsText = [...(settingsCard?.querySelectorAll("p") ?? [])].find(
+      (el) => (el.textContent ?? "").trim() === "Native Haptics Layer"
+    );
+
+    const deleteSvg = row?.querySelector('button[aria-label^="Delete "] svg');
+    const trackEl = switchBtn?.querySelector(":scope > span");
+
+    if (
+      heading === undefined ||
+      listCard === undefined ||
+      listCard === null ||
+      circle === null ||
+      circle === undefined ||
+      chartCard === undefined ||
+      chartCard === null ||
+      chartTitle === undefined ||
+      settingsHeading === undefined ||
+      settingsCard === undefined ||
+      settingsCard === null ||
+      settingsText === undefined ||
+      deleteSvg === null ||
+      deleteSvg === undefined ||
+      trackEl === null ||
+      trackEl === undefined
+    ) {
+      return { detail: "inset element missing", pass: false };
+    }
+
+    const offsets = [
+      heading.getBoundingClientRect().left -
+        listCard.getBoundingClientRect().left,
+      circle.getBoundingClientRect().left -
+        listCard.getBoundingClientRect().left,
+      chartTitle.getBoundingClientRect().left -
+        chartCard.getBoundingClientRect().left,
+      settingsHeading.getBoundingClientRect().left -
+        settingsCard.getBoundingClientRect().left,
+      settingsText.getBoundingClientRect().left -
+        settingsCard.getBoundingClientRect().left,
+    ];
+
+    const trailing = [
+      listCard.getBoundingClientRect().right -
+        deleteSvg.getBoundingClientRect().right,
+      settingsCard.getBoundingClientRect().right -
+        trackEl.getBoundingClientRect().right,
+    ];
+
+    const all = [...offsets, ...trailing];
+
+    return {
+      detail: `insets ${offsets.map((value) => value.toFixed(1)).join(",")} trailing ${trailing.map((value) => value.toFixed(1)).join(",")}`,
+      pass: all.every((value) => Math.abs(value - 20) <= 0.5),
+    };
+  });
+
+  recordCheck(`content-inset-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-enable eslint/complexity */
+
+const checkSectionGaps = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const chartCard = document
+      .querySelector('canvas[aria-label="Tasks by Priority"]')
+      ?.closest<HTMLElement>("figure")
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    const row = document.querySelector("[data-task-row]");
+
+    const listCard = row
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    const settingsHeading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Settings"
+    );
+
+    if (
+      chartCard === undefined ||
+      listCard === undefined ||
+      settingsHeading === undefined
+    ) {
+      return { detail: "section element missing", pass: false };
+    }
+
+    const gap =
+      innerWidth < 768
+        ? chartCard.top - listCard.bottom
+        : settingsHeading.getBoundingClientRect().top - chartCard.bottom;
+
+    return {
+      detail: `gap ${gap.toFixed(1)} vw ${innerWidth}`,
+      pass: gap >= 31 && gap <= 33,
+    };
+  });
+
+  recordCheck(`section-gap-${token}`, result.pass, result.detail);
+};
+
+const checkDanglingDots = async (page: Page, token: string): Promise<void> => {
+  await page
+    .getByText("Audit seed due task", { exact: true })
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => null);
+  await page.waitForTimeout(400);
+
+  const result = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-task-row]")];
+
+    const targets = rows.filter(
+      (row) =>
+        (row.textContent ?? "").includes("Audit seed due task") ||
+        (row.textContent ?? "").includes("Audit created at")
+    );
+
+    const problems: string[] = [];
+    let visibleDots = 0;
+
+    for (const row of targets) {
+      const rowText = (row.textContent ?? "").trim().slice(0, 32);
+
+      const dots = [...row.querySelectorAll("span")].filter(
+        (el) =>
+          el.children.length === 0 && (el.textContent ?? "").trim() === "·"
+      );
+
+      const leaves = [...row.querySelectorAll("*")].flatMap((el) => {
+        const text = [...el.childNodes]
+          .flatMap((node) =>
+            node.nodeType === 3 ? [node.nodeValue ?? ""] : []
+          )
+          .join("")
+          .trim();
+
+        const rect = el.getBoundingClientRect();
+
+        return text !== "" &&
+          text !== "·" &&
+          el.closest(".sr-only") === null &&
+          rect.width > 0 &&
+          rect.height > 0
+          ? [rect]
+          : [];
+      });
+
+      for (const dot of dots) {
+        const rect = dot.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+
+        if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) {
+          continue;
+        }
+
+        const hit = document.elementFromPoint(cx, cy);
+        const visible = hit === dot || (hit !== null && dot.contains(hit));
+
+        if (!visible) {
+          continue;
+        }
+
+        visibleDots += 1;
+
+        const sameLine = (leaf: DOMRect): boolean =>
+          Math.min(leaf.bottom, rect.bottom) - Math.max(leaf.top, rect.top) > 0;
+
+        const before = leaves.some(
+          (leaf) => sameLine(leaf) && leaf.right <= rect.left + 1
+        );
+
+        const after = leaves.some(
+          (leaf) => sameLine(leaf) && leaf.left >= rect.right - 1
+        );
+
+        if (!before || !after) {
+          problems.push(
+            `dot at ${rect.left.toFixed(0)},${rect.top.toFixed(0)} before=${String(before)} after=${String(after)} in '${rowText}'`
+          );
+        }
+      }
+    }
+
+    return {
+      detail: `rows ${targets.length} visible dots ${visibleDots}${problems.length === 0 ? "" : ` | ${problems.join("; ")}`}`,
+      pass: targets.length > 0 && visibleDots > 0 && problems.length === 0,
+    };
+  });
+
+  recordCheck(`dangling-dots-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent supporting-line measurements in one DOM snapshot */
+const checkRowSupporting = async (page: Page, token: string): Promise<void> => {
+  await page
+    .getByText("Audit seed due task", { exact: true })
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => null);
+  await page.waitForTimeout(400);
+
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const directText = (el: Element): string =>
+      [...el.childNodes]
+        .flatMap((node) => (node.nodeType === 3 ? [node.nodeValue ?? ""] : []))
+        .join("");
+
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-task-row]")];
+
+    const dueRow = rows.find((row) =>
+      (row.textContent ?? "").includes("Audit seed due task")
+    );
+
+    if (dueRow === undefined) {
       return {
-        detail: "no rows",
-        headerLineDetail: "no rows",
-        headerLinePass: false,
-        problems: ["no rows"],
+        detail: "due row not found",
+        dueDetail: "due row not found",
+        duePass: false,
+        pass: false,
       };
     }
 
-    let card: HTMLElement | null = null;
-    let ancestor = firstRow.parentElement;
+    const problems: string[] = [];
+    const dueProblems: string[] = [];
+    const details: string[] = [];
 
-    while (ancestor !== null && card === null) {
-      const style = getComputedStyle(ancestor);
+    const dueCount = [...dueRow.querySelectorAll("*")].filter((el) =>
+      /Jan 15/u.test(directText(el))
+    ).length;
 
-      const borderSizes = [
+    if (dueCount !== 1) {
+      dueProblems.push(`due text rendered ${dueCount} times`);
+    }
+
+    const srText = [...dueRow.querySelectorAll(".sr-only")]
+      .map((el) => el.textContent ?? "")
+      .join(" ");
+
+    if (!srText.includes("Due")) {
+      dueProblems.push("no sr-only Due for assistive tech");
+    }
+
+    const visibleLeaves = [...dueRow.querySelectorAll("*")].filter(
+      (el) =>
+        el.children.length === 0 &&
+        el.closest(".sr-only") === null &&
+        (el.textContent ?? "").trim() !== ""
+    );
+
+    const visibleText = visibleLeaves
+      .map((el) => (el.textContent ?? "").trim())
+      .join(" ");
+
+    if (/\bDue\b/u.test(visibleText)) {
+      dueProblems.push("visible Due word still shown");
+    }
+
+    const priorityEl = visibleLeaves.find((el) =>
+      /^(?:High|Normal|Low)$/u.test((el.textContent ?? "").trim())
+    );
+
+    if (priorityEl === undefined) {
+      problems.push("no plain priority text");
+    } else {
+      const style = getComputedStyle(priorityEl);
+      const bg = style.backgroundColor;
+
+      const borders = [
         style.borderTopWidth,
         style.borderRightWidth,
         style.borderBottomWidth,
         style.borderLeftWidth,
       ].map((value) => Number(value.replace("px", "")));
 
-      if (borderSizes.every((width) => width > 0)) {
-        card = ancestor;
+      if (bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
+        problems.push(`priority has pill background ${bg}`);
       }
 
-      ancestor = ancestor.parentElement;
+      if (borders.some((width) => width > 0)) {
+        problems.push(`priority has pill border ${borders.join("/")}`);
+      }
     }
 
-    if (card === null) {
-      return {
-        detail: "no bordered list card",
-        headerLineDetail: "no bordered list card",
-        headerLinePass: false,
-        problems: ["no bordered list card"],
-      };
-    }
+    const title = dueRow.querySelector("p");
 
-    const cardStyle = getComputedStyle(card);
-    const cardRect = card.getBoundingClientRect();
-    const borderLeft = Number(cardStyle.borderLeftWidth.replace("px", ""));
-    const borderRight = Number(cardStyle.borderRightWidth.replace("px", ""));
-    const firstRect = firstRow.getBoundingClientRect();
-    const leftGap = firstRect.left - (cardRect.left + borderLeft);
-    const rightGap = cardRect.right - borderRight - firstRect.right;
-    const problems: string[] = [];
-
-    const details: string[] = [
-      `row inset left ${leftGap.toFixed(1)} right ${rightGap.toFixed(1)}`,
-    ];
-
-    if (Math.abs(leftGap) > 1 || Math.abs(rightGap) > 1) {
-      problems.push(
-        `row span leftGap ${leftGap.toFixed(1)} rightGap ${rightGap.toFixed(1)}`
-      );
-    }
-
-    const circle = firstRow.querySelector("[data-done]");
-
-    const cardTitle = [...card.querySelectorAll("*")].find(
-      (el) =>
-        (el.textContent ?? "").trim() === "Active Milestones" &&
-        el.children.length === 0
+    const dueEl = [...dueRow.querySelectorAll("*")].find((el) =>
+      /Jan 15/u.test(directText(el))
     );
 
-    if (circle === null || cardTitle === undefined) {
-      problems.push("circle or card title missing");
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    const inline = innerWidth < 768 || coarse;
+
+    if (title === null || dueEl === undefined) {
+      dueProblems.push("title or due text missing");
     } else {
-      const circleLeft = circle.getBoundingClientRect().left;
-      const titleLeft = cardTitle.getBoundingClientRect().left;
-      const align = Math.abs(circleLeft - titleLeft);
+      const t = title.getBoundingClientRect();
+      const d = dueEl.getBoundingClientRect();
 
-      details.push(
-        `circle-title align ${align.toFixed(1)} circle ${circleLeft.toFixed(1)} title ${titleLeft.toFixed(1)}`
-      );
-
-      if (align > 1) {
-        problems.push(`circle-title align ${align.toFixed(1)}`);
-      }
-    }
-
-    let headerLinePass = false;
-    let headerLineDetail = "card title missing";
-
-    if (cardTitle !== undefined) {
-      const titleRect = cardTitle.getBoundingClientRect();
-      const innerWidth = cardRect.width - borderLeft - borderRight;
-
-      const headerLines = [
-        ...card.querySelectorAll('[role="separator"]'),
-      ].filter((el) => {
-        const rect = el.getBoundingClientRect();
-
-        return (
-          rect.width >= innerWidth - 1 &&
-          rect.top >= titleRect.bottom - 1 &&
-          rect.top <= firstRect.top + 1
+      if (inline) {
+        const shortRow = rows.find((row) =>
+          (row.textContent ?? "").includes("Audit seed normal task")
         );
-      });
 
-      headerLinePass = headerLines.length === 1;
-      headerLineDetail = `${headerLines.length} full-width header line(s), innerWidth ${Math.round(innerWidth)}`;
+        const shortContainer =
+          shortRow?.querySelector("p")?.parentElement?.children[1];
+
+        const containerHeight =
+          shortContainer?.getBoundingClientRect().height ?? -1;
+
+        details.push(
+          `short supporting height ${containerHeight.toFixed(1)} due top ${d.top.toFixed(1)} title bottom ${t.bottom.toFixed(1)}`
+        );
+
+        if (containerHeight < 0 || containerHeight > 20) {
+          problems.push(
+            `short supporting line wraps height ${containerHeight.toFixed(1)}`
+          );
+        }
+
+        if (d.top < t.bottom - 1) {
+          dueProblems.push("due text not below the headline on a phone width");
+        }
+      } else {
+        const del = dueRow.querySelector('button[aria-label^="Delete "]');
+        const delRect = del?.getBoundingClientRect();
+        const rowRect = dueRow.getBoundingClientRect();
+
+        details.push(
+          `due right ${d.right.toFixed(1)} delete left ${delRect?.left.toFixed(1)} row right ${rowRect.right.toFixed(1)}`
+        );
+
+        if (delRect === undefined) {
+          dueProblems.push("delete missing");
+        } else {
+          const centreDelta = Math.abs(
+            d.top + d.height / 2 - (t.top + t.height / 2)
+          );
+
+          if (d.right > delRect.left - 2) {
+            dueProblems.push("due text not before delete");
+          }
+
+          if (centreDelta > 10) {
+            dueProblems.push(
+              `due not on the headline line delta ${centreDelta.toFixed(1)}`
+            );
+          }
+        }
+
+        if (d.right > rowRect.right + 0.5) {
+          dueProblems.push("due text outside the card");
+        }
+      }
     }
 
     return {
-      detail: details.join("; "),
-      headerLineDetail,
-      headerLinePass,
-      problems,
+      detail:
+        problems.length === 0
+          ? `visible: ${visibleText} | ${details.join("; ")}`
+          : `${problems.join("; ")} | ${details.join("; ")}`,
+      dueDetail:
+        dueProblems.length === 0
+          ? `due once, sr-only Due, at ${inline ? "supporting line" : "trailing"}`
+          : dueProblems.join("; "),
+      duePass: dueProblems.length === 0,
+      pass: problems.length === 0,
     };
   });
 
-  recordCheck(
-    `flush-fullbleed-${token}`,
-    result.problems.length === 0,
-    result.problems.length === 0
-      ? result.detail
-      : `${result.problems.join("; ")} | ${result.detail}`
-  );
-  recordCheck(
-    `flush-header-line-${token}`,
-    result.headerLinePass,
-    result.headerLineDetail
-  );
+  recordCheck(`row-supporting-${token}`, result.pass, result.detail);
+  recordCheck(`row-due-${token}`, result.duePass, result.dueDetail);
+};
+
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on heading, hairline and switch measurements in one DOM snapshot */
+const checkSettings = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const heading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Settings"
+    );
+
+    const switchBtn = document.querySelector("#switch-haptics");
+    const card = switchBtn?.closest<HTMLElement>("[data-size]");
+
+    if (
+      heading === undefined ||
+      switchBtn === null ||
+      card === undefined ||
+      card === null
+    ) {
+      return {
+        detail: "settings heading, switch or card missing",
+        groupedPass: false,
+        switchDetail: "settings heading, switch or card missing",
+        switchPass: false,
+      };
+    }
+
+    const problems: string[] = [];
+
+    if (card.contains(heading)) {
+      problems.push("Settings heading inside its card");
+    }
+
+    const sep = card.querySelector<HTMLElement>("[data-row-separator]");
+
+    const textEl = [...card.querySelectorAll("p")].find(
+      (el) => (el.textContent ?? "").trim() === "Native Haptics Layer"
+    );
+
+    const marginLeft =
+      sep === null
+        ? -1
+        : Number(sep.style.marginLeft.replace("px", "") || "-1");
+
+    const inset =
+      textEl === undefined
+        ? -1
+        : Math.abs(
+            card.getBoundingClientRect().left +
+              marginLeft -
+              textEl.getBoundingClientRect().left
+          );
+
+    if (inset < 0 || inset > 1) {
+      problems.push(`settings hairline inset ${inset.toFixed(1)}`);
+    }
+
+    const track = switchBtn
+      .querySelector<HTMLElement>(":scope > span")
+      ?.getBoundingClientRect();
+
+    const tap = switchBtn.getBoundingClientRect();
+
+    const switchPass =
+      track !== undefined &&
+      track.width >= 41 &&
+      track.width <= 43 &&
+      track.height >= 23 &&
+      track.height <= 25 &&
+      (innerWidth >= 768 || tap.height >= 44);
+
+    return {
+      detail:
+        problems.length === 0
+          ? `heading outside card, hairline inset ${inset.toFixed(1)} margin ${marginLeft}`
+          : problems.join("; "),
+      groupedPass: problems.length === 0,
+      switchDetail: `track ${track?.width.toFixed(1)}x${track?.height.toFixed(1)} tap height ${tap.height.toFixed(1)} vw ${innerWidth}`,
+      switchPass,
+    };
+  });
+
+  recordCheck(`settings-grouped-${token}`, result.groupedPass, result.detail);
+  recordCheck(`switch-track-${token}`, result.switchPass, result.switchDetail);
+};
+
+/* oxlint-enable eslint/complexity */
+
+const checkMutedContrast = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+
+      return (hi + 0.05) / (lo + 0.05);
+    };
+
+    const target = [...document.querySelectorAll("*")].find(
+      (el) =>
+        el.children.length === 0 &&
+        (el.getAttribute("class") ?? "").includes("text-muted-foreground") &&
+        el.checkVisibility()
+    );
+
+    if (target === undefined) {
+      return { detail: "no muted text element", pass: false };
+    }
+
+    const fg = getComputedStyle(target).color;
+    const main = document.querySelector("main");
+    const pageBg = main === null ? "" : getComputedStyle(main).backgroundColor;
+    const row = document.querySelector("[data-task-row]");
+    const card = row?.closest("[data-size]");
+
+    const cardBg =
+      card === undefined || card === null
+        ? ""
+        : getComputedStyle(card).backgroundColor;
+
+    const onPage = ratio(fg, pageBg);
+    const onCard = ratio(fg, cardBg);
+
+    return {
+      detail: `fg ${fg} on page ${pageBg} ${onPage.toFixed(2)} on card ${cardBg} ${onCard.toFixed(2)} via '${(target.textContent ?? "").trim().slice(0, 24)}'`,
+      pass: onPage >= 4.5 && onCard >= 4.5,
+    };
+  });
+
+  recordCheck(`muted-contrast-${token}`, result.pass, result.detail);
+};
+
+const checkStatColumnEdges = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const cardRect = (id: string): DOMRect | undefined =>
+      document
+        .querySelector(`#${id}`)
+        ?.closest<HTMLElement>("[data-size]")
+        ?.getBoundingClientRect();
+
+    const total = cardRect("stat-total");
+    const rate = cardRect("stat-rate");
+    const row = document.querySelector("[data-task-row]");
+
+    const listCard = row
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    const chart = document
+      .querySelector('canvas[aria-label="Tasks by Priority"]')
+      ?.closest<HTMLElement>("figure")
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    if (
+      total === undefined ||
+      rate === undefined ||
+      listCard === undefined ||
+      chart === undefined
+    ) {
+      return { detail: "stat or column card missing", pass: false };
+    }
+
+    const diffs = [
+      Math.abs(total.left - listCard.left),
+      Math.abs(rate.left - chart.left),
+      Math.abs(rate.right - chart.right),
+    ];
+
+    const worst = Math.max(...diffs);
+
+    return {
+      detail: `left ${diffs[0]?.toFixed(2)} colLeft ${diffs[1]?.toFixed(2)} right ${diffs[2]?.toFixed(2)}`,
+      pass: worst <= 0.5,
+    };
+  });
+
+  recordCheck(`stat-column-edges-${token}`, result.pass, result.detail);
+};
+
+const checkHoverInset = async (page: Page, token: string): Promise<void> => {
+  const before = await page.evaluate(() => {
+    const row = document.querySelector("[data-task-row]");
+
+    return row?.querySelector("p")?.getBoundingClientRect().left ?? -1;
+  });
+
+  await page.locator("[data-task-row]").first().hover();
+  await page.waitForTimeout(300);
+
+  const result = await page.evaluate((beforeLeft) => {
+    const row = document.querySelector<HTMLElement>("[data-task-row]");
+    const card = row?.closest<HTMLElement>("[data-size]");
+
+    if (
+      row === undefined ||
+      row === null ||
+      card === undefined ||
+      card === null
+    ) {
+      return { detail: "row or card missing", pass: false };
+    }
+
+    const rect = row.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const radius = Number(style.borderTopLeftRadius.replace("px", ""));
+    const leftGap = rect.left - cardRect.left;
+    const rightGap = cardRect.right - rect.right;
+
+    const titleLeft =
+      row.querySelector("p")?.getBoundingClientRect().left ?? -1;
+
+    const shift = Math.abs(titleLeft - beforeLeft);
+
+    return {
+      detail: `bg ${style.backgroundColor} gaps ${leftGap.toFixed(1)}/${rightGap.toFixed(1)} radius ${radius} shift ${shift.toFixed(1)}`,
+      pass:
+        style.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        leftGap >= 5 &&
+        leftGap <= 7 &&
+        rightGap >= 5 &&
+        rightGap <= 7 &&
+        radius >= 6 &&
+        radius <= 10 &&
+        shift <= 0.5,
+    };
+  }, before);
+
+  recordCheck(`hover-inset-${token}`, result.pass, result.detail);
 };
 
 const checkStatType = async (page: Page, token: string): Promise<void> => {
@@ -1569,7 +2406,7 @@ const waitText = async (page: Page, text: string): Promise<Locator> => {
 
 const openComposer = async (page: Page, base: string): Promise<boolean> => {
   await page.goto(`${base}/tasks/new`);
-  await waitText(page, "New Milestone");
+  await waitText(page, "New Task");
 
   return (await page.locator("#task-composer").count()) > 0;
 };
@@ -1581,12 +2418,20 @@ const composerSubmit = (page: Page): Locator =>
 
 const cancelComposer = async (page: Page): Promise<void> => {
   const back = page.locator("#back-composer-btn");
+
+  if ((await back.count()) > 0) {
+    await back
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 })
+      .catch(() => null);
+  }
+
   const useBack = (await back.count()) > 0 && (await back.isVisible());
   await (useBack
     ? back.click()
     : page.getByRole("button", { exact: true, name: "Cancel" }).click());
   await page
-    .getByText("New Milestone", { exact: true })
+    .getByText("New Task", { exact: true })
     .first()
     .waitFor({ state: "hidden", timeout: 15_000 });
 };
@@ -1658,7 +2503,7 @@ const createTaskViaUi = async (
   }
 ): Promise<void> => {
   await openComposer(page, base);
-  await page.getByLabel("Milestone Title", { exact: true }).fill(task.title);
+  await page.getByLabel("Task Title", { exact: true }).fill(task.title);
 
   if (task.priority !== undefined && task.priority !== "Normal") {
     await pickPriority(page, task.priority);
@@ -1753,6 +2598,7 @@ const seed = async (browser: Browser, base: string): Promise<void> => {
   }
 };
 
+/* oxlint-disable eslint/complexity -- width driver branches on per-width checks and flows in one scenario */
 const runWidth = async (
   browser: Browser,
   base: string,
@@ -1815,7 +2661,7 @@ const runWidth = async (
       page,
       config,
       "dashboard-all",
-      "Dashboard with the default All filter, hero, stats, five seeded tasks plus any created earlier, priority badges, tags and due text on rows.",
+      "Dashboard with the default All filter, hero, stats, five seeded tasks plus any created earlier, Tasks heading with count and segmented filters on the page, borderless list card holding only rows with one quiet supporting line each.",
       false
     );
 
@@ -1824,14 +2670,38 @@ const runWidth = async (
       config.token,
       config.token === "390" || config.token === "1440"
     );
-    await checkFlushBleed(page, config.token);
+    await checkGroupedList(page, config.token);
+    await checkControlHeights(page, config.token);
+    await checkSegmentedRaised(page, config.token);
+    await checkContentInset(page, config.token);
+    await checkSettings(page, config.token);
+    await checkMutedContrast(page, config.token);
+
+    if (config.token === "1440") {
+      await checkStatColumnEdges(page, config.token);
+    }
+
+    if (config.token === "320" || config.token === "390") {
+      await checkDanglingDots(page, config.token);
+    }
+
+    if (config.token === "390" || config.token === "1440") {
+      await checkRowSupporting(page, config.token);
+      await checkSectionGaps(page, config.token);
+    }
+
     await checkStatCards(page, config.token);
     await checkStatType(page, config.token);
     await checkChartCards(page, `dashboard-${config.token}`);
     await checkHeadings(page, `dashboard-${config.token}`);
 
     if (config.width <= 430) {
-      await checkTapTargets(page, config.token, "filter", ["#filter-all"]);
+      await checkTapTargets(page, config.token, "filter", [
+        "#filter-all",
+        "#filter-active",
+        "#filter-done",
+        "#new-task-btn",
+      ]);
     }
 
     if (config.token === "320" || config.token === "390") {
@@ -1890,13 +2760,14 @@ const runWidth = async (
       page,
       config,
       "task-row-long",
-      "The very long title task row scrolled into view, with its Low badge, AuditCore tag and delete action.",
+      "The very long title task row scrolled into view, with its Low supporting line, AuditCore tag and delete action.",
       false
     );
 
     if (config.token === "1440") {
       await longLocator.hover();
       await page.waitForTimeout(300);
+      await checkHoverInset(page, config.token);
       await shot(
         page,
         config,
@@ -2011,8 +2882,8 @@ const runWidth = async (
       config,
       "composer-empty",
       isPageComposer
-        ? "Composer as a full page on compact presentation, Back button, New Milestone heading, Create Task action, empty title, tag, priority and due date fields."
-        : "Composer as a dialog on expansive presentation, Close button, New Milestone heading, empty title, tag, priority and due date fields, Cancel and Create Task footer.",
+        ? "Composer as a full page on compact presentation, Back button, New Task heading, Create Task action, empty title, tag, priority and due date fields."
+        : "Composer as a dialog on expansive presentation, Close button, New Task heading, empty title, tag, priority and due date fields, Cancel and Create Task footer.",
       false
     );
     await checkTriggerHeights(page, config.token);
@@ -2027,14 +2898,12 @@ const runWidth = async (
       );
     }
 
-    await page
-      .getByLabel("Milestone Title", { exact: true })
-      .fill(createdTitle);
+    await page.getByLabel("Task Title", { exact: true }).fill(createdTitle);
     await shot(
       page,
       config,
       "composer-filled",
-      "Composer with the Milestone Title filled, tag and priority still at their defaults.",
+      "Composer with the Task Title filled, tag and priority still at their defaults.",
       false
     );
 
@@ -2208,6 +3077,9 @@ const runWidth = async (
   }
 };
 
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- dark driver branches on per-width checks in one scenario */
 const runDark = async (
   browser: Browser,
   base: string,
@@ -2235,7 +3107,21 @@ const runDark = async (
     );
 
     await checkFlushList(page, darkConfig.token, false);
-    await checkFlushBleed(page, darkConfig.token);
+    await checkGroupedList(page, darkConfig.token);
+    await checkSegmentedRaised(page, darkConfig.token);
+    await checkContentInset(page, darkConfig.token);
+    await checkSettings(page, darkConfig.token);
+    await checkMutedContrast(page, darkConfig.token);
+
+    if (config.token === "390") {
+      await checkRowSupporting(page, darkConfig.token);
+      await checkDanglingDots(page, darkConfig.token);
+      await checkSectionGaps(page, darkConfig.token);
+    }
+
+    if (config.token === "1440") {
+      await checkSectionGaps(page, darkConfig.token);
+    }
 
     if (config.token === "390") {
       await page
@@ -2283,6 +3169,8 @@ const runDark = async (
   }
 };
 
+/* oxlint-enable eslint/complexity */
+
 type PartAKind = "priority" | "tag" | "due";
 
 const partAKinds: readonly PartAKind[] = ["priority", "tag", "due"];
@@ -2299,7 +3187,7 @@ const openPartAPicker = async (
   kind: PartAKind
 ): Promise<void> => {
   await page.goto(`${base}/tasks/new`);
-  await waitText(page, "New Milestone");
+  await waitText(page, "New Task");
   await page.waitForTimeout(400);
 
   if (kind === "priority") {
@@ -2574,11 +3462,9 @@ const checkTagReopen = async (
   config: WidthConfig
 ): Promise<void> => {
   await page.goto(`${base}/tasks/new`);
-  await waitText(page, "New Milestone");
+  await waitText(page, "New Task");
   await page.waitForTimeout(400);
-  await page
-    .getByLabel("Milestone Title", { exact: true })
-    .fill("Audit tag reopen");
+  await page.getByLabel("Task Title", { exact: true }).fill("Audit tag reopen");
   await page.getByLabel("Category Tag", { exact: true }).click();
   await page.getByLabel("Category Tag AuditCore", { exact: true }).waitFor();
   await page.getByLabel("Category Tag AuditCore", { exact: true }).click();

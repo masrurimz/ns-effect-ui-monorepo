@@ -172,31 +172,27 @@ export const formatDueAt = (
   ).format(date);
 };
 
-export const dueRowText = (
-  dueAt: DateTime.Utc | null | undefined,
-  timeZone: string,
-  locale?: string,
-  now?: DateTime.Utc
-): string | null =>
-  dueAt === null || dueAt === undefined
-    ? null
-    : `Due ${formatDueAt(dueAt, timeZone, locale, now)}`;
-
 export const DueRowSpan = <Msg>(
   h: Html.H<Msg>,
   dueAt: DateTime.Utc | null | undefined,
   timeZone: string,
-  locale?: string
+  locale?: string,
+  options?: { readonly trailing?: boolean | undefined }
 ) => {
-  const text = dueRowText(dueAt, timeZone, locale);
+  const text =
+    dueAt === null || dueAt === undefined
+      ? null
+      : formatDueAt(dueAt, timeZone, locale);
 
   return text === null
     ? null
     : h.span
         .class(
-          "min-w-0 shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+          options?.trailing === true
+            ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums"
+            : "min-w-0 shrink-0 whitespace-nowrap text-xs text-muted-foreground"
         )
-        .children(text);
+        .children(h.span.class("sr-only").children("Due "), text);
 };
 
 export interface PickerDateTimeOptions<Msg> {

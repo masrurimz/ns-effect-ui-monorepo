@@ -11,7 +11,7 @@
   { "do": "expectCentered", "text": "Charts" },
   { "do": "shot", "name": "02-empty-tasks" },
   { "do": "click", "text": "+ New Task" },
-  { "do": "expect", "text": "New Milestone" },
+  { "do": "expect", "text": "New Task" },
   { "do": "back" },
   { "do": "foreground" },
   { "do": "expect", "text": "+ New Task" },
@@ -22,10 +22,10 @@
   { "do": "foreground" },
   { "do": "expect", "text": "+ New Task" },
   { "do": "click", "text": "+ New Task" },
-  { "do": "expect", "text": "New Milestone" },
+  { "do": "expect", "text": "New Task" },
   {
     "do": "fill",
-    "label": "Milestone Title",
+    "label": "Task Title",
     "value": "Verify the web journey"
   },
   { "do": "click", "text": "Create Task" },

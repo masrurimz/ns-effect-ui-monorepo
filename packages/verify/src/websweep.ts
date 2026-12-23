@@ -278,7 +278,7 @@ const shot = async (page: Page, width: number, name: string): Promise<void> => {
 const openComposer = async (page: Page): Promise<void> => {
   await page.locator("#new-task-btn").click();
 
-  await page.getByText("New Milestone", { exact: true }).waitFor();
+  await page.getByText("New Task", { exact: true }).waitFor();
 };
 
 const composerPresentation = async (page: Page): Promise<string> => {
@@ -545,13 +545,20 @@ const assertRadarLabels = async (
 const cancelComposer = async (page: Page): Promise<void> => {
   const back = page.locator("#back-composer-btn");
 
+  if ((await back.count()) > 0) {
+    await back
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 })
+      .catch(() => null);
+  }
+
   const useBack = (await back.count()) > 0 && (await back.isVisible());
 
   await (useBack
     ? back.click()
     : page.getByRole("button", { exact: true, name: "Cancel" }).click());
 
-  await page.getByText("New Milestone", { exact: true }).waitFor({
+  await page.getByText("New Task", { exact: true }).waitFor({
     state: "hidden",
   });
 };
@@ -563,7 +570,7 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
 
   await openComposer(page);
 
-  await page.getByLabel("Milestone Title").fill(`Sweep task ${n}`);
+  await page.getByLabel("Task Title").fill(`Sweep task ${n}`);
 
   if (n === 2) {
     await page.getByLabel("Category Tag", { exact: true }).click();

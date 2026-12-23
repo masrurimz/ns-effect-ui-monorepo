@@ -39,7 +39,6 @@ export {
   PickerDateTime,
   commitDueDraft,
   dueDraftForValue,
-  dueRowText,
   formatDueAt,
 } from "./picker-date-time.ts";
 

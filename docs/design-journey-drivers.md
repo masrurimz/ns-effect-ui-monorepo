@@ -43,8 +43,8 @@ Journey authors name controls by what a person sees or hears, not by DOM ids.
 | `id submit-auth-btn` | `text "Continue"` | Button text `Continue` in both modes |
 | `id new-task-btn` | `text "+ New Task"` | None |
 | `id stat-total` / `stat-done`, `has` | `label "Total tasks"` / `label "Completed tasks"`, `has` | `aria-label` on the number. Android reads `Total tasks. 0`, which also carries the value for `has` |
-| `id task-composer-dialog` | `text "New Milestone"` | None |
-| `id draft-title-input` | `label "Milestone Title"` | `<label for>` (missing today, an accessibility bug) and `aria-label` |
+| `id task-composer-dialog` | `text "New Task"` | None |
+| `id draft-title-input` | `label "Task Title"` | `<label for>` (missing today, an accessibility bug) and `aria-label` |
 | `id submit-task-btn` | `text "Create Task"` | None |
 | `id filter-done` / `-active` / `-all` | `text "Done"` / `"Active"` / `"All"` | The stat caption `Done` and the priority chart series `Done` both become `Completed`, so the filter text is unique. U1 found the chart collision through a Playwright strict-mode failure |
 | `label "Delete …"` | Unchanged | None |
