@@ -233,32 +233,45 @@ const TaskRowContent = (
   timeZone: string,
   dueTrailing: boolean
 ) => {
+  const leadingDot = () =>
+    h.span
+      .attr("aria-hidden", "true")
+      .class("w-3.5 shrink-0 text-center")
+      .children("·");
+
   const priorityPart = h.span
-    .class(
-      task.priority === "high"
-        ? "shrink-0 font-semibold text-foreground"
-        : "shrink-0"
-    )
-    .children(priorityLabel[task.priority]);
+    .class("flex min-w-0 flex-row items-center")
+    .children(
+      leadingDot(),
+      h.span
+        .class(
+          task.priority === "high"
+            ? "shrink-0 font-semibold text-foreground"
+            : "shrink-0"
+        )
+        .children(priorityLabel[task.priority])
+    );
 
   const tagPart =
-    task.tag.trim() === "" ? null : h.span.class("min-w-0").children(task.tag);
+    task.tag.trim() === ""
+      ? null
+      : h.span
+          .class("flex min-w-0 flex-row items-center")
+          .children(leadingDot(), h.span.class("min-w-0").children(task.tag));
 
-  const duePart = dueTrailing
+  const dueSpan = dueTrailing
     ? null
     : DueRowSpan(h, task.dueAt, timeZone, locale);
 
-  const parts = [priorityPart, tagPart, duePart].filter(
-    (part) => part !== null
-  );
+  const duePart =
+    dueSpan === null
+      ? null
+      : h.span
+          .class("flex shrink-0 flex-row items-center")
+          .children(leadingDot(), dueSpan);
 
-  const supporting = parts.flatMap((part, index) =>
-    index === 0
-      ? [part]
-      : [
-          h.span.attr("aria-hidden", "true").class("shrink-0").children("·"),
-          part,
-        ]
+  const supporting = [priorityPart, tagPart, duePart].filter(
+    (part) => part !== null
   );
 
   return [
@@ -275,21 +288,22 @@ const TaskRowContent = (
             "flex items-center justify-center w-6 h-6 rounded-full border-2 text-xs font-bold border-input bg-transparent data-[done=true]:border-primary data-[done=true]:bg-primary data-[done=true]:text-primary-foreground"
           )
           .children(task.done ? "✓" : ""),
-        h.div
-          .class("flex flex-col gap-1 flex-1 min-w-0 text-left")
-          .children(
-            h.p
-              .attr("data-done", String(task.done))
-              .class(
-                "text-sm font-semibold text-foreground text-left data-[done=true]:text-muted-foreground data-[done=true]:line-through"
-              )
-              .children(task.title),
+        h.div.class("flex flex-col gap-1 flex-1 min-w-0 text-left").children(
+          h.p
+            .attr("data-done", String(task.done))
+            .class(
+              "text-sm font-semibold text-foreground text-left data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+            )
+            .children(task.title),
+          h.div.class("min-w-0 overflow-hidden").children(
             h.div
               .class(
-                "flex min-w-0 flex-row flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"
+                "flex min-w-0 flex-row flex-wrap items-center gap-y-0.5 text-xs text-muted-foreground"
               )
+              .style({ marginLeft: "-14px" })
               .children(...supporting)
           )
+        )
       ),
     dueTrailing
       ? DueRowSpan(h, task.dueAt, timeZone, locale, { trailing: true })
@@ -298,7 +312,7 @@ const TaskRowContent = (
       .attr("type", "button")
       .attr("aria-label", `Delete ${task.title}`)
       .class(
-        "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none md:size-8"
+        "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none -mr-3.5 md:size-8 md:-mr-2"
       )
       .on("click", TasksPageMessageSchema.DeletedTask({ id: task.id }))
       .children(LucideIcon(h, X, "text-muted-foreground size-4 shrink-0")),
@@ -693,7 +707,7 @@ export const TasksPageNoDeps = Html.component({
       message: tasksError,
     });
 
-    const rowPad = h.props.compactMode ? "px-5 py-2" : "px-5 py-3";
+    const rowPad = h.props.compactMode ? "px-[14px] py-2" : "px-[14px] py-3";
 
     const priorityRows = priorities.map((priority) => {
       const inPriority = tasks.filter((t) => t.priority === priority);
@@ -984,7 +998,9 @@ export const TasksPageNoDeps = Html.component({
           ),
 
         h.div
-          .class("grid grid-cols-1 gap-4 lg:grid-cols-3 items-start min-w-0")
+          .class(
+            "grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-4 items-start min-w-0"
+          )
           .children(
             h.div.class("flex min-w-0 flex-col lg:col-span-2").children(
               h.div.class("flex min-w-0 flex-col").children(
@@ -996,23 +1012,25 @@ export const TasksPageNoDeps = Html.component({
                   .children(
                     h.div
                       .class(
-                        "col-start-1 row-start-1 flex min-w-0 flex-row items-baseline gap-2 pl-[26px]"
+                        "col-start-1 row-start-1 flex min-w-0 flex-row items-baseline gap-2 pl-5"
                       )
                       .children(
                         h.h2
                           .class("text-lg font-semibold text-foreground")
                           .children("Tasks"),
                         h.span
-                          .attr("aria-label", `${visibleTasks.length} shown`)
                           .class("text-sm text-muted-foreground tabular-nums")
-                          .children(String(visibleTasks.length))
+                          .children(
+                            String(visibleTasks.length),
+                            h.span.class("sr-only").children(" shown")
+                          )
                       ),
                     h.div
                       .id("task-filters")
                       .attr("role", "group")
                       .attr("aria-label", "Filter tasks")
                       .class(
-                        "col-span-2 col-start-1 row-start-2 flex flex-row gap-1 rounded-lg bg-secondary p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:w-64 md:shrink-0"
+                        "col-span-2 col-start-1 row-start-2 flex flex-row gap-1 rounded-lg bg-secondary md:col-span-1 md:col-start-2 md:row-start-1 md:w-64 md:shrink-0"
                       )
                       .children(
                         ...filterLabels.map(([key, label]) =>
@@ -1027,11 +1045,7 @@ export const TasksPageNoDeps = Html.component({
                             )
                             .attr("data-active", String(h.props.filter === key))
                             .class(
-                              `flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-semibold md:h-7 ${
-                                h.props.filter === key
-                                  ? "bg-card text-foreground shadow-sm"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`
+                              "flex h-11 flex-1 items-center justify-center whitespace-nowrap px-[3px] text-xs font-semibold md:h-9"
                             )
                             .on(
                               "click",
@@ -1039,7 +1053,17 @@ export const TasksPageNoDeps = Html.component({
                                 filter: key,
                               })
                             )
-                            .children(label)
+                            .children(
+                              h.span
+                                .class(
+                                  `flex h-9 w-full items-center justify-center rounded-md md:h-7 ${
+                                    h.props.filter === key
+                                      ? "bg-popover text-foreground shadow-sm"
+                                      : "text-muted-foreground"
+                                  }`
+                                )
+                                .children(label)
+                            )
                         )
                       ),
                     h.button
@@ -1047,7 +1071,7 @@ export const TasksPageNoDeps = Html.component({
                       .attr("type", "button")
                       .attr("aria-label", "New task")
                       .class(
-                        "col-start-2 row-start-1 flex h-13 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground md:col-start-3 md:h-9"
+                        "col-start-2 row-start-1 flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground md:col-start-3 md:h-9"
                       )
                       .on("click", TasksPageMessageSchema.ClickedOpenComposer())
                       .children("+ New Task")
@@ -1071,7 +1095,7 @@ export const TasksPageNoDeps = Html.component({
                             rowPad,
                             tasks: visibleTasks,
                             timeZone,
-                            titleInset: 62,
+                            titleInset: 56,
                           }))
                   )
                 )
@@ -1104,121 +1128,130 @@ export const TasksPageNoDeps = Html.component({
                   })
                 ),
 
-                h.div.class("flex min-w-0 flex-col").children(
-                  h.h2
-                    .class("pl-[26px] text-lg font-semibold text-foreground")
-                    .children("Settings"),
-                  Card(h, { class: "mt-3 min-w-0 gap-0 py-0" }).children(
-                    CardContent(h, { class: "px-0 py-1.5" }).children(
-                      h.div
-                        .class(
-                          "mx-1.5 flex flex-row items-center justify-between gap-3 rounded-lg px-5 py-3"
-                        )
-                        .children(
-                          h.div
-                            .class("flex flex-col flex-1 min-w-0")
-                            .children(
-                              h.p
-                                .class("text-sm font-semibold text-foreground")
-                                .children("Native Haptics Layer"),
-                              h.p
-                                .class("text-xs text-muted-foreground")
-                                .children(
-                                  "Dispatches UIFeedbackGenerator on iOS & VibrationEffect on Android"
-                                )
-                            ),
-                          Switch(h, {
-                            onToggle: ({ checked }) =>
-                              TasksPageMessageSchema.ToggledHaptics({
-                                checked,
-                              }),
-                            props: {
-                              checked: h.props.hapticsEnabled,
-                              name: "haptics",
-                            },
-                            view: (parts) =>
-                              parts
-                                .root(
-                                  h.button
-                                    .id("switch-haptics")
-                                    .attr("aria-label", "Native Haptics Layer")
-                                    .class(
-                                      "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
-                                    )
-                                )
-                                .children(
-                                  h.span
-                                    .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
-                                    )
-                                    .children(
-                                      parts.thumb(
-                                        h.span.class(
-                                          "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
+                h.div
+                  .class("flex min-w-0 flex-col max-md:mt-4 lg:mt-4")
+                  .children(
+                    h.h2
+                      .class("ml-5 text-lg font-semibold text-foreground")
+                      .children("Settings"),
+                    Card(h, { class: "mt-3 min-w-0 gap-0 py-0" }).children(
+                      CardContent(h, { class: "px-0 py-1.5" }).children(
+                        h.div
+                          .class(
+                            "mx-1.5 flex flex-row items-center justify-between gap-3 rounded-lg px-[14px] py-3"
+                          )
+                          .children(
+                            h.div
+                              .class("flex flex-col flex-1 min-w-0")
+                              .children(
+                                h.p
+                                  .class(
+                                    "text-sm font-semibold text-foreground"
+                                  )
+                                  .children("Native Haptics Layer"),
+                                h.p
+                                  .class("text-xs text-muted-foreground")
+                                  .children(
+                                    "Dispatches UIFeedbackGenerator on iOS & VibrationEffect on Android"
+                                  )
+                              ),
+                            Switch(h, {
+                              onToggle: ({ checked }) =>
+                                TasksPageMessageSchema.ToggledHaptics({
+                                  checked,
+                                }),
+                              props: {
+                                checked: h.props.hapticsEnabled,
+                                name: "haptics",
+                              },
+                              view: (parts) =>
+                                parts
+                                  .root(
+                                    h.button
+                                      .id("switch-haptics")
+                                      .attr(
+                                        "aria-label",
+                                        "Native Haptics Layer"
+                                      )
+                                      .class(
+                                        "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
+                                      )
+                                  )
+                                  .children(
+                                    h.span
+                                      .class(
+                                        "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                      )
+                                      .children(
+                                        parts.thumb(
+                                          h.span.class(
+                                            "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
+                                          )
                                         )
                                       )
-                                    )
-                                ),
-                          })
-                        ),
-                      h.div
-                        .attr("data-row-separator", "")
-                        .style({ marginLeft: "26px" })
-                        .children(Separator(h)),
-                      h.div
-                        .class(
-                          "mx-1.5 flex flex-row items-center justify-between gap-3 rounded-lg px-5 py-3"
-                        )
-                        .children(
-                          h.div
-                            .class("flex flex-col flex-1 min-w-0")
-                            .children(
-                              h.p
-                                .class("text-sm font-semibold text-foreground")
-                                .children("Compact Density"),
-                              h.p
-                                .class("text-xs text-muted-foreground")
-                                .children(
-                                  "Powered by effect/ui/kit headless Switch state"
-                                )
-                            ),
-                          Switch(h, {
-                            onToggle: ({ checked }) =>
-                              TasksPageMessageSchema.ToggledCompactMode({
-                                checked,
-                              }),
-                            props: {
-                              checked: h.props.compactMode,
-                              name: "compact",
-                            },
-                            view: (parts) =>
-                              parts
-                                .root(
-                                  h.button
-                                    .id("switch-compact")
-                                    .attr("aria-label", "Compact Density")
-                                    .class(
-                                      "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
-                                    )
-                                )
-                                .children(
-                                  h.span
-                                    .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
-                                    )
-                                    .children(
-                                      parts.thumb(
-                                        h.span.class(
-                                          "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
+                                  ),
+                            })
+                          ),
+                        h.div
+                          .attr("data-row-separator", "")
+                          .style({ marginLeft: "20px" })
+                          .children(Separator(h)),
+                        h.div
+                          .class(
+                            "mx-1.5 flex flex-row items-center justify-between gap-3 rounded-lg px-[14px] py-3"
+                          )
+                          .children(
+                            h.div
+                              .class("flex flex-col flex-1 min-w-0")
+                              .children(
+                                h.p
+                                  .class(
+                                    "text-sm font-semibold text-foreground"
+                                  )
+                                  .children("Compact Density"),
+                                h.p
+                                  .class("text-xs text-muted-foreground")
+                                  .children(
+                                    "Powered by effect/ui/kit headless Switch state"
+                                  )
+                              ),
+                            Switch(h, {
+                              onToggle: ({ checked }) =>
+                                TasksPageMessageSchema.ToggledCompactMode({
+                                  checked,
+                                }),
+                              props: {
+                                checked: h.props.compactMode,
+                                name: "compact",
+                              },
+                              view: (parts) =>
+                                parts
+                                  .root(
+                                    h.button
+                                      .id("switch-compact")
+                                      .attr("aria-label", "Compact Density")
+                                      .class(
+                                        "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
+                                      )
+                                  )
+                                  .children(
+                                    h.span
+                                      .class(
+                                        "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                      )
+                                      .children(
+                                        parts.thumb(
+                                          h.span.class(
+                                            "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
+                                          )
                                         )
                                       )
-                                    )
-                                ),
-                          })
-                        )
+                                  ),
+                            })
+                          )
+                      )
                     )
-                  )
-                ),
+                  ),
 
                 Card(h, { class: "min-w-0" }).children(
                   CardHeader(h).children(
