@@ -59,6 +59,14 @@ describe("LinuxHost", () => {
   })
 })
 
+describe("parsePaintColor", () => {
+  it("reads rgba() channels as 0-255 and hex the same way", () => {
+    expect(LinuxHost.parsePaintColor("rgba(102, 0, 255, 0.5)")).toEqual({ r: 0.4, g: 0, b: 1, a: 0.5 })
+    expect(LinuxHost.parsePaintColor("rgb(40% 0% 100%)")).toEqual({ r: 0.4, g: 0, b: 1, a: 1 })
+    expect(LinuxHost.parsePaintColor("#6600ff")).toEqual({ r: 0.4, g: 0, b: 1, a: 1 })
+  })
+})
+
 describe("LinuxPlatform", { concurrent: false }, () => {
   afterEach(() => {
     vi.unstubAllEnvs()

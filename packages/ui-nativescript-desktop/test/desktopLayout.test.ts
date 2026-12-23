@@ -281,7 +281,121 @@ describe("shrink-to-fit columns", () => {
   })
 })
 
+describe("Tailwind flex is a row", () => {
+  const leaf = (className: string, text: string): LayoutNode => ({
+    tag: "span",
+    isPortal: false,
+    style: resolveDesktopStyle("span", className, {}, lightPalette.foreground, false, 460),
+    text,
+    children: [],
+    frame: { x: 0, y: 0, width: 0, height: 0 }
+  })
+  const measurer = (text: string) => ({ width: text.length * 8, height: 14 })
+
+  it("lays out a `flex items-center` container as a row, so its child sits at the left", () => {
+    expect(resolveDesktopStyle("div", "flex items-center gap-2", {}, lightPalette.foreground, false, 460).flexDirection)
+      .toBe("row")
+    expect(resolveDesktopStyle("div", "flex flex-col", {}, lightPalette.foreground, false, 460).flexDirection)
+      .toBe("column")
+    expect(resolveDesktopStyle("div", "flex-col flex", {}, lightPalette.foreground, false, 460).flexDirection)
+      .toBe("column")
+    const root = leaf("flex items-center gap-2", "")
+    root.text = undefined
+    root.children = [leaf("", "0 open")]
+    layoutTree(root, 0, 0, 200, 40, measurer)
+    expect(root.children[0]!.frame.x).toBe(0)
+  })
+})
+
+describe("grid placement", () => {
+  const measurer = (text: string) => ({ width: text.length * 8, height: 14 })
+  const cell = (className: string, text: string): LayoutNode => ({
+    tag: "div",
+    isPortal: false,
+    style: resolveDesktopStyle("div", className, {}, lightPalette.foreground, false, 460),
+    text,
+    children: [],
+    frame: { x: 0, y: 0, width: 0, height: 0 }
+  })
+
+  it("places a col-span-2 child under a two-column template and the second auto column at its content width", () => {
+    const root = cell("grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3", "")
+    root.text = undefined
+    const title = cell("col-start-1 row-start-1", "Tasks")
+    const button = cell("col-start-2 row-start-1", "+ New")
+    const filters = cell("col-span-2 col-start-1 row-start-2", "All Active Done")
+    root.children = [title, button, filters]
+    layoutTree(root, 0, 0, 300, 200, measurer)
+    expect(title.frame).toMatchObject({ x: 0, y: 0 })
+    expect(button.frame).toMatchObject({ x: 300 - 40, y: 0, width: 40 })
+    expect(filters.frame).toMatchObject({ x: 0, width: 300, y: 14 + 12 })
+  })
+
+  it("adds an implicit auto column for a child placed past the declared columns", () => {
+    const root = cell("grid grid-cols-[minmax(0,1fr)] gap-1", "")
+    root.text = undefined
+    const title = cell("", "Runtime")
+    const action = cell("col-start-2 row-start-1", "Refresh")
+    root.children = [title, action]
+    layoutTree(root, 0, 0, 300, 100, measurer)
+    expect(measureNode(root, 300, measurer).height).toBe(14)
+    expect(title.frame).toMatchObject({ x: 0, y: 0, width: 300 - 56 - 4 })
+    expect(action.frame).toMatchObject({ x: 300 - 56, y: 0, width: 56 })
+  })
+})
+
 describe("arbitrary values, margins and text flags", () => {
+  it("resolves one-sided padding, a minimum height, hairlines and pixel text sizes", () => {
+    const resolve = (className: string, attrs: Record<string, string> = {}) =>
+      resolveDesktopStyle("div", className, attrs, lightPalette.foreground, false, 460)
+    expect(resolve("pl-5 pr-4 pt-2")).toMatchObject({ padLeft: 20, padRight: 16, padTop: 8 })
+    expect(resolve("min-h-12").minHeight).toBe(48)
+    expect(
+      resolve("bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full", {
+        "data-orientation": "horizontal"
+      })
+    ).toMatchObject({ height: 1, fullWidth: true, backgroundColor: lightPalette.border })
+    expect(resolve("text-[13px]").fontSize).toBe(13)
+    expect(resolve("inline-flex items-center").flexDirection).toBe("row")
+  })
+
+  it("applies stacked and negated variants, opacity and inherited text", () => {
+    const day = "text-foreground not-data-[selected]:data-[today]:bg-accent " +
+      "not-data-[selected]:data-[outside-month]:text-muted-foreground not-data-[selected]:data-[outside-month]:opacity-55"
+    const resolve = (attrs: Record<string, string>) =>
+      resolveDesktopStyle("button", day, attrs, lightPalette.foreground, false, 460, {}, {
+        fontSize: 12,
+        fontWeight: "semibold"
+      })
+    expect(resolve({ "data-today": "" }).backgroundColor).toEqual(lightPalette.accent)
+    expect(resolve({ "data-today": "", "data-selected": "" }).backgroundColor).toBeUndefined()
+    expect(resolve({ "data-outside-month": "" }).color).toEqual({ ...lightPalette.mutedForeground, a: 0.55 })
+    expect(resolve({})).toMatchObject({ fontSize: 12, fontWeight: "semibold" })
+  })
+
+  it("draws an input with a transparent background without its default border", () => {
+    const resolve = (className: string) =>
+      resolveDesktopStyle("input", className, {}, lightPalette.foreground, false, 460).borderWidth
+    expect(resolve("bg-transparent")).toBe(0)
+    expect(resolve("border bg-transparent")).toBe(1)
+    expect(resolve("")).toBe(1)
+  })
+
+  it("keeps a stretched child with side margins inside its column and honours min-height", () => {
+    const box = (className: string, children: Array<LayoutNode>): LayoutNode => ({
+      tag: "div",
+      isPortal: false,
+      style: resolveDesktopStyle("div", className, {}, lightPalette.foreground, false, 460),
+      text: undefined,
+      children,
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    })
+    const row = box("mx-1.5 min-h-12 flex flex-row", [])
+    const root = box("flex flex-col w-full", [row])
+    layoutTree(root, 0, 0, 400, 100, (text) => ({ width: text.length * 8, height: 14 }))
+    expect(row.frame).toEqual({ x: 6, y: 0, width: 388, height: 48 })
+  })
+
   it("resolves bracket lengths for size, padding and radius", () => {
     const track = resolveDesktopStyle(
       "span",

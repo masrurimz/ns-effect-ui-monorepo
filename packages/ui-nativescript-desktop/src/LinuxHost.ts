@@ -333,6 +333,8 @@ const cssRuleOf = (cssClass: string, style: BoxStyle): string => {
   decls.push(`padding: ${style.padTop}px ${style.padRight}px ${style.padBottom}px ${style.padLeft}px;`)
   if (style.strikethrough) decls.push("text-decoration-line: line-through;")
   decls.push("box-shadow: none;")
+  // GTK's button and entry themes set a 24px and 34px minimum height.
+  decls.push("min-height: 0;")
   const boxDecls = [
     `background-color: ${style.backgroundColor ? toCssRgba(style.backgroundColor) : "transparent"};`,
     "background-image: none;",
@@ -520,6 +522,33 @@ const connectSignal = (
 
 // GTK_STYLE_PROVIDER_PRIORITY_APPLICATION, GTK_ORIENTATION_VERTICAL and GTK_OVERFLOW_HIDDEN.
 const PRIORITY_APPLICATION = 600
+const GDK_KEY_ESCAPE = 0xff1b
+
+/** Runs `onEscape` when `controller` sees Escape, and leaves other keys alone. */
+const connectEscape = (gtk: GtkApi, controller: GObject, onEscape: () => void): () => void => {
+  const interop = gtk.interop ?? (globalThis as { interop?: GtkApi["interop"] }).interop
+  if (interop === undefined) return () => {}
+  const { types } = interop
+  const callbackOf = interop.callback as unknown as (
+    fn: (controller: unknown, keyval: number) => number,
+    signature: { readonly returns: unknown; readonly args: ReadonlyArray<unknown> }
+  ) => unknown
+  const callback = callbackOf((_controller, keyval) => {
+    if (keyval !== GDK_KEY_ESCAPE) return 0
+    onEscape()
+    return 1
+  }, { returns: types.int32, args: [types.pointer, types.int32, types.int32, types.int32, types.pointer] })
+  const handlerId = gtk.g_signal_connect_data(controller, "key-pressed", callback, null, null, 0)
+  return () => {
+    void callback
+    try {
+      if (handlerId > 0) gtk.g_signal_handler_disconnect?.(controller, handlerId)
+    } catch {
+      // The window may already be destroyed.
+    }
+  }
+}
+
 const ORIENTATION_VERTICAL = 1
 const OVERFLOW_HIDDEN = 1
 
@@ -626,7 +655,8 @@ const paintNumber = (value: unknown): number =>
 const paintString = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined
 
-const parsePaintColor = (value: string): RgbaColor | undefined => {
+/** @internal */
+export const parsePaintColor = (value: string): RgbaColor | undefined => {
   const trimmed = value.trim().toLowerCase()
   const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(trimmed)
   if (long) {
@@ -649,8 +679,8 @@ const parsePaintColor = (value: string): RgbaColor | undefined => {
   }
   const fn = /^rgba?\(([^)]*)\)$/.exec(trimmed)
   if (!fn) return undefined
-  const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean).map((part) =>
-    part.endsWith("%") ? Number.parseFloat(part) / 100 : Number.parseFloat(part)
+  const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean).map((part, i) =>
+    part.endsWith("%") ? Number.parseFloat(part) / 100 : Number.parseFloat(part) / (i < 3 ? 255 : 1)
   )
   if (parts.length < 3 || parts.some((part) => !Number.isFinite(part))) return undefined
   return { r: parts[0]!, g: parts[1]!, b: parts[2]!, a: parts[3] ?? 1 }
@@ -958,12 +988,7 @@ const createGtk4Backend = (
           (item.style.borderWidth > 0 && item.style.borderColor !== undefined)
         if (needsBox) {
           const box = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
-          const inset = Math.max(0, Math.floor((item.frame.height - item.style.fontSize * 1.5) / 2))
-          if (inset > 0) {
-            const spacer = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
-            gtk.gtk_widget_set_size_request?.(spacer, 1, inset)
-            gtk.gtk_box_append?.(box, spacer)
-          }
+          gtk.gtk_widget_set_vexpand?.(label, 1)
           gtk.gtk_box_append?.(box, label)
           innerLabel = label
           widgetCssClass = `${item.cssClass}-box`
@@ -1020,11 +1045,25 @@ const createGtk4Backend = (
         onClose()
         return false
       }, true)
+      const keys = gtk.gtk_event_controller_key_new?.()
+      const keyDisconnect = keys === undefined ? undefined : connectEscape(gtk, keys, () => {
+        gtk.gtk_window_close?.(dialogWin)
+      })
+      if (keys !== undefined) gtk.gtk_widget_add_controller?.(dialogWin, keys)
       const contentDisconnects: Array<() => void> = []
       const widgets = new Map<LinuxNode, GObject>()
       gtk.gtk_window_set_child(dialogWin, buildFixed(items, width, height, contentDisconnects, widgets))
       gtk.gtk_window_present(dialogWin)
-      const dialogHandle: DialogHandle = { id, dialogWin, windowDisconnect, contentDisconnects, widgets }
+      const dialogHandle: DialogHandle = {
+        id,
+        dialogWin,
+        windowDisconnect: () => {
+          windowDisconnect()
+          keyDisconnect?.()
+        },
+        contentDisconnects,
+        widgets
+      }
       return dialogHandle
     },
     updateDialog: (raw, items, stylesheet, width, height) => {

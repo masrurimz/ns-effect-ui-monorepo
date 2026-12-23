@@ -7,6 +7,14 @@
 - Delete this folder when @effect/ui-nativescript-desktop is published.
 
 ## Local patches
+- `src/internal/desktopStyles.ts`, `src/internal/desktopLayout.ts`, `src/internal/desktopFrames.ts`: Resolve `pl-*`/`pr-*`/`pt-*`, `min-h-*`, `h-px`, `inline-flex` as a row, `text-[13px]`, `bg-border`, `text-destructive`, `opacity-*` on text, and stacked or `not-data-[…]` variants. Inherit font size and weight. Keep a stretched child inside its column's margins. Lay out every child of a flex row on its own. Leave `sr-only` text out of visible labels, drop items wholly outside an `overflow-hidden` box, and draw no border on a `bg-transparent` input. Upstream issue: these classes were ignored, so rows, hairlines, insets and task details lost their spacing. Tests: `test/desktopLayout.test.ts` ("arbitrary values, margins and text flags").
+
+- `src/LinuxHost.ts`, `src/internal/linuxRuntime.ts`: Read `rgba()` paint channels as 0-255, close a dialog on Escape, and drop GTK's minimum height for buttons and entries. Upstream issue: icons painted white, Escape did nothing in a dialog, and buttons grew past their padding. Test: `test/LinuxHost.test.ts` ("parsePaintColor").
+
+
+- `src/internal/desktopStyles.ts`, `src/internal/desktopLayout.ts`: Read Tailwind `flex` as a row (unless `flex-col` is also present), and place grid children by explicit `col-start-*`/`row-start-*`/`col-span-*` with arbitrary `grid-cols-[minmax(0,1fr)_auto]` tracks and `gap-x-*`/`gap-y-*`. A child placed past the declared columns adds an implicit `auto` column, as CSS grid does. Upstream issue: every `display: flex` node defaulted to a column, so `flex items-center` captions (stat footers) centred in a column, and `grid-cols-[…]` was ignored, so the task header stacked its title, filters and button with no gap or inset. Tests: `test/desktopLayout.test.ts` ("Tailwind flex is a row", "grid placement").
+
+- `src/LinuxHost.ts`, `src/internal/linuxRuntime.ts`: Replace the boxed-label spacer with `gtk_widget_set_vexpand` on the label, so the label fills its pill and GTK centres the text. Upstream issue: the spacer (38 px above the label) left the selected segment label about 10 px high. Measured on the 460 px window: label ink centre y 184.5, pill centre y 184.
 
 - `src/internal/desktopStyles.ts`: Set the light and dark palettes to the shared app's `:root` and `.dark` tokens (background, card, secondary, input, border, muted-foreground, foreground, primary) and resolve `bg-input` and `border-input` to the input token. Upstream issue: the palette was a hardcoded zinc set, so the shared page tint, white cards, filled segmented track and input borders rendered inverted or flat on the GTK window, while web and phone render the tokens. Tests: `test/desktopLayout.test.ts` and `test/LinuxHost.test.ts` pin the new values.
 

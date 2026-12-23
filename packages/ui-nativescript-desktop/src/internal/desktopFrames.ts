@@ -10,6 +10,7 @@ import { estimateTextSize, type LayoutNode, layoutTree, measureNode, type Rect }
 import {
   type ComputedBoxStyle,
   type DesktopGroups,
+  type InheritedText,
   paletteOf,
   resolveDesktopStyle,
   type RgbaColor
@@ -65,7 +66,7 @@ const inlineText = <N extends DesktopNode<N>>(node: N): string => {
   let out = ""
   for (const child of node.children) {
     if (child.kind === "text") out += child.text
-    else if (child.tag === "span") out += inlineText(child)
+    else if (child.tag === "span" && !child.className.split(/\s+/).includes("sr-only")) out += inlineText(child)
   }
   return out
 }
@@ -137,7 +138,8 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
     inheritedColor: RgbaColor,
     dark: boolean,
     isDialogRoot: boolean,
-    groups: DesktopGroups = {}
+    groups: DesktopGroups = {},
+    inheritedText?: InheritedText
   ): LayoutNode => {
     const style = resolveDesktopStyle(
       node.tag,
@@ -146,7 +148,8 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       inheritedColor,
       dark,
       config.getViewportWidth(),
-      groups
+      groups,
+      inheritedText
     )
     const ownGroups: Record<string, Readonly<Record<string, string | undefined>>> = { ...groups }
     for (const token of node.className.split(/\s+/)) {
@@ -185,7 +188,12 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       return childStyle.backgroundColor !== undefined || childStyle.borderWidth > 0 ||
         childStyle.width !== undefined || childStyle.height !== undefined || childStyle.srOnly === true
     })
-    const recurses = !isPortal && (blocks || styledInlineChild)
+    // A flex row lays out each child on its own, so spans keep their own
+    // spacing and weight instead of joining into one string.
+    const flexItems = /(?:^|\s)(?:inline-)?flex(?:\s|$)/.test(node.className) &&
+      elementChildren(node).length > 0 &&
+      node.children.every((child) => child.kind === "element" || child.text.trim() === "")
+    const recurses = !isPortal && (blocks || styledInlineChild || flexItems)
     const text = !recurses && node.tag !== "input" ? inlineText(node).trim() : ""
     const ln: LayoutNode = {
       tag: node.tag,
@@ -193,7 +201,7 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       style,
       text: text.length > 0 ? text : undefined,
       children: recurses
-        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false, ownGroups))
+        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false, ownGroups, style))
         : [],
       frame: { x: 0, y: 0, width: 0, height: 0 }
     }
@@ -201,7 +209,16 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
     return ln
   }
 
-  const flatten = (node: N, offsetX: number, offsetY: number, out: Array<Item>, isDialogRoot: boolean): void => {
+  // Items are drawn flat, so `overflow: hidden` can't cut one in half; it
+  // drops the ones that lie wholly outside the box.
+  const flatten = (
+    node: N,
+    offsetX: number,
+    offsetY: number,
+    out: Array<Item>,
+    isDialogRoot: boolean,
+    clip?: Rect
+  ): void => {
     const ln = layoutOf(node)
     if (!ln || (ln.isPortal && !isDialogRoot)) return
     if (ln.style.display === "none") {
@@ -226,6 +243,11 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       width: ln.frame.width,
       height: ln.frame.height
     }
+    if (
+      clip !== undefined && frame.width > 0 && frame.height > 0 &&
+      (frame.x + frame.width <= clip.x || frame.x >= clip.x + clip.width ||
+        frame.y + frame.height <= clip.y || frame.y >= clip.y + clip.height)
+    ) return
     out.push(config.toItem({
       node,
       frame,
@@ -237,7 +259,8 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       placeholder: node.attrs["placeholder"] ?? ""
     }, out.length))
     if (hasBlockChildren(node) || ln.children.length > 0) {
-      for (const child of elementChildren(node)) flatten(child, frame.x, frame.y, out, false)
+      const childClip = ln.style.overflowHidden === true ? frame : clip
+      for (const child of elementChildren(node)) flatten(child, frame.x, frame.y, out, false, childClip)
     }
   }
 

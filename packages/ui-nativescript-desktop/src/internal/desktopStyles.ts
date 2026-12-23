@@ -18,6 +18,12 @@ export interface ComputedBoxStyle {
   display: "flex" | "grid" | "block" | "none"
   flexDirection: "column" | "row"
   gridCols: number
+  gridTracks?: ReadonlyArray<"fr" | "auto"> | undefined
+  columnGap?: number | undefined
+  rowGap?: number | undefined
+  colStart?: number | undefined
+  rowStart?: number | undefined
+  colSpan?: number | undefined
   alignItems: "stretch" | "center" | "flex-start" | "flex-end"
   justifyContent: "flex-start" | "center" | "flex-end" | "space-between"
   flexGrow: number
@@ -36,8 +42,10 @@ export interface ComputedBoxStyle {
   translateX?: number | undefined
   truncate?: boolean | undefined
   breakWords?: boolean | undefined
+  overflowHidden?: boolean | undefined
   width?: number | undefined
   height?: number | undefined
+  minHeight?: number | undefined
   fullWidth: boolean
   backgroundColor?: RgbaColor | undefined
   borderColor?: RgbaColor | undefined
@@ -75,6 +83,7 @@ export interface ThemePalette {
   readonly accent: RgbaColor
   readonly border: RgbaColor
   readonly input: RgbaColor
+  readonly destructive: RgbaColor
 }
 
 /** @internal */
@@ -90,7 +99,8 @@ export const lightPalette: ThemePalette = {
   mutedForeground: hex("#646464"),
   accent: hex("#e8e8e8"),
   border: hex("#d9d9d9"),
-  input: hex("#cecece")
+  input: hex("#cecece"),
+  destructive: hex("#e5484d")
 }
 
 /** @internal */
@@ -106,13 +116,15 @@ export const darkPalette: ThemePalette = {
   mutedForeground: hex("#b4b4b4"),
   accent: hex("#2a2a2a"),
   border: hex("#3a3a3a"),
-  input: hex("#484848")
+  input: hex("#484848"),
+  destructive: hex("#e5484d")
 }
 
 /** @internal */
 export const paletteOf = (dark: boolean): ThemePalette => dark ? darkPalette : lightPalette
 
 const spacingScale = (token: string): number | undefined => {
+  if (token === "px") return 1
   const bracket = /^\[(-?\d+(?:\.\d+)?)(px|rem)?\]$/.exec(token)
   if (bracket) {
     const v = Number.parseFloat(bracket[1]!)
@@ -122,10 +134,18 @@ const spacingScale = (token: string): number | undefined => {
   return Number.isFinite(n) ? n * 4 : undefined
 }
 
+const positiveInt = (token: string): number | undefined => {
+  const n = Number.parseInt(token, 10)
+  return Number.isFinite(n) && n > 0 ? n : undefined
+}
+
 const isHidden = (tag: string, attrs: Readonly<Record<string, string | undefined>>): boolean =>
   attrs["hidden"] !== undefined || (tag === "input" && attrs["type"]?.toLowerCase() === "hidden")
 
 const variantBreakpoints: Readonly<Record<string, number>> = { sm: 640, md: 768, lg: 1024, xl: 1280 }
+
+/** The text styles an element takes from its parent when it sets none. @internal */
+export type InheritedText = Pick<ComputedBoxStyle, "fontSize" | "fontWeight">
 
 /** Data attributes carried by `group` ancestors, keyed by group name (`""` for a bare `group`). @internal */
 export type DesktopGroups = Readonly<Record<string, Readonly<Record<string, string | undefined>>>>
@@ -137,10 +157,25 @@ const variantOf = (
   dark = false,
   groups?: DesktopGroups | undefined
 ): { readonly utility: string | undefined; readonly applies: boolean } => {
-  const cut = cls.lastIndexOf(":")
+  const cut = cls.indexOf(":")
   if (cut < 0) return { utility: cls, applies: true }
-  const variant = cls.slice(0, cut)
-  const utility = cls.slice(cut + 1)
+  const negated = cls.startsWith("not-")
+  const variant = cls.slice(negated ? "not-".length : 0, cut)
+  const rest = variantOf(cls.slice(cut + 1), viewportWidth, attrs, dark, groups)
+  if (!rest.applies || rest.utility === undefined) return rest
+  const own = singleVariant(variant, rest.utility, viewportWidth, attrs, dark, groups)
+  // An unknown variant never applies, so its negation must not either.
+  return negated ? { utility: own.utility, applies: variant.startsWith("data-[") && !own.applies } : own
+}
+
+const singleVariant = (
+  variant: string,
+  utility: string,
+  viewportWidth: number | undefined,
+  attrs: Readonly<Record<string, string | undefined>>,
+  dark: boolean,
+  groups: DesktopGroups | undefined
+): { readonly utility: string; readonly applies: boolean } => {
   if (variant === "dark") return { utility, applies: dark }
   const groupMatch = /^group-(?:data|aria)-\[([a-zA-Z0-9_-]+)(?:=([^\]]*))?\](?:\/([a-zA-Z0-9_-]+))?$/.exec(variant)
   if (groupMatch) {
@@ -152,7 +187,7 @@ const variantOf = (
       applies: groupMatch[2] === undefined ? actual !== undefined : actual === groupMatch[2]
     }
   }
-  if (variant.includes(":") || viewportWidth === undefined) return { utility, applies: false }
+  if (viewportWidth === undefined) return { utility, applies: false }
   const minPx = /^min-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
   if (minPx !== undefined) return { utility, applies: viewportWidth >= Number(minPx) }
   const maxPx = /^max-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
@@ -181,7 +216,8 @@ export const resolveDesktopStyle = (
   inheritedColor: RgbaColor,
   dark: boolean,
   viewportWidth?: number | undefined,
-  groups?: DesktopGroups | undefined
+  groups?: DesktopGroups | undefined,
+  inheritedText?: InheritedText | undefined
 ): ComputedBoxStyle => {
   const pal = paletteOf(dark)
 
@@ -213,8 +249,8 @@ export const resolveDesktopStyle = (
     borderWidth: 0,
     borderRadius: 0,
     color: inheritedColor,
-    fontSize: tag === "h1" ? 24 : tag === "h2" ? 16 : 14,
-    fontWeight: tag === "h1" || tag === "h2" ? "bold" : "regular",
+    fontSize: tag === "h1" ? 24 : tag === "h2" ? 16 : inheritedText?.fontSize ?? 14,
+    fontWeight: tag === "h1" || tag === "h2" ? "bold" : inheritedText?.fontWeight ?? "regular",
     textAlign: tag === "button" ? "center" : "left",
     strikethrough: false
   }
@@ -242,12 +278,16 @@ export const resolveDesktopStyle = (
   }
 
   const classes = className.split(/\s+/).filter(Boolean)
+  let opacity = 1
 
   for (const rawCls of classes) {
     const variant = variantOf(rawCls, viewportWidth, attrs, dark, groups)
     if (!variant.applies || variant.utility === undefined) continue
     const cls = variant.utility
-    if (cls === "flex") style.display = "flex"
+    if (cls === "flex" || cls === "inline-flex") {
+      style.display = "flex"
+      style.flexDirection = classes.includes("flex-col") ? "column" : "row"
+    }
     else if (cls === "hidden") style.display = "none"
     else if (cls === "sr-only") {
       style.display = "none"
@@ -262,7 +302,7 @@ export const resolveDesktopStyle = (
       style.borderColor = pal.border
     } else if (cls === "ep-hero-pill") style.backgroundColor = { ...pal.primaryForeground, a: 0.12 }
     else if (cls === "ep-hero-subtitle") style.color = { ...pal.primaryForeground, a: 0.65 }
-    else if (cls === "inline" || cls === "inline-flex" || cls === "inline-block" || cls === "block") style.display = "flex"
+    else if (cls === "inline" || cls === "inline-block" || cls === "block") style.display = "flex"
     else if (cls === "flex-wrap") style.flexWrap = true
     else if (cls === "basis-full") style.flexBasisFull = true
     else if (cls === "basis-auto") style.flexBasisFull = false
@@ -284,12 +324,31 @@ export const resolveDesktopStyle = (
       style.flexDirection = "row"
       if (style.alignItems === "stretch") style.alignItems = "center"
     } else if (cls === "grid") style.display = "grid"
-    else if (cls.startsWith("grid-cols-")) {
+    else if (cls.startsWith("grid-cols-[")) {
+      const tracks = (cls.slice("grid-cols-[".length, -1).replace(/_/g, " ").match(/minmax\([^)]*\)|\S+/g) ?? []).map(
+        (token): "fr" | "auto" => (token.includes("fr") || token.startsWith("minmax") ? "fr" : "auto")
+      )
+      if (tracks.length > 0) {
+        style.display = "grid"
+        style.gridCols = tracks.length
+        style.gridTracks = tracks
+      }
+    } else if (cls.startsWith("grid-cols-")) {
       const cols = Number.parseInt(cls.slice("grid-cols-".length), 10)
       if (cols > 0) {
         style.display = "grid"
         style.gridCols = cols
+        style.gridTracks = undefined
       }
+    } else if (cls.startsWith("col-span-")) {
+      const n = positiveInt(cls.slice("col-span-".length))
+      if (n !== undefined) style.colSpan = n
+    } else if (cls.startsWith("col-start-")) {
+      const n = positiveInt(cls.slice("col-start-".length))
+      if (n !== undefined) style.colStart = n
+    } else if (cls.startsWith("row-start-")) {
+      const n = positiveInt(cls.slice("row-start-".length))
+      if (n !== undefined) style.rowStart = n
     } else if (cls === "items-center") style.alignItems = "center"
     else if (cls === "items-start") style.alignItems = "flex-start"
     else if (cls === "items-end") style.alignItems = "flex-end"
@@ -309,6 +368,15 @@ export const resolveDesktopStyle = (
     } else if (cls.startsWith("h-")) {
       const v = spacingScale(cls.slice(2))
       if (v !== undefined) style.height = v
+    } else if (cls.startsWith("min-h-")) {
+      const v = spacingScale(cls.slice("min-h-".length))
+      if (v !== undefined) style.minHeight = v
+    } else if (cls.startsWith("gap-x-")) {
+      const v = spacingScale(cls.slice("gap-x-".length))
+      if (v !== undefined) style.columnGap = v
+    } else if (cls.startsWith("gap-y-")) {
+      const v = spacingScale(cls.slice("gap-y-".length))
+      if (v !== undefined) style.rowGap = v
     } else if (cls.startsWith("gap-")) {
       const v = spacingScale(cls.slice(4))
       if (v !== undefined) style.gap = v
@@ -327,6 +395,15 @@ export const resolveDesktopStyle = (
     } else if (cls.startsWith("py-")) {
       const v = spacingScale(cls.slice(3))
       if (v !== undefined) style.padTop = style.padBottom = v
+    } else if (cls.startsWith("pl-")) {
+      const v = spacingScale(cls.slice(3))
+      if (v !== undefined) style.padLeft = v
+    } else if (cls.startsWith("pr-")) {
+      const v = spacingScale(cls.slice(3))
+      if (v !== undefined) style.padRight = v
+    } else if (cls.startsWith("pt-")) {
+      const v = spacingScale(cls.slice(3))
+      if (v !== undefined) style.padTop = v
     } else if (cls.startsWith("pb-")) {
       const v = spacingScale(cls.slice(3))
       if (v !== undefined) style.padBottom = v
@@ -361,6 +438,8 @@ export const resolveDesktopStyle = (
       const v = spacingScale(cls.slice("translate-x-".length))
       if (v !== undefined) style.translateX = v
     } else if (cls === "truncate") style.truncate = true
+    else if (cls === "overflow-hidden") style.overflowHidden = true
+    else if (/^opacity-\d+$/.test(cls)) opacity = Number(cls.slice("opacity-".length)) / 100
     else if (cls === "break-words" || cls === "wrap-break-word") style.breakWords = true
     else if (cls.startsWith("rounded-[")) {
       const v = spacingScale(cls.slice("rounded-".length))
@@ -378,7 +457,10 @@ export const resolveDesktopStyle = (
     else if (cls === "border-primary") style.borderColor = pal.primary
     else if (cls === "bg-background") style.backgroundColor = pal.background
     else if (cls === "bg-foreground") style.backgroundColor = pal.foreground
-    else if (cls === "bg-transparent") style.backgroundColor = { r: 0, g: 0, b: 0, a: 0 }
+    else if (cls === "bg-transparent") {
+      style.backgroundColor = { r: 0, g: 0, b: 0, a: 0 }
+      if (tag === "input" && !classes.includes("border")) style.borderWidth = 0
+    }
     else if (cls === "bg-card") style.backgroundColor = pal.card
     else if (cls === "bg-primary") style.backgroundColor = pal.primary
     else if (cls === "bg-secondary") style.backgroundColor = pal.secondary
@@ -387,6 +469,8 @@ export const resolveDesktopStyle = (
     else if (cls === "bg-brand-foreground") style.backgroundColor = pal.primaryForeground
     else if (cls === "bg-muted") style.backgroundColor = pal.muted
     else if (cls === "bg-accent") style.backgroundColor = pal.accent
+    else if (cls === "bg-border") style.backgroundColor = pal.border
+    else if (cls === "text-destructive") style.color = pal.destructive
     else if (cls === "text-brand") style.color = pal.primary
     else if (cls === "text-brand-foreground") style.color = pal.primaryForeground
     else if (cls === "text-foreground" || cls === "text-card-foreground") style.color = pal.foreground
@@ -394,7 +478,10 @@ export const resolveDesktopStyle = (
     else if (cls === "text-secondary-foreground") style.color = pal.secondaryForeground
     else if (cls === "text-muted-foreground") style.color = pal.mutedForeground
     else if (cls === "text-primary") style.color = pal.primary
-    else if (cls === "text-xs") style.fontSize = 12
+    else if (cls.startsWith("text-[")) {
+      const v = spacingScale(cls.slice("text-".length))
+      if (v !== undefined) style.fontSize = v
+    } else if (cls === "text-xs") style.fontSize = 12
     else if (cls === "text-sm") style.fontSize = 14
     else if (cls === "text-base") style.fontSize = 15
     else if (cls === "text-lg") style.fontSize = 18
@@ -409,6 +496,8 @@ export const resolveDesktopStyle = (
     } else if (cls === "text-center") style.textAlign = "center"
     else if (cls === "line-through") style.strikethrough = true
   }
+
+  if (opacity < 1) style.color = { ...style.color, a: style.color.a * opacity }
 
   if (isInlineText && !classes.includes("w-full") && style.flexGrow === 0) {
     style.fullWidth = false
