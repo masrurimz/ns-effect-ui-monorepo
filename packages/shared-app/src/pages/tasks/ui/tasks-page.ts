@@ -331,7 +331,7 @@ const TaskList = (
                     h.div
                       .attr("data-task-row", "")
                       .class(
-                        `flex min-w-0 flex-row items-center justify-between gap-3 ${rowPad} hover:bg-accent/60 focus-within:bg-accent/60 active:bg-accent`
+                        `flex min-w-0 flex-row items-center justify-between gap-3 ${rowPad} hover:bg-accent/60 active:bg-accent`
                       )
                       .children(...TaskRowContent(h, task, locale, timeZone))
                   ),
@@ -604,7 +604,7 @@ export const TasksPageNoDeps = Html.component({
         valueClass: "text-foreground",
       },
       {
-        context: `${completed} of ${total} done`,
+        context: `of ${total} tasks`,
         id: "stat-done",
         label: "Done",
         labelFor: "Completed tasks",
@@ -612,7 +612,7 @@ export const TasksPageNoDeps = Html.component({
         valueClass: "text-brand",
       },
       {
-        context: `of ${total} tasks`,
+        context: "complete",
         id: "stat-rate",
         label: "Progress",
         labelFor: undefined,
@@ -667,7 +667,7 @@ export const TasksPageNoDeps = Html.component({
       message: tasksError,
     });
 
-    const rowPad = h.props.compactMode ? "px-3 py-2" : "px-4 py-3";
+    const rowPad = h.props.compactMode ? "px-5 py-2" : "px-5 py-3";
 
     const priorityRows = priorities.map((priority) => {
       const inPriority = tasks.filter((t) => t.priority === priority);
@@ -933,24 +933,29 @@ export const TasksPageNoDeps = Html.component({
               )
           ),
 
-        h.section.class("grid grid-cols-3 gap-3").children(
-          ...statCards.map((stat) =>
-            Card(h, { class: "min-w-0", size: "sm" }).children(
-              CardHeader(h).children(
-                CardDescription(h).children(stat.label),
-                CardTitle(h, { class: `tabular-nums ${stat.valueClass}` })
-                  .id(stat.id)
-                  .attr("aria-label", stat.labelFor)
-                  .children(stat.value)
-              ),
-              CardFooter(h).children(
-                h.p
-                  .class("text-xs text-muted-foreground")
-                  .children(stat.context)
+        h.section
+          .class("grid grid-cols-3 gap-3")
+          .children(
+            ...statCards.map((stat) =>
+              Card(h, { class: "min-w-0", size: "sm" }).children(
+                CardHeader(h).children(
+                  CardDescription(h).children(stat.label),
+                  h.p
+                    .id(stat.id)
+                    .attr("aria-label", stat.labelFor)
+                    .class(
+                      `m-0 text-2xl leading-tight font-bold tracking-tight tabular-nums ${stat.valueClass}`
+                    )
+                    .children(stat.value)
+                ),
+                CardFooter(h, { class: "px-2" }).children(
+                  h.p
+                    .class("text-xs tracking-tight text-muted-foreground")
+                    .children(stat.context)
+                )
               )
             )
-          )
-        ),
+          ),
 
         h.div
           .class("grid grid-cols-1 gap-4 lg:grid-cols-3 items-start min-w-0")
@@ -1015,12 +1020,13 @@ export const TasksPageNoDeps = Html.component({
                     )
                 ),
 
-              Card(h, { class: "min-w-0" }).children(
-                CardHeader(h).children(
+              Card(h, { class: "gap-0 py-0 min-w-0" }).children(
+                CardHeader(h, { class: "pb-3 pt-5" }).children(
                   CardTitle(h).children("Active Milestones"),
                   CardDescription(h).children(`${visibleTasks.length} shown`)
                 ),
-                CardContent(h).children(
+                Separator(h),
+                CardContent(h, { class: "pb-5 px-0" }).children(
                   taskStatus ??
                     (visibleTasks.length === 0
                       ? h.p
@@ -1037,7 +1043,7 @@ export const TasksPageNoDeps = Html.component({
                           rowPad,
                           tasks: visibleTasks,
                           timeZone,
-                          titleInset: h.props.compactMode ? 48 : 52,
+                          titleInset: 56,
                         }))
                 )
               )

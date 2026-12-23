@@ -60,7 +60,7 @@ export const CardHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
     );
 
 export const CardTitle = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.h3.class(
+  h.h2.class(
     cn(
       "m-0 text-[15px] leading-snug font-semibold tracking-tight",
       options.class
