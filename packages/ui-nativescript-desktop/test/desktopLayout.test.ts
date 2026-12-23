@@ -170,7 +170,7 @@ describe("data variants and color tokens", () => {
     expect(done).toMatchObject({ width: 24, height: 24, borderWidth: 2, borderRadius: 999 })
     const open = resolveDesktopStyle("span", circleClass, { "data-done": "false" }, lightPalette.foreground, false, 460)
     expect(open.backgroundColor).toEqual({ r: 0, g: 0, b: 0, a: 0 })
-    expect(open.borderColor).toEqual(lightPalette.border)
+    expect(open.borderColor).toEqual(lightPalette.input)
     expect(open.color).toEqual(lightPalette.foreground)
   })
 

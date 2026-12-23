@@ -67,32 +67,35 @@ export interface ThemePalette {
   readonly secondaryForeground: RgbaColor
   readonly mutedForeground: RgbaColor
   readonly border: RgbaColor
+  readonly input: RgbaColor
 }
 
 /** @internal */
 export const lightPalette: ThemePalette = {
-  background: hex("#ffffff"),
-  foreground: hex("#09090b"),
-  card: hex("#fafafa"),
-  primary: hex("#09090b"),
+  background: hex("#f2f2f2"),
+  foreground: hex("#202020"),
+  card: hex("#ffffff"),
+  primary: hex("#171717"),
   primaryForeground: hex("#ffffff"),
-  secondary: hex("#f4f4f5"),
-  secondaryForeground: hex("#18181b"),
-  mutedForeground: hex("#71717a"),
-  border: hex("#e4e4e7")
+  secondary: hex("#e6e6e6"),
+  secondaryForeground: hex("#202020"),
+  mutedForeground: hex("#646464"),
+  border: hex("#d9d9d9"),
+  input: hex("#cecece")
 }
 
 /** @internal */
 export const darkPalette: ThemePalette = {
-  background: hex("#000000"),
-  foreground: hex("#fafafa"),
-  card: hex("#0c0c0e"),
-  primary: hex("#fafafa"),
-  primaryForeground: hex("#09090b"),
-  secondary: hex("#18181b"),
-  secondaryForeground: hex("#fafafa"),
-  mutedForeground: hex("#a1a1aa"),
-  border: hex("#27272a")
+  background: hex("#0e0e0e"),
+  foreground: hex("#eeeeee"),
+  card: hex("#1a1a1a"),
+  primary: hex("#e5e5e5"),
+  primaryForeground: hex("#171717"),
+  secondary: hex("#242424"),
+  secondaryForeground: hex("#eeeeee"),
+  mutedForeground: hex("#b4b4b4"),
+  border: hex("#3a3a3a"),
+  input: hex("#484848")
 }
 
 /** @internal */
@@ -307,13 +310,14 @@ export const resolveDesktopStyle = (
     else if (cls === "border") style.borderWidth = 1
     else if (cls === "border-2") style.borderWidth = 2
     else if (cls === "border-border") style.borderColor = pal.border
-    else if (cls === "border-input") style.borderColor = pal.border
+    else if (cls === "border-input") style.borderColor = pal.input
     else if (cls === "border-primary") style.borderColor = pal.primary
     else if (cls === "bg-background") style.backgroundColor = pal.background
     else if (cls === "bg-transparent") style.backgroundColor = { r: 0, g: 0, b: 0, a: 0 }
     else if (cls === "bg-card") style.backgroundColor = pal.card
     else if (cls === "bg-primary") style.backgroundColor = pal.primary
     else if (cls === "bg-secondary") style.backgroundColor = pal.secondary
+    else if (cls === "bg-input") style.backgroundColor = pal.input
     else if (cls === "text-foreground" || cls === "text-card-foreground") style.color = pal.foreground
     else if (cls === "text-primary-foreground") style.color = pal.primaryForeground
     else if (cls === "text-secondary-foreground") style.color = pal.secondaryForeground
