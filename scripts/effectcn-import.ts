@@ -668,6 +668,15 @@ const applyLocalFixes = (name: string, content: string): string => {
     );
   }
 
+  if (name === "card.ts") {
+    result = fix(
+      result,
+      "h.h3.class(",
+      "h.h2.class(",
+      "card title heading level"
+    );
+  }
+
   if (name === "tabs.ts") {
     result = fix(
       result,

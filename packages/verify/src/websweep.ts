@@ -626,7 +626,7 @@ const runWidth = async (
 
     await page.locator("#new-task-btn").waitFor();
 
-    await page.getByText(/Rev #/u).first().waitFor();
+    await page.locator("#telemetry-status").waitFor();
 
     await captureState(page, sink, states, width, "dashboard", screenshot);
 
@@ -845,7 +845,7 @@ const runCoarseCell = async (
 
     await page.locator("#new-task-btn").waitFor();
 
-    await page.getByText(/Rev #/u).first().waitFor();
+    await page.locator("#telemetry-status").waitFor();
 
     const coarse = await page.evaluate(
       () => matchMedia("(pointer: coarse)").matches
@@ -1073,7 +1073,7 @@ try {
 
   await page.locator("#new-task-btn").waitFor();
 
-  await page.getByText(/Rev #/u).first().waitFor();
+  await page.locator("#telemetry-status").waitFor();
 
   await seedTasks(page, 1);
 

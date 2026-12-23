@@ -192,7 +192,11 @@ export const DueRowSpan = <Msg>(
 
   return text === null
     ? null
-    : h.span.class("min-w-0 text-xs text-muted-foreground").children(text);
+    : h.span
+        .class(
+          "min-w-0 shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+        )
+        .children(text);
 };
 
 export interface PickerDateTimeOptions<Msg> {

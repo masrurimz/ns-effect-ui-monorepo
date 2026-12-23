@@ -74,15 +74,13 @@ const makeAppTestLayer = (options?: {
   });
 
   const domain = Layer.mergeAll(
-    FetchSnapshot.toLayer(({ cycle }) =>
+    FetchSnapshot.toLayer(() =>
       Effect.succeed({
         hostLabel: "iPhone Duo",
         isNative: true,
         latencyMs: 12,
         locale: "en-US",
         pointerCoarse: false,
-        revision: cycle + 10,
-        runtimeLabel: "IOS • iOS 27",
         status: "Native UI Thread Healthy",
         timeZone: "Asia/Jakarta",
         tracksScroll: true,
