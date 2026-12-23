@@ -7,7 +7,14 @@ import type * as Renderer from "effect/ui/Renderer"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import { estimateTextSize, type LayoutNode, layoutTree, measureNode, type Rect } from "./desktopLayout.ts"
-import { type ComputedBoxStyle, paletteOf, resolveDesktopStyle, type RgbaColor } from "./desktopStyles.ts"
+import {
+  type ComputedBoxStyle,
+  type DesktopGroups,
+  type InheritedText,
+  paletteOf,
+  resolveDesktopStyle,
+  type RgbaColor
+} from "./desktopStyles.ts"
 import {
   activate,
   collectDialogs,
@@ -59,7 +66,7 @@ const inlineText = <N extends DesktopNode<N>>(node: N): string => {
   let out = ""
   for (const child of node.children) {
     if (child.kind === "text") out += child.text
-    else if (child.tag === "span") out += inlineText(child)
+    else if (child.tag === "span" && !child.className.split(/\s+/).includes("sr-only")) out += inlineText(child)
   }
   return out
 }
@@ -126,8 +133,35 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
   const openDialogs = new Map<N, { readonly handle: unknown; items: ReadonlyArray<Item> }>()
   let latestItems: ReadonlyArray<Item> = []
 
-  const buildLayoutNode = (node: N, inheritedColor: RgbaColor, dark: boolean, isDialogRoot: boolean): LayoutNode => {
-    const style = resolveDesktopStyle(node.tag, node.className, node.attrs, inheritedColor, dark, config.getViewportWidth())
+  const buildLayoutNode = (
+    node: N,
+    inheritedColor: RgbaColor,
+    dark: boolean,
+    isDialogRoot: boolean,
+    groups: DesktopGroups = {},
+    inheritedText?: InheritedText
+  ): LayoutNode => {
+    const style = resolveDesktopStyle(
+      node.tag,
+      node.className,
+      node.attrs,
+      inheritedColor,
+      dark,
+      config.getViewportWidth(),
+      groups,
+      inheritedText
+    )
+    const ownGroups: Record<string, Readonly<Record<string, string | undefined>>> = { ...groups }
+    for (const token of node.className.split(/\s+/)) {
+      const groupName = token === "group" ? "" : token.startsWith("group/") ? token.slice("group/".length) : undefined
+      if (groupName !== undefined) {
+        const dataAttrs: Record<string, string | undefined> = {}
+        for (const [key, value] of Object.entries(node.attrs)) {
+          if (key.startsWith("data-") || key.startsWith("aria-")) dataAttrs[key] = value
+        }
+        ownGroups[groupName] = dataAttrs
+      }
+    }
     if (isDialogRoot) {
       style.display = "flex"
       style.flexDirection = "column"
@@ -148,12 +182,18 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
         child.attrs,
         style.color,
         dark,
-        config.getViewportWidth()
+        config.getViewportWidth(),
+        ownGroups
       )
       return childStyle.backgroundColor !== undefined || childStyle.borderWidth > 0 ||
         childStyle.width !== undefined || childStyle.height !== undefined || childStyle.srOnly === true
     })
-    const recurses = !isPortal && (blocks || styledInlineChild)
+    // A flex row lays out each child on its own, so spans keep their own
+    // spacing and weight instead of joining into one string.
+    const flexItems = /(?:^|\s)(?:inline-)?flex(?:\s|$)/.test(node.className) &&
+      elementChildren(node).length > 0 &&
+      node.children.every((child) => child.kind === "element" || child.text.trim() === "")
+    const recurses = !isPortal && (blocks || styledInlineChild || flexItems)
     const text = !recurses && node.tag !== "input" ? inlineText(node).trim() : ""
     const ln: LayoutNode = {
       tag: node.tag,
@@ -161,7 +201,7 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       style,
       text: text.length > 0 ? text : undefined,
       children: recurses
-        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false))
+        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false, ownGroups, style))
         : [],
       frame: { x: 0, y: 0, width: 0, height: 0 }
     }
@@ -169,7 +209,16 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
     return ln
   }
 
-  const flatten = (node: N, offsetX: number, offsetY: number, out: Array<Item>, isDialogRoot: boolean): void => {
+  // Items are drawn flat, so `overflow: hidden` can't cut one in half; it
+  // drops the ones that lie wholly outside the box.
+  const flatten = (
+    node: N,
+    offsetX: number,
+    offsetY: number,
+    out: Array<Item>,
+    isDialogRoot: boolean,
+    clip?: Rect
+  ): void => {
     const ln = layoutOf(node)
     if (!ln || (ln.isPortal && !isDialogRoot)) return
     if (ln.style.display === "none") {
@@ -194,6 +243,11 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       width: ln.frame.width,
       height: ln.frame.height
     }
+    if (
+      clip !== undefined && frame.width > 0 && frame.height > 0 &&
+      (frame.x + frame.width <= clip.x || frame.x >= clip.x + clip.width ||
+        frame.y + frame.height <= clip.y || frame.y >= clip.y + clip.height)
+    ) return
     out.push(config.toItem({
       node,
       frame,
@@ -205,7 +259,8 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       placeholder: node.attrs["placeholder"] ?? ""
     }, out.length))
     if (hasBlockChildren(node) || ln.children.length > 0) {
-      for (const child of elementChildren(node)) flatten(child, frame.x, frame.y, out, false)
+      const childClip = ln.style.overflowHidden === true ? frame : clip
+      for (const child of elementChildren(node)) flatten(child, frame.x, frame.y, out, false, childClip)
     }
   }
 

@@ -31,6 +31,7 @@ export interface GtkApi {
   readonly gtk_window_set_transient_for?: ((window: GObject, parent: GObject) => void) | undefined
   readonly gtk_window_set_child: (window: GObject, child: GObject) => void
   readonly gtk_window_present: (window: GObject) => void
+  readonly gtk_window_close?: ((window: GObject) => void) | undefined
   readonly gtk_window_destroy?: ((window: GObject) => void) | undefined
   readonly gtk_scrolled_window_new: () => GObject
   readonly gtk_scrolled_window_set_child: (scroller: GObject, child: GObject) => void
@@ -39,8 +40,10 @@ export interface GtkApi {
   readonly gtk_widget_set_overflow?: ((widget: GObject, overflow: number) => void) | undefined
   readonly gtk_widget_set_opacity?: ((widget: GObject, opacity: number) => void) | undefined
   readonly gtk_event_controller_focus_new?: (() => GObject) | undefined
+  readonly gtk_event_controller_key_new?: (() => GObject) | undefined
   readonly gtk_widget_add_controller?: ((widget: GObject, controller: GObject) => void) | undefined
   readonly gtk_widget_set_size_request?: ((widget: GObject, width: number, height: number) => void) | undefined
+  readonly gtk_widget_set_vexpand?: ((widget: GObject, expand: number) => void) | undefined
   readonly gtk_css_provider_new: () => GObject
   readonly gtk_css_provider_load_from_string?: ((provider: GObject, css: string) => void) | undefined
   readonly gtk_style_context_add_provider_for_display?:
@@ -86,6 +89,8 @@ export interface GtkApi {
   readonly gtk_button_set_child?: ((button: GObject, child: GObject) => void) | undefined
   readonly gtk_label_new: (text: string) => GObject
   readonly gtk_label_set_wrap?: ((label: GObject, wrap: number) => void) | undefined
+  readonly gtk_label_set_wrap_mode?: ((label: GObject, mode: number) => void) | undefined
+  readonly gtk_label_set_ellipsize?: ((label: GObject, mode: number) => void) | undefined
   readonly gtk_label_set_xalign?: ((label: GObject, xalign: number) => void) | undefined
   readonly gtk_box_new: (orientation: number, spacing: number) => GObject
   readonly gtk_box_append?: ((box: GObject, child: GObject) => void) | undefined

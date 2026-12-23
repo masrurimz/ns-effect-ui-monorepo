@@ -33,7 +33,7 @@ describe("LinuxHost", () => {
 
       expect(host.items().some((item) => item.text === "Count: 0")).toBe(true)
       expect(host.stylesheet()).toBe(css)
-      expect(css).toContain("window.efui-root { background-color: rgba(0, 0, 0, 1);")
+      expect(css).toContain("window.efui-root { background-color: rgba(14, 14, 14, 1);")
       const first = host.items()[0]!
       expect(first.cssClass).toBe("efui-n0")
       expect(first.widgetKey).toBe("div-0")
@@ -56,6 +56,14 @@ describe("LinuxHost", () => {
       host.dispose()
       expect(closed).toBe(1)
     })))
+  })
+})
+
+describe("parsePaintColor", () => {
+  it("reads rgba() channels as 0-255 and hex the same way", () => {
+    expect(LinuxHost.parsePaintColor("rgba(102, 0, 255, 0.5)")).toEqual({ r: 0.4, g: 0, b: 1, a: 0.5 })
+    expect(LinuxHost.parsePaintColor("rgb(40% 0% 100%)")).toEqual({ r: 0.4, g: 0, b: 1, a: 1 })
+    expect(LinuxHost.parsePaintColor("#6600ff")).toEqual({ r: 0.4, g: 0, b: 1, a: 1 })
   })
 })
 

@@ -143,6 +143,11 @@ export interface BoxStyle {
   readonly padLeft: number
   readonly marginTop: number
   readonly marginBottom: number
+  readonly marginLeft: number
+  readonly marginRight: number
+  readonly translateX?: number | undefined
+  readonly truncate?: boolean | undefined
+  readonly breakWords?: boolean | undefined
   readonly width?: number | undefined
   readonly height?: number | undefined
   readonly fullWidth: boolean

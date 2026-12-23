@@ -35,7 +35,8 @@ import type * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import { CANVAS_SCENE_PROP, makeFrameHost } from "./internal/desktopFrames.ts"
 import { paletteOf, toCssRgba } from "./internal/desktopStyles.ts"
-import { dialogTitle, makeDesktopContext, mountWith } from "./internal/desktopTree.ts"
+import { buildDesktopSvgScene, desktopSvgNodeOf } from "./internal/desktopSvg.ts"
+import { dialogTitle, layoutOf, makeDesktopContext, mountWith } from "./internal/desktopTree.ts"
 import { type GObject, type GtkApi, gtkGlobals, useGtkModule } from "./internal/linuxRuntime.ts"
 
 /**
@@ -130,6 +131,11 @@ export interface BoxStyle {
   readonly padLeft: number
   readonly marginTop: number
   readonly marginBottom: number
+  readonly marginLeft: number
+  readonly marginRight: number
+  readonly translateX?: number | undefined
+  readonly truncate?: boolean | undefined
+  readonly breakWords?: boolean | undefined
   readonly width?: number | undefined
   readonly height?: number | undefined
   readonly fullWidth: boolean
@@ -327,6 +333,8 @@ const cssRuleOf = (cssClass: string, style: BoxStyle): string => {
   decls.push(`padding: ${style.padTop}px ${style.padRight}px ${style.padBottom}px ${style.padLeft}px;`)
   if (style.strikethrough) decls.push("text-decoration-line: line-through;")
   decls.push("box-shadow: none;")
+  // GTK's button and entry themes set a 24px and 34px minimum height.
+  decls.push("min-height: 0;")
   const boxDecls = [
     `background-color: ${style.backgroundColor ? toCssRgba(style.backgroundColor) : "transparent"};`,
     "background-image: none;",
@@ -514,6 +522,33 @@ const connectSignal = (
 
 // GTK_STYLE_PROVIDER_PRIORITY_APPLICATION, GTK_ORIENTATION_VERTICAL and GTK_OVERFLOW_HIDDEN.
 const PRIORITY_APPLICATION = 600
+const GDK_KEY_ESCAPE = 0xff1b
+
+/** Runs `onEscape` when `controller` sees Escape, and leaves other keys alone. */
+const connectEscape = (gtk: GtkApi, controller: GObject, onEscape: () => void): () => void => {
+  const interop = gtk.interop ?? (globalThis as { interop?: GtkApi["interop"] }).interop
+  if (interop === undefined) return () => {}
+  const { types } = interop
+  const callbackOf = interop.callback as unknown as (
+    fn: (controller: unknown, keyval: number) => number,
+    signature: { readonly returns: unknown; readonly args: ReadonlyArray<unknown> }
+  ) => unknown
+  const callback = callbackOf((_controller, keyval) => {
+    if (keyval !== GDK_KEY_ESCAPE) return 0
+    onEscape()
+    return 1
+  }, { returns: types.int32, args: [types.pointer, types.int32, types.int32, types.int32, types.pointer] })
+  const handlerId = gtk.g_signal_connect_data(controller, "key-pressed", callback, null, null, 0)
+  return () => {
+    void callback
+    try {
+      if (handlerId > 0) gtk.g_signal_handler_disconnect?.(controller, handlerId)
+    } catch {
+      // The window may already be destroyed.
+    }
+  }
+}
+
 const ORIENTATION_VERTICAL = 1
 const OVERFLOW_HIDDEN = 1
 
@@ -539,6 +574,36 @@ const hasLabeledAncestor = (node: LinuxNode, labeledButtons: ReadonlySet<LinuxNo
   while (parent !== undefined) {
     if (labeledButtons.has(parent)) return true
     parent = parent.parent
+  }
+  return false
+}
+
+const hasSvgAncestor = (node: LinuxNode): boolean => {
+  let parent = node.parent
+  while (parent !== undefined) {
+    if (parent.tag === "svg") return true
+    parent = parent.parent
+  }
+  return false
+}
+
+const hasPaintedDescendant = (node: LinuxNode): boolean => {
+  for (const child of node.children) {
+    if (child.kind !== "element") continue
+    if (child.tag === "svg") return true
+    const style = layoutOf(child)?.style
+    if (
+      style !== undefined &&
+      ((style.backgroundColor !== undefined && style.backgroundColor.a > 0) ||
+        style.borderWidth > 0 ||
+        style.width !== undefined ||
+        style.height !== undefined ||
+        style.truncate === true ||
+        style.flexGrow > 0)
+    ) {
+      return true
+    }
+    if (hasPaintedDescendant(child)) return true
   }
   return false
 }
@@ -590,7 +655,8 @@ const paintNumber = (value: unknown): number =>
 const paintString = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined
 
-const parsePaintColor = (value: string): RgbaColor | undefined => {
+/** @internal */
+export const parsePaintColor = (value: string): RgbaColor | undefined => {
   const trimmed = value.trim().toLowerCase()
   const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(trimmed)
   if (long) {
@@ -613,8 +679,8 @@ const parsePaintColor = (value: string): RgbaColor | undefined => {
   }
   const fn = /^rgba?\(([^)]*)\)$/.exec(trimmed)
   if (!fn) return undefined
-  const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean).map((part) =>
-    part.endsWith("%") ? Number.parseFloat(part) / 100 : Number.parseFloat(part)
+  const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean).map((part, i) =>
+    part.endsWith("%") ? Number.parseFloat(part) / 100 : Number.parseFloat(part) / (i < 3 ? 255 : 1)
   )
   if (parts.length < 3 || parts.some((part) => !Number.isFinite(part))) return undefined
   return { r: parts[0]!, g: parts[1]!, b: parts[2]!, a: parts[3] ?? 1 }
@@ -839,6 +905,7 @@ const createGtk4Backend = (
     gtk.gtk_widget_set_size_request?.(fixed, Math.round(width), Math.round(height))
     const labeledButtons = new Set<LinuxNode>()
     for (const item of items) {
+      if (hasSvgAncestor(item.node)) continue
       let widget: GObject
       let innerLabel: GObject | undefined
       let widgetCssClass = item.cssClass
@@ -878,6 +945,15 @@ const createGtk4Backend = (
           | undefined
         if (scene?.shapes) connectDraw(area, scene.shapes)
         widget = area
+      } else if (item.node.tag === "svg") {
+        const area = gtk.gtk_drawing_area_new?.() ?? gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+        const shapes = buildDesktopSvgScene(
+          desktopSvgNodeOf(item.node),
+          { width: Math.max(1, item.frame.width), height: Math.max(1, item.frame.height) },
+          toCssRgba(item.style.color)
+        )
+        if (shapes.length > 0) connectDraw(area, shapes)
+        widget = area
       } else if (item.isInteractive) {
         const button = gtk.gtk_button_new()
         if (item.text) {
@@ -886,7 +962,7 @@ const createGtk4Backend = (
           gtk.gtk_button_set_child?.(button, label)
         } else {
           const text = descendantText(item.node).trim()
-          if (text && !hasBlockDescendant(item.node)) {
+          if (text && !hasBlockDescendant(item.node) && !hasPaintedDescendant(item.node)) {
             gtk.gtk_button_set_label?.(button, text)
             labeledButtons.add(item.node)
           }
@@ -899,6 +975,11 @@ const createGtk4Backend = (
         if (hasLabeledAncestor(item.node, labeledButtons)) continue
         const label = gtk.gtk_label_new(item.text)
         gtk.gtk_label_set_wrap?.(label, 1)
+        if (item.style.breakWords === true) gtk.gtk_label_set_wrap_mode?.(label, 2)
+        if (item.style.truncate === true) {
+          gtk.gtk_label_set_wrap?.(label, 0)
+          gtk.gtk_label_set_ellipsize?.(label, 3)
+        }
         gtk.gtk_label_set_xalign?.(
           label,
           item.style.textAlign === "center" ? 0.5 : item.style.textAlign === "right" ? 1 : 0
@@ -907,6 +988,7 @@ const createGtk4Backend = (
           (item.style.borderWidth > 0 && item.style.borderColor !== undefined)
         if (needsBox) {
           const box = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+          gtk.gtk_widget_set_vexpand?.(label, 1)
           gtk.gtk_box_append?.(box, label)
           innerLabel = label
           widgetCssClass = `${item.cssClass}-box`
@@ -963,11 +1045,25 @@ const createGtk4Backend = (
         onClose()
         return false
       }, true)
+      const keys = gtk.gtk_event_controller_key_new?.()
+      const keyDisconnect = keys === undefined ? undefined : connectEscape(gtk, keys, () => {
+        gtk.gtk_window_close?.(dialogWin)
+      })
+      if (keys !== undefined) gtk.gtk_widget_add_controller?.(dialogWin, keys)
       const contentDisconnects: Array<() => void> = []
       const widgets = new Map<LinuxNode, GObject>()
       gtk.gtk_window_set_child(dialogWin, buildFixed(items, width, height, contentDisconnects, widgets))
       gtk.gtk_window_present(dialogWin)
-      const dialogHandle: DialogHandle = { id, dialogWin, windowDisconnect, contentDisconnects, widgets }
+      const dialogHandle: DialogHandle = {
+        id,
+        dialogWin,
+        windowDisconnect: () => {
+          windowDisconnect()
+          keyDisconnect?.()
+        },
+        contentDisconnects,
+        widgets
+      }
       return dialogHandle
     },
     updateDialog: (raw, items, stylesheet, width, height) => {
