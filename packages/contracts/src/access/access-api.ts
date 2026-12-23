@@ -38,11 +38,15 @@ export const PendingInviteSchema = Schema.Struct({
   roleKey: Schema.String,
 });
 
+export const InviteRoleSchema = Schema.Literals(["chair", "member", "officer"]);
+
+export type InviteRole = typeof InviteRoleSchema.Type;
+
 export const CreateInvitePayload = Schema.Struct({
   email: Schema.String.pipe(
     Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u))
   ),
-  roleKey: Schema.Literals(["chair", "member", "officer"]),
+  roleKey: InviteRoleSchema,
 });
 
 export const AcceptInvitePayload = Schema.Struct({

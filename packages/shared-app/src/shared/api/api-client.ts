@@ -13,7 +13,6 @@ import {
   CurrentUserProvider,
   CurrentUserRpcLive,
   TasksRpc,
-  WorkspaceSummarySchema,
 } from "@ns-effect-ui/contracts";
 import {
   Forbidden,
@@ -33,13 +32,16 @@ import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { RpcClient, RpcSerialization, RpcTest } from "effect/rpc";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
-import * as Schema from "effect/Schema";
 import { Query } from "effect/ui";
 
 import { SessionQuery } from "../auth/session.ts";
 import { TokenStore } from "../auth/token-store.ts";
 import { ApiBaseUrl, normalizeApiBaseUrl } from "./api-base-url.ts";
-import { storePickedWorkspace, withTenantRetry } from "./workspace-retry.ts";
+import {
+  ensureWorkspace,
+  fetchWorkspaces,
+  withTenantRetry,
+} from "./workspace-retry.ts";
 import type { WorkspaceSummary } from "./workspace-retry.ts";
 
 export type TasksRpcClient = RpcClient.FromGroup<
@@ -158,31 +160,10 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
       const httpClient = yield* HttpClient.HttpClient;
 
-      const ensureWorkspace = Effect.gen(function* ensureValidWorkspace() {
-        const token = yield* tokenStore.get;
-
-        const request = HttpClientRequest.get(
-          `${baseUrl}/api/access/workspaces`
-        );
-
-        const authed = Option.isSome(token)
-          ? HttpClientRequest.bearerToken(Redacted.value(token.value))(request)
-          : request;
-
-        const workspaces = yield* httpClient.execute(authed).pipe(
-          Effect.flatMap((response) => response.text),
-          Effect.flatMap((text) =>
-            Effect.fromOption(
-              Schema.decodeUnknownOption(
-                Schema.fromJsonString(Schema.Array(WorkspaceSummarySchema))
-              )(text)
-            )
-          ),
-          Effect.orElseSucceed(() => [] as const)
-        );
-
-        yield* storePickedWorkspace(tokenStore, workspaces);
-      });
+      const retryEnsure = ensureWorkspace(
+        tokenStore,
+        fetchWorkspaces(tokenStore, httpClient, baseUrl)
+      );
 
       const onAuthFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         effect.pipe(
@@ -203,25 +184,25 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           onAuthFailure(
             withTenantRetry(
               client["tasks.create"](payload, options),
-              ensureWorkspace
+              retryEnsure
             )
           ),
         "tasks.delete": (payload, options) =>
           onAuthFailure(
             withTenantRetry(
               client["tasks.delete"](payload, options),
-              ensureWorkspace
+              retryEnsure
             )
           ),
         "tasks.list": (options) =>
           onAuthFailure(
-            withTenantRetry(client["tasks.list"](options), ensureWorkspace)
+            withTenantRetry(client["tasks.list"](options), retryEnsure)
           ),
         "tasks.toggle": (payload, options) =>
           onAuthFailure(
             withTenantRetry(
               client["tasks.toggle"](payload, options),
-              ensureWorkspace
+              retryEnsure
             )
           ),
       };
@@ -386,38 +367,33 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
             return yield* effect;
           });
 
-        const ensureWorkspace = Effect.gen(function* ensureTestWorkspace() {
-          if (accessClient === undefined) {
-            return;
-          }
-
-          const available = yield* accessClient
-            .listWorkspaces()
-            .pipe(Effect.orElseSucceed(() => [] as const));
-
-          yield* storePickedWorkspace(tokenStore, available);
-        });
+        const retryEnsure = ensureWorkspace(
+          tokenStore,
+          accessClient === undefined
+            ? Effect.succeed([] as const)
+            : accessClient.listWorkspaces()
+        );
 
         const guardedClient: TasksRpcClient = {
           "tasks.create": (payload, options) =>
             withTenantRetry(
               guardTenant(rawClient["tasks.create"](payload, options)),
-              ensureWorkspace
+              retryEnsure
             ),
           "tasks.delete": (payload, options) =>
             withTenantRetry(
               guardTenant(rawClient["tasks.delete"](payload, options)),
-              ensureWorkspace
+              retryEnsure
             ),
           "tasks.list": (options) =>
             withTenantRetry(
               guardTenant(rawClient["tasks.list"](options)),
-              ensureWorkspace
+              retryEnsure
             ),
           "tasks.toggle": (payload, options) =>
             withTenantRetry(
               guardTenant(rawClient["tasks.toggle"](payload, options)),
-              ensureWorkspace
+              retryEnsure
             ),
         };
 

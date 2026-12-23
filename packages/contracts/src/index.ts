@@ -37,12 +37,15 @@ export {
   AcceptInvitePayload,
   CreateInvitePayload,
   InvitePreviewGroup,
+  InviteRoleSchema,
   InvitePreviewSchema,
   MembersViewSchema,
   MemberSummarySchema,
   PendingInviteSchema,
   WorkspaceSummarySchema,
 } from "./access/access-api.ts";
+
+export type { InviteRole } from "./access/access-api.ts";
 
 export { HealthGroup } from "./health-api.ts";
 

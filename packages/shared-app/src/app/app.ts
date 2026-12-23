@@ -13,10 +13,14 @@ import { ForgotPasswordPageNoDeps } from "../pages/forgot-password/index.ts";
 import { InvitePageNoDeps } from "../pages/invite/index.ts";
 import { MembersPageNoDeps } from "../pages/members/index.ts";
 import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
-import { AuthModeSchema, SignInPageNoDeps } from "../pages/sign-in/index.ts";
+import { SignInPageNoDeps } from "../pages/sign-in/index.ts";
 import { TasksPageNoDeps } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import { AuthFailureReasonSchema, SessionQuery } from "../shared/auth/index.ts";
+import {
+  AuthFailureReasonSchema,
+  AuthModeSchema,
+  SessionQuery,
+} from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
 import { APP_TITLE } from "../shared/ui/index.ts";
 import { AppRoute } from "./routes.ts";

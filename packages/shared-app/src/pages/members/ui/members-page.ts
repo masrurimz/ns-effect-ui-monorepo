@@ -1,3 +1,5 @@
+import type { InviteRole } from "@ns-effect-ui/contracts";
+import { InviteRoleSchema } from "@ns-effect-ui/contracts";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -11,6 +13,7 @@ import {
 } from "../../../shared/api/index.ts";
 import {
   FetchSnapshot,
+  browserViewport,
   watchInsets,
   watchKeyboard,
 } from "../../../shared/device/index.ts";
@@ -37,7 +40,7 @@ export const MembersPageModelSchema = Schema.Struct({
   insetTop: Schema.Finite,
   keyboardHeight: Schema.Finite,
   notice: Schema.String,
-  roleKey: Schema.String,
+  roleKey: InviteRoleSchema,
   roleOpen: Schema.Boolean,
 });
 
@@ -87,19 +90,32 @@ const successOr = <A, E>(
 const membersSurface = (
   snapshot:
     | {
-        readonly isNative?: boolean;
-        readonly pointerCoarse?: boolean;
-        readonly width?: number;
+        readonly isNative: boolean;
+        readonly pointerCoarse: boolean;
+        readonly width: number;
       }
     | undefined
-) =>
-  pickerSurface({
+) => {
+  const viewport = snapshot ?? browserViewport();
+
+  return pickerSurface({
     host: snapshot?.isNative === true ? "device" : "web",
-    pointer: snapshot?.pointerCoarse === true ? "coarse" : "fine",
-    width: snapshot?.width ?? 1024,
+    pointer: viewport.pointerCoarse ? "coarse" : "fine",
+    width: viewport.width,
+  });
+};
+
+const decodeRole = (value: string): InviteRole | undefined =>
+  Option.getOrUndefined(Schema.decodeUnknownOption(InviteRoleSchema)(value));
+
+const assignableRoles = (roles: readonly string[]): readonly InviteRole[] =>
+  roles.flatMap((role) => {
+    const decoded = decodeRole(role);
+
+    return decoded === undefined ? [] : [decoded];
   });
 
-const pickRole = (roles: readonly string[], current: string) =>
+const pickRole = (roles: readonly InviteRole[], current: InviteRole) =>
   roles.includes(current) ? current : (roles[0] ?? current);
 
 const membersSections = (input: {
@@ -174,8 +190,8 @@ const PendingCard = (
 const InviteFormCard = (
   h: Html.H<MembersPageMessage>,
   model: MembersPageModel,
-  roles: readonly string[],
-  roleKey: string,
+  roles: readonly InviteRole[],
+  roleKey: InviteRole,
   surface: PickerSurfaceKind
 ) =>
   Card(h, { class: "min-w-0 gap-0 py-0" }).children(
@@ -224,7 +240,7 @@ const InviteFormCard = (
           h.button
             .id("send-invite-btn")
             .attr("type", "submit")
-            .attr("disabled", model.busy ? "disabled" : "")
+            .disabled(model.busy)
             .class(
               "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
             )
@@ -290,7 +306,7 @@ export const MembersPageNoDeps = Html.component({
         ? $.queries.members.value
         : null;
 
-      const roles = view?.assignableRoles ?? [];
+      const roles = assignableRoles(view?.assignableRoles ?? []);
 
       const roleKey = roles.includes($.model.roleKey)
         ? $.model.roleKey
@@ -319,15 +335,20 @@ export const MembersPageNoDeps = Html.component({
     EmailUpdated: ($, { value }) => $.evolve({ email: value }),
     InsetsChanged: ($, { bottom, top }) =>
       $.evolve({ insetBottom: bottom, insetTop: top }),
-    InviteFailed: ($, { message }) => $.evolve({ busy: false, error: message }),
+    InviteFailed: ($, { message }) =>
+      $.evolve({ busy: false, error: message, notice: "" }),
     InviteSucceeded: ($) =>
-      $.evolve({ busy: false, email: "", notice: "Invite sent." }),
+      $.evolve({ busy: false, email: "", error: "", notice: "Invite sent." }),
     KeyboardChanged: ($, { height }) => $.evolve({ keyboardHeight: height }),
     RequestedCloseRole: ($) => $.evolve({ roleOpen: false }),
     RequestedOpenRole: ($) => $.evolve({ roleOpen: true }),
-    RevokeFailed: ($, { message }) => $.evolve({ error: message }),
-    RevokeSucceeded: ($) => $.evolve({ notice: "Invite revoked." }),
-    RolePicked: ($, { value }) => $.evolve({ roleKey: value, roleOpen: false }),
+    RevokeFailed: ($, { message }) => $.evolve({ error: message, notice: "" }),
+    RevokeSucceeded: ($) => $.evolve({ error: "", notice: "Invite revoked." }),
+    RolePicked: ($, { value }) =>
+      $.evolve({
+        roleKey: decodeRole(value) ?? $.model.roleKey,
+        roleOpen: false,
+      }),
   },
   view(h, model) {
     const view = successOr(h.queries.members, null);
@@ -336,11 +357,11 @@ export const MembersPageNoDeps = Html.component({
 
     const pending = successOr(h.queries.pendingInvites, []);
 
-    const failed =
-      AsyncResult.isFailure(h.queries.members) ||
-      AsyncResult.isFailure(h.queries.pendingInvites);
+    const failed = AsyncResult.isFailure(h.queries.members);
 
-    const roles = view?.assignableRoles ?? [];
+    const loading = AsyncResult.isInitial(h.queries.members);
+
+    const roles = assignableRoles(view?.assignableRoles ?? []);
 
     const snapshot = successOr(h.queries.snapshot, undefined);
 
@@ -368,7 +389,12 @@ export const MembersPageNoDeps = Html.component({
               .class("ml-5 text-sm text-destructive")
               .children("Could not load members. Reload the page.")
           : h.span.class("hidden"),
-        MembersCard(h, members),
+        loading
+          ? h.p
+              .class("ml-5 text-sm text-muted-foreground")
+              .children("Loading members…")
+          : h.span.class("hidden"),
+        failed || loading ? h.span.class("hidden") : MembersCard(h, members),
         showPending
           ? [
               h.h2

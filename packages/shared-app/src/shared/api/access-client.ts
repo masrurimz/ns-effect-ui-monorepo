@@ -1,11 +1,14 @@
-import { Api, WorkspaceSummarySchema } from "@ns-effect-ui/contracts";
+import { Api } from "@ns-effect-ui/contracts";
 import type {
   AcceptedInviteSchema,
   InvitePreviewSchema,
+  InviteRole,
   MembersViewSchema,
   PendingInviteSchema,
+  WorkspaceSummarySchema,
 } from "@ns-effect-ui/contracts";
 import { DateTime } from "effect";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -15,12 +18,16 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
+import * as Result from "effect/Result";
 
 import { TokenStore } from "../auth/token-store.ts";
 import { AccessApiFailure } from "./access-failure.ts";
 import { ApiBaseUrl, normalizeApiBaseUrl } from "./api-base-url.ts";
-import { storePickedWorkspace } from "./workspace-retry.ts";
+import {
+  ensureWorkspace,
+  fetchWorkspaces,
+  withTenantRetry,
+} from "./workspace-retry.ts";
 
 export { AccessApiFailure } from "./access-failure.ts";
 
@@ -70,13 +77,19 @@ const networkFailure = () =>
     message: "Cannot reach the server. Check your connection.",
   });
 
+const genericFailure = () =>
+  new AccessApiFailure({
+    code: "unknown",
+    message: "Something went wrong. Try again.",
+  });
+
 export interface AccessApiService {
   readonly acceptInvite: (
     token: string
   ) => Effect.Effect<typeof AcceptedInviteSchema.Type, AccessApiFailure>;
   readonly createInvite: (input: {
     readonly email: string;
-    readonly roleKey: string;
+    readonly roleKey: InviteRole;
   }) => Effect.Effect<typeof PendingInviteSchema.Type, AccessApiFailure>;
   readonly listMembers: () => Effect.Effect<
     typeof MembersViewSchema.Type,
@@ -145,7 +158,25 @@ const toFailure = (error: TaggedApiError): AccessApiFailure =>
           message: "This invite is not valid.",
         })
     ),
-    Match.orElse(() => networkFailure())
+    Match.tag(
+      "Unauthorized",
+      () =>
+        new AccessApiFailure({
+          code: "unauthorized",
+          message: "Sign in again to continue.",
+        })
+    ),
+    Match.tag(
+      "HttpClientError",
+      (httpError: { readonly reason?: { readonly _tag: string } }) => {
+        const tag = httpError.reason?._tag ?? "";
+
+        return tag === "TransportError" || tag === "InvalidUrlError"
+          ? networkFailure()
+          : genericFailure();
+      }
+    ),
+    Match.orElse(() => genericFailure())
   );
 
 export class AccessClient extends Context.Service<
@@ -190,48 +221,37 @@ export class AccessClient extends Context.Service<
           ),
       });
 
-      const ensureWorkspace = Effect.gen(function* ensureValidWorkspace() {
-        const token = yield* tokenStore.get;
-
-        const request = HttpClientRequest.get(
-          `${baseUrl}/api/access/workspaces`
-        );
-
-        const authed = Option.isSome(token)
-          ? HttpClientRequest.bearerToken(Redacted.value(token.value))(request)
-          : request;
-
-        const workspaces = yield* httpClient.execute(authed).pipe(
-          Effect.flatMap((response) => response.text),
-          Effect.flatMap((text) =>
-            Effect.fromOption(
-              Schema.decodeUnknownOption(
-                Schema.fromJsonString(Schema.Array(WorkspaceSummarySchema))
-              )(text)
-            )
-          ),
-          Effect.orElseSucceed(() => [] as const)
-        );
-
-        yield* storePickedWorkspace(tokenStore, workspaces);
-      });
+      const retryEnsure = ensureWorkspace(
+        tokenStore,
+        fetchWorkspaces(tokenStore, httpClient, baseUrl)
+      );
 
       const invoke = <A, E extends TaggedApiError>(
         make: () => Effect.Effect<A, E>
       ): Effect.Effect<A, AccessApiFailure> =>
-        make().pipe(
+        withTenantRetry(make(), retryEnsure).pipe(
           // oxlint-disable-next-line promise/prefer-await-to-callbacks -- an Effect catch handler is not a promise callback
-          Effect.catch((error: E) =>
-            Predicate.isTagged("TenantSelectionRequired")(error)
-              ? ensureWorkspace.pipe(
-                  Effect.flatMap(() => make()),
-                  // oxlint-disable-next-line promise/prefer-await-to-callbacks, promise/no-nesting -- an Effect catch handler is not a promise callback
-                  Effect.catch((retryError: E) =>
-                    Effect.fail(toFailure(retryError))
-                  )
-                )
-              : Effect.fail(toFailure(error))
-          )
+          Effect.catchCause((cause) => {
+            const failure = Cause.findErrorOption(cause);
+
+            if (Option.isSome(failure)) {
+              return Effect.fail(toFailure(failure.value));
+            }
+
+            const defect = Cause.findDefect(cause);
+
+            if (Result.isSuccess(defect)) {
+              return Predicate.isTagged("HttpClientError")(defect.success)
+                ? Effect.fail(toFailure(defect.success))
+                : Effect.die(defect.success);
+            }
+
+            if (Cause.hasInterruptsOnly(cause)) {
+              return Effect.interrupt;
+            }
+
+            return Effect.die(Cause.squash(cause));
+          })
         );
 
       return AccessClient.of({
@@ -242,12 +262,7 @@ export class AccessClient extends Context.Service<
             api.access.createInvite({
               payload: {
                 email: input.email,
-                roleKey:
-                  input.roleKey === "chair" ||
-                  input.roleKey === "officer" ||
-                  input.roleKey === "member"
-                    ? input.roleKey
-                    : "member",
+                roleKey: input.roleKey,
               },
             })
           ),
@@ -266,8 +281,15 @@ export class AccessClient extends Context.Service<
 
   static readonly layerTest = (
     initial: {
-      readonly members?: typeof MembersViewSchema.Type;
-      readonly workspaces?: readonly (typeof WorkspaceSummarySchema.Type)[];
+      readonly members?: typeof MembersViewSchema.Type | undefined;
+      readonly membersError?: AccessApiFailure | undefined;
+      readonly pendingError?: AccessApiFailure | undefined;
+      readonly pendingInvites?:
+        | readonly (typeof PendingInviteSchema.Type)[]
+        | undefined;
+      readonly workspaces?:
+        | readonly (typeof WorkspaceSummarySchema.Type)[]
+        | undefined;
     } = {}
   ) =>
     Layer.succeed(
@@ -287,15 +309,20 @@ export class AccessClient extends Context.Service<
             roleKey: input.roleKey,
           }),
         listMembers: () =>
-          Effect.succeed(
-            initial.members ?? {
-              assignableRoles: ["member"],
-              canInvite: true,
-              members: [],
-              myRoleKey: "chair",
-            }
-          ),
-        listPendingInvites: () => Effect.succeed([]),
+          initial.membersError === undefined
+            ? Effect.succeed(
+                initial.members ?? {
+                  assignableRoles: ["member"],
+                  canInvite: true,
+                  members: [],
+                  myRoleKey: "chair",
+                }
+              )
+            : Effect.fail(initial.membersError),
+        listPendingInvites: () =>
+          initial.pendingError === undefined
+            ? Effect.succeed(initial.pendingInvites ?? [])
+            : Effect.fail(initial.pendingError),
         listWorkspaces: () => Effect.succeed(initial.workspaces ?? []),
         previewInvite: () =>
           Effect.succeed({

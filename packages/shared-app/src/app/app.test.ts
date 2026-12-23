@@ -2,18 +2,18 @@ import type { HapticStyle } from "@effect/ui-nativescript/Platform";
 import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, layer } from "@effect/vitest";
 import { Forbidden, initialTasks } from "@ns-effect-ui/domain";
+import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
-import { ResendVerification, SignOut } from "../pages/account/index.ts";
+import { ResendVerification } from "../pages/account/index.ts";
 import { RequestPasswordReset } from "../pages/forgot-password/index.ts";
 import { AcceptInvite, InvitePreviewQuery } from "../pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "../pages/members/index.ts";
 import { ResetPassword } from "../pages/reset-password/index.ts";
-import { Authenticate } from "../pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
@@ -22,6 +22,7 @@ import {
 } from "../pages/tasks/index.ts";
 import { VerifyEmailQuery } from "../pages/verify-email/index.ts";
 import {
+  AccessApiFailure,
   AccessClient,
   ApiClient,
   MembersQuery,
@@ -33,9 +34,11 @@ import {
 import {
   AuthClient,
   AuthFailure,
+  Authenticate,
   CurrentUserQuery,
   NetworkReasonSchema,
   SessionQuery,
+  SignOut,
   TokenStore,
 } from "../shared/auth/index.ts";
 import {
@@ -82,8 +85,30 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
   });
 
 const makeAppTestLayer = (options?: {
+  readonly delayMembersMs?: number;
+  readonly failFirstInvite?: boolean;
+  readonly failFirstRevoke?: boolean;
   readonly failFirstTasksFetch?: boolean;
   readonly failPasswordReset?: boolean;
+  readonly members?: {
+    readonly assignableRoles: readonly string[];
+    readonly canInvite: boolean;
+    readonly members: readonly {
+      readonly email: string;
+      readonly name: string;
+      readonly roleKey: string;
+      readonly userId: string;
+    }[];
+    readonly myRoleKey: string;
+  };
+  readonly membersError?: AccessApiFailure;
+  readonly pendingError?: AccessApiFailure;
+  readonly pendingInvites?: readonly {
+    readonly email: string;
+    readonly expiresAt: DateTime.Utc;
+    readonly id: string;
+    readonly roleKey: string;
+  }[];
   readonly staleTenantId?: string;
   readonly workspaces?: readonly {
     readonly tenantId: string;
@@ -161,11 +186,83 @@ const makeAppTestLayer = (options?: {
     VerifyEmailQuery.layer,
     InvitePreviewQuery.layer,
     WorkspacesQuery.layer,
-    MembersQuery.layer,
+    options?.delayMembersMs === undefined
+      ? MembersQuery.layer
+      : MembersQuery.toLayer(
+          Effect.succeed(() => {
+            const delayMs = options.delayMembersMs ?? 400;
+            const view = options.members ?? {
+              assignableRoles: ["member"],
+              canInvite: true,
+              members: [],
+              myRoleKey: "chair",
+            };
+
+            return Effect.gen(function* loadDelayedMembers() {
+              yield* Effect.sleep(`${delayMs} millis`);
+
+              return view;
+            });
+          })
+        ),
     PendingInvitesQuery.layer,
     SwitchWorkspace.layer,
-    InviteMember.layer,
-    RevokeInvite.layer,
+    options?.failFirstInvite === true
+      ? InviteMember.toLayer(
+          Effect.gen(function* buildFailingInvite() {
+            const attempts = yield* Ref.make(0);
+
+            return (input: {
+              readonly email: string;
+              readonly roleKey: string;
+            }) =>
+              Effect.gen(function* runInvite() {
+                const attempt = yield* Ref.updateAndGet(
+                  attempts,
+                  (count) => count + 1
+                );
+
+                if (attempt === 1) {
+                  return yield* new AccessApiFailure({
+                    code: "forbidden",
+                    message: "You are not allowed to do that.",
+                  });
+                }
+
+                return {
+                  email: input.email,
+                  expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+                  id: "test-invite",
+                  roleKey: input.roleKey,
+                };
+              });
+          })
+        )
+      : InviteMember.layer,
+    options?.failFirstRevoke === true
+      ? RevokeInvite.toLayer(
+          Effect.gen(function* buildFailingRevoke() {
+            const attempts = yield* Ref.make(0);
+
+            return () =>
+              Effect.gen(function* runRevoke() {
+                const attempt = yield* Ref.updateAndGet(
+                  attempts,
+                  (count) => count + 1
+                );
+
+                if (attempt === 1) {
+                  return yield* new AccessApiFailure({
+                    code: "forbidden",
+                    message: "You are not allowed to do that.",
+                  });
+                }
+
+                return true;
+              });
+          })
+        )
+      : RevokeInvite.layer,
     AcceptInvite.layer,
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
@@ -174,7 +271,13 @@ const makeAppTestLayer = (options?: {
     RefreshTasksCommand.layer
   ).pipe(
     Layer.provide(
-      AccessClient.layerTest({ workspaces: options?.workspaces ?? [] })
+      AccessClient.layerTest({
+        members: options?.members,
+        membersError: options?.membersError,
+        pendingError: options?.pendingError,
+        pendingInvites: options?.pendingInvites,
+        workspaces: options?.workspaces ?? [],
+      })
     ),
     Layer.provide(ApiClient.layerTest(initialTasks, options?.workspaces ?? [])),
     Layer.provide(AuthClient.layerTest()),
@@ -456,6 +559,179 @@ layer(
 
       yield* signIn(play);
       yield* play.expect(byId("task-error")).toBeAbsent();
+    })
+  );
+  it.effect("switches workspace and signs out", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.click(byId("open-account-btn"));
+      yield* play.click(byId("workspace-tenant-member"));
+      yield* play.expect(Locator.text("Workspace switched.")).toExist();
+      yield* play
+        .expect(byId("workspace-tenant-member"))
+        .toHaveAttribute("aria-current", "true");
+
+      yield* play.click(byId("sign-out-btn"));
+      yield* play.expect(byId("email-input")).toExist();
+    })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    workspaces: [
+      {
+        name: "Member workspace",
+        roleKey: "member",
+        tenantId: "tenant-member",
+      },
+      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
+    ],
+  }),
+  { buildPerTest: true }
+)("Shared sample app missing tenant", (it) => {
+  it.effect("loads tasks on first load without a stored tenant", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.expect(byId("task-error")).toBeAbsent();
+    })
+  );
+});
+
+const ownerView = {
+  assignableRoles: ["chair", "member"],
+  canInvite: true,
+  members: [
+    {
+      email: "owner@example.com",
+      name: "Owner",
+      roleKey: "chair",
+      userId: "owner-1",
+    },
+  ],
+  myRoleKey: "chair",
+} as const;
+
+layer(
+  makeAppTestLayer({
+    members: { ...ownerView, canInvite: false },
+    pendingError: new AccessApiFailure({
+      code: "forbidden",
+      message: "You are not allowed to do that.",
+    }),
+  }),
+  { buildPerTest: true }
+)("Shared sample app member invites", (it) => {
+  it.effect(
+    "shows members without an error when invites cannot be listed",
+    () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(byId("open-account-btn"));
+        yield* play.click(byId("members-btn"));
+        yield* play.expect(Locator.text("owner@example.com")).toExist();
+        yield* play
+          .expect(Locator.text("Could not load members. Reload the page."))
+          .toBeAbsent();
+        yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+      })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    membersError: new AccessApiFailure({
+      code: "unknown",
+      message: "Something went wrong. Try again.",
+    }),
+  }),
+  { buildPerTest: true }
+)("Shared sample app members failure", (it) => {
+  it.effect("shows the load error and no invite form on failure", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.click(byId("open-account-btn"));
+      yield* play.click(byId("members-btn"));
+      yield* play
+        .expect(Locator.text("Could not load members. Reload the page."))
+        .toExist();
+      yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+    })
+  );
+});
+
+layer(makeAppTestLayer({ delayMembersMs: 400, members: ownerView }), {
+  buildPerTest: true,
+})("Shared sample app members loading", (it) => {
+  it.effect("shows a loading line while members load", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.click(byId("open-account-btn"));
+      yield* play.click(byId("members-btn"));
+      yield* play.expect(Locator.text("Loading members…")).toExist();
+      yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+    })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    failFirstInvite: true,
+    failFirstRevoke: true,
+    members: ownerView,
+    pendingInvites: [
+      {
+        email: "pending@example.com",
+        expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+        id: "test-invite-1",
+        roleKey: "member",
+      },
+    ],
+  }),
+  { buildPerTest: true }
+)("Shared sample app invite notices", (it) => {
+  it.effect("never shows an invite notice and error together", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.click(byId("open-account-btn"));
+      yield* play.click(byId("members-btn"));
+      yield* play.expect(byId("send-invite-btn")).toExist();
+      yield* play.fire(byId("invite-email-input"), "input", {
+        checked: false,
+        composing: false,
+        files: [],
+        inputType: "insertText",
+        value: "new@example.com",
+      });
+      yield* play.fire(Locator.tag("form"), "submit", {
+        entries: [["email", "new@example.com"]],
+        fields: { email: "new@example.com" },
+      });
+      yield* play.expect(byId("invite-error")).toExist();
+      yield* play.fire(Locator.tag("form"), "submit", {
+        entries: [["email", "new@example.com"]],
+        fields: { email: "new@example.com" },
+      });
+      yield* play.expect(Locator.text("Invite sent.")).toExist();
+      yield* play.expect(byId("invite-error")).toBeAbsent();
+      yield* play.click(byId("revoke-invite-test-invite-1"));
+      yield* play.expect(byId("invite-error")).toExist();
+      yield* play.expect(Locator.text("Invite sent.")).toBeAbsent();
+      yield* play.click(byId("revoke-invite-test-invite-1"));
+      yield* play.expect(Locator.text("Invite revoked.")).toExist();
+      yield* play.expect(byId("invite-error")).toBeAbsent();
     })
   );
 });

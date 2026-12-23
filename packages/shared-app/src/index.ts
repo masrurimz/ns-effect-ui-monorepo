@@ -1,11 +1,10 @@
 import * as Layer from "effect/Layer";
 
-import { ResendVerification, SignOut } from "./pages/account/index.ts";
+import { ResendVerification } from "./pages/account/index.ts";
 import { RequestPasswordReset } from "./pages/forgot-password/index.ts";
 import { AcceptInvite, InvitePreviewQuery } from "./pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "./pages/members/index.ts";
 import { ResetPassword } from "./pages/reset-password/index.ts";
-import { Authenticate } from "./pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
@@ -21,7 +20,12 @@ import {
   TasksQuery,
   WorkspacesQuery,
 } from "./shared/api/index.ts";
-import { CurrentUserQuery, SessionQuery } from "./shared/auth/index.ts";
+import {
+  Authenticate,
+  CurrentUserQuery,
+  SessionQuery,
+  SignOut,
+} from "./shared/auth/index.ts";
 import { FetchSnapshot, TriggerHaptic } from "./shared/device/index.ts";
 
 export { APP_TITLE } from "./shared/ui/index.ts";
@@ -68,9 +72,9 @@ export { decodeStoredToken, TokenStore } from "./shared/auth/token-store.ts";
 
 export type { TokenStoreService } from "./shared/auth/token-store.ts";
 
-export { AuthModeSchema, Authenticate } from "./pages/sign-in/index.ts";
+export { AuthModeSchema, Authenticate } from "./shared/auth/index.ts";
 
-export type { AuthMode } from "./pages/sign-in/index.ts";
+export type { AuthMode } from "./shared/auth/index.ts";
 
 export { SessionQuery } from "./shared/auth/index.ts";
 

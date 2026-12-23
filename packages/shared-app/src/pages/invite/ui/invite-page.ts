@@ -249,7 +249,7 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
           h.button
             .id("invite-auth-btn")
             .attr("type", "submit")
-            .attr("disabled", model.busy ? "disabled" : "")
+            .disabled(model.busy)
             .class(
               "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
             )
@@ -435,7 +435,7 @@ export const InvitePageNoDeps = Html.component({
           ? h.button
               .id("accept-invite-btn")
               .attr("type", "button")
-              .attr("disabled", model.busy ? "disabled" : "")
+              .disabled(model.busy)
               .class(
                 "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
               )

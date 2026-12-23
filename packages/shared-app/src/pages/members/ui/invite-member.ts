@@ -1,3 +1,5 @@
+import type { InviteRole } from "@ns-effect-ui/contracts";
+import { InviteRoleSchema } from "@ns-effect-ui/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Command } from "effect/ui";
@@ -12,7 +14,7 @@ import {
 export class InviteMember extends Command.Service<InviteMember>()(
   "app/InviteMember",
   {
-    args: { email: Schema.String, roleKey: Schema.String },
+    args: { email: Schema.String, roleKey: InviteRoleSchema },
     error: AccessApiFailure,
     invalidates: () => [MembersQuery, PendingInvitesQuery],
   }
@@ -21,8 +23,10 @@ export class InviteMember extends Command.Service<InviteMember>()(
     Effect.gen(function* build() {
       const client = yield* AccessClient;
 
-      return (input: { readonly email: string; readonly roleKey: string }) =>
-        client.createInvite(input);
+      return (input: {
+        readonly email: string;
+        readonly roleKey: InviteRole;
+      }) => client.createInvite(input);
     })
   );
 }
