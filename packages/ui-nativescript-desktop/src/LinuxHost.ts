@@ -958,6 +958,12 @@ const createGtk4Backend = (
           (item.style.borderWidth > 0 && item.style.borderColor !== undefined)
         if (needsBox) {
           const box = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+          const inset = Math.max(0, Math.floor((item.frame.height - item.style.fontSize * 1.5) / 2))
+          if (inset > 0) {
+            const spacer = gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+            gtk.gtk_widget_set_size_request?.(spacer, 1, inset)
+            gtk.gtk_box_append?.(box, spacer)
+          }
           gtk.gtk_box_append?.(box, label)
           innerLabel = label
           widgetCssClass = `${item.cssClass}-box`
