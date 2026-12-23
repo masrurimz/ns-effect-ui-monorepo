@@ -79,6 +79,7 @@ export const TasksPageModelSchema = Schema.Struct({
 export type TasksPageModel = typeof TasksPageModelSchema.Type;
 
 export const TasksPageEventsSchema = UiSchema.TaggedEnum({
+  ClickedOpenAccount: {},
   ClickedOpenCharts: {},
   ClickedOpenComposer: {},
   ClickedSyncFeed: {},
@@ -103,6 +104,7 @@ export const TasksPageEventsSchema = UiSchema.TaggedEnum({
 export type TasksPageEvent = typeof TasksPageEventsSchema.Type;
 
 export const TasksPageMessageSchema = UiSchema.TaggedEnum({
+  ClickedOpenAccount: {},
   ClickedOpenCharts: {},
   ClickedOpenComposer: {},
   ClickedSyncFeed: {},
@@ -484,6 +486,8 @@ export const TasksPageNoDeps = Html.component({
     ),
   ],
   update: {
+    ClickedOpenAccount: ($) =>
+      $.emit(TasksPageEventsSchema.ClickedOpenAccount()),
     ClickedOpenCharts: ($) => $.emit(TasksPageEventsSchema.ClickedOpenCharts()),
     ClickedOpenComposer: ($) =>
       $.emit(TasksPageEventsSchema.ClickedOpenComposer()),
@@ -961,14 +965,26 @@ export const TasksPageNoDeps = Html.component({
               .class("flex flex-row items-center justify-between gap-3")
               .children(
                 h.h1.class("text-2xl font-bold").children(APP_TITLE),
-                h.button
-                  .id("open-charts-btn")
-                  .attr("type", "button")
-                  .class(
-                    "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold"
+                h.div
+                  .class("flex flex-row items-center gap-2")
+                  .children(
+                    h.button
+                      .id("open-account-btn")
+                      .attr("type", "button")
+                      .class(
+                        "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold"
+                      )
+                      .on("click", TasksPageMessageSchema.ClickedOpenAccount())
+                      .children("Account"),
+                    h.button
+                      .id("open-charts-btn")
+                      .attr("type", "button")
+                      .class(
+                        "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold"
+                      )
+                      .on("click", TasksPageMessageSchema.ClickedOpenCharts())
+                      .children("Charts")
                   )
-                  .on("click", TasksPageMessageSchema.ClickedOpenCharts())
-                  .children("Charts")
               ),
             h.p
               .class("ep-hero-subtitle text-sm landscape:max-lg:hidden")

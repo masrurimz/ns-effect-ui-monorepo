@@ -18,8 +18,20 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
 import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
-import { Config, Context, Effect, Layer, Redacted, Schema } from "effect";
+import {
+  Config,
+  Context,
+  Effect,
+  Cause,
+  Exit,
+  Layer,
+  Redacted,
+  Schema,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
+
+import { Mailer } from "./mailer.ts";
+import type { MailMessage, MailerService } from "./mailer.ts";
 
 const baseKinds = ["board", "committee", "team", "personal"] as const;
 
@@ -82,14 +94,38 @@ export const seedPersonalOrg = (
 
 export const makeAuth = (config: {
   readonly db: PgRemoteDatabase;
+  readonly mailer: MailerService;
   readonly tenantDb: DatabaseService;
   readonly secret: string;
   readonly baseURL: string;
   readonly trustedOrigins: readonly string[];
 }) => {
   const schema = { account, session, user, verification };
+  const { origin } = new URL(config.baseURL);
+
+  const sendMail = (message: MailMessage) =>
+    Effect.runPromise(
+      Effect.gen(function* deliver() {
+        const exit = yield* Effect.exit(config.mailer.send(message));
+
+        if (Exit.isFailure(exit)) {
+          yield* Effect.logError("Mail delivery failed", {
+            cause: Cause.pretty(exit.cause),
+            subject: message.subject,
+            to: message.to,
+          });
+        }
+      })
+    );
 
   return betterAuth({
+    advanced: {
+      backgroundTasks: {
+        handler: (task) => {
+          void task;
+        },
+      },
+    },
     baseURL: config.baseURL,
     database: drizzleAdapter(config.db, {
       provider: "pg",
@@ -110,7 +146,33 @@ export const makeAuth = (config: {
         },
       },
     },
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ token, user: resetUser }) => {
+        const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+
+        return sendMail({
+          html: `<p>Reset your password: <a href="${link}">${link}</a></p>`,
+          subject: "Reset your password",
+          text: `Reset your password: ${link}`,
+          to: resetUser.email,
+        });
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendVerificationEmail: ({ token, user: verifyUser }) => {
+        const link = `${origin}/verify-email?token=${encodeURIComponent(token)}`;
+
+        return sendMail({
+          html: `<p>Verify your email: <a href="${link}">${link}</a></p>`,
+          subject: "Verify your email",
+          text: `Verify your email: ${link}`,
+          to: verifyUser.email,
+        });
+      },
+    },
     plugins: [bearer()],
     secret: config.secret,
     trustedOrigins: [...config.trustedOrigins],
@@ -128,6 +190,7 @@ export class BetterAuth extends Context.Service<
       BetterAuth,
       Effect.gen(function* makeBetterAuth() {
         const tenantDb = yield* Database;
+        const mailer = yield* Mailer;
         const secret = yield* Config.Redacted("BETTER_AUTH_SECRET");
         const baseURL = yield* Config.URL("BETTER_AUTH_URL");
 
@@ -147,6 +210,7 @@ export class BetterAuth extends Context.Service<
           auth: makeAuth({
             baseURL: baseURL.toString(),
             db,
+            mailer,
             secret: Redacted.value(secret),
             tenantDb,
             trustedOrigins,

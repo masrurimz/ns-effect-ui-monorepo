@@ -16,6 +16,9 @@ const StateSchema = Schema.Struct({
   apiPort: Schema.Int,
   container: Schema.String,
   dbPort: Schema.Int,
+  mailContainer: Schema.String,
+  mailPort: Schema.Int,
+  smtpPort: Schema.Int,
   webPid: Schema.Int,
   webPort: Schema.Int,
 });
@@ -156,7 +159,10 @@ const up = async (): Promise<void> => {
   const dbPort = await freePort();
   const apiPort = await freePort();
   const webPort = compiled ? apiPort : await freePort();
+  const mailPort = await freePort();
+  const smtpPort = await freePort();
   const container = `ns-verify-${run}`;
+  const mailContainer = `${container}-mail`;
 
   const docker =
     await $`docker run -d --rm --name ${container} -e POSTGRES_DB=app -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p ${`127.0.0.1:${dbPort}:5432`} --tmpfs /var/lib/postgresql/data postgres:17-alpine`
@@ -165,6 +171,15 @@ const up = async (): Promise<void> => {
 
   if (docker.exitCode !== 0) {
     fail(`docker run failed: ${docker.stderr.toString()}`);
+  }
+
+  const mailpit =
+    await $`docker run -d --rm --name ${mailContainer} -p ${`127.0.0.1:${smtpPort}:1025`} -p ${`127.0.0.1:${mailPort}:8025`} axllent/mailpit`
+      .nothrow()
+      .quiet();
+
+  if (mailpit.exitCode !== 0) {
+    fail(`docker run mailpit failed: ${mailpit.stderr.toString()}`);
   }
 
   const ownerUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/app`;
@@ -190,11 +205,18 @@ const up = async (): Promise<void> => {
   const apiOrigin = `http://127.0.0.1:${apiPort}`;
   const webOrigin = `http://127.0.0.1:${webPort}`;
 
+  const mailEnv = {
+    MAIL_FROM: "noreply@example.com",
+    MAIL_TRANSPORT: "smtp",
+    SMTP_URL: `smtp://127.0.0.1:${smtpPort}`,
+  };
+
   const apiPid = compiled
     ? startDetached("api", [serverBin], root, {
+        ...mailEnv,
         BETTER_AUTH_SECRET: "verify-secret-0123456789abcdef0123456789",
-        BETTER_AUTH_TRUSTED_ORIGINS: apiOrigin,
-        BETTER_AUTH_URL: apiOrigin,
+        BETTER_AUTH_TRUSTED_ORIGINS: webOrigin,
+        BETTER_AUTH_URL: webOrigin,
         DATABASE_URL: `postgres://ns_app:${appPassword}@127.0.0.1:${dbPort}/app`,
         PORT: String(apiPort),
       })
@@ -203,9 +225,10 @@ const up = async (): Promise<void> => {
         ["bun", "run", "src/main.ts"],
         path.join(root, "apps/api"),
         {
+          ...mailEnv,
           BETTER_AUTH_SECRET: "verify-secret-0123456789abcdef0123456789",
           BETTER_AUTH_TRUSTED_ORIGINS: webOrigin,
-          BETTER_AUTH_URL: apiOrigin,
+          BETTER_AUTH_URL: webOrigin,
           DATABASE_URL: `postgres://ns_app:${appPassword}@127.0.0.1:${dbPort}/app`,
           PORT: String(apiPort),
         }
@@ -234,6 +257,9 @@ const up = async (): Promise<void> => {
     apiPort,
     container,
     dbPort,
+    mailContainer,
+    mailPort,
+    smtpPort,
     webPid,
     webPort,
   };
@@ -255,7 +281,9 @@ const up = async (): Promise<void> => {
     );
   }
 
-  console.log(`READY ${webOrigin} api=${apiOrigin} db=${dbPort} run=${run}`);
+  console.log(
+    `READY ${webOrigin} api=${apiOrigin} db=${dbPort} mail=${mailPort} run=${run}`
+  );
 };
 
 const doctor = async (): Promise<void> => {
@@ -311,7 +339,9 @@ const down = async (): Promise<void> => {
   }
 
   stopGroup(state.apiPid);
-  await $`docker rm -f ${state.container}`.nothrow().quiet();
+  await $`docker rm -f ${state.container} ${state.mailContainer}`
+    .nothrow()
+    .quiet();
   rmSync(runDir, { force: true, recursive: true });
 
   console.log(`STOPPED run=${run}`);

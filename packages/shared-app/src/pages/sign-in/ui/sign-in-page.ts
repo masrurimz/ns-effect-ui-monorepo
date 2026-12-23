@@ -3,7 +3,10 @@ import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { AuthFailureReasonSchema } from "../../../shared/auth/index.ts";
+import {
+  AuthFailureReasonSchema,
+  PASSWORD_TOO_SHORT,
+} from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
@@ -29,6 +32,7 @@ export type SignInPageModel = typeof SignInPageModelSchema.Type;
 
 export const SignInPageEventsSchema = UiSchema.TaggedEnum({
   Authenticated: {},
+  RequestedForgotPassword: {},
   AuthenticationFailed: { reason: AuthFailureReasonSchema },
   EmailUpdated: { value: Schema.String },
   PasswordUpdated: { value: Schema.Redacted(Schema.String) },
@@ -38,6 +42,7 @@ export const SignInPageEventsSchema = UiSchema.TaggedEnum({
 export type SignInPageEvent = typeof SignInPageEventsSchema.Type;
 
 export const SignInPageMessageSchema = UiSchema.TaggedEnum({
+  ClickedForgotPassword: {},
   Authenticated: {},
   AuthenticationFailed: { reason: AuthFailureReasonSchema },
   ClickedAuthenticate: {},
@@ -58,6 +63,8 @@ export const SignInPageNoDeps = Html.component({
   init: () => ({}),
   update: {
     Authenticated: ($) => $.emit(SignInPageEventsSchema.Authenticated()),
+    ClickedForgotPassword: ($) =>
+      $.emit(SignInPageEventsSchema.RequestedForgotPassword()),
     AuthenticationFailed: ($, { reason }) =>
       $.emit(SignInPageEventsSchema.AuthenticationFailed({ reason })),
     ClickedAuthenticate: ($) =>
@@ -173,7 +180,7 @@ export const SignInPageNoDeps = Html.component({
                         .children(
                           h.props.authMode === "sign-in"
                             ? "Use your existing account."
-                            : "Create an account with your email and password."
+                            : PASSWORD_TOO_SHORT
                         )
                     : h.p
                         .id("auth-error")
@@ -186,7 +193,17 @@ export const SignInPageNoDeps = Html.component({
                     .class(
                       "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
                     )
-                    .children("Continue")
+                    .children("Continue"),
+                  h.props.authMode === "sign-in"
+                    ? h.button
+                        .attr("type", "button")
+                        .class("min-h-11 text-xs text-primary underline")
+                        .on(
+                          "click",
+                          SignInPageMessageSchema.ClickedForgotPassword()
+                        )
+                        .children("Forgot password?")
+                    : h.span.class("hidden")
                 )
             )
           )

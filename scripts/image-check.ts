@@ -25,6 +25,7 @@ const env = {
   BETTER_AUTH_SECRET: "image-check-secret-0123456789abcdef0123456789",
   BETTER_AUTH_URL: origin,
   COMPOSE_PROJECT_NAME: "image-check",
+  MAIL_TRANSPORT: "log",
   POSTGRES_PASSWORD: "image-check-owner",
 };
 

@@ -59,6 +59,19 @@ To put the app on a server, follow the [deploy guide](docs/deploy.md).
 
 Run database tests with `bun run test:db`. Database tests use Docker Postgres.
 
+## Email
+
+Password reset and email verification mail go through one mailer with two transports, chosen by `MAIL_TRANSPORT`:
+
+| Transport | Variables | Behavior |
+| --- | --- | --- |
+| `log` | `MAIL_FROM` (optional) | Prints each message, including reset and verification links, to the server log. For local development only. |
+| `smtp` | `SMTP_URL`, `MAIL_FROM` (both required) | Sends through the SMTP server at `SMTP_URL` (for example `smtp://user:password@mail.example.com:587`) with a `From` header of `MAIL_FROM`. |
+
+A missing or unknown `MAIL_TRANSPORT` stops the server at startup with an error naming the variable, so production never silently logs reset links. A delivery failure is logged on the server and never changes the answer a caller sees, so reset requests do not reveal whether an address has an account.
+
+[.env.example](.env.example) contains the local defaults (`MAIL_TRANSPORT=log`). For production, set `MAIL_TRANSPORT=smtp`, `SMTP_URL` and `MAIL_FROM` in the environment of the API process. Mail links point at the origin of `BETTER_AUTH_URL`, so set that variable to the public web origin.
+
 ## MCP and LLM
 
 The API serves MCP at `POST /mcp`. A user signs in with the same Better Auth bearer token as the REST and RPC routes, and an agent signs in with its own credential. The tools are `tasks.list`, `tasks.create`, `tasks.toggle`, and `tasks.delete`. They call the same handlers and `Access` checks as the HTTP routes. An agent's writes may wait for a human approval.

@@ -35,6 +35,7 @@ export const Step = Schema.Union([
     query: Schema.String,
   }),
   Schema.Struct({ do: Schema.Literal("shot"), name: Schema.String }),
+  Schema.Struct({ do: Schema.Literal("mail"), path: Schema.String }),
 ]);
 
 export type TargetValue = typeof Target.Type;

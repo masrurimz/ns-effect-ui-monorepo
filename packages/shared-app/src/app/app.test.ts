@@ -8,6 +8,9 @@ import * as Ref from "effect/Ref";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
+import { ResendVerification, SignOut } from "../pages/account/index.ts";
+import { RequestPasswordReset } from "../pages/forgot-password/index.ts";
+import { ResetPassword } from "../pages/reset-password/index.ts";
 import { Authenticate } from "../pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
@@ -15,8 +18,16 @@ import {
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
+import { VerifyEmailQuery } from "../pages/verify-email/index.ts";
 import { ApiClient, TasksQuery } from "../shared/api/index.ts";
-import { AuthClient, SessionQuery, TokenStore } from "../shared/auth/index.ts";
+import {
+  AuthClient,
+  AuthFailure,
+  CurrentUserQuery,
+  NetworkReasonSchema,
+  SessionQuery,
+  TokenStore,
+} from "../shared/auth/index.ts";
 import {
   FetchSnapshot,
   Insets,
@@ -62,6 +73,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
 
 const makeAppTestLayer = (options?: {
   readonly failFirstTasksFetch?: boolean;
+  readonly failPasswordReset?: boolean;
 }) => {
   const platform = TestPlatform.layer({
     device: {
@@ -117,6 +129,21 @@ const makeAppTestLayer = (options?: {
         )
       : TasksQuery.layer,
     Authenticate.layer,
+    options?.failPasswordReset === true
+      ? RequestPasswordReset.toLayer(() =>
+          Effect.fail(
+            new AuthFailure({
+              cause: "offline",
+              reason: NetworkReasonSchema.make({ cause: "offline" }),
+            })
+          )
+        )
+      : RequestPasswordReset.layer,
+    ResetPassword.layer,
+    ResendVerification.layer,
+    SignOut.layer,
+    VerifyEmailQuery.layer,
+    CurrentUserQuery.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
@@ -354,6 +381,30 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
         yield* play.expect(Locator.text("5 shown")).toExist();
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
+    );
+  }
+);
+
+layer(makeAppTestLayer({ failPasswordReset: true }))(
+  "Shared sample app password reset failure",
+  (it) => {
+    it.effect(
+      "never claims a reset link was sent when the request failed",
+      () =>
+        Effect.gen(function* test() {
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* play.click(Locator.text("Forgot password?"));
+          yield* play.fire(Locator.tag("form"), "submit", {
+            entries: [["email", "user@example.com"]],
+            fields: { email: "user@example.com" },
+          });
+
+          yield* play
+            .expect(Locator.text("Could not send the link. Try again."))
+            .toExist();
+          yield* play.expect(byId("submit-forgot-btn")).toExist();
+        })
     );
   }
 );
