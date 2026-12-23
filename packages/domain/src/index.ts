@@ -4,7 +4,13 @@ export { AuthBackendError } from "./errors/auth-backend-error.ts";
 
 export { DatabaseError } from "./errors/database-error.ts";
 
-export { forbids, model, roles } from "./access.ts";
+export {
+  assignActionForRole,
+  forbids,
+  model,
+  roleRank,
+  roles,
+} from "./access.ts";
 
 export {
   agentSubject,

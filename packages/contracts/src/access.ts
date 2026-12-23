@@ -25,7 +25,7 @@ import { Context, Effect, Layer } from "effect";
 import type { DateTime as DateTimeType } from "effect";
 
 import type { InviteMailFailed } from "./invite-mail-failed.ts";
-import { InviteRejected } from "./invite-rejected.ts";
+import type { InviteRejected } from "./invite-rejected.ts";
 
 export interface AgentRecord {
   readonly id: string;
@@ -205,15 +205,6 @@ export interface AccessService {
       readonly context?: ConditionValue;
     }[]
   ) => Effect.Effect<readonly Decision[], DatabaseError>;
-  readonly acceptInvite: (input: {
-    readonly email: string;
-    readonly tokenHash: string;
-    readonly userId: string;
-  }) => Effect.Effect<void, InviteRejected | DatabaseError>;
-  readonly listWorkspaces: () => Effect.Effect<
-    readonly WorkspaceSummary[],
-    DatabaseError
-  >;
   readonly listMembers: () => Effect.Effect<
     MembersView,
     Forbidden | DatabaseError
@@ -227,18 +218,14 @@ export interface AccessService {
   >;
   readonly listPendingInvites: () => Effect.Effect<
     readonly PendingInvite[],
-    Forbidden | DatabaseError
+    Forbidden | NotFound | DatabaseError
   >;
   readonly revokeInvite: (input: {
     readonly id: string;
-  }) => Effect.Effect<boolean, Forbidden | NotFound | DatabaseError>;
-  readonly previewInvite: (input: {
-    readonly token: string;
-  }) => Effect.Effect<InvitePreview | null, DatabaseError>;
-  readonly acceptInviteByToken: (input: {
-    readonly token: string;
-    readonly userId: string;
-  }) => Effect.Effect<AcceptedInvite, InviteRejected | DatabaseError>;
+  }) => Effect.Effect<
+    boolean,
+    Forbidden | InviteRejected | NotFound | DatabaseError
+  >;
   readonly grants: Effect.Effect<Grants>;
   readonly createAgent: (input: {
     readonly name: string;
@@ -375,10 +362,6 @@ export class Access extends Context.Service<Access, AccessService>()(
       });
 
     const service: AccessService = {
-      acceptInvite: () =>
-        Effect.fail(new InviteRejected({ reason: "invite-not-found" })),
-      acceptInviteByToken: () =>
-        Effect.fail(new InviteRejected({ reason: "invite-not-found" })),
       createInvite: () =>
         Effect.fail(
           new Forbidden({
@@ -396,8 +379,6 @@ export class Access extends Context.Service<Access, AccessService>()(
           })
         ),
       listPendingInvites: () => Effect.succeed([]),
-      listWorkspaces: () => Effect.succeed([]),
-      previewInvite: () => Effect.succeed(null),
       revokeInvite: () => Effect.succeed(false),
       approveApproval: () =>
         Effect.fail(

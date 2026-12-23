@@ -1,4 +1,4 @@
-import { Access } from "@ns-effect-ui/contracts";
+import { Access, Invites } from "@ns-effect-ui/contracts";
 import { CurrentUser } from "@ns-effect-ui/domain";
 import { Effect } from "effect";
 
@@ -9,9 +9,9 @@ export const grantsHandler = Effect.gen(function* getGrants() {
 });
 
 export const workspacesHandler = Effect.gen(function* listWorkspaces() {
-  const access = yield* Access;
+  const invites = yield* Invites;
 
-  return yield* access.listWorkspaces();
+  return yield* invites.listWorkspaces();
 });
 
 export const membersHandler = Effect.gen(function* listMembers() {
@@ -45,10 +45,10 @@ export const revokeInviteHandler = (id: string) =>
 
 export const acceptInviteHandler = (payload: { readonly token: string }) =>
   Effect.gen(function* acceptInvite() {
-    const access = yield* Access;
+    const invites = yield* Invites;
     const user = yield* CurrentUser;
 
-    return yield* access.acceptInviteByToken({
+    return yield* invites.acceptInviteByToken({
       token: payload.token,
       userId: user.id,
     });
@@ -56,7 +56,7 @@ export const acceptInviteHandler = (payload: { readonly token: string }) =>
 
 export const previewInviteHandler = (token: string) =>
   Effect.gen(function* previewInvite() {
-    const access = yield* Access;
+    const invites = yield* Invites;
 
-    return yield* access.previewInvite({ token });
+    return yield* invites.previewInvite({ token });
   });

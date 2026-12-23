@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "invites_pending_tenant_email_key" ON "invites" ("tenant_id","email") WHERE "used_at" IS NULL AND "revoked_at" IS NULL;

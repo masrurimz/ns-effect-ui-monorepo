@@ -8,6 +8,7 @@ import {
   timestamp,
   text,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { user } from "../auth/schema.ts";
@@ -105,5 +106,8 @@ export const invites = pgTable(
       name: "invites_target_org_fkey",
     }),
     index("invites_tenant_email_idx").on(table.tenantId, table.email),
+    uniqueIndex("invites_pending_tenant_email_key")
+      .on(table.tenantId, table.email)
+      .where(sql`${table.usedAt} IS NULL AND ${table.revokedAt} IS NULL`),
   ]
 );

@@ -56,6 +56,8 @@ import {
 import { AccessLive } from "./access/access-live.ts";
 import { withCurrentSubject } from "./access/current-subject.ts";
 import type { CurrentSubject } from "./access/current-subject.ts";
+import { InvitesLive } from "./access/invites-live.ts";
+import { MailerFromContext } from "./access/mailer-from-context.ts";
 import { AuthDb, AuthDbLive } from "./auth/auth-db.ts";
 import {
   authZenConfiguration,
@@ -100,6 +102,14 @@ const TaskHandlersLive = Layer.mergeAll(
 );
 
 const AccessLiveFull = AccessLive.pipe(
+  Layer.provide(AccessRepo.layer),
+  Layer.provide(Database.layer),
+  Layer.provide(SecureRandom.layerWebCrypto),
+  Layer.provide(Digest.layerWebCrypto),
+  Layer.provide(MailerFromContext)
+);
+
+const InvitesLiveFull = InvitesLive.pipe(
   Layer.provide(AccessRepo.layer),
   Layer.provide(Database.layer),
   Layer.provide(SecureRandom.layerWebCrypto),
@@ -322,7 +332,7 @@ const accessApiLive = HttpApiBuilder.group(
         Effect.provideService(
           Effect.provideService(
             acceptInviteHandler(payload).pipe(
-              Effect.provide(AccessLiveFull),
+              Effect.provide(InvitesLiveFull),
               Effect.catchTags({
                 ConfigError: Effect.die,
                 DatabaseError: Effect.die,
@@ -429,7 +439,7 @@ const accessApiLive = HttpApiBuilder.group(
         Effect.provideService(
           Effect.provideService(
             workspacesHandler.pipe(
-              Effect.provide(AccessLiveFull),
+              Effect.provide(InvitesLiveFull),
               Effect.catchTags({
                 ConfigError: Effect.die,
                 DatabaseError: Effect.die,
@@ -457,7 +467,7 @@ const invitePreviewLive = HttpApiBuilder.group(
       Effect.provideService(
         Effect.provideService(
           previewInviteHandler(query.token).pipe(
-            Effect.provide(AccessLiveFull),
+            Effect.provide(InvitesLiveFull),
             Effect.catchTags({
               ConfigError: Effect.die,
               DatabaseError: Effect.die,

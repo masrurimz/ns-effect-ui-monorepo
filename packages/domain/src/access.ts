@@ -125,3 +125,31 @@ export const model = Access.model(
 );
 
 export const { forbids, roles } = model;
+
+export const roleRank = (roleKey: string) => {
+  if (roleKey === "chair") {
+    return 0;
+  }
+
+  if (roleKey === "officer") {
+    return 1;
+  }
+
+  return 2;
+};
+
+export const assignActionForRole = (roleKey: string) => {
+  if (roleKey === "chair") {
+    return "org.seat.assign_chair" as const;
+  }
+
+  if (roleKey === "officer") {
+    return "org.seat.assign_officer" as const;
+  }
+
+  if (roleKey === "member") {
+    return "org.seat.assign_member" as const;
+  }
+
+  return null;
+};

@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "79d3fe5b-e434-403c-8699-e6282560b97f",
+  "prevIds": ["c5582b54-feee-40b6-955e-c030b57bcc71"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "invites",
+        "invites_pending_tenant_email_key"
+      ],
+      "writes": [
+        "s|idx|public.invites_pending_tenant_email_key",
+        "n|idx|public.invites_pending_tenant_email_key",
+        "e|idx|public.invites_pending_tenant_email_key",
+        "n|rel|public.invites_pending_tenant_email_key"
+      ],
+      "reads": [
+        "n|tbl|public.invites",
+        "n|sch|public",
+        "n|col|public.invites.tenant_id",
+        "n|col|public.invites.email"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invites",
+        "name": "invites_pending_tenant_email_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tenant_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"used_at\" IS NULL AND \"revoked_at\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

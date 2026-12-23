@@ -1,5 +1,9 @@
 export { Access, InviteMailFailed, InviteRejected } from "./access.ts";
 
+export { Invites } from "./workspace-invites.ts";
+
+export type { InvitesService } from "./workspace-invites.ts";
+
 export type {
   AcceptedInvite,
   AccessService,

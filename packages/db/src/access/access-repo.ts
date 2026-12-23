@@ -14,6 +14,7 @@ import {
   path,
   placement,
   roleName,
+  roleRank,
   seatId,
   subjectId,
   userSubject,
@@ -83,18 +84,6 @@ export interface DelegationInput {
 }
 
 const toDatabaseError = (cause: unknown) => new DatabaseError({ cause });
-
-const roleRank = (roleKey: string | null) => {
-  if (roleKey === "chair") {
-    return 0;
-  }
-
-  if (roleKey === "officer") {
-    return 1;
-  }
-
-  return 2;
-};
 
 const toSeat = (
   row: typeof seats.$inferSelect,
@@ -360,6 +349,20 @@ export interface AccessRepoService {
   readonly loadUserEmailById: (
     userId: string
   ) => Effect.Effect<Option.Option<string>, DatabaseError>;
+  readonly loadUserNameById: (
+    userId: string
+  ) => Effect.Effect<Option.Option<string>, DatabaseError>;
+  readonly loadInviteById: (
+    id: string
+  ) => Effect.Effect<Option.Option<InviteRow>, DatabaseError>;
+  readonly countInvitesCreatedSince: (
+    since: Date
+  ) => Effect.Effect<number, DatabaseError>;
+  readonly lockInviteEmail: (
+    tenantId: string,
+    email: string
+  ) => Effect.Effect<void, DatabaseError>;
+  readonly lockUserRow: (userId: string) => Effect.Effect<void, DatabaseError>;
   readonly loadOrgName: (
     orgId: string
   ) => Effect.Effect<Option.Option<string>, DatabaseError>;
@@ -1267,7 +1270,7 @@ export class AccessRepo extends Context.Service<
 
           for (const [tenantId, group] of byTenant) {
             const sorted = [...group].toSorted(
-              (a, b) => roleRank(a.roleKey) - roleRank(b.roleKey)
+              (a, b) => roleRank(a.roleKey ?? "") - roleRank(b.roleKey ?? "")
             );
 
             const [chosen] = sorted;
@@ -1352,6 +1355,85 @@ export class AccessRepo extends Context.Service<
           const [row] = rows;
 
           return row === undefined ? Option.none() : Option.some(row.email);
+        }
+      );
+
+      const loadUserNameById = Effect.fn("db.loadUserNameById")(
+        function* loadUserNameByIdEffect(userId: string) {
+          const rows = yield* db
+            .select({ name: user.name })
+            .from(user)
+            .where(eq(user.id, userId))
+            .limit(1)
+            .pipe(Effect.mapError(toDatabaseError));
+
+          const [row] = rows;
+
+          return row === undefined ? Option.none() : Option.some(row.name);
+        }
+      );
+
+      const loadInviteById = Effect.fn("db.loadInviteById")(
+        function* loadInviteByIdEffect(id: string) {
+          const rows = yield* db
+            .select()
+            .from(invites)
+            .where(eq(invites.id, id))
+            .limit(1)
+            .pipe(Effect.mapError(toDatabaseError));
+
+          const [row] = rows;
+
+          if (row === undefined) {
+            return Option.none();
+          }
+
+          return Option.some({
+            email: row.email,
+            expiresAt: row.expiresAt,
+            id: row.id,
+            invitedBy: row.invitedBy,
+            revokedAt: row.revokedAt,
+            roleKey: row.roleKey,
+            targetOrgId: row.targetOrgId,
+            tenantId: row.tenantId,
+            usedAt: row.usedAt,
+          });
+        }
+      );
+
+      const countInvitesCreatedSince = Effect.fn("db.countInvitesCreatedSince")(
+        function* countInvitesCreatedSinceEffect(since: Date) {
+          const rows = yield* db
+            .select({ value: sql<number>`count(*)::int` })
+            .from(invites)
+            .where(gt(invites.createdAt, since))
+            .pipe(Effect.mapError(toDatabaseError));
+
+          const [row] = rows;
+
+          return row?.value ?? 0;
+        }
+      );
+
+      const lockInviteEmail = Effect.fn("db.lockInviteEmail")(
+        function* lockInviteEmailEffect(tenantId: string, email: string) {
+          yield* db
+            .execute(
+              sql`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}:${email}`}))`
+            )
+            .pipe(Effect.mapError(toDatabaseError));
+        }
+      );
+
+      const lockUserRow = Effect.fn("db.lockUserRow")(
+        function* lockUserRowEffect(userId: string) {
+          yield* db
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, userId))
+            .for("update")
+            .pipe(Effect.mapError(toDatabaseError));
         }
       );
 
@@ -1489,8 +1571,13 @@ export class AccessRepo extends Context.Service<
         listTenantMembers,
         loadOrgName,
         loadTenantMembers,
+        countInvitesCreatedSince,
+        loadInviteById,
         loadUserEmailById,
         loadUserIdByEmail,
+        loadUserNameById,
+        lockInviteEmail,
+        lockUserRow,
         loadWorkspaces,
         lockInviteForAccept,
         lookupInvite,
@@ -1548,7 +1635,12 @@ export class AccessRepo extends Context.Service<
       listTenantMembers: () => Effect.succeed([]),
       loadOrgName: () => Effect.succeedNone,
       loadTenantMembers: () => Effect.succeed([]),
+      countInvitesCreatedSince: () => Effect.succeed(0),
+      loadInviteById: () => Effect.succeedNone,
       loadUserEmailById: () => Effect.succeedNone,
+      loadUserNameById: () => Effect.succeedNone,
+      lockInviteEmail: () => Effect.void,
+      lockUserRow: () => Effect.void,
       loadUserIdByEmail: () => Effect.succeedNone,
       loadWorkspaces: () => Effect.succeed([]),
       lockInviteForAccept: () => Effect.succeed(null),

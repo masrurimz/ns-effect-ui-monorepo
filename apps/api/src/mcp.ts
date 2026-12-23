@@ -17,6 +17,7 @@ import {
   CurrentSubject,
   withCurrentSubject,
 } from "./access/current-subject.ts";
+import { MailerFromContext } from "./access/mailer-from-context.ts";
 import { McpTenantSelectionRequired } from "./mcp-tenant-selection-required.ts";
 import {
   createHandler,
@@ -85,7 +86,8 @@ const AccessLiveFull = AccessLive.pipe(
   Layer.provide(AccessRepo.layer),
   Layer.provide(Database.layer),
   Layer.provide(SecureRandom.layerWebCrypto),
-  Layer.provide(Digest.layerWebCrypto)
+  Layer.provide(Digest.layerWebCrypto),
+  Layer.provide(MailerFromContext)
 );
 
 const Registrations = Layer.unwrap(

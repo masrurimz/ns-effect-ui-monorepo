@@ -39,8 +39,10 @@ export const PendingInviteSchema = Schema.Struct({
 });
 
 export const CreateInvitePayload = Schema.Struct({
-  email: Schema.String,
-  roleKey: Schema.String,
+  email: Schema.String.pipe(
+    Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u))
+  ),
+  roleKey: Schema.Literals(["chair", "member", "officer"]),
 });
 
 export const AcceptInvitePayload = Schema.Struct({
@@ -76,6 +78,7 @@ export const AccessGroup = HttpApiGroup.make("access")
   )
   .add(
     HttpApiEndpoint.get("workspaces", "/access/workspaces", {
+      error: [Forbidden],
       success: Schema.Array(WorkspaceSummarySchema),
     })
   )
@@ -100,20 +103,20 @@ export const AccessGroup = HttpApiGroup.make("access")
   )
   .add(
     HttpApiEndpoint.get("listInvites", "/access/invites", {
-      error: [Forbidden, TenantSelectionRequired],
+      error: [Forbidden, NotFound, TenantSelectionRequired],
       success: Schema.Array(PendingInviteSchema),
     })
   )
   .add(
     HttpApiEndpoint.delete("revokeInvite", "/access/invites/:id", {
-      error: [Forbidden, NotFound, TenantSelectionRequired],
+      error: [Forbidden, InviteRejected, NotFound, TenantSelectionRequired],
       params: Schema.Struct({ id: Schema.String }),
       success: Schema.Boolean,
     })
   )
   .add(
     HttpApiEndpoint.post("acceptInvite", "/access/invites/accept", {
-      error: [InviteRejected],
+      error: [Forbidden, InviteRejected],
       payload: AcceptInvitePayload,
       success: AcceptedInviteSchema,
     })
