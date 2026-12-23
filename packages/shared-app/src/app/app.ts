@@ -10,6 +10,8 @@ import { Html } from "effect/ui/html";
 import { AccountPageNoDeps } from "../pages/account/index.ts";
 import { ChartsPage } from "../pages/charts/index.ts";
 import { ForgotPasswordPageNoDeps } from "../pages/forgot-password/index.ts";
+import { InvitePageNoDeps } from "../pages/invite/index.ts";
+import { MembersPageNoDeps } from "../pages/members/index.ts";
 import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
 import { AuthModeSchema, SignInPageNoDeps } from "../pages/sign-in/index.ts";
 import { TasksPageNoDeps } from "../pages/tasks/index.ts";
@@ -32,6 +34,7 @@ export const AppModelSchema = Schema.Struct({
   filter: FilterSchema,
   hapticsEnabled: Schema.Boolean,
   insetBottom: Schema.Finite,
+  inviteToken: Schema.String,
   insetTop: Schema.Finite,
   password: Schema.Redacted(Schema.String),
   priorityOpen: Schema.Boolean,
@@ -49,6 +52,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   ClickedAuthenticate: {},
   ClickedOpenAccount: {},
   ClickedOpenCharts: {},
+  ClickedOpenMembers: {},
   ClickedOpenComposer: {},
   ClickedSyncFeed: {},
   CreatedTask: {},
@@ -57,14 +61,17 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   FailedAuthentication: { reason: AuthFailureReasonSchema },
   FailedTask: { reason: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
+  InviteAccepted: {},
   PickedDraftTag: { value: Schema.String },
   PasswordResetFinished: {},
   RequestedCloseAccount: {},
+  RequestedCloseMembers: {},
   RequestedCloseCharts: {},
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
   RequestedCloseTag: {},
   RequestedForgotPassword: {},
+  RequestedSignInFromInvite: { token: Schema.String },
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
   SelectedAuthMode: { mode: AuthModeSchema },
@@ -110,6 +117,7 @@ export const App = Html.component({
     hapticsEnabled: true,
     insetBottom: 0,
     insetTop: 0,
+    inviteToken: "",
     password: Redacted.make(""),
     priorityOpen: false,
     route: $.props.route,
@@ -128,18 +136,35 @@ export const App = Html.component({
 
   update: {
     Authenticated: ($) =>
-      $.evolve({ authError: "", password: Redacted.make("") }).run(
-        TriggerHaptic.make({
-          enabled: $.model.hapticsEnabled,
-          style: "success",
-        })
-      ),
+      $.model.inviteToken === ""
+        ? $.evolve({ authError: "", password: Redacted.make("") }).run(
+            TriggerHaptic.make({
+              enabled: $.model.hapticsEnabled,
+              style: "success",
+            })
+          )
+        : $.evolve({
+            authError: "",
+            inviteToken: "",
+            password: Redacted.make(""),
+          }).run(
+            AppNavigation.Invite.push({
+              search: { token: $.model.inviteToken },
+            }).pipe(Command.asNoop),
+            TriggerHaptic.make({
+              enabled: $.model.hapticsEnabled,
+              style: "success",
+            })
+          ),
 
     ChangedRoute: ($, { route }) => $.evolve({ route }),
 
     ClickedAuthenticate: ($) => $.model,
     ClickedOpenAccount: ($) =>
       $.run(AppNavigation.Account.push().pipe(Command.asNoop)),
+
+    ClickedOpenMembers: ($) =>
+      $.run(AppNavigation.Members.push().pipe(Command.asNoop)),
 
     ClickedOpenCharts: ($) =>
       $.run(AppNavigation.Charts.push().pipe(Command.asNoop)),
@@ -220,6 +245,12 @@ export const App = Html.component({
 
     InsetsChanged: ($, { bottom, top }) =>
       $.evolve({ insetBottom: bottom, insetTop: top }),
+
+    InviteAccepted: ($) =>
+      $.evolve({
+        inviteToken: "",
+        syncCycle: (c) => c + 1,
+      }).run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
     PickedDraftTag: ($, { value }) =>
       $.evolve({ draftTag: value, tagOpen: false }),
 
@@ -229,11 +260,19 @@ export const App = Html.component({
     RequestedCloseAccount: ($) =>
       $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
 
+    RequestedCloseMembers: ($) =>
+      $.run(AppNavigation.Account.replace().pipe(Command.asNoop)),
+
     RequestedCloseCharts: ($) =>
       $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
 
     RequestedForgotPassword: ($) =>
       $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
+
+    RequestedSignInFromInvite: ($, { token }) =>
+      $.evolve({ inviteToken: token }).run(
+        AppNavigation.Tasks.replace().pipe(Command.asNoop)
+      ),
     RequestedCloseComposer: ($) =>
       $.run(
         AppNavigation.Tasks.replace().pipe(Command.asNoop),
@@ -331,6 +370,16 @@ export const App = Html.component({
         },
         props: { token: model.route.search.token ?? null },
       });
+    } else if (Predicate.isTagged("Invite")(model.route)) {
+      body = InvitePageNoDeps(h, {
+        key: "invite",
+        onEmit: {
+          Accepted: () => AppMessageSchema.InviteAccepted(),
+          RequestedSignIn: ({ token }) =>
+            AppMessageSchema.RequestedSignInFromInvite({ token }),
+        },
+        props: { token: model.route.search.token ?? null },
+      });
     } else if (!signedIn) {
       body = SignInPageNoDeps(h, {
         key: "sign-in",
@@ -357,8 +406,16 @@ export const App = Html.component({
       body = AccountPageNoDeps(h, {
         key: "account",
         onEmit: {
+          RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
           RequestedTasks: () => AppMessageSchema.RequestedCloseAccount(),
           SignedOut: () => AppMessageSchema.SignedOut(),
+        },
+      });
+    } else if (Predicate.isTagged("Members")(model.route)) {
+      body = MembersPageNoDeps(h, {
+        key: "members",
+        onEmit: {
+          RequestedClose: () => AppMessageSchema.RequestedCloseMembers(),
         },
       });
     } else if (Predicate.isTagged("Charts")(model.route)) {

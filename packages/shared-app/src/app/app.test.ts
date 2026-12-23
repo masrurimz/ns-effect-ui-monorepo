@@ -10,6 +10,8 @@ import { Locator, Play, TestHost } from "effect/ui/testing";
 
 import { ResendVerification, SignOut } from "../pages/account/index.ts";
 import { RequestPasswordReset } from "../pages/forgot-password/index.ts";
+import { AcceptInvite, InvitePreviewQuery } from "../pages/invite/index.ts";
+import { InviteMember, RevokeInvite } from "../pages/members/index.ts";
 import { ResetPassword } from "../pages/reset-password/index.ts";
 import { Authenticate } from "../pages/sign-in/index.ts";
 import {
@@ -19,7 +21,15 @@ import {
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
 import { VerifyEmailQuery } from "../pages/verify-email/index.ts";
-import { ApiClient, TasksQuery } from "../shared/api/index.ts";
+import {
+  AccessClient,
+  ApiClient,
+  MembersQuery,
+  PendingInvitesQuery,
+  SwitchWorkspace,
+  TasksQuery,
+  WorkspacesQuery,
+} from "../shared/api/index.ts";
 import {
   AuthClient,
   AuthFailure,
@@ -143,12 +153,21 @@ const makeAppTestLayer = (options?: {
     ResendVerification.layer,
     SignOut.layer,
     VerifyEmailQuery.layer,
+    InvitePreviewQuery.layer,
+    WorkspacesQuery.layer,
+    MembersQuery.layer,
+    PendingInvitesQuery.layer,
+    SwitchWorkspace.layer,
+    InviteMember.layer,
+    RevokeInvite.layer,
+    AcceptInvite.layer,
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
     RefreshTasksCommand.layer
   ).pipe(
+    Layer.provide(AccessClient.layerTest()),
     Layer.provide(ApiClient.layerTest(initialTasks)),
     Layer.provide(AuthClient.layerTest()),
     Layer.provide(TokenStore.layerMemory),

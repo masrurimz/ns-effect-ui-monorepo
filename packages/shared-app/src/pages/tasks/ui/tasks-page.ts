@@ -9,7 +9,7 @@ import { Html } from "effect/ui/html";
 import { Switch, TimeOfDay, VirtualList } from "effect/ui/kit";
 import { ChevronLeft, X } from "lucide";
 
-import { TasksQuery } from "../../../shared/api/index.ts";
+import { TasksQuery, WorkspacesQuery } from "../../../shared/api/index.ts";
 import {
   browserViewport,
   FetchSnapshot,
@@ -446,6 +446,10 @@ export const TasksPageNoDeps = Html.component({
     tasks: {
       args: () => ({}),
       query: TasksQuery,
+    },
+    workspaces: {
+      args: () => ({ cycle: 0 }),
+      query: WorkspacesQuery,
     },
   },
 }).make({

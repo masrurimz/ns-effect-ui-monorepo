@@ -19,6 +19,10 @@ export interface TokenStoreService {
   readonly set: (
     token: Option.Option<Redacted.Redacted>
   ) => Effect.Effect<void>;
+  readonly getTenant: Effect.Effect<Option.Option<Redacted.Redacted>>;
+  readonly setTenant: (
+    tenant: Option.Option<Redacted.Redacted>
+  ) => Effect.Effect<void>;
 }
 
 export class TokenStore extends Context.Service<
@@ -27,12 +31,18 @@ export class TokenStore extends Context.Service<
 >()("shared/TokenStore") {
   static readonly layerMemory = Layer.sync(TokenStore, () => {
     let token: Option.Option<Redacted.Redacted> = Option.none();
+    let tenant: Option.Option<Redacted.Redacted> = Option.none();
 
     return TokenStore.of({
       get: Effect.sync(() => token),
+      getTenant: Effect.sync(() => tenant),
       set: (next) =>
         Effect.sync(() => {
           token = next;
+        }),
+      setTenant: (next) =>
+        Effect.sync(() => {
+          tenant = next;
         }),
     });
   });

@@ -43,7 +43,16 @@ import { HttpApiBuilder } from "effect/http-api";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
-import { grantsHandler } from "./access/access-handlers.ts";
+import {
+  acceptInviteHandler,
+  createInviteHandler,
+  grantsHandler,
+  listInvitesHandler,
+  membersHandler,
+  previewInviteHandler,
+  revokeInviteHandler,
+  workspacesHandler,
+} from "./access/access-handlers.ts";
 import { AccessLive } from "./access/access-live.ts";
 import { withCurrentSubject } from "./access/current-subject.ts";
 import type { CurrentSubject } from "./access/current-subject.ts";
@@ -309,6 +318,41 @@ const accessApiLive = HttpApiBuilder.group(
     const db = yield* Database;
 
     return handlers.handleAll({
+      acceptInvite: ({ payload }) =>
+        Effect.provideService(
+          Effect.provideService(
+            acceptInviteHandler(payload).pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            ),
+            AccessRepo,
+            accessRepo
+          ),
+          Database,
+          db
+        ),
+      createInvite: ({ payload }) =>
+        Effect.provideService(
+          withCurrentSubject(
+            createInviteHandler(payload).pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            )
+          ),
+          AccessRepo,
+          accessRepo
+        ).pipe(
+          Effect.provideService(Database, db),
+          Effect.catchTag("DatabaseError", Effect.die)
+        ),
       grants: () =>
         Effect.provideService(
           withCurrentSubject(
@@ -327,7 +371,106 @@ const accessApiLive = HttpApiBuilder.group(
           Effect.provideService(Database, db),
           Effect.catchTag("DatabaseError", Effect.die)
         ),
+      listInvites: () =>
+        Effect.provideService(
+          withCurrentSubject(
+            listInvitesHandler.pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            )
+          ),
+          AccessRepo,
+          accessRepo
+        ).pipe(
+          Effect.provideService(Database, db),
+          Effect.catchTag("DatabaseError", Effect.die)
+        ),
+      members: () =>
+        Effect.provideService(
+          withCurrentSubject(
+            membersHandler.pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            )
+          ),
+          AccessRepo,
+          accessRepo
+        ).pipe(
+          Effect.provideService(Database, db),
+          Effect.catchTag("DatabaseError", Effect.die)
+        ),
+      revokeInvite: ({ params }) =>
+        Effect.provideService(
+          withCurrentSubject(
+            revokeInviteHandler(params.id).pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            )
+          ),
+          AccessRepo,
+          accessRepo
+        ).pipe(
+          Effect.provideService(Database, db),
+          Effect.catchTag("DatabaseError", Effect.die)
+        ),
+      workspaces: () =>
+        Effect.provideService(
+          Effect.provideService(
+            workspacesHandler.pipe(
+              Effect.provide(AccessLiveFull),
+              Effect.catchTags({
+                ConfigError: Effect.die,
+                DatabaseError: Effect.die,
+                SqlError: Effect.die,
+              })
+            ),
+            AccessRepo,
+            accessRepo
+          ),
+          Database,
+          db
+        ),
     });
+  })
+);
+
+const invitePreviewLive = HttpApiBuilder.group(
+  Api,
+  "invite-preview",
+  Effect.fn(function* buildPreviewHandlers(handlers) {
+    const accessRepo = yield* AccessRepo;
+    const db = yield* Database;
+
+    return handlers.handle("previewInvite", ({ query }) =>
+      Effect.provideService(
+        Effect.provideService(
+          previewInviteHandler(query.token).pipe(
+            Effect.provide(AccessLiveFull),
+            Effect.catchTags({
+              ConfigError: Effect.die,
+              DatabaseError: Effect.die,
+              SqlError: Effect.die,
+            })
+          ),
+          AccessRepo,
+          accessRepo
+        ),
+        Database,
+        db
+      )
+    );
   })
 );
 
@@ -360,6 +503,7 @@ const apiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(healthLive),
   Layer.provide(tasksApiLive),
   Layer.provide(accessApiLive),
+  Layer.provide(invitePreviewLive),
   Layer.provide(CurrentUserHttpLive),
   Layer.provide(
     Layer.mergeAll(BunServices.layer, BunHttpPlatform.layer, Etag.layer)

@@ -18,6 +18,7 @@ import {
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import type { ScopeFilter } from "@ns-effect-ui/domain";
 import { userSubject } from "@ns-effect-ui/domain";
+import { Mailer } from "@ns-effect-ui/identity";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
   ConfigProvider,
@@ -70,6 +71,7 @@ const accessAs = (userId: string) =>
     Layer.provide(AccessRepo.layer),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(Digest.layerWebCrypto),
+    Layer.provide(Mailer.layerTest([])),
     Layer.provide(currentSubjectLive(userId))
   );
 

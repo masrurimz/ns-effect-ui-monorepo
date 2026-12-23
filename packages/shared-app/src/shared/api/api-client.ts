@@ -101,15 +101,27 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
         transformClient: (client) =>
           client.pipe(
             HttpClient.mapRequestEffect((request) =>
-              tokenStore.get.pipe(
-                Effect.map((token) =>
-                  Option.isSome(token)
-                    ? HttpClientRequest.bearerToken(
-                        Redacted.value(token.value)
-                      )(request)
-                    : request
-                )
-              )
+              Effect.gen(function* addAuthHeaders() {
+                const token = yield* tokenStore.get;
+                const tenant = yield* tokenStore.getTenant;
+                let next = request;
+
+                if (Option.isSome(token)) {
+                  next = HttpClientRequest.bearerToken(
+                    Redacted.value(token.value)
+                  )(next);
+                }
+
+                if (Option.isSome(tenant)) {
+                  next = HttpClientRequest.setHeader(
+                    next,
+                    "x-tenant-id",
+                    Redacted.value(tenant.value)
+                  );
+                }
+
+                return next;
+              })
             )
           ),
         url: `${baseUrl}/rpc`,
@@ -124,6 +136,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
       const clearSession = Effect.gen(function* clearSession() {
         yield* tokenStore.set(Option.none());
+        yield* tokenStore.setTenant(Option.none());
 
         const cache = yield* Effect.serviceOption(Query.Cache);
 

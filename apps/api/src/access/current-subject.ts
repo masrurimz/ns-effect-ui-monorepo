@@ -1,7 +1,12 @@
 import { AccessRepo, Database } from "@ns-effect-ui/db";
-import { CurrentUser, agentSubject, userSubject } from "@ns-effect-ui/domain";
+import {
+  CurrentUser,
+  RequestedTenant,
+  agentSubject,
+  userSubject,
+} from "@ns-effect-ui/domain";
 import type { AccessSubject } from "@ns-effect-ui/domain";
-import { Context, Effect, Ref } from "effect";
+import { Context, Effect, Option, Ref } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import { DenialRecorder } from "./request-context.ts";
@@ -104,7 +109,15 @@ export const withCurrentSubject = <A, E, R>(
   requestedTenant?: string
 ) =>
   Effect.gen(function* provideCurrentSubject() {
-    const { recorder, resolved } = yield* currentSubject(requestedTenant);
+    const requested = yield* Effect.serviceOption(RequestedTenant);
+
+    const headerTenant =
+      requestedTenant ??
+      (Option.isSome(requested)
+        ? Option.getOrUndefined(requested.value)
+        : undefined);
+
+    const { recorder, resolved } = yield* currentSubject(headerTenant);
 
     const provided = Effect.provideService(
       Effect.provideService(effect, CurrentSubject, resolved),

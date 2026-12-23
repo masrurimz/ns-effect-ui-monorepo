@@ -2,6 +2,8 @@ import * as Layer from "effect/Layer";
 
 import { ResendVerification, SignOut } from "./pages/account/index.ts";
 import { RequestPasswordReset } from "./pages/forgot-password/index.ts";
+import { AcceptInvite, InvitePreviewQuery } from "./pages/invite/index.ts";
+import { InviteMember, RevokeInvite } from "./pages/members/index.ts";
 import { ResetPassword } from "./pages/reset-password/index.ts";
 import { Authenticate } from "./pages/sign-in/index.ts";
 import {
@@ -11,7 +13,14 @@ import {
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
 import { VerifyEmailQuery } from "./pages/verify-email/index.ts";
-import { TasksQuery } from "./shared/api/index.ts";
+import {
+  AccessClient,
+  MembersQuery,
+  PendingInvitesQuery,
+  SwitchWorkspace,
+  TasksQuery,
+  WorkspacesQuery,
+} from "./shared/api/index.ts";
 import { CurrentUserQuery, SessionQuery } from "./shared/auth/index.ts";
 import { FetchSnapshot, TriggerHaptic } from "./shared/device/index.ts";
 
@@ -65,7 +74,18 @@ export type { AuthMode } from "./pages/sign-in/index.ts";
 
 export { SessionQuery } from "./shared/auth/index.ts";
 
-export { TasksQuery, TasksTag } from "./shared/api/index.ts";
+export {
+  AccessApiFailure,
+  AccessClient,
+  MembersQuery,
+  PendingInvitesQuery,
+  SwitchWorkspace,
+  TasksQuery,
+  TasksTag,
+  WorkspacesQuery,
+} from "./shared/api/index.ts";
+
+export { InvitePreviewQuery } from "./pages/invite/index.ts";
 
 export { CreateTaskCommand } from "./pages/tasks/index.ts";
 
@@ -97,15 +117,23 @@ export const SharedDomainLayer = Layer.mergeAll(
   TriggerHaptic.layer,
   SessionQuery.layer,
   TasksQuery.layer,
+  WorkspacesQuery.layer,
+  MembersQuery.layer,
+  PendingInvitesQuery.layer,
+  SwitchWorkspace.layer,
   Authenticate.layer,
   RequestPasswordReset.layer,
   ResetPassword.layer,
   ResendVerification.layer,
   SignOut.layer,
   VerifyEmailQuery.layer,
+  InvitePreviewQuery.layer,
+  InviteMember.layer,
+  RevokeInvite.layer,
+  AcceptInvite.layer,
   CurrentUserQuery.layer,
   CreateTaskCommand.layer,
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,
   RefreshTasksCommand.layer
-);
+).pipe(Layer.provideMerge(AccessClient.layer));

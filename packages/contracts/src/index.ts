@@ -1,6 +1,7 @@
-export { Access, InviteRejected } from "./access.ts";
+export { Access, InviteMailFailed, InviteRejected } from "./access.ts";
 
 export type {
+  AcceptedInvite,
   AccessService,
   AgentCredentialSecret,
   AgentRecord,
@@ -9,6 +10,11 @@ export type {
   DelegationCreateInput,
   DelegationRecord,
   FactStore,
+  InvitePreview,
+  MemberSummary,
+  MembersView,
+  PendingInvite,
+  WorkspaceSummary,
   Model,
   Ref,
   ResourceFacts,
@@ -21,7 +27,18 @@ export { Api } from "./api.ts";
 
 export { AuthZenApi } from "./authzen/authzen-api.ts";
 
-export { AccessGroup } from "./access/access-api.ts";
+export {
+  AccessGroup,
+  AcceptedInviteSchema,
+  AcceptInvitePayload,
+  CreateInvitePayload,
+  InvitePreviewGroup,
+  InvitePreviewSchema,
+  MembersViewSchema,
+  MemberSummarySchema,
+  PendingInviteSchema,
+  WorkspaceSummarySchema,
+} from "./access/access-api.ts";
 
 export { HealthGroup } from "./health-api.ts";
 

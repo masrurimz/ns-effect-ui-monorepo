@@ -78,6 +78,8 @@ export { Forbidden } from "./errors/forbidden.ts";
 
 export { CurrentUser } from "./current-user.ts";
 
+export { RequestedTenant } from "./requested-tenant.ts";
+
 export { NotFound } from "./errors/not-found.ts";
 
 export {
