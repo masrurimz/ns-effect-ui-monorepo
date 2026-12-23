@@ -79,5 +79,13 @@ describe("sheetDialogClass", () => {
     expect(sheetDialogClass(false)).toContain("max-w-[640px]");
 
     expect(sheetDialogClass(false)).toContain("mx-auto");
+
+    expect(sheetDialogClass(false)).toContain("bg-background");
+
+    expect(sheetDialogClass(false)).not.toContain("bg-popover");
+
+    expect(sheetDialogClass(false)).toContain("max-h-[calc(100vh-2rem)]");
+
+    expect(sheetDialogClass(false)).toContain("overflow-y-auto");
   });
 });

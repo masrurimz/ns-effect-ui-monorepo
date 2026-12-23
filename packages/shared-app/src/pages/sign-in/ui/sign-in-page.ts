@@ -4,7 +4,14 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AuthFailureReasonSchema } from "../../../shared/auth/index.ts";
-import { APP_TITLE, Card, CardContent } from "../../../shared/ui/index.ts";
+import {
+  APP_TITLE,
+  Card,
+  CardContent,
+  FIELD_CLASS,
+  FIELD_LABEL_CLASS,
+  SegmentedControl,
+} from "../../../shared/ui/index.ts";
 import { Authenticate, AuthModeSchema } from "./authenticate.ts";
 
 export const SignInPagePropsSchema = Schema.Struct({
@@ -93,36 +100,27 @@ export const SignInPageNoDeps = Html.component({
         Card(h, { class: "min-w-0" }).children(
           CardContent(h).children(
             h.div.class("flex flex-col gap-4").children(
-              h.div.class("flex flex-row gap-2").children(
-                h.button
-                  .id("auth-mode-sign-in")
-                  .attr("type", "button")
-                  .attr("data-active", String(h.props.authMode === "sign-in"))
-                  .class(
-                    `${h.props.authMode === "sign-in" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"} min-h-11 px-3 py-2 rounded-lg text-xs font-semibold`
-                  )
-                  .on(
-                    "click",
-                    SignInPageMessageSchema.SelectedAuthMode({
-                      mode: "sign-in",
-                    })
-                  )
-                  .children("Sign in"),
-                h.button
-                  .id("auth-mode-sign-up")
-                  .attr("type", "button")
-                  .attr("data-active", String(h.props.authMode === "sign-up"))
-                  .class(
-                    `${h.props.authMode === "sign-up" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"} min-h-11 px-3 py-2 rounded-lg text-xs font-semibold`
-                  )
-                  .on(
-                    "click",
-                    SignInPageMessageSchema.SelectedAuthMode({
-                      mode: "sign-up",
-                    })
-                  )
-                  .children("Sign up")
-              ),
+              SegmentedControl(h, {
+                ariaLabel: "Authentication mode",
+                class: "w-full",
+                onSelect: (value) =>
+                  SignInPageMessageSchema.SelectedAuthMode({
+                    mode: value === "sign-up" ? "sign-up" : "sign-in",
+                  }),
+                options: [
+                  {
+                    id: "auth-mode-sign-in",
+                    label: "Sign in",
+                    value: "sign-in",
+                  },
+                  {
+                    id: "auth-mode-sign-up",
+                    label: "Sign up",
+                    value: "sign-up",
+                  },
+                ],
+                value: h.props.authMode,
+              }),
               h.form
                 .class("flex flex-col gap-4")
                 .on("submit", SignInPageMessageSchema.ClickedAuthenticate())
@@ -130,7 +128,7 @@ export const SignInPageNoDeps = Html.component({
                   h.div.class("flex flex-col gap-1.5").children(
                     h.label
                       .attr("for", "email-input")
-                      .class("text-xs font-semibold text-muted-foreground")
+                      .class(FIELD_LABEL_CLASS)
                       .children("Email"),
                     h.input
                       .id("email-input")
@@ -139,9 +137,7 @@ export const SignInPageNoDeps = Html.component({
                       .attr("type", "email")
                       .attr("autocomplete", "email")
                       .attr("placeholder", "you@example.com")
-                      .class(
-                        "h-11 w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
-                      )
+                      .class(FIELD_CLASS)
                       .value(h.props.email)
                       .on("input", ({ value }) =>
                         SignInPageMessageSchema.EmailUpdated({ value })
@@ -150,7 +146,7 @@ export const SignInPageNoDeps = Html.component({
                   h.div.class("flex flex-col gap-1.5").children(
                     h.label
                       .attr("for", "password-input")
-                      .class("text-xs font-semibold text-muted-foreground")
+                      .class(FIELD_LABEL_CLASS)
                       .children("Password"),
                     h.input
                       .id("password-input")
@@ -163,9 +159,7 @@ export const SignInPageNoDeps = Html.component({
                           : "new-password"
                       )
                       .attr("placeholder", "Password")
-                      .class(
-                        "h-11 w-full px-3 py-2.5 rounded-xl bg-background text-foreground border border-border text-sm"
-                      )
+                      .class(FIELD_CLASS)
                       .value(Redacted.value(h.props.password))
                       .on("input", ({ value }) =>
                         SignInPageMessageSchema.PasswordUpdated({

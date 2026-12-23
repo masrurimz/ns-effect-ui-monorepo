@@ -9,7 +9,6 @@ import {
   timeOfDayParts,
 } from "effect/ui/kit";
 import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
-import { ChevronDown, X } from "lucide";
 
 import {
   CalendarGrid,
@@ -30,8 +29,14 @@ import type {
   DatePickerParts,
   TimeFieldParts,
 } from "./effectcn/index.ts";
-import { LucideIcon } from "./lucide-icon.ts";
-import { sheetDialogClass } from "./picker-surface.ts";
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
+import { sheetCardClass } from "./grouped-row.ts";
+import {
+  PickerFieldTrigger,
+  SheetCloseButton,
+  SheetDialog,
+  SheetHeader,
+} from "./picker-surface.ts";
 import type { PickerSurfaceKind } from "./picker-surface.ts";
 
 export interface DueDraft {
@@ -299,11 +304,9 @@ export const PickerDateTime = <Msg>(
 
   const timeRow = (timeParts: TimeFieldParts) =>
     h.div.class("flex flex-col gap-1.5").children(
-      h.label
-        .class("text-[13px] font-semibold text-muted-foreground")
-        .children("Due time"),
+      h.label.class(FIELD_LABEL_CLASS).children("Due time"),
       TimeFieldInput(h, timeParts, {
-        class: tall ? "h-11 w-full" : "w-full",
+        class: FIELD_CLASS,
       })
         .attr("aria-label", "Due time")
         .on("input", ({ value }) => {
@@ -316,7 +319,7 @@ export const PickerDateTime = <Msg>(
   const dateRow = (dateParts: DateFieldParts | DatePickerParts) =>
     h.div.class("flex flex-col gap-1.5").children(
       DateFieldInput(h, dateParts, {
-        class: tall ? "h-11 w-full" : "w-full",
+        class: FIELD_CLASS,
       })
         .attr("aria-label", `${options.label} text`)
         .on("input", ({ value }) => {
@@ -330,15 +333,25 @@ export const PickerDateTime = <Msg>(
     calendarParts: CalendarParts,
     timeParts: TimeFieldParts,
     dateParts: DateFieldParts | DatePickerParts | undefined
-  ) =>
-    h.div
-      .class("flex flex-col gap-3")
-      .children(
-        ...(dateParts === undefined ? [] : [dateRow(dateParts)]),
-        calendarFor(calendarParts),
-        timeRow(timeParts),
-        footer
-      );
+  ) => {
+    const body = [
+      ...(dateParts === undefined ? [] : [dateRow(dateParts)]),
+      calendarFor(calendarParts),
+      timeRow(timeParts),
+    ];
+
+    return h.div.class("flex flex-col gap-3").children(
+      ...(tall
+        ? [
+            h.div
+              .attr("data-sheet-card", "")
+              .class(`${sheetCardClass} gap-3 p-3`)
+              .children(...body),
+          ]
+        : body),
+      footer
+    );
+  };
 
   const withTimeField = (
     calendarParts: CalendarParts,
@@ -357,20 +370,12 @@ export const PickerDateTime = <Msg>(
       ? "No due date"
       : formatDueAt(options.value, options.timeZone, options.locale);
 
-  const plainTrigger = h.button
-    .attr("type", "button")
-    .attr("aria-label", options.label)
-    .class(
-      "border-input bg-background inline-flex h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm text-foreground shadow-sm"
-    )
-    .on("click", options.onOpenChange(true))
-    .children(
-      h.span.children(triggerText),
-      LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
-    );
-
-  const labelledTrigger =
-    options.id === undefined ? plainTrigger : plainTrigger.id(options.id);
+  const labelledTrigger = PickerFieldTrigger(h, {
+    id: options.id,
+    label: options.label,
+    onOpen: options.onOpenChange(true),
+    text: triggerText,
+  });
 
   if (options.surface === "popover") {
     const fieldId = `${options.id ?? "due-date"}-field`;
@@ -403,12 +408,10 @@ export const PickerDateTime = <Msg>(
           .children(
             h.label
               .attr("for", "due-date-input")
-              .class(
-                "mb-1.5 cursor-default text-[13px] leading-snug font-medium"
-              )
+              .class(`${FIELD_LABEL_CLASS} mb-1.5`)
               .children(options.label),
             DatePickerControl(h, { class: "w-full" }).children(
-              DatePickerInput(h, datePicker, { class: "h-11 w-full" })
+              DatePickerInput(h, datePicker, { class: FIELD_CLASS })
                 .attr("aria-label", `${options.label} text`)
                 .id("due-date-input")
                 .on("focus", options.onOpenChange(true))
@@ -418,9 +421,9 @@ export const PickerDateTime = <Msg>(
                   return date === null ? undefined : options.onDraftDate(date);
                 }),
               DatePickerTrigger(h, datePicker, {
-                class: "size-11 h-11 w-11",
+                class: "end-1.5 size-7",
               }).attr("aria-label", options.label),
-              DatePickerPopup(h, datePicker, { class: "flex-col" })
+              DatePickerPopup(h, datePicker, { class: "bg-card flex-col" })
                 .attr("aria-label", "Choose due date")
                 .children(withTimeField(datePicker))
             )
@@ -449,54 +452,26 @@ export const PickerDateTime = <Msg>(
       }),
   });
 
-  const sheet = h.dialog
-    .attr("data-presentation", "sheet")
-    .attr("data-corner-radius", "28")
-    .modal(options.open)
-    .class(sheetDialogClass(options.edgeToEdge === true))
-    .style(
-      options.edgeToEdge === true
-        ? {
-            marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
-            marginLeft: "-16px",
-            marginRight: "-16px",
-            paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
-          }
-        : {
-            paddingBottom: `${16 + (options.keyboardHeight ?? 0)}px`,
-          }
+  const sheet = SheetDialog(h, {
+    edgeToEdge: options.edgeToEdge,
+    insetBottom: options.insetBottom,
+    keyboardHeight: options.keyboardHeight,
+    onCancel: options.onOpenChange(false),
+    open: options.open,
+  }).children(
+    h.div.class("mx-auto w-full max-w-[640px]").children(
+      SheetHeader(h, {
+        label: options.label,
+        trailing: SheetCloseButton(h, options.onOpenChange(false)),
+      }),
+      nestedPanel
     )
-    .on("cancel", options.onOpenChange(false))
-    .children(
-      h.div.class("mx-auto w-full max-w-[640px]").children(
-        h.div
-          .class("flex justify-center")
-          .children(
-            h.span
-              .class("bg-border h-1 w-8 shrink-0 rounded-full")
-              .attr("aria-hidden", "true")
-          ),
-        h.div.class("flex h-12 flex-row items-center justify-between").children(
-          h.h2.class("text-base font-semibold").children(options.label),
-          h.button
-            .attr("type", "button")
-            .attr("aria-label", "Close")
-            .class(
-              "flex size-11 items-center justify-center text-muted-foreground"
-            )
-            .on("click", options.onOpenChange(false))
-            .children(LucideIcon(h, X, "text-muted-foreground size-4 shrink-0"))
-        ),
-        nestedPanel
-      )
-    );
+  );
 
   return h.div
     .class("flex flex-col")
     .children(
-      h.label
-        .class("mb-1.5 cursor-default text-[13px] leading-snug font-medium")
-        .children(options.label),
+      h.label.class(`${FIELD_LABEL_CLASS} mb-1.5`).children(options.label),
       labelledTrigger,
       sheet
     );

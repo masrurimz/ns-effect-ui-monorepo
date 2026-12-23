@@ -14,14 +14,41 @@ export * from "./effectcn/index.ts"; // oxlint-disable-line oxc/no-barrel-file -
 
 export {
   isCompact,
+  PickerFieldTrigger,
   pickerSurface,
+  SheetCloseButton,
+  SheetDialog,
+  SheetHeader,
   sheetDialogClass,
 } from "./picker-surface.ts";
 
 export type {
   PickerCompactInput,
+  PickerFieldTriggerOptions,
   PickerSurfaceKind,
+  SheetDialogOptions,
+  SheetHeaderOptions,
 } from "./picker-surface.ts";
+
+export { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
+
+export {
+  groupedRowClass,
+  groupedSeparatorInsetPx,
+  GroupedSeparator,
+  popoverOptionRowClass,
+  SheetOptionRow,
+  sheetCardClass,
+} from "./grouped-row.ts";
+
+export type { SheetOptionRowOptions } from "./grouped-row.ts";
+
+export { SegmentedControl } from "./segmented-control.ts";
+
+export type {
+  SegmentedControlOptions,
+  SegmentedOption,
+} from "./segmented-control.ts";
 
 export { PickerCombobox } from "./picker-combobox.ts";
 
