@@ -58,6 +58,21 @@ export const coverage: readonly Entry[] = [
   },
   {
     check: {
+      files: ["apps/api/test/access/invites.test.ts"],
+      kind: "test",
+    },
+    covers: [
+      "packages/domain/src/requested-tenant.ts",
+      "apps/api/src/access/invites-live.ts",
+      "apps/api/src/access/tenant-selection.ts",
+    ],
+    id: "invite-tenant-selection",
+    rule: "A forged x-tenant-id is refused, invites stay inside the caller's tenant, and only an eligible role holder can invite, accept or revoke.",
+    sawFail:
+      "Before the fix no caller passed a requested tenant, so multi-tenant callers failed every request, and the chair-only create path made an accepted member's task creation fail with a database error; both failed the invite integration tests before their fixes.",
+  },
+  {
+    check: {
       kind: "model",
       model: "AgentWrite",
       witness: ["apps/api/test/access/access-live.test.ts"],

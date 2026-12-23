@@ -5,8 +5,7 @@ import { Html } from "effect/ui/html";
 import { Check } from "lucide";
 
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
-import { CurrentUserQuery } from "../../../shared/auth/index.ts";
-import { SignOut } from "../../../shared/auth/index.ts";
+import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,

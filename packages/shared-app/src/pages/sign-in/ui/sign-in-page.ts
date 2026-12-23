@@ -5,9 +5,10 @@ import { Html } from "effect/ui/html";
 
 import {
   AuthFailureReasonSchema,
+  Authenticate,
+  AuthModeSchema,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
-import { Authenticate, AuthModeSchema } from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,

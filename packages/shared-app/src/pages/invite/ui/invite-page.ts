@@ -8,8 +8,12 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
-import { CurrentUserQuery, SessionQuery } from "../../../shared/auth/index.ts";
-import { Authenticate, SignOut } from "../../../shared/auth/index.ts";
+import {
+  Authenticate,
+  CurrentUserQuery,
+  SessionQuery,
+  SignOut,
+} from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
