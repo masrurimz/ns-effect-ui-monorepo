@@ -755,7 +755,7 @@ export const createAndroidDriver = async ({
         return parent === node.index && candidate.rect !== undefined;
       });
 
-      const thumb = descendants
+      const [thumb] = descendants
         .filter(
           (candidate) =>
             candidate.rect !== undefined &&
@@ -765,7 +765,7 @@ export const createAndroidDriver = async ({
           (a, b) =>
             (a.rect?.width ?? 0) * (a.rect?.height ?? 0) -
             (b.rect?.width ?? 0) * (b.rect?.height ?? 0)
-        )[0];
+        );
 
       const marginDp =
         ((node.rect?.x ?? 0) +
