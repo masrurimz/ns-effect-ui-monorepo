@@ -172,16 +172,6 @@ export const formatDueAt = (
   ).format(date);
 };
 
-export const dueRowText = (
-  dueAt: DateTime.Utc | null | undefined,
-  timeZone: string,
-  locale?: string,
-  now?: DateTime.Utc
-): string | null =>
-  dueAt === null || dueAt === undefined
-    ? null
-    : `Due ${formatDueAt(dueAt, timeZone, locale, now)}`;
-
 export const DueRowSpan = <Msg>(
   h: Html.H<Msg>,
   dueAt: DateTime.Utc | null | undefined,
