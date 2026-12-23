@@ -86,6 +86,7 @@ describe("planInit", () => {
     expect(files.get("scripts/init.test.ts")).toBeNull();
     expect(files.get("package.json")).not.toContain('"init"');
     expect(files.get("README.md")).not.toContain("Start a new app");
+    expect(files.get("README.md")).toContain("(docs/replace-sample.md)");
     expect(files.get("README.md")).toContain("## Get started");
     expect(files.get(".github/workflows/ci.yml")).not.toContain("template:");
     expect(files.get(".github/workflows/ci.yml")).toContain("test:");

@@ -4,18 +4,19 @@ import { fileURLToPath } from "node:url";
 
 import { $ } from "bun";
 import { Exit, Schema } from "effect";
-import * as Predicate from "effect/Predicate";
-import type { Canvas } from "effect/ui/html";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 
+import { checkChartCards, checkChartLabels } from "./ui-audit/chart.ts";
+import { pickPriority } from "./ui-audit/priority.ts";
+import { checkSettings } from "./ui-audit/settings.ts";
+import { defectChecks, failures, recordCheck } from "./ui-audit/shared.ts";
 import {
-  categoryLabelWidth,
-  layoutChart,
-} from "../../shared-app/src/shared/ui/chart/chart-layout.ts";
-import { chartPalette } from "../../shared-app/src/shared/ui/chart/chart-palette.ts";
-import { ChartSpec } from "../../shared-app/src/shared/ui/chart/chart-spec.ts";
-import type { ChartRow } from "../../shared-app/src/shared/ui/chart/chart-spec.ts";
+  checkStatCards,
+  checkStatColumnEdges,
+  checkStatType,
+} from "./ui-audit/stat.ts";
+import { waitDashboard } from "./ui-audit/telemetry.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -109,24 +110,6 @@ const widths: readonly WidthConfig[] = [
 const shotRecords: ShotRecord[] = [];
 
 const shotFindings: ShotFindings[] = [];
-
-const failures: string[] = [];
-
-const defectChecks: {
-  readonly detail: string;
-  readonly name: string;
-  readonly pass: boolean;
-}[] = [];
-
-const recordCheck = (name: string, pass: boolean, detail: string): void => {
-  defectChecks.push({ detail, name, pass });
-
-  if (!pass) {
-    failures.push(`check ${name}: ${detail}`);
-  }
-
-  console.log(`${pass ? "PASS" : "FAIL"} ${name} ${detail}`);
-};
 
 const unreachable: readonly {
   readonly reason: string;
@@ -1414,91 +1397,6 @@ const checkRowSupporting = async (page: Page, token: string): Promise<void> => {
 
 /* oxlint-enable eslint/complexity */
 
-/* oxlint-disable eslint/complexity -- rendered-page audit branches on heading, hairline and switch measurements in one DOM snapshot */
-const checkSettings = async (page: Page, token: string): Promise<void> => {
-  const result = await page.evaluate(() => {
-    const heading = [...document.querySelectorAll("h2")].find(
-      (el) => (el.textContent ?? "").trim() === "Settings"
-    );
-
-    const switchBtn = document.querySelector("#switch-haptics");
-    const card = switchBtn?.closest<HTMLElement>("[data-size]");
-
-    if (
-      heading === undefined ||
-      switchBtn === null ||
-      card === undefined ||
-      card === null
-    ) {
-      return {
-        detail: "settings heading, switch or card missing",
-        groupedPass: false,
-        switchDetail: "settings heading, switch or card missing",
-        switchPass: false,
-      };
-    }
-
-    const problems: string[] = [];
-
-    if (card.contains(heading)) {
-      problems.push("Settings heading inside its card");
-    }
-
-    const sep = card.querySelector<HTMLElement>("[data-row-separator]");
-
-    const textEl = [...card.querySelectorAll("p")].find(
-      (el) => (el.textContent ?? "").trim() === "Native Haptics Layer"
-    );
-
-    const marginLeft =
-      sep === null
-        ? -1
-        : Number(sep.style.marginLeft.replace("px", "") || "-1");
-
-    const inset =
-      textEl === undefined
-        ? -1
-        : Math.abs(
-            card.getBoundingClientRect().left +
-              marginLeft -
-              textEl.getBoundingClientRect().left
-          );
-
-    if (inset < 0 || inset > 1) {
-      problems.push(`settings hairline inset ${inset.toFixed(1)}`);
-    }
-
-    const track = switchBtn
-      .querySelector<HTMLElement>(":scope > div")
-      ?.getBoundingClientRect();
-
-    const tap = switchBtn.getBoundingClientRect();
-
-    const switchPass =
-      track !== undefined &&
-      track.width >= 41 &&
-      track.width <= 43 &&
-      track.height >= 23 &&
-      track.height <= 25 &&
-      (innerWidth >= 768 || tap.height >= 44);
-
-    return {
-      detail:
-        problems.length === 0
-          ? `heading outside card, hairline inset ${inset.toFixed(1)} margin ${marginLeft}`
-          : problems.join("; "),
-      groupedPass: problems.length === 0,
-      switchDetail: `track ${track?.width.toFixed(1)}x${track?.height.toFixed(1)} tap height ${tap.height.toFixed(1)} vw ${innerWidth}`,
-      switchPass,
-    };
-  });
-
-  recordCheck(`settings-grouped-${token}`, result.groupedPass, result.detail);
-  recordCheck(`switch-track-${token}`, result.switchPass, result.switchDetail);
-};
-
-/* oxlint-enable eslint/complexity */
-
 const checkMutedContrast = async (page: Page, token: string): Promise<void> => {
   const result = await page.evaluate(() => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
@@ -1567,58 +1465,6 @@ const checkMutedContrast = async (page: Page, token: string): Promise<void> => {
   recordCheck(`muted-contrast-${token}`, result.pass, result.detail);
 };
 
-const checkStatColumnEdges = async (
-  page: Page,
-  token: string
-): Promise<void> => {
-  const result = await page.evaluate(() => {
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
-    const cardRect = (id: string): DOMRect | undefined =>
-      document
-        .querySelector(`#${id}`)
-        ?.closest<HTMLElement>("[data-size]")
-        ?.getBoundingClientRect();
-
-    const total = cardRect("stat-total");
-    const rate = cardRect("stat-rate");
-    const row = document.querySelector("[data-task-row]");
-
-    const listCard = row
-      ?.closest<HTMLElement>("[data-size]")
-      ?.getBoundingClientRect();
-
-    const chart = document
-      .querySelector('canvas[aria-label="Tasks by Priority"]')
-      ?.closest<HTMLElement>("figure")
-      ?.closest<HTMLElement>("[data-size]")
-      ?.getBoundingClientRect();
-
-    if (
-      total === undefined ||
-      rate === undefined ||
-      listCard === undefined ||
-      chart === undefined
-    ) {
-      return { detail: "stat or column card missing", pass: false };
-    }
-
-    const diffs = [
-      Math.abs(total.left - listCard.left),
-      Math.abs(rate.left - chart.left),
-      Math.abs(rate.right - chart.right),
-    ];
-
-    const worst = Math.max(...diffs);
-
-    return {
-      detail: `left ${diffs[0]?.toFixed(2)} colLeft ${diffs[1]?.toFixed(2)} right ${diffs[2]?.toFixed(2)}`,
-      pass: worst <= 0.5,
-    };
-  });
-
-  recordCheck(`stat-column-edges-${token}`, result.pass, result.detail);
-};
-
 const checkHoverInset = async (page: Page, token: string): Promise<void> => {
   const before = await page.evaluate(() => {
     const row = document.querySelector("[data-task-row]");
@@ -1671,253 +1517,6 @@ const checkHoverInset = async (page: Page, token: string): Promise<void> => {
   recordCheck(`hover-inset-${token}`, result.pass, result.detail);
 };
 
-const checkStatType = async (page: Page, token: string): Promise<void> => {
-  const result = await page.evaluate(() => {
-    const problems: string[] = [];
-    const details: string[] = [];
-
-    for (const id of ["stat-total", "stat-done", "stat-rate"]) {
-      const value = document.querySelector(`#${id}`);
-
-      if (value === null) {
-        problems.push(`${id} missing`);
-        continue;
-      }
-
-      if (/^H[1-6]$/u.test(value.tagName)) {
-        problems.push(`${id} is a heading (${value.tagName.toLowerCase()})`);
-      }
-
-      const valueSize = Number(
-        getComputedStyle(value).fontSize.replace("px", "")
-      );
-
-      if (valueSize < 24) {
-        problems.push(`${id} font-size ${valueSize}px`);
-      }
-
-      const card =
-        value.closest<HTMLElement>("[data-size]") ??
-        value.parentElement?.parentElement ??
-        value.parentElement;
-
-      const leaves =
-        card === null || card === undefined
-          ? []
-          : [...card.querySelectorAll("*")].filter(
-              (el) =>
-                el.children.length === 0 && (el.textContent ?? "").trim() !== ""
-            );
-
-      const context = leaves.find((el) =>
-        /open$|^of \d+|complete$/u.test((el.textContent ?? "").trim())
-      );
-
-      if (context === undefined) {
-        problems.push(`${id} has no context line`);
-        continue;
-      }
-
-      const contextStyle = getComputedStyle(context);
-
-      const lineHeight =
-        Number(contextStyle.lineHeight.replace("px", "")) ||
-        Number(contextStyle.fontSize.replace("px", "")) * 1.2;
-
-      const contextHeight = context.getBoundingClientRect().height;
-
-      if (contextHeight > lineHeight * 1.5) {
-        problems.push(
-          `${id} context wraps height ${Math.round(contextHeight)} line ${Math.round(lineHeight)}`
-        );
-      }
-
-      const contextText = context.firstChild;
-
-      const original = contextText?.nodeValue ?? "";
-
-      if (contextText !== null) {
-        contextText.nodeValue = original.replace(/\d+/u, "127");
-      }
-
-      const longHeight = context.getBoundingClientRect().height;
-
-      const longOverflow = context.scrollWidth - context.clientWidth;
-
-      if (contextText !== null) {
-        contextText.nodeValue = original;
-      }
-
-      if (longHeight > lineHeight * 1.5 || longOverflow > 1) {
-        problems.push(
-          `${id} context does not fit 127 tasks: height ${Math.round(longHeight)} overflow ${longOverflow}`
-        );
-      }
-
-      details.push(
-        `${id} font ${valueSize}px ctxHeight ${Math.round(contextHeight)}/${Math.round(lineHeight)}`
-      );
-    }
-
-    return { detail: details.join("; "), problems };
-  });
-
-  recordCheck(
-    `stat-type-${token}`,
-    result.problems.length === 0,
-    result.problems.length === 0
-      ? result.detail
-      : `${result.problems.join("; ")} | ${result.detail}`
-  );
-};
-
-const checkStatCards = async (page: Page, token: string): Promise<void> => {
-  const result = await page.evaluate(() => {
-    const problems: string[] = [];
-    const details: string[] = [];
-
-    for (const id of ["stat-total", "stat-done", "stat-rate"]) {
-      const value = document.querySelector(`#${id}`);
-
-      if (value === null) {
-        problems.push(`${id} missing`);
-        continue;
-      }
-
-      const card =
-        value.closest<HTMLElement>("[data-size]") ??
-        value.parentElement?.parentElement ??
-        value.parentElement;
-
-      if (card === null || card === undefined) {
-        problems.push(`${id} has no card`);
-        continue;
-      }
-
-      const cardRect = card.getBoundingClientRect();
-
-      const leaves = [...card.querySelectorAll("*")].filter(
-        (el) => el.children.length === 0 && (el.textContent ?? "").trim() !== ""
-      );
-
-      const context = leaves.find((el) =>
-        /open$|^of \d+|complete$/u.test((el.textContent ?? "").trim())
-      );
-
-      if (context === undefined) {
-        problems.push(`${id} has no context line`);
-      }
-
-      for (const leaf of leaves) {
-        const rect = leaf.getBoundingClientRect();
-
-        if (
-          leaf.scrollWidth > leaf.clientWidth + 1 ||
-          rect.right > cardRect.right + 1 ||
-          rect.left < cardRect.left - 1 ||
-          rect.bottom > cardRect.bottom + 1
-        ) {
-          problems.push(
-            `${id} clipped '${(leaf.textContent ?? "").trim()}' scroll ${leaf.scrollWidth}/${leaf.clientWidth} rect ${Math.round(rect.left)}-${Math.round(rect.right)} card ${Math.round(cardRect.left)}-${Math.round(cardRect.right)}`
-          );
-        }
-      }
-
-      details.push(
-        `${id}='${(value.textContent ?? "").trim()}' ctx='${context?.textContent?.trim() ?? ""}' card ${Math.round(cardRect.width)}x${Math.round(cardRect.height)}`
-      );
-    }
-
-    return { detail: details.join("; "), problems };
-  });
-
-  recordCheck(
-    `stat-cards-${token}`,
-    result.problems.length === 0,
-    result.problems.length === 0
-      ? result.detail
-      : `${result.problems.join("; ")} | ${result.detail}`
-  );
-};
-
-const checkChartCards = async (page: Page, token: string): Promise<void> => {
-  const result = await page.evaluate(() => {
-    const problems: string[] = [];
-    const details: string[] = [];
-
-    const canvases = [
-      ...document.querySelectorAll<HTMLCanvasElement>("canvas[aria-label]"),
-    ];
-
-    for (const canvas of canvases) {
-      const title = canvas.getAttribute("aria-label") ?? "";
-      const figure = canvas.closest("figure");
-
-      if (figure === null) {
-        problems.push(`${title} has no figure`);
-        continue;
-      }
-
-      let card: HTMLElement | null = null;
-      let cards = 0;
-      let ancestor = figure.parentElement;
-
-      while (ancestor !== null) {
-        if (Object.hasOwn(ancestor.dataset, "size")) {
-          cards += 1;
-          card = ancestor;
-        }
-
-        ancestor = ancestor.parentElement;
-      }
-
-      const scope: Element = card ?? figure;
-
-      const visibleTitles = [...scope.querySelectorAll("*")].filter((el) => {
-        if (
-          (el.textContent ?? "").trim() !== title ||
-          el.children.length > 0 ||
-          el.tagName === "CANVAS" ||
-          el.closest("table") !== null
-        ) {
-          return false;
-        }
-
-        const rect = el.getBoundingClientRect();
-
-        return (
-          rect.width > 10 &&
-          rect.height > 2 &&
-          getComputedStyle(el).visibility === "visible" &&
-          el.checkVisibility()
-        );
-      });
-
-      const hasTable = figure.querySelector("table") !== null;
-
-      if (cards !== 1 || visibleTitles.length !== 1 || !hasTable) {
-        problems.push(
-          `${title} cards=${cards} titles=${visibleTitles.length} srTable=${String(hasTable)}`
-        );
-      }
-
-      details.push(
-        `${title} cards=${cards} titles=${visibleTitles.length} srTable=${String(hasTable)}`
-      );
-    }
-
-    return { count: canvases.length, detail: details.join("; "), problems };
-  });
-
-  recordCheck(
-    `chart-cards-${token}`,
-    result.count > 0 && result.problems.length === 0,
-    result.problems.length === 0
-      ? `${result.count} charts: ${result.detail}`
-      : `${result.problems.join("; ")} | ${result.detail}`
-  );
-};
-
 const checkHeadings = async (page: Page, token: string): Promise<void> => {
   const result = await page.evaluate(() => {
     const heads = [
@@ -1959,137 +1558,6 @@ const checkHeadings = async (page: Page, token: string): Promise<void> => {
     result.problems.length === 0
       ? result.detail
       : `${result.problems.join("; ")} | ${result.detail}`
-  );
-};
-
-const chartSpecFor = (title: string): ChartSpec => {
-  if (title === "Stacked Bar") {
-    return ChartSpec.Bar({ layout: "vertical", stacked: true });
-  }
-
-  if (title === "Grouped Bar") {
-    return ChartSpec.Bar({ layout: "vertical", stacked: false });
-  }
-
-  if (title === "Line with Dots") {
-    return ChartSpec.Line({ curve: "linear", dots: true });
-  }
-
-  return ChartSpec.Area({ curve: "linear", stacked: true });
-};
-
-const checkChartLabels = async (page: Page, token: string): Promise<void> => {
-  const figures = await page.evaluate(() => {
-    const titles = [
-      "Grouped Bar",
-      "Line with Dots",
-      "Stacked Area",
-      "Stacked Bar",
-    ];
-
-    const found: {
-      height: number;
-      rows: string[][];
-      title: string;
-      width: number;
-    }[] = [];
-
-    for (const title of titles) {
-      const canvas = document.querySelector<HTMLCanvasElement>(
-        `canvas[aria-label="${title}"]`
-      );
-
-      if (canvas === null) {
-        continue;
-      }
-
-      const figure = canvas.closest("figure");
-
-      if (figure === null) {
-        continue;
-      }
-
-      const rows = [...figure.querySelectorAll("tbody tr")].map((tr) =>
-        [...tr.querySelectorAll("th, td")].map((cell) =>
-          (cell.textContent ?? "").trim()
-        )
-      );
-
-      const rect = canvas.getBoundingClientRect();
-
-      found.push({ height: rect.height, rows, title, width: rect.width });
-    }
-
-    return found;
-  });
-
-  const bad: string[] = [];
-  let checked = 0;
-
-  for (const figure of figures) {
-    if (figure.rows.length === 0 || figure.width === 0) {
-      continue;
-    }
-
-    const data: ChartRow[] = figure.rows.map((cells) => ({
-      month: cells[0] ?? "",
-      s0: Number(cells[1] ?? 0),
-      s1: Number(cells[2] ?? 0),
-    }));
-
-    const layout = layoutChart({
-      categoryKey: "month",
-      config: {},
-      data,
-      height: figure.height,
-      palette: chartPalette("light"),
-      selectedIndex: null,
-      series: ["s0", "s1"],
-      spec: chartSpecFor(figure.title),
-      width: figure.width,
-    });
-
-    const marks = layout.shapes.filter(
-      (item): item is Canvas.Text =>
-        Predicate.isTagged("Text")(item) &&
-        "align" in item &&
-        item.align === "center" &&
-        item.y > figure.height - 30
-    );
-
-    if (marks.length === 0) {
-      continue;
-    }
-
-    checked += 1;
-
-    for (let index = 0; index < marks.length - 1; index += 1) {
-      const a = marks[index];
-      const b = marks[index + 1];
-
-      if (a === undefined || b === undefined) {
-        continue;
-      }
-
-      const overlap =
-        a.x +
-        categoryLabelWidth(a.content) / 2 -
-        (b.x - categoryLabelWidth(b.content) / 2);
-
-      if (overlap > 0.5) {
-        bad.push(
-          `${figure.title} "${a.content}" x "${b.content}" overlap ${Math.round(overlap)}px`
-        );
-      }
-    }
-  }
-
-  recordCheck(
-    `chart-labels-${token}`,
-    bad.length === 0 && checked > 0,
-    bad.length === 0
-      ? `${checked} cartesian charts have non-overlapping category labels`
-      : bad.join("; ")
   );
 };
 
@@ -3797,17 +3265,6 @@ const cancelComposer = async (page: Page): Promise<void> => {
     .waitFor({ state: "hidden", timeout: 15_000 });
 };
 
-const pickPriority = async (page: Page, label: string): Promise<void> => {
-  await page.getByLabel("Priority", { exact: true }).click();
-  await page
-    .getByLabel(`Priority ${label}`, { exact: true })
-    .waitFor({ timeout: 15_000 });
-  await page.getByLabel(`Priority ${label}`, { exact: true }).click();
-  await page
-    .getByLabel(`Priority ${label}`, { exact: true })
-    .waitFor({ state: "hidden", timeout: 15_000 });
-};
-
 const fillTagSearch = async (page: Page, value: string): Promise<void> => {
   await page.getByLabel("Search tags", { exact: true }).fill(value);
   await page.waitForTimeout(400);
@@ -4006,12 +3463,6 @@ const signIn = async (page: Page, pass: string): Promise<void> => {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(pass);
   await page.getByText("Continue", { exact: true }).click();
-};
-
-const waitDashboard = async (page: Page): Promise<void> => {
-  await page.locator("#new-task-btn").waitFor({ timeout: 15_000 });
-  await page.locator("#telemetry-status").waitFor({ timeout: 15_000 });
-  await page.waitForTimeout(400);
 };
 
 const newContext = async (
