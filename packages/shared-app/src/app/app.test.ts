@@ -57,7 +57,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
       fields: { email: "user@example.com", password: "password" },
     });
     yield* play.expect(byId("new-task-btn")).toExist();
-    yield* play.expect(Locator.text("5 shown")).toExist();
+    yield* play.expect(Locator.attr("aria-label", "5 shown")).toExist();
   });
 
 const makeAppTestLayer = (options?: {
@@ -189,7 +189,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toHaveText("Native UI Thread Healthy");
 
         yield* play.click(byId("filter-active"));
-        yield* play.expect(Locator.text("3 shown")).toExist();
+        yield* play.expect(Locator.attr("aria-label", "3 shown")).toExist();
 
         yield* play.click(byId("switch-compact"));
         yield* play
@@ -215,7 +215,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Verify on iPhone Simulator"))
           .toExist();
-        yield* play.expect(Locator.text("4 shown")).toExist();
+        yield* play.expect(Locator.attr("aria-label", "4 shown")).toExist();
         assert.deepStrictEqual(hapticsLog, [
           "success",
           "tick",
@@ -283,7 +283,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .toHaveAttribute("aria-checked", "false");
 
           yield* play.click(byId("filter-done"));
-          yield* play.expect(Locator.text("2 shown")).toExist();
+          yield* play.expect(Locator.attr("aria-label", "2 shown")).toExist();
 
           assert.deepStrictEqual(hapticsLog, []);
         })
@@ -299,7 +299,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           Locator.text("Trigger native Haptics through Effect Layers")
         );
         yield* play.click(byId("filter-active"));
-        yield* play.expect(Locator.text("2 shown")).toExist();
+        yield* play.expect(Locator.attr("aria-label", "2 shown")).toExist();
         yield* play.expect(byId("stat-done")).toHaveText("3");
         yield* play.click(
           Locator.attr(
@@ -307,7 +307,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             "Delete Present <dialog> natively via showModal"
           )
         );
-        yield* play.expect(Locator.text("1 shown")).toExist();
+        yield* play.expect(Locator.attr("aria-label", "1 shown")).toExist();
       })
     );
   }
@@ -351,7 +351,7 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
           .toExist();
-        yield* play.expect(Locator.text("5 shown")).toExist();
+        yield* play.expect(Locator.attr("aria-label", "5 shown")).toExist();
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );
