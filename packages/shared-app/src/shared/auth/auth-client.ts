@@ -24,10 +24,31 @@ export interface AuthCredentials {
   readonly password: Redacted.Redacted;
 }
 
+export interface SessionUser {
+  readonly email: string;
+  readonly emailVerified: boolean;
+}
+
 export interface AuthClientService {
   readonly baseUrl: string;
+  readonly getSessionUser: () => Effect.Effect<
+    Option.Option<SessionUser>,
+    AuthFailure
+  >;
+  readonly requestPasswordReset: (
+    email: string
+  ) => Effect.Effect<void, AuthFailure>;
+  readonly resetPassword: (input: {
+    readonly newPassword: string;
+    readonly token: string;
+  }) => Effect.Effect<void, AuthFailure>;
+  readonly sendVerificationEmail: (
+    email: string
+  ) => Effect.Effect<void, AuthFailure>;
   readonly signIn: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
+  readonly signOut: () => Effect.Effect<void>;
   readonly signUp: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
+  readonly verifyEmail: (token: string) => Effect.Effect<void, AuthFailure>;
 }
 
 const AuthBodySchema = Schema.Struct({
@@ -37,6 +58,24 @@ const AuthBodySchema = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
   }),
+});
+
+const SessionResponseSchema = Schema.Struct({
+  body: Schema.NullOr(
+    Schema.Struct({
+      session: Schema.Struct({
+        id: Schema.String,
+      }),
+      user: Schema.NullOr(
+        Schema.Struct({
+          email: Schema.String,
+          emailVerified: Schema.Boolean,
+        })
+      ),
+    })
+  ),
+  headers: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+  status: Schema.Finite,
 });
 
 const AuthResponseSchema = Schema.Struct({
@@ -122,10 +161,129 @@ export class AuthClient extends Context.Service<
         }
       );
 
+      const call = Effect.fn("shared/AuthClient.call")(function* callWithPath(
+        path: string,
+        body: Readonly<Record<string, string>>,
+        bearer?: string
+      ) {
+        const base = HttpClientRequest.post(`${baseUrl}/api/auth${path}`).pipe(
+          HttpClientRequest.bodyJsonUnsafe(body)
+        );
+
+        const request =
+          bearer === undefined
+            ? base
+            : HttpClientRequest.setHeader(
+                base,
+                "authorization",
+                `Bearer ${bearer}`
+              );
+
+        yield* httpClient.execute(request).pipe(
+          Effect.mapError(
+            (error) =>
+              new AuthFailure({
+                cause: error,
+                reason: toAuthFailureReason(error),
+              })
+          )
+        );
+      });
+
+      const bearerToken = Effect.fn("shared/AuthClient.bearerToken")(
+        function* getBearer() {
+          const token = yield* tokenStore.get;
+
+          return Option.isSome(token) ? Redacted.value(token.value) : undefined;
+        }
+      );
+
       return AuthClient.of({
         baseUrl,
+        getSessionUser: Effect.fn("shared/AuthClient.getSessionUser")(
+          function* getSessionUser() {
+            const bearer = yield* bearerToken();
+
+            if (bearer === undefined) {
+              return Option.none<SessionUser>();
+            }
+
+            const response = yield* httpClient
+              .execute(
+                HttpClientRequest.get(`${baseUrl}/api/auth/get-session`).pipe(
+                  HttpClientRequest.setHeader(
+                    "authorization",
+                    `Bearer ${bearer}`
+                  )
+                )
+              )
+              .pipe(
+                Effect.mapError(
+                  (error) =>
+                    new AuthFailure({
+                      cause: error,
+                      reason: toAuthFailureReason(error),
+                    })
+                )
+              );
+
+            const { body: session } = yield* HttpClientResponse.schemaJson(
+              SessionResponseSchema
+            )(response).pipe(
+              Effect.mapError(
+                (error) =>
+                  new AuthFailure({
+                    cause: error,
+                    reason: DecodeFailedReasonSchema.make({ cause: error }),
+                  })
+              )
+            );
+
+            return session?.user === null || session === null
+              ? Option.none<SessionUser>()
+              : Option.some<SessionUser>({
+                  email: session.user.email,
+                  emailVerified: session.user.emailVerified,
+                });
+          }
+        ),
+        requestPasswordReset: (email) =>
+          call("/request-password-reset", { email }),
+        resetPassword: (input) =>
+          call("/reset-password", input).pipe(
+            Effect.ensuring(tokenStore.set(Option.none()))
+          ),
+        sendVerificationEmail: (email) =>
+          call("/send-verification-email", { email }),
         signIn: (input) => authenticate("/sign-in/email", input),
+        signOut: Effect.fn("shared/AuthClient.signOut")(function* signOut() {
+          const bearer = yield* bearerToken();
+
+          yield* call("/sign-out", {}, bearer).pipe(
+            Effect.ignore,
+            Effect.ensuring(tokenStore.set(Option.none()))
+          );
+        }),
         signUp: (input) => authenticate("/sign-up/email", input),
+        verifyEmail: Effect.fn("shared/AuthClient.verifyEmail")(
+          function* verifyEmail(token: string) {
+            yield* httpClient
+              .execute(
+                HttpClientRequest.get(
+                  `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(token)}`
+                )
+              )
+              .pipe(
+                Effect.mapError(
+                  (error) =>
+                    new AuthFailure({
+                      cause: error,
+                      reason: toAuthFailureReason(error),
+                    })
+                )
+              );
+          }
+        ),
       });
     })
   );
@@ -143,8 +301,27 @@ export class AuthClient extends Context.Service<
 
         return AuthClient.of({
           baseUrl: "test://api",
+          getSessionUser: Effect.fn("testGetSessionUser")(
+            function* getSessionUser() {
+              const token = yield* tokenStore.get;
+
+              return Option.match(token, {
+                onNone: () => Option.none<SessionUser>(),
+                onSome: () =>
+                  Option.some<SessionUser>({
+                    email: "test@example.com",
+                    emailVerified: true,
+                  }),
+              });
+            }
+          ),
+          requestPasswordReset: () => Effect.void,
+          resetPassword: () => Effect.void,
+          sendVerificationEmail: () => Effect.void,
           signIn: authenticate,
+          signOut: () => tokenStore.set(Option.none()),
           signUp: authenticate,
+          verifyEmail: () => Effect.void,
         });
       })
     );

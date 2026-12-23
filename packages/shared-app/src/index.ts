@@ -1,5 +1,8 @@
 import * as Layer from "effect/Layer";
 
+import { ResendVerification, SignOut } from "./pages/account/index.ts";
+import { RequestPasswordReset } from "./pages/forgot-password/index.ts";
+import { ResetPassword } from "./pages/reset-password/index.ts";
 import { Authenticate } from "./pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
@@ -7,8 +10,9 @@ import {
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
+import { VerifyEmailQuery } from "./pages/verify-email/index.ts";
 import { TasksQuery } from "./shared/api/index.ts";
-import { SessionQuery } from "./shared/auth/index.ts";
+import { CurrentUserQuery, SessionQuery } from "./shared/auth/index.ts";
 import { FetchSnapshot, TriggerHaptic } from "./shared/device/index.ts";
 
 export { APP_TITLE } from "./shared/ui/index.ts";
@@ -94,6 +98,12 @@ export const SharedDomainLayer = Layer.mergeAll(
   SessionQuery.layer,
   TasksQuery.layer,
   Authenticate.layer,
+  RequestPasswordReset.layer,
+  ResetPassword.layer,
+  ResendVerification.layer,
+  SignOut.layer,
+  VerifyEmailQuery.layer,
+  CurrentUserQuery.layer,
   CreateTaskCommand.layer,
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,

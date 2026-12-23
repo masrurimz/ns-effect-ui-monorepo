@@ -14,7 +14,11 @@ import {
 } from "@ns-effect-ui/contracts";
 import { AccessRepo, Database, TasksRepo } from "@ns-effect-ui/db";
 import { AuthBackendError } from "@ns-effect-ui/domain";
-import { BetterAuth, CurrentUserProviderLive } from "@ns-effect-ui/identity";
+import {
+  BetterAuth,
+  CurrentUserProviderLive,
+  Mailer,
+} from "@ns-effect-ui/identity";
 import {
   Config,
   Effect,
@@ -534,6 +538,7 @@ export const main = Effect.gen(function* buildMain() {
 
   return yield* Layer.launch(
     HttpRouter.serve(AppLive).pipe(
+      Layer.provide(Mailer.layer),
       Layer.provide(ObservabilityLive),
       Layer.provide(BunHttpServer.layer({ port })),
       Layer.tap(() => Effect.logInfo(`API listening on port ${port}`))

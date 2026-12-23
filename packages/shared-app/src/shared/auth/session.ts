@@ -5,6 +5,11 @@ import { Query } from "effect/ui";
 
 import { TokenStore } from "./token-store.ts";
 
+export const SessionUserSchema = Schema.Struct({
+  email: Schema.String,
+  emailVerified: Schema.Boolean,
+});
+
 export class SessionQuery extends Query.Service<SessionQuery>()("app/Session", {
   args: { cycle: Schema.Finite },
   error: Schema.Never,

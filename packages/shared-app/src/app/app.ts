@@ -7,9 +7,13 @@ import * as Schema from "effect/Schema";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { AccountPageNoDeps } from "../pages/account/index.ts";
 import { ChartsPage } from "../pages/charts/index.ts";
+import { ForgotPasswordPageNoDeps } from "../pages/forgot-password/index.ts";
+import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
 import { AuthModeSchema, SignInPageNoDeps } from "../pages/sign-in/index.ts";
 import { TasksPageNoDeps } from "../pages/tasks/index.ts";
+import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import { AuthFailureReasonSchema, SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
 import { APP_TITLE } from "../shared/ui/index.ts";
@@ -43,6 +47,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   ChangedRoute: { route: AppRoute },
   ClickedAuthenticate: {},
+  ClickedOpenAccount: {},
   ClickedOpenCharts: {},
   ClickedOpenComposer: {},
   ClickedSyncFeed: {},
@@ -53,10 +58,13 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   FailedTask: { reason: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
   PickedDraftTag: { value: Schema.String },
+  PasswordResetFinished: {},
+  RequestedCloseAccount: {},
   RequestedCloseCharts: {},
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
   RequestedCloseTag: {},
+  RequestedForgotPassword: {},
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
   SelectedAuthMode: { mode: AuthModeSchema },
@@ -71,6 +79,8 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   UpdatedEmail: { value: Schema.String },
   UpdatedPassword: { value: Schema.Redacted(Schema.String) },
   UpdatedTask: {},
+  ReturnedToSignIn: {},
+  SignedOut: {},
 });
 
 export type AppMessage = typeof AppMessageSchema.Type;
@@ -128,6 +138,9 @@ export const App = Html.component({
     ChangedRoute: ($, { route }) => $.evolve({ route }),
 
     ClickedAuthenticate: ($) => $.model,
+    ClickedOpenAccount: ($) =>
+      $.run(AppNavigation.Account.push().pipe(Command.asNoop)),
+
     ClickedOpenCharts: ($) =>
       $.run(AppNavigation.Charts.push().pipe(Command.asNoop)),
 
@@ -209,8 +222,17 @@ export const App = Html.component({
     PickedDraftTag: ($, { value }) =>
       $.evolve({ draftTag: value, tagOpen: false }),
 
+    PasswordResetFinished: ($) =>
+      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+
+    RequestedCloseAccount: ($) =>
+      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+
     RequestedCloseCharts: ($) =>
       $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+
+    RequestedForgotPassword: ($) =>
+      $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
     RequestedCloseComposer: ($) =>
       $.run(
         AppNavigation.Tasks.replace().pipe(Command.asNoop),
@@ -259,6 +281,14 @@ export const App = Html.component({
 
     UpdatedPassword: ($, { value }) => $.evolve({ password: value }),
 
+    ReturnedToSignIn: ($) =>
+      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+
+    SignedOut: ($) =>
+      $.evolve({ password: Redacted.make(""), syncCycle: (c) => c + 1 }).run(
+        AppNavigation.Tasks.replace().pipe(Command.asNoop)
+      ),
+
     UpdatedTask: ($) =>
       $.evolve({ taskError: "" }).run(
         TriggerHaptic.make({
@@ -275,7 +305,32 @@ export const App = Html.component({
 
     let body;
 
-    if (!signedIn) {
+    if (Predicate.isTagged("ResetPassword")(model.route)) {
+      body = ResetPasswordPageNoDeps(h, {
+        key: "reset-password",
+        onEmit: {
+          PasswordReset: () => AppMessageSchema.PasswordResetFinished(),
+          RequestedForgotPassword: () =>
+            AppMessageSchema.RequestedForgotPassword(),
+        },
+        props: { token: model.route.search.token ?? null },
+      });
+    } else if (Predicate.isTagged("ForgotPassword")(model.route)) {
+      body = ForgotPasswordPageNoDeps(h, {
+        key: "forgot-password",
+        onEmit: {
+          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
+        },
+      });
+    } else if (Predicate.isTagged("VerifyEmail")(model.route)) {
+      body = VerifyEmailPageNoDeps(h, {
+        key: "verify-email",
+        onEmit: {
+          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
+        },
+        props: { token: model.route.search.token ?? null },
+      });
+    } else if (!signedIn) {
       body = SignInPageNoDeps(h, {
         key: "sign-in",
         onEmit: {
@@ -285,6 +340,8 @@ export const App = Html.component({
           EmailUpdated: ({ value }) => AppMessageSchema.UpdatedEmail({ value }),
           PasswordUpdated: ({ value }) =>
             AppMessageSchema.UpdatedPassword({ value }),
+          RequestedForgotPassword: () =>
+            AppMessageSchema.RequestedForgotPassword(),
           SelectedAuthMode: ({ mode }) =>
             AppMessageSchema.SelectedAuthMode({ mode }),
         },
@@ -293,6 +350,14 @@ export const App = Html.component({
           authMode: model.authMode,
           email: model.email,
           password: model.password,
+        },
+      });
+    } else if (Predicate.isTagged("Account")(model.route)) {
+      body = AccountPageNoDeps(h, {
+        key: "account",
+        onEmit: {
+          RequestedTasks: () => AppMessageSchema.RequestedCloseAccount(),
+          SignedOut: () => AppMessageSchema.SignedOut(),
         },
       });
     } else if (Predicate.isTagged("Charts")(model.route)) {
@@ -306,6 +371,7 @@ export const App = Html.component({
       body = TasksPageNoDeps(h, {
         key: "tasks",
         onEmit: {
+          ClickedOpenAccount: () => AppMessageSchema.ClickedOpenAccount(),
           ClickedOpenCharts: () => AppMessageSchema.ClickedOpenCharts(),
           ClickedOpenComposer: () => AppMessageSchema.ClickedOpenComposer(),
           ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),

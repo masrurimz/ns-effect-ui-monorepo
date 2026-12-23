@@ -15,7 +15,10 @@
     "@ns-effect-ui/domain": "workspace:*",
     "better-auth": "1.7.31",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "nodemailer": "^10.6.7"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2"
+  }
 }

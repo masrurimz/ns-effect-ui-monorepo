@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const StateSchema = Schema.Struct({
   apiPort: Schema.Int,
   container: Schema.String,
+  mailPort: Schema.Int,
   webPort: Schema.Int,
 });
 
@@ -102,6 +103,83 @@ const sqlValue = async (query: string): Promise<string> => {
 
 const base = `http://127.0.0.1:${state.webPort}`;
 
+const MailpitListSchema = Schema.Struct({
+  messages: Schema.optional(Schema.Array(Schema.Struct({ ID: Schema.String }))),
+});
+
+const MailpitMessageSchema = Schema.Struct({
+  HTML: Schema.String,
+  ID: Schema.String,
+  Text: Schema.String,
+});
+
+const findMailLink = async (needle: string): Promise<string | undefined> => {
+  const listResponse = await fetch(
+    `http://127.0.0.1:${state.mailPort}/api/v1/messages`
+  );
+
+  const listExit = Schema.decodeUnknownExit(MailpitListSchema)(
+    await listResponse.json()
+  );
+
+  if (Exit.isFailure(listExit)) {
+    return undefined;
+  }
+
+  const details = await Promise.all(
+    (listExit.value.messages ?? []).map(async (entry) => {
+      const detailResponse = await fetch(
+        `http://127.0.0.1:${state.mailPort}/api/v1/message/${entry.ID}`
+      );
+
+      const detailExit = Schema.decodeUnknownExit(MailpitMessageSchema)(
+        await detailResponse.json()
+      );
+
+      return Exit.isSuccess(detailExit) ? detailExit.value : undefined;
+    })
+  );
+
+  const escaped = needle.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const pattern = new RegExp(`https?://[^\\s"'<]+${escaped}[^\\s"'<]*`, "u");
+
+  for (const message of details) {
+    if (message === undefined) {
+      continue;
+    }
+
+    const haystack = `${message.Text}\n${message.HTML}`;
+    const match = pattern.exec(haystack);
+
+    if (match !== null) {
+      const url = new URL(match[0]);
+
+      return `${url.pathname}${url.search}`;
+    }
+  }
+
+  return undefined;
+};
+
+const mailTarget = async (
+  needle: string,
+  attempts: number
+): Promise<string> => {
+  const found = await findMailLink(needle).catch(() => "");
+
+  if (found !== undefined && found !== "") {
+    return found;
+  }
+
+  if (attempts >= 60) {
+    throw new Error(`no mail containing ${needle} within 30s`);
+  }
+
+  await Bun.sleep(500);
+
+  return await mailTarget(needle, attempts + 1);
+};
+
 const driver = await createDriver(state);
 
 const perform = async (step: StepValue): Promise<string> => {
@@ -184,6 +262,14 @@ const perform = async (step: StepValue): Promise<string> => {
       }
 
       return `sql "${value}"`;
+    }
+
+    case "mail": {
+      const target = await mailTarget(step.path, 0);
+
+      await driver.goto(target);
+
+      return `mail link ${target.split("?")[0]}`;
     }
 
     case "shot": {

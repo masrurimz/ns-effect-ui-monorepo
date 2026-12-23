@@ -1,6 +1,8 @@
 import { expect } from "@effect/vitest";
 import { AccessRepo, Database } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
+import { Mailer } from "@ns-effect-ui/identity";
+import type { MailMessage } from "@ns-effect-ui/identity";
 import { ConfigProvider, Context, Effect, Layer, Schema } from "effect";
 import {
   FetchHttpClient,
@@ -14,50 +16,64 @@ import { AppLive } from "../../src/server.ts";
 
 export const baseUrl = "http://api.test";
 
+export const testMails: MailMessage[] = [];
+
+export const clearTestMails = (): void => {
+  testMails.length = 0;
+};
+
 export class TestApi extends Context.Service<
   TestApi,
   { readonly databaseUrl: string }
 >()("test/TestApi") {}
 
-export const TestApiLive = Layer.unwrap(
-  Effect.gen(function* startApi() {
-    const databaseUrl = yield* (yield* TestPostgres).database;
+const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) =>
+  Layer.unwrap(
+    Effect.gen(function* startApi() {
+      const databaseUrl = yield* (yield* TestPostgres).database;
 
-    const app = yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        HttpRouter.toWebHandler(
-          AppLive.pipe(
-            Layer.provide(
-              ConfigProvider.layer(
-                ConfigProvider.fromUnknown({
-                  BETTER_AUTH_SECRET: "test-secret-for-api-tests-only-32",
-                  BETTER_AUTH_URL: baseUrl,
-                  DATABASE_URL: databaseUrl,
-                })
-              )
+      const app = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          HttpRouter.toWebHandler(
+            AppLive.pipe(
+              Layer.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({
+                    BETTER_AUTH_SECRET: "test-secret-for-api-tests-only-32",
+                    BETTER_AUTH_URL: baseUrl,
+                    DATABASE_URL: databaseUrl,
+                  })
+                )
+              ),
+              Layer.provide(mailerLayer),
+              Layer.provide(HttpServer.layerServices)
             ),
-            Layer.provide(HttpServer.layerServices)
-          ),
-          { disableLogger: true }
-        )
-      ),
-      (handler) => Effect.promise(() => handler.dispose())
-    );
+            { disableLogger: true }
+          )
+        ),
+        (handler) => Effect.promise(() => handler.dispose())
+      );
 
-    return Layer.mergeAll(
-      Layer.succeed(TestApi, { databaseUrl }),
-      FetchHttpClient.layer,
-      Layer.succeed(
-        FetchHttpClient.Fetch,
-        Object.assign(
-          (input: URL | RequestInfo, init?: RequestInit) =>
-            app.handler(new Request(input, init)),
-          { preconnect: () => Promise.resolve() }
+      return Layer.mergeAll(
+        Layer.succeed(TestApi, { databaseUrl }),
+        FetchHttpClient.layer,
+        Layer.succeed(
+          FetchHttpClient.Fetch,
+          Object.assign(
+            (input: URL | RequestInfo, init?: RequestInit) =>
+              app.handler(new Request(input, init)),
+            { preconnect: () => Promise.resolve() }
+          )
         )
-      )
-    );
-  })
-).pipe(Layer.provide(TestPostgres.layer));
+      );
+    })
+  ).pipe(Layer.provide(TestPostgres.layer));
+
+export const TestApiLive = makeTestApiLive(Mailer.layerTest(testMails));
+
+export const TestApiLiveFailingMail = makeTestApiLive(
+  Mailer.layerFailing(new Error("smtp down"))
+);
 
 const SignUpResponse = Schema.Struct({
   user: Schema.Struct({ id: Schema.String }),

@@ -8,6 +8,9 @@ import * as Ref from "effect/Ref";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
+import { ResendVerification, SignOut } from "../pages/account/index.ts";
+import { RequestPasswordReset } from "../pages/forgot-password/index.ts";
+import { ResetPassword } from "../pages/reset-password/index.ts";
 import { Authenticate } from "../pages/sign-in/index.ts";
 import {
   CreateTaskCommand,
@@ -15,8 +18,14 @@ import {
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
+import { VerifyEmailQuery } from "../pages/verify-email/index.ts";
 import { ApiClient, TasksQuery } from "../shared/api/index.ts";
-import { AuthClient, SessionQuery, TokenStore } from "../shared/auth/index.ts";
+import {
+  AuthClient,
+  CurrentUserQuery,
+  SessionQuery,
+  TokenStore,
+} from "../shared/auth/index.ts";
 import {
   FetchSnapshot,
   Insets,
@@ -117,6 +126,12 @@ const makeAppTestLayer = (options?: {
         )
       : TasksQuery.layer,
     Authenticate.layer,
+    RequestPasswordReset.layer,
+    ResetPassword.layer,
+    ResendVerification.layer,
+    SignOut.layer,
+    VerifyEmailQuery.layer,
+    CurrentUserQuery.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,

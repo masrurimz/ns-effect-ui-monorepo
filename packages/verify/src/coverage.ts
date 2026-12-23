@@ -200,4 +200,21 @@ export const coverage: readonly Entry[] = [
     sawFail:
       "Before the fix, a rerun left 68 files dirty and failed the second lint pass because the combobox and autocomplete icon fixes silently matched nothing in the reformatted snapshot. Reverting the calendar table-class fix in the script makes the drift test fail listing calendar.ts; restoring it passes, and breaking a fix pattern fails the import by name.",
   },
+  {
+    check: { kind: "journey", needs: [] },
+    covers: [
+      "packages/identity/src/**",
+      "packages/shared-app/src/pages/forgot-password/**",
+      "packages/shared-app/src/pages/reset-password/**",
+      "packages/shared-app/src/pages/verify-email/**",
+      "packages/shared-app/src/pages/account/**",
+      "packages/shared-app/src/pages/sign-in/**",
+      "packages/shared-app/src/shared/auth/**",
+      "packages/verify/src/stack.ts",
+      "packages/verify/src/drive.ts",
+    ],
+    id: "account",
+    rule: "A new user verifies their email from a real mail link, signs out, resets a forgotten password from a real mail link, is refused with the old password and accepted with the new one, and a second user on the same browser never sees the first user's tasks. Reset answers never reveal whether an address has an account.",
+    sawFail: "TBD",
+  },
 ];

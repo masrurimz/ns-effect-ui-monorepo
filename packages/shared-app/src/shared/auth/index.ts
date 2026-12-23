@@ -10,4 +10,8 @@ export { decodeStoredToken, TokenStore } from "./token-store.ts";
 
 export type { TokenStoreService } from "./token-store.ts";
 
-export { SessionQuery } from "./session.ts";
+export { CurrentUserQuery } from "./current-user-query.ts";
+
+export { SessionQuery, SessionUserSchema } from "./session.ts";
+
+export type { SessionUser } from "./auth-client.ts";
