@@ -43,6 +43,7 @@ export interface PickerComboboxOptions<Msg> {
   readonly keyboardHeight?: number | undefined;
   readonly label: string;
   readonly onInputValue: (value: string) => Msg;
+  readonly onCleared: () => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
   readonly onPicked: (value: string) => Msg;
   readonly onSettled?: (() => Msg) | undefined;
@@ -51,7 +52,6 @@ export interface PickerComboboxOptions<Msg> {
   readonly placeholder?: string | undefined;
   readonly query: string;
   readonly surface: PickerSurfaceKind;
-  readonly text: string;
   readonly value: string | null;
 }
 
@@ -79,11 +79,12 @@ const PickerComboboxSheet = <Msg>(
     id: options.id,
     label: options.label,
     onOpen: options.onOpenChange(true),
-    text: options.text === "" ? (options.placeholder ?? "") : options.text,
+    placeholder: options.placeholder,
+    text: options.value ?? "",
   });
 
   const searchInput = h.input
-    .attr("placeholder", options.placeholder ?? "")
+    .attr("placeholder", "Search tags")
     .attr("aria-label", "Search tags")
     .class(
       "h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none"
@@ -113,6 +114,18 @@ const PickerComboboxSheet = <Msg>(
 
   const done =
     options.id === undefined ? doneButton : doneButton.id(`${options.id}-done`);
+
+  const clear =
+    options.value === null
+      ? null
+      : h.button
+          .attr("type", "button")
+          .attr("aria-label", `${options.label} Clear`)
+          .class(
+            "mt-1 flex h-11 w-full items-center justify-center rounded-xl px-4 text-xs font-semibold text-destructive"
+          )
+          .on("click", options.onCleared())
+          .children("Clear tag");
 
   const showUseRow =
     query !== "" &&
@@ -184,7 +197,10 @@ const PickerComboboxSheet = <Msg>(
     .attr("data-detents", "large")
     .children(
       h.div.class("mx-auto w-full max-w-[640px]").children(
-        SheetHeader(h, { label: options.label, trailing: done }),
+        SheetHeader(h, {
+          label: options.label,
+          trailing: done,
+        }),
         search,
         h.div
           .attr("data-sheet-card", "")
@@ -195,7 +211,8 @@ const PickerComboboxSheet = <Msg>(
             h.div
               .class("flex max-h-[272px] flex-col overflow-y-auto")
               .children(...cardEntries, ...emptyRow)
-          )
+          ),
+        clear
       )
     );
 
@@ -212,7 +229,7 @@ const PickerComboboxPopover = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
-  const queryText = options.open ? options.query : options.text;
+  const queryText = options.open ? options.query : (options.value ?? "");
 
   const trimmedQuery = queryText.trim();
 
@@ -227,7 +244,15 @@ const PickerComboboxPopover = <Msg>(
   return Combobox(h, {
     onEmit: {
       Highlighted: ignoreHighlight,
-      Picked: ({ value }) => options.onPicked(String(value)),
+      Picked: ({ reason, value }) => {
+        if (value !== null) {
+          return options.onPicked(String(value));
+        }
+
+        return options.open && reason === "input-clear"
+          ? undefined
+          : options.onCleared();
+      },
       RequestedClose: () => options.onOpenChange(false),
       RequestedInputValue: ({ inputValue, reason }) =>
         editsQuery(options.open, reason)
@@ -296,7 +321,10 @@ const PickerComboboxPopover = <Msg>(
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),
-        ComboboxClear(h, combobox, { class: "[&_svg]:size-4" }),
+        ComboboxClear(h, combobox, { class: "[&_svg]:size-4" })?.attr(
+          "aria-label",
+          `${options.label} Clear`
+        ),
         ComboboxTrigger(h, combobox, {
           class:
             "bg-transparent hover:bg-transparent data-[popup-open]:bg-transparent [&_svg]:size-4",

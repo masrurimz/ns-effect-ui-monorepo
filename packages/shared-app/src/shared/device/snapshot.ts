@@ -28,6 +28,16 @@ const SnapshotSchema = Schema.Struct({
 
 export type Snapshot = typeof SnapshotSchema.Type;
 
+export const browserViewport = () => {
+  const width = globalThis.innerWidth || 0;
+
+  return {
+    pointerCoarse:
+      width > 0 && globalThis.matchMedia("(pointer: coarse)").matches,
+    width,
+  };
+};
+
 export class FetchSnapshot extends Query.Service<FetchSnapshot>()(
   "app/FetchSnapshot",
   {
@@ -50,20 +60,21 @@ export class FetchSnapshot extends Query.Service<FetchSnapshot>()(
         Effect.gen(function* fetch() {
           yield* Effect.sleep("120 millis");
 
+          const viewport = info.isNative
+            ? { pointerCoarse: false, width: 0 }
+            : browserViewport();
+
           return {
+            ...viewport,
             hostLabel: info.model,
             isNative: info.isNative,
             latencyMs: info.isNative ? 14 : 22,
             locale,
-            pointerCoarse: info.isNative
-              ? false
-              : globalThis.matchMedia("(pointer: coarse)").matches,
             status: info.isNative
               ? "Native UI Thread Healthy"
               : "Browser DOM Healthy",
             timeZone,
             tracksScroll: tracksScrollOn[info.platform],
-            width: info.isNative ? 0 : globalThis.innerWidth || 0,
           };
         });
     })

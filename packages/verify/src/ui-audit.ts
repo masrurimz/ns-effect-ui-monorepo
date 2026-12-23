@@ -5068,6 +5068,53 @@ const checkTagReopen = async (
     typedFiltered && allSaved && coreSelected && noUseRow && queryCleared,
     `typedFiltered=${String(typedFiltered)} allSaved=${String(allSaved)} coreSelected=${String(coreSelected)} noUseRow=${String(noUseRow)} queryCleared=${String(queryCleared)} input=${JSON.stringify(inputValue)} reopened=${reopenedItems.map((item) => `${item.text}${item.selected ? "*" : ""}`).join(",")}`
   );
+
+  const tagField = page.getByLabel("Search tags", { exact: true });
+
+  await tagField.pressSequentially("Pa");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.waitForTimeout(500);
+
+  const erasedItems = await openTagItems(page);
+
+  const erasedKeepsTag = erasedItems.some(
+    (item) => item.text === "AuditCore" && item.selected
+  );
+
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+
+  const erasedField = await tagField.inputValue();
+
+  recordCheck(
+    `popa-${config.token}-tag-erase-search-keeps-tag`,
+    erasedKeepsTag && erasedField === "AuditCore",
+    `selected=${String(erasedKeepsTag)} field=${JSON.stringify(erasedField)} items=${erasedItems.length}`
+  );
+
+  await page.getByLabel("Category Tag Clear", { exact: true }).click();
+  await page.waitForTimeout(500);
+
+  const clearedField = await tagField.inputValue();
+  const clearedPlaceholder = await tagField.getAttribute("placeholder");
+
+  const dialogOpen = await page
+    .locator("#task-composer-dialog[open]")
+    .isVisible();
+
+  recordCheck(
+    `popa-${config.token}-tag-clear`,
+    clearedField === "" && clearedPlaceholder === "General" && dialogOpen,
+    `field=${JSON.stringify(clearedField)} placeholder=${JSON.stringify(clearedPlaceholder)} dialogOpen=${String(dialogOpen)}`
+  );
+  await shot(
+    page,
+    config,
+    "popover-tag-cleared",
+    "Composer dialog after clearing the tag, the tag field empty with a muted General placeholder.",
+    false
+  );
 };
 
 const dueLayoutInPage = () => {
