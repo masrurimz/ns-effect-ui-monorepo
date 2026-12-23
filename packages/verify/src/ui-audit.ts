@@ -439,6 +439,398 @@ const checkRowMeta = async (page: Page, token: string): Promise<void> => {
   recordCheck(`row-meta-inside-card-${token}`, result.pass, result.detail);
 };
 
+const checkFlushList = async (
+  page: Page,
+  token: string,
+  probeScroll: boolean
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const borderWidths = (el: Element): readonly number[] => {
+      const style = getComputedStyle(el);
+
+      return [
+        style.borderTopWidth,
+        style.borderRightWidth,
+        style.borderBottomWidth,
+        style.borderLeftWidth,
+      ].map((value) => Number(value.replace("px", "")));
+    };
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const radiusValues = (el: Element): readonly string[] => {
+      const style = getComputedStyle(el);
+
+      return [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ];
+    };
+
+    const hasAllSideBorder = (el: Element): boolean =>
+      borderWidths(el).every((width) => width > 0);
+
+    const hasRadius = (el: Element): boolean =>
+      radiusValues(el).some((value) => value !== "0px" && value !== "0");
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    const deletes = [
+      ...document.querySelectorAll<HTMLButtonElement>("button"),
+    ].filter((button) =>
+      (button.getAttribute("aria-label") ?? "").startsWith("Delete ")
+    );
+
+    const rows: HTMLElement[] = [];
+
+    for (const del of deletes) {
+      const el = del.parentElement;
+
+      if (el !== null && el.getBoundingClientRect().height > 0) {
+        rows.push(el);
+      }
+    }
+
+    rows.sort(
+      (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
+    );
+
+    const rowProblems: string[] = [];
+    let cardBackground = "";
+    let cardFound = false;
+
+    for (const row of rows) {
+      if (hasAllSideBorder(row) || hasRadius(row)) {
+        rowProblems.push(
+          `row "${(row.textContent ?? "").trim().slice(0, 24)}" border=${borderWidths(row).join("/")} radius=${radiusValues(row).join("/")}`
+        );
+      }
+
+      let ancestor = row.parentElement;
+
+      while (ancestor !== null) {
+        if (hasAllSideBorder(ancestor)) {
+          cardFound = true;
+          cardBackground = getComputedStyle(ancestor).backgroundColor;
+          break;
+        }
+
+        if (hasRadius(ancestor)) {
+          rowProblems.push(
+            `intermediate radius on ${ancestor.tagName.toLowerCase()} radius=${radiusValues(ancestor).join("/")}`
+          );
+        }
+
+        ancestor = ancestor.parentElement;
+      }
+    }
+
+    const separators = [
+      ...document.querySelectorAll<HTMLElement>("[data-row-separator]"),
+    ]
+      .filter((el) => {
+        const rect = el.getBoundingClientRect();
+
+        return rect.height > 0 && rect.width > 0;
+      })
+      .toSorted(
+        (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
+      );
+
+    const hairlineProblems: string[] = [];
+    const hairlineDetails: string[] = [];
+
+    if (separators.length !== Math.max(0, rows.length - 1)) {
+      hairlineProblems.push(
+        `separators ${separators.length} for ${rows.length} rows`
+      );
+    }
+
+    for (const [index, separator] of separators.entries()) {
+      const rowBelow = rows[index + 1];
+      const title = rowBelow?.querySelector("p");
+      const rect = separator.getBoundingClientRect();
+      const inner = separator.querySelector('[role="separator"]') ?? separator;
+      const background = getComputedStyle(inner).backgroundColor;
+      const line = luminance(background);
+      const cardLine = luminance(cardBackground);
+
+      const ratio =
+        (Math.max(line, cardLine) + 0.05) / (Math.min(line, cardLine) + 0.05);
+
+      hairlineDetails.push(
+        `sep${index} '${background}' on '${cardBackground}' ratio ${ratio.toFixed(3)}`
+      );
+
+      if (rowBelow === undefined || title === undefined || title === null) {
+        hairlineProblems.push(`sep${index} has no row below`);
+        continue;
+      }
+
+      const titleRect = title.getBoundingClientRect();
+      const inset = Math.abs(rect.left - titleRect.left);
+
+      if (inset > 1) {
+        hairlineProblems.push(
+          `sep${index} left ${rect.left.toFixed(1)} title left ${titleRect.left.toFixed(1)}`
+        );
+      }
+
+      if (ratio < 1.08) {
+        hairlineProblems.push(`sep${index} contrast ratio ${ratio.toFixed(3)}`);
+      }
+    }
+
+    return {
+      cardFound,
+      hairlineDetail: hairlineDetails.join("; "),
+      hairlineProblems,
+      heights: rows.map((row) =>
+        Math.round(row.getBoundingClientRect().height)
+      ),
+      rowCount: rows.length,
+      rowProblems,
+    };
+  });
+
+  recordCheck(
+    `flush-rows-${token}`,
+    result.rowCount > 0 && result.cardFound && result.rowProblems.length === 0,
+    result.rowProblems.length === 0
+      ? `${result.rowCount} rows borderless and radiusless inside one bordered card, heights ${result.heights.join(",")}`
+      : result.rowProblems.join("; ")
+  );
+  recordCheck(
+    `flush-hairlines-${token}`,
+    result.rowCount > 1 && result.hairlineProblems.length === 0,
+    result.hairlineProblems.length === 0
+      ? result.hairlineDetail
+      : `${result.hairlineProblems.join("; ")} | ${result.hairlineDetail}`
+  );
+
+  if (probeScroll) {
+    await page.evaluate(() => {
+      const deletes = [
+        ...document.querySelectorAll<HTMLButtonElement>("button"),
+      ].filter((button) =>
+        (button.getAttribute("aria-label") ?? "").startsWith("Delete ")
+      );
+
+      deletes.at(-1)?.parentElement?.scrollIntoView({ block: "end" });
+    });
+    await page.waitForTimeout(700);
+
+    const probe = await page.evaluate(() => {
+      const freshDeletes = [
+        ...document.querySelectorAll<HTMLButtonElement>("button"),
+      ].filter((button) =>
+        (button.getAttribute("aria-label") ?? "").startsWith("Delete ")
+      );
+
+      const freshLast = freshDeletes.at(-1);
+      const freshRow = freshLast?.parentElement;
+      const rect = freshRow?.getBoundingClientRect();
+      const delRect = freshLast?.getBoundingClientRect();
+
+      const hit =
+        delRect === undefined || freshLast === undefined
+          ? null
+          : document.elementFromPoint(
+              delRect.left + delRect.width / 2,
+              Math.min(delRect.top + delRect.height / 2, innerHeight - 1)
+            );
+
+      const hitOk =
+        freshLast !== undefined &&
+        hit !== null &&
+        (hit === freshLast ||
+          freshLast.contains(hit) ||
+          hit.contains(freshLast));
+
+      window.scrollTo(0, 0);
+
+      return {
+        detail: `last row height ${rect === undefined ? 0 : Math.round(rect.height)} deleteHit=${String(hitOk)} rows ${freshDeletes.length}`,
+        pass:
+          rect !== undefined && rect.height >= 40 && rect.width > 0 && hitOk,
+      };
+    });
+
+    recordCheck(`virtual-scroll-end-${token}`, probe.pass, probe.detail);
+  }
+};
+
+const checkStatCards = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const problems: string[] = [];
+    const details: string[] = [];
+
+    for (const id of ["stat-total", "stat-done", "stat-rate"]) {
+      const value = document.querySelector(`#${id}`);
+
+      if (value === null) {
+        problems.push(`${id} missing`);
+        continue;
+      }
+
+      const card =
+        value.closest<HTMLElement>("[data-size]") ??
+        value.parentElement?.parentElement ??
+        value.parentElement;
+
+      if (card === null || card === undefined) {
+        problems.push(`${id} has no card`);
+        continue;
+      }
+
+      const cardRect = card.getBoundingClientRect();
+
+      const leaves = [...card.querySelectorAll("*")].filter(
+        (el) => el.children.length === 0 && (el.textContent ?? "").trim() !== ""
+      );
+
+      const context = leaves.find((el) =>
+        /open$|of \d+ done|of \d+ tasks/u.test((el.textContent ?? "").trim())
+      );
+
+      if (context === undefined) {
+        problems.push(`${id} has no context line`);
+      }
+
+      for (const leaf of leaves) {
+        const rect = leaf.getBoundingClientRect();
+
+        if (
+          leaf.scrollWidth > leaf.clientWidth + 1 ||
+          rect.right > cardRect.right + 1 ||
+          rect.left < cardRect.left - 1 ||
+          rect.bottom > cardRect.bottom + 1
+        ) {
+          problems.push(
+            `${id} clipped '${(leaf.textContent ?? "").trim()}' scroll ${leaf.scrollWidth}/${leaf.clientWidth} rect ${Math.round(rect.left)}-${Math.round(rect.right)} card ${Math.round(cardRect.left)}-${Math.round(cardRect.right)}`
+          );
+        }
+      }
+
+      details.push(
+        `${id}='${(value.textContent ?? "").trim()}' ctx='${context?.textContent?.trim() ?? ""}' card ${Math.round(cardRect.width)}x${Math.round(cardRect.height)}`
+      );
+    }
+
+    return { detail: details.join("; "), problems };
+  });
+
+  recordCheck(
+    `stat-cards-${token}`,
+    result.problems.length === 0,
+    result.problems.length === 0
+      ? result.detail
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+};
+
+const checkChartCards = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const problems: string[] = [];
+    const details: string[] = [];
+
+    const canvases = [
+      ...document.querySelectorAll<HTMLCanvasElement>("canvas[aria-label]"),
+    ];
+
+    for (const canvas of canvases) {
+      const title = canvas.getAttribute("aria-label") ?? "";
+      const figure = canvas.closest("figure");
+
+      if (figure === null) {
+        problems.push(`${title} has no figure`);
+        continue;
+      }
+
+      let card: HTMLElement | null = null;
+      let cards = 0;
+      let ancestor = figure.parentElement;
+
+      while (ancestor !== null) {
+        if (Object.hasOwn(ancestor.dataset, "size")) {
+          cards += 1;
+          card = ancestor;
+        }
+
+        ancestor = ancestor.parentElement;
+      }
+
+      const scope: Element = card ?? figure;
+
+      const visibleTitles = [...scope.querySelectorAll("*")].filter((el) => {
+        if (
+          (el.textContent ?? "").trim() !== title ||
+          el.children.length > 0 ||
+          el.tagName === "CANVAS" ||
+          el.closest("table") !== null
+        ) {
+          return false;
+        }
+
+        const rect = el.getBoundingClientRect();
+
+        return (
+          rect.width > 10 &&
+          rect.height > 2 &&
+          getComputedStyle(el).visibility === "visible" &&
+          el.checkVisibility()
+        );
+      });
+
+      const hasTable = figure.querySelector("table") !== null;
+
+      if (cards !== 1 || visibleTitles.length !== 1 || !hasTable) {
+        problems.push(
+          `${title} cards=${cards} titles=${visibleTitles.length} srTable=${String(hasTable)}`
+        );
+      }
+
+      details.push(
+        `${title} cards=${cards} titles=${visibleTitles.length} srTable=${String(hasTable)}`
+      );
+    }
+
+    return { count: canvases.length, detail: details.join("; "), problems };
+  });
+
+  recordCheck(
+    `chart-cards-${token}`,
+    result.count > 0 && result.problems.length === 0,
+    result.problems.length === 0
+      ? `${result.count} charts: ${result.detail}`
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+};
+
 const chartSpecFor = (title: string): ChartSpec => {
   if (title === "Stacked Bar") {
     return ChartSpec.Bar({ layout: "vertical", stacked: true });
@@ -1004,7 +1396,7 @@ const signIn = async (page: Page, pass: string): Promise<void> => {
 
 const waitDashboard = async (page: Page): Promise<void> => {
   await page.locator("#new-task-btn").waitFor({ timeout: 15_000 });
-  await page.getByText(/Rev #/u).first().waitFor({ timeout: 15_000 });
+  await page.locator("#telemetry-status").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(400);
 };
 
@@ -1133,6 +1525,14 @@ const runWidth = async (
       false
     );
 
+    await checkFlushList(
+      page,
+      config.token,
+      config.token === "390" || config.token === "1440"
+    );
+    await checkStatCards(page, config.token);
+    await checkChartCards(page, `dashboard-${config.token}`);
+
     if (config.width <= 430) {
       await checkTapTargets(page, config.token, "filter", ["#filter-all"]);
     }
@@ -1230,6 +1630,7 @@ const runWidth = async (
       false
     );
     await checkChartLabels(page, config.token);
+    await checkChartCards(page, `charts-${config.token}`);
     await shot(
       page,
       config,
@@ -1475,6 +1876,8 @@ const runDark = async (
       "Dark scheme dashboard under prefers-color-scheme dark, dark class on the root element.",
       false
     );
+
+    await checkFlushList(page, darkConfig.token, false);
 
     if (config.token === "390") {
       await page
