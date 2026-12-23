@@ -11,6 +11,7 @@ import { ChevronLeft, X } from "lucide";
 
 import { TasksQuery } from "../../../shared/api/index.ts";
 import {
+  browserViewport,
   FetchSnapshot,
   watchInsets,
   watchKeyboard,
@@ -188,13 +189,12 @@ const filterLabels: readonly (readonly [Filter, string])[] = [
 const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
   const isNative = snapshot?.isNative === true;
 
+  const viewport = snapshot ?? browserViewport();
+
   const compactInput = {
     host: isNative ? ("device" as const) : ("web" as const),
-    pointer:
-      snapshot?.pointerCoarse === true
-        ? ("coarse" as const)
-        : ("fine" as const),
-    width: (snapshot?.width ?? globalThis.innerWidth) || 0,
+    pointer: viewport.pointerCoarse ? ("coarse" as const) : ("fine" as const),
+    width: viewport.width,
   };
 
   const phoneComposer = isCompact(compactInput);
@@ -217,6 +217,8 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
 };
 
 const priorities: readonly Priority[] = ["high", "normal", "low"];
+
+const defaultTag = "General";
 
 const epochMonth = DateTime.makeUnsafe("1970-01-01T00:00:00Z");
 
@@ -582,7 +584,7 @@ export const TasksPageNoDeps = Html.component({
         return $.emit(TasksPageEventsSchema.FailedTask({ reason: "" }));
       }
 
-      const tag = $.props.draftTag.trim() || "General";
+      const tag = $.props.draftTag.trim() || defaultTag;
 
       return $.run(
         CreateTaskCommand.make({
@@ -798,6 +800,8 @@ export const TasksPageNoDeps = Html.component({
             items: tagItems,
             keyboardHeight: model.keyboardHeight,
             label: "Category Tag",
+            onCleared: () =>
+              TasksPageMessageSchema.PickedDraftTag({ value: "" }),
             onInputValue: (value) =>
               TasksPageMessageSchema.UpdatedDraftTag({ value }),
             onOpenChange: (open) =>
@@ -809,11 +813,10 @@ export const TasksPageNoDeps = Html.component({
             onQuery: (value) =>
               TasksPageMessageSchema.UpdatedTagQuery({ value }),
             open: h.props.tagOpen,
-            placeholder: "Core, Layout, Platform...",
+            placeholder: defaultTag,
             query: model.tagQuery,
             surface,
-            text: h.props.draftTag,
-            value: h.props.draftTag,
+            value: h.props.draftTag === "" ? null : h.props.draftTag,
           }),
           PickerSelect(h, {
             edgeToEdge: sheetEdgeToEdge,

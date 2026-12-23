@@ -281,6 +281,24 @@ const openComposer = async (page: Page): Promise<void> => {
   await page.getByText("New Task", { exact: true }).waitFor();
 };
 
+const dialogFlashesOnLoad = async (page: Page): Promise<boolean> => {
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector("#task-composer-dialog") !== null) {
+        document.documentElement.dataset.dialogSeen = "true";
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+  await page.reload();
+
+  await page.locator("#task-composer").waitFor();
+
+  return await page.evaluate(
+    () => document.documentElement.dataset.dialogSeen === "true"
+  );
+};
+
 const composerPresentation = async (page: Page): Promise<string> => {
   const dialogOpen = await page.locator("#task-composer-dialog[open]").count();
 
@@ -873,6 +891,12 @@ const runCoarseCell = async (
     if (presentation === "page") {
       await assertPageComposerWidth(page, sink, "1024 coarse");
     }
+
+    check(
+      sink,
+      !(await dialogFlashesOnLoad(page)),
+      "1024 coarse: reload flashes the desktop dialog before the page composer"
+    );
 
     await captureState(page, sink, states, 1024, "coarse-composer", false);
 

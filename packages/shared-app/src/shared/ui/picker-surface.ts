@@ -99,6 +99,7 @@ export interface PickerFieldTriggerOptions<Msg> {
   readonly id?: string | undefined;
   readonly label: string;
   readonly onOpen: Msg;
+  readonly placeholder?: string | undefined;
   readonly text: string;
 }
 
@@ -114,7 +115,15 @@ export const PickerFieldTrigger = <Msg>(
     )
     .on("click", options.onOpen)
     .children(
-      h.span.class("min-w-0 flex-1 truncate").children(options.text),
+      h.span
+        .class(
+          options.text === ""
+            ? "min-w-0 flex-1 truncate text-muted-foreground"
+            : "min-w-0 flex-1 truncate"
+        )
+        .children(
+          options.text === "" ? (options.placeholder ?? "") : options.text
+        ),
       LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
     );
 

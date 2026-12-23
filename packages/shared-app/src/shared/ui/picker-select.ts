@@ -62,7 +62,8 @@ export const PickerSelect = <Msg>(
       id: options.id,
       label: options.label,
       onOpen: options.onOpenChange(true),
-      text: current?.label ?? options.placeholder ?? "",
+      placeholder: options.placeholder,
+      text: current?.label ?? "",
     });
 
     const sheet = SheetDialog(h, {
