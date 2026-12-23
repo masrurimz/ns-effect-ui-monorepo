@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeArgs, isDirtyTree, planInit } from "./init.ts";
+import { decodeArgs, isDirtyTree, planInit, readTrackedFiles } from "./init.ts";
 import type { InitInput, PlanResult, SourceFile } from "./init.ts";
 
 const input: InitInput = {
@@ -10,158 +10,9 @@ const input: InitInput = {
   dropDesktop: false,
 };
 
-const rootManifest = `{
-  "name": "ns-effect-ui-monorepo",
-  "scripts": {
-    "init": "bun run scripts/init.ts",
-    "macos": "bun --filter @ns-effect-ui/macos start",
-    "linux": "bun --filter @ns-effect-ui/linux start",
-    "bench:android": "bun scripts/bench-android.ts"
-  }
-}
-`;
+const tracked = readTrackedFiles();
 
-const baseFiles = (): SourceFile[] => [
-  { path: "package.json", text: rootManifest },
-  { path: "scripts/init.ts", text: "export const marker = true;\n" },
-  { path: "scripts/init.test.ts", text: "export const testMarker = true;\n" },
-  {
-    path: "packages/web/package.json",
-    text: '{ "name": "@ns-effect-ui/web", "dep": "@ns-effect-ui/domain" }\n',
-  },
-  {
-    path: "packages/contracts/src/api.ts",
-    text: 'export const Api = HttpApi.make("ns-effect-ui");\n',
-  },
-  {
-    path: "packages/shared-app/src/shared/ui/app-title.ts",
-    text: 'export const APP_TITLE = "App";\n',
-  },
-  { path: "apps/web/index.html", text: "<title>App</title>\n" },
-  {
-    path: "apps/mobile/App_Resources/Android/src/main/AndroidManifest.xml",
-    text: '<application android:label="Tasks" />\n',
-  },
-  {
-    path: "apps/mobile/App_Resources/iOS/Info.plist",
-    text: "<key>CFBundleDisplayName</key>\n\t<string>Tasks</string>\n",
-  },
-  {
-    path: "apps/mobile/nativescript.config.ts",
-    text: 'export default { id: "org.nativescript.effectui" };\n',
-  },
-  {
-    path: "scripts/bench-android.ts",
-    text: 'const PACKAGE_NAME = "org.nativescript.effectui";\n',
-  },
-  {
-    path: "packages/verify/src/drivers/android.ts",
-    text: 'const app = "org.nativescript.effectui";\n',
-  },
-  {
-    path: "README.md",
-    text: [
-      "# ns-effect-ui-monorepo",
-      "",
-      "## Start a new app",
-      "",
-      "Run the init script.",
-      "",
-      "## Get started",
-      "",
-      "Based on [nstudio/ns-effect-ui](https://github.com/nstudio/ns-effect-ui).",
-      "The database role is ns_app and the binary is dist/ns-server.",
-      "Desktop apps use apps/linux and packages/ui-nativescript-desktop.",
-      "| `bun run linux` | Start the Linux desktop app. |",
-      "  ui-nativescript-desktop/ Vendored desktop hosts",
-      "",
-    ].join("\n"),
-  },
-  {
-    path: "AGENTS.md",
-    text: [
-      "- `@ns-effect-ui/domain` stays.",
-      "- Keep `apps/linux`, `apps/macos`, `apps/windows` and `packages/ui-nativescript-desktop` passing.",
-      "- `packages/ui-nativescript/` and `packages/ui-nativescript-desktop/` are vendored.",
-      "- The desktop hosts live in apps/linux/src/main.ts.",
-      "",
-    ].join("\n"),
-  },
-  { path: "LICENSE", text: "ns-effect-ui credit stays in LICENSE.\n" },
-  {
-    path: "PROVENANCE.md",
-    text: "ns-effect-ui bans comments in code.\n",
-  },
-  {
-    path: "packages/ui-nativescript/VENDORED.md",
-    text: "Upstream: https://github.com/nstudio/ns-effect-ui\n",
-  },
-  {
-    path: "docs/research/performance.md",
-    text: "ns-effect-ui host costs and org.nativescript.effectui notes.\n",
-  },
-  {
-    path: "packages/ui-nativescript/package.json",
-    text: '{ "name": "@effect/ui-nativescript" }\n',
-  },
-  {
-    path: "apps/linux/package.json",
-    text: '{ "name": "@ns-effect-ui/linux" }\n',
-  },
-  {
-    path: "apps/macos/src/main.ts",
-    text: 'import { MacosHost } from "@effect/ui-nativescript-desktop";\n',
-  },
-  {
-    path: "apps/windows/src/main.ts",
-    text: 'import { WindowsHost } from "@effect/ui-nativescript-desktop";\n',
-  },
-  {
-    path: "packages/ui-nativescript-desktop/package.json",
-    text: '{ "name": "@effect/ui-nativescript-desktop" }\n',
-  },
-  {
-    path: "oxlint.config.ts",
-    text: 'export const ignore = ["packages/ui-nativescript-desktop/**"];\n',
-  },
-  {
-    path: "vitest.config.ts",
-    text: [
-      "export const alias = [",
-      "  {",
-      "    find: /^@effect\\/ui-nativescript-desktop\\/internal\\/(?<path>.*)$/u,",
-      '    replacement: "packages/ui-nativescript-desktop/src/internal/$1",',
-      "  },",
-      "];",
-      "",
-    ].join("\n"),
-  },
-  {
-    path: "tsconfig.effect.json",
-    text: '{\n  "allowedExperimentalApis": [\n          "@effect/ui-nativescript-desktop",\n          "effect/ai"\n        ]\n}\n',
-  },
-  {
-    path: "scripts/deps.test.ts",
-    text: 'expect(dependencies["@ns-effect-ui/access"]).toEqual([]);\n',
-  },
-  {
-    path: "scripts/tsconfig.json",
-    text: '{\n  "include": [\n    "bench-android.ts",\n    "init.ts",\n    "init.test.ts"\n    ]\n}\n',
-  },
-  {
-    path: ".github/workflows/ci.yml",
-    text: [
-      "jobs:",
-      "  test:",
-      "    runs-on: ubuntu-latest",
-      "  template:",
-      "    runs-on: ubuntu-latest",
-      "    steps:",
-      "      - run: bun run init",
-      "",
-    ].join("\n"),
-  },
-];
+const baseFiles = (): SourceFile[] => tracked;
 
 const byPath = (plan: PlanResult) => {
   if (!plan.ok) {
@@ -178,9 +29,7 @@ describe("planInit", () => {
     const files = byPath(planInit(input, baseFiles()));
 
     expect(files.get("package.json")).toContain('"name": "acme"');
-    expect(files.get("packages/web/package.json")).toContain(
-      '"name": "@acme/web"'
-    );
+    expect(files.get("apps/web/package.json")).toContain('"name": "@acme/web"');
     expect(files.get("packages/contracts/src/api.ts")).toContain(
       'HttpApi.make("acme")'
     );
@@ -225,9 +74,7 @@ describe("planInit", () => {
     expect(files.get("packages/ui-nativescript/VENDORED.md")).toBeUndefined();
     expect(files.get("docs/research/performance.md")).toBeUndefined();
     expect(files.get("packages/ui-nativescript/package.json")).toBeUndefined();
-    expect(files.get("README.md")).toContain(
-      "Based on [nstudio/ns-effect-ui](https://github.com/nstudio/ns-effect-ui)."
-    );
+    expect(files.get("README.md")).toContain("nstudio/ns-effect-ui");
     expect(files.get("README.md")).toContain("ns_app");
     expect(files.get("README.md")).toContain("dist/ns-server");
   });
@@ -253,7 +100,7 @@ describe("planInit", () => {
     expect(
       files.get("packages/ui-nativescript-desktop/package.json")
     ).not.toBeNull();
-    expect(files.get("README.md")).toContain("apps/linux");
+    expect(files.get("README.md")).toContain("Linux desktop app");
   });
 
   it("drops desktop apps and every leftover reference", () => {
@@ -295,7 +142,37 @@ describe("planInit", () => {
     expect(() => {
       JSON.parse(files.get("tsconfig.effect.json") ?? "");
     }).not.toThrow();
-    expect(files.get("AGENTS.md")).toContain("@acme/domain");
+    const agents = files.get("AGENTS.md") ?? "";
+    const readme = files.get("README.md") ?? "";
+    const verify = files.get(".agents/skills/verify/SKILL.md") ?? "";
+
+    expect(agents).toContain("@acme/domain");
+    expect(agents).toContain("`apps/mobile` hold host entry points only");
+    expect(agents).toContain("Never edit it");
+    expect(agents).toContain("`.agents/skills/ns-*` skills");
+    expect(readme).toContain("vendored from nstudio's Effect branch.");
+    expect(readme).not.toMatch(/desktop|Linux|Windows/iu);
+    expect(verify).not.toMatch(/desktop hosts/iu);
+  });
+
+  it("refuses to drop desktop when a doc sentence has changed", () => {
+    const files = baseFiles().map((file) =>
+      file.path === "AGENTS.md" ? { ...file, text: "# AGENTS.md\n" } : file
+    );
+
+    const plan = planInit({ ...input, dropDesktop: true }, files);
+
+    expect(plan.ok).toBe(false);
+  });
+
+  it("writes a title that holds replacement patterns as typed", () => {
+    const files = byPath(
+      planInit({ ...input, title: "Pay $$ Go" }, baseFiles())
+    );
+
+    expect(files.get("apps/web/index.html")).toContain(
+      "<title>Pay $$ Go</title>"
+    );
   });
 });
 

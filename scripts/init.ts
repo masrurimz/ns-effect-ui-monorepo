@@ -35,20 +35,10 @@ const appIdSegmentPattern = /^[a-z][a-z0-9_]*$/u;
 const titleForbiddenPattern = /[<>&"\\]/u;
 
 const InitArgsSchema = Schema.Struct({
-  name: Schema.String.pipe(
-    Schema.check(Schema.isPattern(namePattern), Schema.isMinLength(2))
-  ),
-  title: Schema.String.pipe(
-    Schema.check(
-      Schema.isPattern(/^\S/u),
-      Schema.isMaxLength(60),
-      Schema.isPattern(/^[^<>&"\\]*$/u)
-    )
-  ),
-  appId: Schema.String.pipe(
-    Schema.check(Schema.isPattern(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u))
-  ),
+  appId: Schema.String,
   dropDesktop: Schema.Boolean,
+  name: Schema.String,
+  title: Schema.String,
 });
 
 export const decodeArgs = (argv: readonly string[]): InitInput => {
@@ -117,26 +107,101 @@ const desktopPathPrefixes = [
 const isDesktopPath = (path: string): boolean =>
   desktopPathPrefixes.some((prefix) => path.startsWith(prefix));
 
-const desktopLineFiles = {
-  "README.md": true,
-  "AGENTS.md": true,
-  "package.json": true,
-  "oxlint.config.ts": true,
-  "oxfmt.config.ts": true,
-  "tsconfig.effect.json": true,
-  "scripts/deps.test.ts": true,
-} as const;
+const desktopLineFiles = new Set([
+  "oxfmt.config.ts",
+  "oxlint.config.ts",
+  "package.json",
+  "tsconfig.effect.json",
+]);
 
-const desktopLinePattern = (name: string): RegExp =>
-  new RegExp(
-    `apps/(linux|macos|windows)|ui-nativescript-desktop|@(${name}|effect)/(linux|macos|windows)|bun run (linux|macos|windows)|"(linux|macos|windows)":`,
-    "u"
-  );
+const desktopLinePattern =
+  /ui-nativescript-desktop|"(?:linux|macos|windows)":/u;
+
+interface TextEdit {
+  readonly path: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+const desktopEdits: readonly TextEdit[] = [
+  {
+    path: "README.md",
+    from: "One Effect UI app runs on the web, iOS, Android, macOS, Windows, and Linux.",
+    to: "One Effect UI app runs on the web, iOS, and Android.",
+  },
+  {
+    path: "README.md",
+    from: "The web mounts it with `BrowserHost`, iOS and Android use NativeScript and MasonKit with `MasonHost`, and desktop apps use their platform hosts.",
+    to: "The web mounts it with `BrowserHost`, and iOS and Android use NativeScript and MasonKit with `MasonHost`.",
+  },
+  {
+    path: "README.md",
+    from: "| `bun run macos` | Start the macOS desktop app. |\n| `bun run windows` | Start the Windows desktop app. |\n| `bun run linux` | Start the Linux desktop app. |\n",
+    to: "",
+  },
+  {
+    path: "README.md",
+    from: "  linux/                   Linux desktop app\n  macos/                   macOS desktop app\n  windows/                 Windows desktop app\n",
+    to: "",
+  },
+  {
+    path: "README.md",
+    from: "  ui-nativescript-desktop/ Vendored desktop hosts\n",
+    to: "",
+  },
+  {
+    path: "README.md",
+    from: "The mobile and desktop host packages are vendored from nstudio's Effect branches. Delete each vendored package and use its published package when it becomes available. The source commits and removal conditions are in the [mobile vendoring note](packages/ui-nativescript/VENDORED.md) and [desktop vendoring note](packages/ui-nativescript-desktop/VENDORED.md).",
+    to: "The mobile host package is vendored from nstudio's Effect branch. Delete it and use the published package when it becomes available. The source commit and removal conditions are in the [vendoring note](packages/ui-nativescript/VENDORED.md).",
+  },
+  {
+    path: "AGENTS.md",
+    from: "Native phones come later. Desktop apps are frozen.",
+    to: "Native phones come later.",
+  },
+  {
+    path: "AGENTS.md",
+    from: "| Linux, macOS, Windows | Frozen. Keep `apps/linux`, `apps/macos`, `apps/windows` and `packages/ui-nativescript-desktop` passing `bun run check`, and write no other code for them. A shared app change may shift how they look, and that is accepted. Desktop users get the web app. |\n",
+    to: "",
+  },
+  {
+    path: "AGENTS.md",
+    from: "`apps/web`, `apps/mobile`, `apps/linux`, `apps/macos` and `apps/windows` hold host entry points only. Desktop apps mount the shared app.",
+    to: "`apps/web` and `apps/mobile` hold host entry points only.",
+  },
+  {
+    path: "AGENTS.md",
+    from: "`packages/ui-nativescript/` and `packages/ui-nativescript-desktop/` are vendored upstream code. See their `VENDORED.md`. Never edit them. Never import them outside the apps that need them.",
+    to: "`packages/ui-nativescript/` is vendored upstream code. See its `VENDORED.md`. Never edit it. Never import it outside the apps that need it.",
+  },
+  {
+    path: "AGENTS.md",
+    from: "`apps/mobile`, `apps/linux`, `apps/macos`, `apps/windows` or `packages/ui-nativescript*`",
+    to: "`apps/mobile` or `packages/ui-nativescript`",
+  },
+  {
+    path: ".agents/skills/verify/SKILL.md",
+    from: "iOS and desktop hosts have no driver. A proof says nothing about native or desktop behavior.",
+    to: "iOS has no driver. A proof says nothing about native behavior.",
+  },
+  {
+    path: ".agents/skills/verify/SKILL.md",
+    from: "Desktop hosts get no visual run while they are frozen. `bun run check` covers them.\n\n",
+    to: "",
+  },
+  {
+    path: ".agents/skills/verify/SKILL.md",
+    from: "iOS and desktop hosts have no driver.",
+    to: "iOS has no driver.",
+  },
+];
+
+const desktopEditsFor = (path: string): readonly TextEdit[] =>
+  desktopEdits.filter((edit) => edit.path === path);
 
 const withoutDesktopLines = (
   path: string,
-  lines: readonly string[],
-  input: InitInput
+  lines: readonly string[]
 ): string[] => {
   if (path === "vitest.config.ts") {
     const kept: string[] = [];
@@ -167,35 +232,36 @@ const withoutDesktopLines = (
     return kept;
   }
 
-  if (!Object.hasOwn(desktopLineFiles, path)) {
+  if (!desktopLineFiles.has(path)) {
     return [...lines];
   }
 
-  const pattern = desktopLinePattern(input.name);
-
-  return lines.filter((line) => !pattern.test(line));
+  return lines.filter((line) => !desktopLinePattern.test(line));
 };
 
 const applyTitle = (path: string, text: string, title: string): string => {
   if (path === "packages/shared-app/src/shared/ui/app-title.ts") {
-    return text.replace(/APP_TITLE = "[^"]*"/u, `APP_TITLE = "${title}"`);
+    return text.replace(/APP_TITLE = "[^"]*"/u, () => `APP_TITLE = "${title}"`);
   }
 
   if (path === "apps/web/index.html") {
-    return text.replace(/<title>[^<]*<\/title>/u, `<title>${title}</title>`);
+    return text.replace(
+      /<title>[^<]*<\/title>/u,
+      () => `<title>${title}</title>`
+    );
   }
 
   if (path.endsWith("AndroidManifest.xml")) {
     return text.replaceAll(
       /android:label="[^"]*"/gu,
-      `android:label="${title}"`
+      () => `android:label="${title}"`
     );
   }
 
   if (path.endsWith("Info.plist")) {
     return text.replaceAll(
       "<string>Tasks</string>",
-      `<string>${title}</string>`
+      () => `<string>${title}</string>`
     );
   }
 
@@ -268,7 +334,13 @@ const transformText = (
   text: string,
   input: InitInput
 ): string => {
-  let lines = text.split("\n").map((line) => {
+  let source = text;
+
+  for (const edit of input.dropDesktop ? desktopEditsFor(path) : []) {
+    source = source.replace(edit.from, () => edit.to);
+  }
+
+  let lines = source.split("\n").map((line) => {
     if (preservedLine(line)) {
       return line;
     }
@@ -283,10 +355,28 @@ const transformText = (
   lines = withoutOwnFootprint(path, lines);
 
   if (input.dropDesktop) {
-    lines = withoutDesktopLines(path, lines, input);
+    lines = withoutDesktopLines(path, lines);
   }
 
   return applyTitle(path, lines.join("\n"), input.title);
+};
+
+const desktopErrors = (files: readonly SourceFile[]): string[] => {
+  if (!files.some((file) => isDesktopPath(file.path))) {
+    return ["init: --drop-desktop given but no desktop apps are present"];
+  }
+
+  return desktopEdits
+    .filter(
+      (edit) =>
+        !files.some(
+          (file) => file.path === edit.path && file.text.includes(edit.from)
+        )
+    )
+    .map(
+      (edit) =>
+        `init: ${edit.path} no longer contains "${edit.from.slice(0, 60)}". Update desktopEdits in scripts/init.ts`
+    );
 };
 
 const validateInput = (
@@ -348,10 +438,8 @@ const validateInput = (
     errors.push("init: scripts/init.ts is missing; already initialised");
   }
 
-  if (input.dropDesktop && !files.some((file) => isDesktopPath(file.path))) {
-    errors.push(
-      "init: --drop-desktop given but no desktop apps are present; already initialised"
-    );
+  if (input.dropDesktop) {
+    errors.push(...desktopErrors(files));
   }
 
   return errors;
@@ -416,7 +504,7 @@ const gitOutput = (args: readonly string[]): string => {
   return result.stdout;
 };
 
-const readTrackedFiles = (): SourceFile[] => {
+export const readTrackedFiles = (): SourceFile[] => {
   const paths = gitOutput(["ls-files", "-z"]).split("\0").filter(Boolean);
   const files: SourceFile[] = [];
 
@@ -493,12 +581,9 @@ const main = (): void => {
     [
       `init: renamed this project to ${input.name} (${input.title}).`,
       "Next steps:",
-      "  bun install",
       "  bun run check",
-      "  cp .env.example .env  # then fill in the values",
-      "  bun run db:migrate",
-      "  bun run dev:api",
-      "  bun run dev:web",
+      "  Commit the result",
+      "  Follow Get started in README.md to run the app",
     ].join("\n")
   );
 };

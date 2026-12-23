@@ -23,6 +23,7 @@
   },
   "type": "module",
   "scripts": {
+    "init": "bun run scripts/init.ts",
     "postinstall": "effect-tsgo patch --typescript",
     "lint": "oxlint",
     "fmt": "bun fmt --no-script --check .",
@@ -48,8 +49,7 @@
     "macos": "bun --filter @ns-effect-ui/macos start",
     "windows": "bun --filter @ns-effect-ui/windows start",
     "linux": "bun --filter @ns-effect-ui/linux start",
-    "bench:android": "bun scripts/bench-android.ts",
-    "init": "bun run scripts/init.ts"
+    "bench:android": "bun scripts/bench-android.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "^4.2.1",
