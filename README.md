@@ -2,6 +2,19 @@
 
 A full-stack Bun monorepo template built on Effect. One Effect UI app runs on the web, iOS, Android, macOS, Windows, and Linux. A Bun API serves REST, RPC, MCP, and Better Auth from one contract, over Postgres through Drizzle, with AuthZEN-shaped access control. The shared app defines one `Html.component`. The web mounts it with `BrowserHost`, iOS and Android use NativeScript and MasonKit with `MasonHost`, and desktop apps use their platform hosts.
 
+## Start a new app
+
+This repository is a template. Turn a fresh clone into your own project in one step:
+
+```sh
+bun install
+bun run init --name acme --title "Acme" --app-id com.acme.app
+```
+
+`--name` is the kebab-case package scope, `--title` is the display name shown in the web and native apps, and `--app-id` is the reverse-DNS mobile app id. Add `--drop-desktop` to delete the Linux, macOS and Windows apps and every reference to them, leaving a web and mobile project.
+
+The script refuses to run on a dirty git tree, on invalid arguments, or on an already initialised tree. It rewrites the package scope and app identity everywhere, refreshes `bun.lock`, runs the formatter, then deletes itself, this section, and its CI job. Credits in `LICENSE` and `PROVENANCE.md` stay untouched. Next steps are printed when it finishes.
+
 ## Requirements
 
 - Bun 1.5.0 for workspace commands. `package.json` pins it in `packageManager`; `mise.toml` repeats it because mise cannot read `packageManager`.

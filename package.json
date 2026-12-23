@@ -48,7 +48,8 @@
     "macos": "bun --filter @ns-effect-ui/macos start",
     "windows": "bun --filter @ns-effect-ui/windows start",
     "linux": "bun --filter @ns-effect-ui/linux start",
-    "bench:android": "bun scripts/bench-android.ts"
+    "bench:android": "bun scripts/bench-android.ts",
+    "init": "bun run scripts/init.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "^4.2.1",
