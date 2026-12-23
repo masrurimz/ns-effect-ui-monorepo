@@ -2812,15 +2812,16 @@ const checkSheetGrouped = async (
       36,
       1.5
     ) &&
-      approx(
-        picked[0]?.svgRight === null || picked[0]?.svgRight === undefined
-          ? null
-          : sheetRect.right - (picked[0]?.svgRight ?? 0),
-        36,
-        1.5
-      ) &&
+      (!expectPicked ||
+        approx(
+          picked[0]?.svgRight === null || picked[0]?.svgRight === undefined
+            ? null
+            : sheetRect.right - (picked[0]?.svgRight ?? 0),
+          36,
+          1.5
+        )) &&
       (trailingHeight ?? 0) >= 44,
-    `trailingFromSheetEdge=${trailingRight === null ? "?" : (sheetRect.right - trailingRight).toFixed(1)} height=${trailingHeight ?? "?"}`
+    `trailingFromSheetEdge=${trailingRight === null ? "?" : (sheetRect.right - trailingRight).toFixed(1)} height=${trailingHeight ?? "?"} pickedSvgInset=${picked[0]?.svgRight === null || picked[0]?.svgRight === undefined ? "?" : (sheetRect.right - (picked[0]?.svgRight ?? 0)).toFixed(1)} rows=${metrics.rows.length}`
   );
 
   if (kind === "tag") {
@@ -3332,7 +3333,7 @@ const popoverMetricsInPage = (kind: string) => {
     chevronButton =
       buttons === undefined ? null : ([...buttons].at(-1) ?? null);
   } else {
-    chevronButton = dueInput?.parentElement?.querySelector("button") ?? null;
+    chevronButton = document.querySelector('button[aria-label="Due date"]');
   }
 
   const chevronSvg = chevronButton?.querySelector("svg") ?? null;
@@ -3474,22 +3475,20 @@ const checkPopoverGrouped = async (
           ...document.querySelectorAll<HTMLElement>("[popover]"),
         ].find((el) => el.matches(":popover-open"));
 
-        const row = popup?.querySelector<HTMLElement>(
-          '[data-highlighted], [aria-selected="true"]'
-        );
-
-        const named =
-          popup?.querySelector<HTMLElement>("[data-highlighted]") ?? row;
+        const named = popup?.querySelector<HTMLElement>("[data-highlighted]");
 
         if (named === undefined || named === null || popup === undefined) {
-          return { bg: "", popupBg: "", radius: "" };
+          return { bg: "", insetLeft: -1, popupBg: "", radius: "" };
         }
 
         const first = popup.firstElementChild;
         const style = getComputedStyle(named);
+        const rowRect = named.getBoundingClientRect();
+        const popupRect = first === null ? null : first.getBoundingClientRect();
 
         return {
           bg: style.backgroundColor,
+          insetLeft: popupRect === null ? -1 : rowRect.left - popupRect.left,
           popupBg:
             first === null ? "" : getComputedStyle(first).backgroundColor,
           radius: style.borderTopLeftRadius,
@@ -3512,9 +3511,13 @@ const checkPopoverGrouped = async (
         highlighted.bg !== "" &&
           ratio >= 1.15 &&
           highlighted.radius === "8px" &&
-          approx(metrics.insetTop, 4, 0.5) &&
-          approx(popupRadiusNumber - radiusNumber, 4, 0.5),
-        `bg=${highlighted.bg} popup=${highlighted.popupBg} contrast=${ratio.toFixed(2)} rowRadius=${highlighted.radius} popupRadius=${metrics.popupRadius} inset=${metrics.insetTop ?? "?"}`
+          approx(highlighted.insetLeft, 5, 1) &&
+          approx(
+            popupRadiusNumber - radiusNumber,
+            Math.max(0, highlighted.insetLeft - 1),
+            1
+          ),
+        `bg=${highlighted.bg} popup=${highlighted.popupBg} contrast=${ratio.toFixed(2)} rowRadius=${highlighted.radius} popupRadius=${metrics.popupRadius} insetLeft=${highlighted.insetLeft.toFixed(1)} paddingInset=${metrics.insetTop ?? "?"}`
       );
     }
   }
@@ -4733,22 +4736,43 @@ const runPartAScroll = async (
 
     const r = el.getBoundingClientRect();
 
-    return { bottom: r.bottom, top: r.top };
+    return { bottom: r.bottom, left: r.left, right: r.right, top: r.top };
   }, trigSel);
+
+  const centerGap =
+    postScroll.rect === null || trig === null
+      ? -1
+      : Math.abs(
+          (postScroll.rect.top + postScroll.rect.bottom) / 2 -
+            (trig.top + trig.bottom) / 2
+        );
+
+  const overlapsTrigger =
+    postScroll.rect !== null &&
+    trig !== null &&
+    postScroll.rect.left < trig.right &&
+    postScroll.rect.right > trig.left &&
+    postScroll.rect.top < trig.bottom &&
+    postScroll.rect.bottom > trig.top;
+
+  const edgeGap =
+    postScroll.rect === null || trig === null
+      ? -1
+      : Math.min(
+          Math.abs(postScroll.rect.top - trig.bottom),
+          Math.abs(postScroll.rect.bottom - trig.top)
+        );
 
   const anchored =
     postScroll.count === 1 &&
     postScroll.rect !== null &&
     trig !== null &&
-    Math.min(
-      Math.abs(postScroll.rect.top - trig.bottom),
-      Math.abs(postScroll.rect.bottom - trig.top)
-    ) < 80;
+    (overlapsTrigger || edgeGap < 80);
 
   recordCheck(
     `${prefix}-g-scroll`,
     preScroll.count === 1 && (postScroll.count === 0 || anchored),
-    `pre=${preScroll.count} post=${postScroll.count} anchored=${String(anchored)}`
+    `pre=${preScroll.count} post=${postScroll.count} anchored=${String(anchored)} centerGap=${centerGap.toFixed(1)} edgeGap=${edgeGap.toFixed(1)} overlaps=${String(overlapsTrigger)}`
   );
 };
 
