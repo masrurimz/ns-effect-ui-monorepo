@@ -117,6 +117,8 @@ export function configureAndroidSheetWindow(modalRoot: unknown, options?: SheetO
     root.verticalAlignment = "bottom"
 
     win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+    win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+    win.setDimAmount(0.52)
     win.getDecorView()?.setPadding(0, 0, 0, 0)
     win.setGravity(android.view.Gravity.BOTTOM)
     win.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)

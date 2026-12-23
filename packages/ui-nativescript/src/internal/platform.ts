@@ -489,7 +489,9 @@ export interface AndroidActivityLike {
 export interface AndroidWindowLike {
   getDecorView(): AndroidViewLike | null
   setBackgroundDrawable(drawable: AndroidDrawableLike): void
+  addFlags(flags: number): void
   clearFlags(flags: number): void
+  setDimAmount(dimAmount: number): void
   setGravity(gravity: number): void
   setLayout(width: number, height: number): void
   setWindowAnimations(resource: number): void
