@@ -4121,6 +4121,8 @@ const shotAccountPage = async (
   config: WidthConfig,
   base: string
 ): Promise<void> => {
+  await page.goto(base);
+  await waitDashboard(page);
   await page.locator("#open-account-btn").click();
   await page.getByText("Sign out", { exact: true }).waitFor();
   await shot(
