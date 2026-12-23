@@ -216,7 +216,7 @@ The driver writes `artifacts/verify/<run>/<journey>/` with `steps.log`, one PNG 
 | `toggle-delete-task` | Sign-in, toggling done, the `Done` filter, deleting the task | `create-task` |
 | `pickers` | Sign-in, a free-entry tag typed in the tag sheet and stored on a seed task, then priority High and that tag picked from their sheets on a second task, stored tag and priority read from Postgres after reload | `create-task` |
 
-- Target what a person sees or hears, never an element id. Ids do not reach the Android accessibility tree. Visible text takes `text`, such as `Sign up`, `Continue`, `+ New Task`, `Create Task`, `Done`. A field or a value takes `label`, such as `Email`, `Password`, `Milestone Title`, `Total tasks`, `Completed tasks`, `Delete Verify the web journey`.
+- Target what a person sees or hears, never an element id. Ids do not reach the Android accessibility tree. Visible text takes `text`, such as `Sign up`, `Continue`, `+ New Task`, `Create Task`, `Done`. A field or a value takes `label`, such as `Email`, `Password`, `Task Title`, `Total tasks`, `Completed tasks`, `Delete Verify the web journey`.
 - A target must match one element on every platform. When two elements share a name, change the copy or add an `aria-label` that contains the visible text. Never put an `aria-label` on a password field, because Android copies the field's text into the label.
 - On Android, a labelled element that also shows text is named `label. text`. The driver accepts that form.
 - Clicking a task title toggles it. There is no checkbox to target.
