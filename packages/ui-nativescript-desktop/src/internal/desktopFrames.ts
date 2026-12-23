@@ -7,7 +7,13 @@ import type * as Renderer from "effect/ui/Renderer"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import { estimateTextSize, type LayoutNode, layoutTree, measureNode, type Rect } from "./desktopLayout.ts"
-import { type ComputedBoxStyle, paletteOf, resolveDesktopStyle, type RgbaColor } from "./desktopStyles.ts"
+import {
+  type ComputedBoxStyle,
+  type DesktopGroups,
+  paletteOf,
+  resolveDesktopStyle,
+  type RgbaColor
+} from "./desktopStyles.ts"
 import {
   activate,
   collectDialogs,
@@ -126,8 +132,33 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
   const openDialogs = new Map<N, { readonly handle: unknown; items: ReadonlyArray<Item> }>()
   let latestItems: ReadonlyArray<Item> = []
 
-  const buildLayoutNode = (node: N, inheritedColor: RgbaColor, dark: boolean, isDialogRoot: boolean): LayoutNode => {
-    const style = resolveDesktopStyle(node.tag, node.className, node.attrs, inheritedColor, dark, config.getViewportWidth())
+  const buildLayoutNode = (
+    node: N,
+    inheritedColor: RgbaColor,
+    dark: boolean,
+    isDialogRoot: boolean,
+    groups: DesktopGroups = {}
+  ): LayoutNode => {
+    const style = resolveDesktopStyle(
+      node.tag,
+      node.className,
+      node.attrs,
+      inheritedColor,
+      dark,
+      config.getViewportWidth(),
+      groups
+    )
+    const ownGroups: Record<string, Readonly<Record<string, string | undefined>>> = { ...groups }
+    for (const token of node.className.split(/\s+/)) {
+      const groupName = token === "group" ? "" : token.startsWith("group/") ? token.slice("group/".length) : undefined
+      if (groupName !== undefined) {
+        const dataAttrs: Record<string, string | undefined> = {}
+        for (const [key, value] of Object.entries(node.attrs)) {
+          if (key.startsWith("data-") || key.startsWith("aria-")) dataAttrs[key] = value
+        }
+        ownGroups[groupName] = dataAttrs
+      }
+    }
     if (isDialogRoot) {
       style.display = "flex"
       style.flexDirection = "column"
@@ -148,7 +179,8 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
         child.attrs,
         style.color,
         dark,
-        config.getViewportWidth()
+        config.getViewportWidth(),
+        ownGroups
       )
       return childStyle.backgroundColor !== undefined || childStyle.borderWidth > 0 ||
         childStyle.width !== undefined || childStyle.height !== undefined || childStyle.srOnly === true
@@ -161,7 +193,7 @@ export const makeFrameHost = <N extends DesktopNode<N>, Item>(config: {
       style,
       text: text.length > 0 ? text : undefined,
       children: recurses
-        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false))
+        ? elementChildren(node).map((child) => buildLayoutNode(child, style.color, dark, false, ownGroups))
         : [],
       frame: { x: 0, y: 0, width: 0, height: 0 }
     }

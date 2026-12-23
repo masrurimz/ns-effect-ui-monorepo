@@ -35,7 +35,8 @@ import type * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import { CANVAS_SCENE_PROP, makeFrameHost } from "./internal/desktopFrames.ts"
 import { paletteOf, toCssRgba } from "./internal/desktopStyles.ts"
-import { dialogTitle, makeDesktopContext, mountWith } from "./internal/desktopTree.ts"
+import { buildDesktopSvgScene, desktopSvgNodeOf } from "./internal/desktopSvg.ts"
+import { dialogTitle, layoutOf, makeDesktopContext, mountWith } from "./internal/desktopTree.ts"
 import { type GObject, type GtkApi, gtkGlobals, useGtkModule } from "./internal/linuxRuntime.ts"
 
 /**
@@ -130,6 +131,11 @@ export interface BoxStyle {
   readonly padLeft: number
   readonly marginTop: number
   readonly marginBottom: number
+  readonly marginLeft: number
+  readonly marginRight: number
+  readonly translateX?: number | undefined
+  readonly truncate?: boolean | undefined
+  readonly breakWords?: boolean | undefined
   readonly width?: number | undefined
   readonly height?: number | undefined
   readonly fullWidth: boolean
@@ -543,6 +549,36 @@ const hasLabeledAncestor = (node: LinuxNode, labeledButtons: ReadonlySet<LinuxNo
   return false
 }
 
+const hasSvgAncestor = (node: LinuxNode): boolean => {
+  let parent = node.parent
+  while (parent !== undefined) {
+    if (parent.tag === "svg") return true
+    parent = parent.parent
+  }
+  return false
+}
+
+const hasPaintedDescendant = (node: LinuxNode): boolean => {
+  for (const child of node.children) {
+    if (child.kind !== "element") continue
+    if (child.tag === "svg") return true
+    const style = layoutOf(child)?.style
+    if (
+      style !== undefined &&
+      ((style.backgroundColor !== undefined && style.backgroundColor.a > 0) ||
+        style.borderWidth > 0 ||
+        style.width !== undefined ||
+        style.height !== undefined ||
+        style.truncate === true ||
+        style.flexGrow > 0)
+    ) {
+      return true
+    }
+    if (hasPaintedDescendant(child)) return true
+  }
+  return false
+}
+
 const hasBlockDescendant = (node: LinuxNode): boolean => {
   for (const child of node.children) {
     if (child.kind !== "element" || child.tag === "svg") continue
@@ -839,6 +875,7 @@ const createGtk4Backend = (
     gtk.gtk_widget_set_size_request?.(fixed, Math.round(width), Math.round(height))
     const labeledButtons = new Set<LinuxNode>()
     for (const item of items) {
+      if (hasSvgAncestor(item.node)) continue
       let widget: GObject
       let innerLabel: GObject | undefined
       let widgetCssClass = item.cssClass
@@ -878,6 +915,15 @@ const createGtk4Backend = (
           | undefined
         if (scene?.shapes) connectDraw(area, scene.shapes)
         widget = area
+      } else if (item.node.tag === "svg") {
+        const area = gtk.gtk_drawing_area_new?.() ?? gtk.gtk_box_new(ORIENTATION_VERTICAL, 0)
+        const shapes = buildDesktopSvgScene(
+          desktopSvgNodeOf(item.node),
+          { width: Math.max(1, item.frame.width), height: Math.max(1, item.frame.height) },
+          toCssRgba(item.style.color)
+        )
+        if (shapes.length > 0) connectDraw(area, shapes)
+        widget = area
       } else if (item.isInteractive) {
         const button = gtk.gtk_button_new()
         if (item.text) {
@@ -886,7 +932,7 @@ const createGtk4Backend = (
           gtk.gtk_button_set_child?.(button, label)
         } else {
           const text = descendantText(item.node).trim()
-          if (text && !hasBlockDescendant(item.node)) {
+          if (text && !hasBlockDescendant(item.node) && !hasPaintedDescendant(item.node)) {
             gtk.gtk_button_set_label?.(button, text)
             labeledButtons.add(item.node)
           }
@@ -899,6 +945,11 @@ const createGtk4Backend = (
         if (hasLabeledAncestor(item.node, labeledButtons)) continue
         const label = gtk.gtk_label_new(item.text)
         gtk.gtk_label_set_wrap?.(label, 1)
+        if (item.style.breakWords === true) gtk.gtk_label_set_wrap_mode?.(label, 2)
+        if (item.style.truncate === true) {
+          gtk.gtk_label_set_wrap?.(label, 0)
+          gtk.gtk_label_set_ellipsize?.(label, 3)
+        }
         gtk.gtk_label_set_xalign?.(
           label,
           item.style.textAlign === "center" ? 0.5 : item.style.textAlign === "right" ? 1 : 0

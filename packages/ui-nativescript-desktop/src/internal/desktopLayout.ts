@@ -130,7 +130,7 @@ export const measureNode = (
     let grows = false
     for (const child of visibleChildren) {
       const m = sizes.get(child)!
-      sumW += m.width
+      sumW += m.width + child.style.marginLeft + child.style.marginRight
       maxH = Math.max(maxH, m.height + child.style.marginTop + child.style.marginBottom)
       if (child.style.flexGrow > 0) grows = true
     }
@@ -169,7 +169,7 @@ const measureRow = (
     } else {
       const m = measureNode(child, innerW, measureText, cache)
       sizes.set(child, m)
-      fixedW += m.width
+      fixedW += m.width + child.style.marginLeft + child.style.marginRight
     }
   }
   const remaining = Math.max(0, innerW - fixedW - gap * Math.max(0, children.length - 1))
@@ -255,7 +255,7 @@ export const layoutTree = (
   measureText: TextMeasurer,
   cache: MeasureCache = new Map()
 ): void => {
-  node.frame = { x, y, width, height }
+  node.frame = { x: x + (node.style.translateX ?? 0), y, width, height }
   const s = node.style
   if (!isLaidOut(node)) return
 
@@ -319,7 +319,10 @@ export const layoutTree = (
     }
     const measured = measureRow(visibleChildren, innerW, s.gap, measureText, cache)
     const totalGaps = s.gap * Math.max(0, visibleChildren.length - 1)
-    const totalChildrenW = visibleChildren.reduce((acc, c) => acc + measured.get(c)!.width, 0)
+    const totalChildrenW = visibleChildren.reduce(
+      (acc, c) => acc + measured.get(c)!.width + c.style.marginLeft + c.style.marginRight,
+      0
+    )
     let curX = innerX
     let gap = s.gap
     if (s.justifyContent === "space-between" && visibleChildren.length > 1) {
@@ -335,8 +338,8 @@ export const layoutTree = (
       let cy = innerY + child.style.marginTop
       if (s.alignItems === "center") cy = innerY + Math.max(0, (innerH - ch) / 2)
       else if (s.alignItems === "flex-end") cy = innerY + Math.max(0, innerH - ch)
-      layoutTree(child, curX, cy, m.width, ch, measureText, cache)
-      curX += m.width + gap
+      layoutTree(child, curX + child.style.marginLeft, cy, m.width, ch, measureText, cache)
+      curX += child.style.marginLeft + m.width + child.style.marginRight + gap
     }
     return
   }
@@ -349,9 +352,9 @@ export const layoutTree = (
       : s.alignItems === "stretch" || child.style.fullWidth
       ? innerW
       : m.width
-    let cx = innerX
-    if (s.alignItems === "center") cx = innerX + Math.max(0, (innerW - cw) / 2)
-    else if (s.alignItems === "flex-end") cx = innerX + Math.max(0, innerW - cw)
+    let cx = innerX + child.style.marginLeft
+    if (s.alignItems === "center") cx = innerX + Math.max(0, (innerW - cw) / 2) + child.style.marginLeft
+    else if (s.alignItems === "flex-end") cx = innerX + Math.max(0, innerW - cw) + child.style.marginLeft
     curY += child.style.marginTop
     layoutTree(child, cx, curY, cw, m.height, measureText, cache)
     curY += m.height + child.style.marginBottom + s.gap

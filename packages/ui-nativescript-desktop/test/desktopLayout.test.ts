@@ -1,5 +1,5 @@
 import { type LayoutNode, layoutTree, measureNode } from "@effect/ui-nativescript-desktop/internal/desktopLayout"
-import { lightPalette, resolveDesktopStyle } from "@effect/ui-nativescript-desktop/internal/desktopStyles"
+import { darkPalette, lightPalette, resolveDesktopStyle } from "@effect/ui-nativescript-desktop/internal/desktopStyles"
 import { describe, expect, it } from "vitest"
 
 describe("resolveDesktopStyle", () => {
@@ -278,5 +278,77 @@ describe("shrink-to-fit columns", () => {
     }
     layoutTree(root, 0, 0, 400, 100, measurer)
     expect(root.children[0]!.frame.width).toBe(400)
+  })
+})
+
+describe("arbitrary values, margins and text flags", () => {
+  it("resolves bracket lengths for size, padding and radius", () => {
+    const track = resolveDesktopStyle(
+      "span",
+      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px]",
+      {},
+      lightPalette.foreground,
+      false,
+      460
+    )
+    expect(track).toMatchObject({ width: 42, height: 24, padTop: 3, padRight: 3, padBottom: 3, padLeft: 3 })
+    const row = resolveDesktopStyle("div", "px-[14px] mx-1.5 rounded-[8px]", {}, lightPalette.foreground, false, 460)
+    expect(row).toMatchObject({ padLeft: 14, padRight: 14, marginLeft: 6, marginRight: 6, borderRadius: 8 })
+  })
+
+  it("resolves negative margins and inline margin-left", () => {
+    const del = resolveDesktopStyle("button", "flex -mr-3.5", {}, lightPalette.foreground, false, 460)
+    expect(del.marginRight).toBe(-14)
+    const shifted = resolveDesktopStyle(
+      "div",
+      "flex",
+      { style: "margin-left: -14px" },
+      lightPalette.foreground,
+      false,
+      460
+    )
+    expect(shifted.marginLeft).toBe(-14)
+  })
+
+  it("resolves brand tokens and dark variants from the palette", () => {
+    const brand = resolveDesktopStyle("span", "bg-brand text-brand-foreground", {}, lightPalette.foreground, false, 460)
+    expect(brand.backgroundColor).toEqual(lightPalette.primary)
+    expect(brand.color).toEqual(lightPalette.primaryForeground)
+    const thumb = resolveDesktopStyle("span", "bg-background dark:bg-foreground", {}, lightPalette.foreground, true, 460)
+    expect(thumb.backgroundColor).toEqual(darkPalette.foreground)
+    const thumbLight = resolveDesktopStyle("span", "bg-background dark:bg-foreground", {}, lightPalette.foreground, false, 460)
+    expect(thumbLight.backgroundColor).toEqual(lightPalette.background)
+  })
+
+  it("marks truncate and break-words text", () => {
+    const truncated = resolveDesktopStyle("span", "min-w-0 flex-1 truncate", {}, lightPalette.foreground, false, 460)
+    expect(truncated.truncate).toBe(true)
+    const wrapped = resolveDesktopStyle("p", "text-sm break-words", {}, lightPalette.foreground, false, 460)
+    expect(wrapped.breakWords).toBe(true)
+  })
+
+  it("resolves data-checked translate for the switch thumb", () => {
+    const cls = "size-4.5 data-[checked]:translate-x-4.5"
+    const on = resolveDesktopStyle("span", cls, { "data-checked": "" }, lightPalette.foreground, false, 460)
+    expect(on).toMatchObject({ width: 18, height: 18, translateX: 18 })
+    const off = resolveDesktopStyle("span", cls, {}, lightPalette.foreground, false, 460)
+    expect(off.translateX).toBeUndefined()
+  })
+
+  it("offsets a row child by its margins and a translated child by its translate", () => {
+    const child = (className: string, text: string): LayoutNode => ({
+      tag: "div",
+      isPortal: false,
+      style: resolveDesktopStyle("div", className, {}, lightPalette.foreground, false, 460),
+      text,
+      children: [],
+      frame: { x: 0, y: 0, width: 0, height: 0 }
+    })
+    const root = child("flex flex-row", "")
+    root.text = undefined
+    root.children = [child("w-6 h-6 ml-5", ""), child("w-6 h-6 translate-x-4.5", "")]
+    layoutTree(root, 0, 0, 200, 100, (text) => ({ width: text.length * 8, height: 14 }))
+    expect(root.children[0]!.frame.x).toBe(20)
+    expect(root.children[1]!.frame.x).toBe(44 + 18)
   })
 })

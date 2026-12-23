@@ -31,6 +31,11 @@ export interface ComputedBoxStyle {
   padLeft: number
   marginTop: number
   marginBottom: number
+  marginLeft: number
+  marginRight: number
+  translateX?: number | undefined
+  truncate?: boolean | undefined
+  breakWords?: boolean | undefined
   width?: number | undefined
   height?: number | undefined
   fullWidth: boolean
@@ -65,7 +70,9 @@ export interface ThemePalette {
   readonly primaryForeground: RgbaColor
   readonly secondary: RgbaColor
   readonly secondaryForeground: RgbaColor
+  readonly muted: RgbaColor
   readonly mutedForeground: RgbaColor
+  readonly accent: RgbaColor
   readonly border: RgbaColor
   readonly input: RgbaColor
 }
@@ -79,7 +86,9 @@ export const lightPalette: ThemePalette = {
   primaryForeground: hex("#ffffff"),
   secondary: hex("#e6e6e6"),
   secondaryForeground: hex("#202020"),
+  muted: hex("#e6e6e6"),
   mutedForeground: hex("#646464"),
+  accent: hex("#e8e8e8"),
   border: hex("#d9d9d9"),
   input: hex("#cecece")
 }
@@ -93,7 +102,9 @@ export const darkPalette: ThemePalette = {
   primaryForeground: hex("#171717"),
   secondary: hex("#242424"),
   secondaryForeground: hex("#eeeeee"),
+  muted: hex("#242424"),
   mutedForeground: hex("#b4b4b4"),
+  accent: hex("#2a2a2a"),
   border: hex("#3a3a3a"),
   input: hex("#484848")
 }
@@ -102,6 +113,11 @@ export const darkPalette: ThemePalette = {
 export const paletteOf = (dark: boolean): ThemePalette => dark ? darkPalette : lightPalette
 
 const spacingScale = (token: string): number | undefined => {
+  const bracket = /^\[(-?\d+(?:\.\d+)?)(px|rem)?\]$/.exec(token)
+  if (bracket) {
+    const v = Number.parseFloat(bracket[1]!)
+    return bracket[2] === "rem" ? v * 16 : v
+  }
   const n = Number.parseFloat(token)
   return Number.isFinite(n) ? n * 4 : undefined
 }
@@ -111,15 +127,31 @@ const isHidden = (tag: string, attrs: Readonly<Record<string, string | undefined
 
 const variantBreakpoints: Readonly<Record<string, number>> = { sm: 640, md: 768, lg: 1024, xl: 1280 }
 
+/** Data attributes carried by `group` ancestors, keyed by group name (`""` for a bare `group`). @internal */
+export type DesktopGroups = Readonly<Record<string, Readonly<Record<string, string | undefined>>>>
+
 const variantOf = (
   cls: string,
   viewportWidth: number | undefined,
-  attrs: Readonly<Record<string, string | undefined>>
+  attrs: Readonly<Record<string, string | undefined>>,
+  dark = false,
+  groups?: DesktopGroups | undefined
 ): { readonly utility: string | undefined; readonly applies: boolean } => {
   const cut = cls.lastIndexOf(":")
   if (cut < 0) return { utility: cls, applies: true }
   const variant = cls.slice(0, cut)
   const utility = cls.slice(cut + 1)
+  if (variant === "dark") return { utility, applies: dark }
+  const groupMatch = /^group-(?:data|aria)-\[([a-zA-Z0-9_-]+)(?:=([^\]]*))?\](?:\/([a-zA-Z0-9_-]+))?$/.exec(variant)
+  if (groupMatch) {
+    const groupAttrs = groups?.[groupMatch[3] ?? ""] ?? {}
+    const key = variant.startsWith("group-aria-") ? `aria-${groupMatch[1]}` : `data-${groupMatch[1]}`
+    const actual = groupAttrs[key]
+    return {
+      utility,
+      applies: groupMatch[2] === undefined ? actual !== undefined : actual === groupMatch[2]
+    }
+  }
   if (variant.includes(":") || viewportWidth === undefined) return { utility, applies: false }
   const minPx = /^min-\[(\d+(?:\.\d+)?)px\]$/.exec(variant)?.[1]
   if (minPx !== undefined) return { utility, applies: viewportWidth >= Number(minPx) }
@@ -148,7 +180,8 @@ export const resolveDesktopStyle = (
   attrs: Readonly<Record<string, string | undefined>>,
   inheritedColor: RgbaColor,
   dark: boolean,
-  viewportWidth?: number | undefined
+  viewportWidth?: number | undefined,
+  groups?: DesktopGroups | undefined
 ): ComputedBoxStyle => {
   const pal = paletteOf(dark)
 
@@ -170,6 +203,8 @@ export const resolveDesktopStyle = (
     padLeft: 0,
     marginTop: 0,
     marginBottom: 0,
+    marginLeft: 0,
+    marginRight: 0,
     width: undefined,
     height: undefined,
     fullWidth: tag === "main" || tag === "section" || tag === "form",
@@ -209,7 +244,7 @@ export const resolveDesktopStyle = (
   const classes = className.split(/\s+/).filter(Boolean)
 
   for (const rawCls of classes) {
-    const variant = variantOf(rawCls, viewportWidth, attrs)
+    const variant = variantOf(rawCls, viewportWidth, attrs, dark, groups)
     if (!variant.applies || variant.utility === undefined) continue
     const cls = variant.utility
     if (cls === "flex") style.display = "flex"
@@ -301,6 +336,35 @@ export const resolveDesktopStyle = (
     } else if (cls.startsWith("mt-")) {
       const v = spacingScale(cls.slice(3))
       if (v !== undefined) style.marginTop = v
+    } else if (cls.startsWith("-ml-")) {
+      const v = spacingScale(cls.slice("-ml-".length))
+      if (v !== undefined) style.marginLeft = -v
+    } else if (cls.startsWith("-mr-")) {
+      const v = spacingScale(cls.slice("-mr-".length))
+      if (v !== undefined) style.marginRight = -v
+    } else if (cls.startsWith("mx-")) {
+      const v = spacingScale(cls.slice("mx-".length))
+      if (v !== undefined) {
+        style.marginLeft = v
+        style.marginRight = v
+      }
+    } else if (cls.startsWith("ml-")) {
+      const v = spacingScale(cls.slice("ml-".length))
+      if (v !== undefined) style.marginLeft = v
+    } else if (cls.startsWith("mr-")) {
+      const v = spacingScale(cls.slice("mr-".length))
+      if (v !== undefined) style.marginRight = v
+    } else if (cls.startsWith("-translate-x-")) {
+      const v = spacingScale(cls.slice("-translate-x-".length))
+      if (v !== undefined) style.translateX = -v
+    } else if (cls.startsWith("translate-x-")) {
+      const v = spacingScale(cls.slice("translate-x-".length))
+      if (v !== undefined) style.translateX = v
+    } else if (cls === "truncate") style.truncate = true
+    else if (cls === "break-words" || cls === "wrap-break-word") style.breakWords = true
+    else if (cls.startsWith("rounded-[")) {
+      const v = spacingScale(cls.slice("rounded-".length))
+      if (v !== undefined) style.borderRadius = v
     } else if (cls === "rounded-full") style.borderRadius = 999
     else if (cls === "rounded-sm") style.borderRadius = 2
     else if (cls === "rounded-md") style.borderRadius = 6
@@ -313,11 +377,18 @@ export const resolveDesktopStyle = (
     else if (cls === "border-input") style.borderColor = pal.input
     else if (cls === "border-primary") style.borderColor = pal.primary
     else if (cls === "bg-background") style.backgroundColor = pal.background
+    else if (cls === "bg-foreground") style.backgroundColor = pal.foreground
     else if (cls === "bg-transparent") style.backgroundColor = { r: 0, g: 0, b: 0, a: 0 }
     else if (cls === "bg-card") style.backgroundColor = pal.card
     else if (cls === "bg-primary") style.backgroundColor = pal.primary
     else if (cls === "bg-secondary") style.backgroundColor = pal.secondary
     else if (cls === "bg-input") style.backgroundColor = pal.input
+    else if (cls === "bg-brand") style.backgroundColor = pal.primary
+    else if (cls === "bg-brand-foreground") style.backgroundColor = pal.primaryForeground
+    else if (cls === "bg-muted") style.backgroundColor = pal.muted
+    else if (cls === "bg-accent") style.backgroundColor = pal.accent
+    else if (cls === "text-brand") style.color = pal.primary
+    else if (cls === "text-brand-foreground") style.color = pal.primaryForeground
     else if (cls === "text-foreground" || cls === "text-card-foreground") style.color = pal.foreground
     else if (cls === "text-primary-foreground") style.color = pal.primaryForeground
     else if (cls === "text-secondary-foreground") style.color = pal.secondaryForeground
@@ -442,6 +513,8 @@ const applyInlineStyle = (style: ComputedBoxStyle, css: string): void => {
       case "padding-left":
       case "margin-top":
       case "margin-bottom":
+      case "margin-left":
+      case "margin-right":
       case "border-width":
       case "border-radius":
       case "font-size": {
@@ -453,6 +526,8 @@ const applyInlineStyle = (style: ComputedBoxStyle, css: string): void => {
         else if (name === "padding-left") style.padLeft = length
         else if (name === "margin-top") style.marginTop = length
         else if (name === "margin-bottom") style.marginBottom = length
+        else if (name === "margin-left") style.marginLeft = length
+        else if (name === "margin-right") style.marginRight = length
         else if (name === "border-width") style.borderWidth = length
         else if (name === "border-radius") style.borderRadius = length
         else style.fontSize = length

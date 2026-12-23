@@ -86,6 +86,8 @@ export interface GtkApi {
   readonly gtk_button_set_child?: ((button: GObject, child: GObject) => void) | undefined
   readonly gtk_label_new: (text: string) => GObject
   readonly gtk_label_set_wrap?: ((label: GObject, wrap: number) => void) | undefined
+  readonly gtk_label_set_wrap_mode?: ((label: GObject, mode: number) => void) | undefined
+  readonly gtk_label_set_ellipsize?: ((label: GObject, mode: number) => void) | undefined
   readonly gtk_label_set_xalign?: ((label: GObject, xalign: number) => void) | undefined
   readonly gtk_box_new: (orientation: number, spacing: number) => GObject
   readonly gtk_box_append?: ((box: GObject, child: GObject) => void) | undefined
