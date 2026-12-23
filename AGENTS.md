@@ -1,5 +1,18 @@
 # AGENTS.md
 
+## Platform order
+
+The product ships on the web first. Native phones come later. Desktop apps are frozen.
+
+| Platform | Work to do now |
+| --- | --- |
+| Web | Build and prove every feature here, at phone, tablet and desktop widths. |
+| Android, iOS | Keep them building. Feature and polish work waits for the native release. "Which platforms to prove" in `.agents/skills/verify/SKILL.md` says when to build and run them. |
+| Linux, macOS, Windows | Frozen. Keep `apps/linux`, `apps/macos`, `apps/windows` and `packages/ui-nativescript-desktop` passing `bun run check`, and write no other code for them. A shared app change may shift how they look, and that is accepted. Desktop users get the web app. |
+
+- A request that names a platform overrides this order.
+- Prefer CSS that MasonKit supports. When an unsupported feature makes the web clearly better, use it and add a `Native gap:` line to the PR body that names the feature and the screen. The device pass collects those lines.
+
 ## Layout
 
 - `packages/shared-app/` holds the shared Effect UI app. It has no host code.
@@ -30,7 +43,7 @@
 - Before you write Effect code, follow `.agents/skills/effect-ts/SKILL.md` (the official Effect-TS skill). It sends you to `node_modules/effect/AGENTS.md`, which covers `effect/ui` too, and to the runnable examples in `node_modules/effect/ai-docs/src/`. Trust the installed version over memory: Effect 3 APIs do not exist here.
 - Before you place or move code in `packages/shared-app/src`, follow `.agents/skills/feature-sliced-design/SKILL.md` (the official FSD v2.1 skill). Where it conflicts with the Layout rules above, the Layout rules win: no `entities/` (that is `packages/domain`), no `widgets/`, kebab-case file names.
 - Before you touch host code under `apps/mobile`, `apps/linux`, `apps/macos`, `apps/windows` or `packages/ui-nativescript*`, check the `.agents/skills/ns-*` skills (official NativeScript skills) for that topic: insets, safe areas, keyboard, CSS support, animations, web globals, error policy, tracing. They assume plain NativeScript views. In this repo, views come from `Html.component` through MasonHost, so apply only the platform facts.
-- Before you write styles in `packages/shared-app` or touch `MasonHost`, follow `.agents/skills/masonkit/SKILL.md`. Every device renders the shared app through MasonKit, so a CSS feature it lacks breaks the phone and desktop builds while the web build still looks right.
+- Before you write styles in `packages/shared-app` or touch `MasonHost`, follow `.agents/skills/masonkit/SKILL.md`. Every device renders the shared app through MasonKit, so a CSS feature it lacks breaks the phone apps while the web build still looks right. Where that skill rules out web-only CSS, the Platform order rules win.
 - Pure logic stays plain functions over Schema types. IO goes through `Context.Service` with a `layer` and `layerTest`. Boundaries decode with `Schema`. Errors are `Schema.TaggedError`.
 
 ## Fence

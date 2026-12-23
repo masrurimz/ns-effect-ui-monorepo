@@ -27,6 +27,26 @@ The repo follows the Testing Trophy. Static checks run on everything. Integratio
 
 Pull request CI never builds the native apps. The `Native builds` workflow builds Android and iOS when started by hand, and the Android bench launches its APK. Android journeys run locally by command. iOS and desktop hosts have no driver. A proof says nothing about native or desktop behavior.
 
+## Which platforms to prove
+
+`AGENTS.md` sets the platform order. Web proof is enough to merge, except in these cases.
+
+| The change | Also run |
+| --- | --- |
+| Touches `apps/mobile`, `packages/ui-nativescript`, `patches/`, or the version of `effect` or a NativeScript package | `gh workflow run native.yml --ref <branch>`, and both jobs pass before the merge |
+| Redesigns a screen, or adds or replaces a shared control such as a picker or a sheet | The device pass, after the web PR merges |
+| Fixes a fault the user reported on a phone | The failing steps on that platform, before and after the fix, before the merge |
+| Prepares a native release | The device pass, plus the same steps by hand on an iOS simulator, which needs a Mac |
+
+The device pass is one Android run. A passing build does not replace it, because a control can build and still ignore taps.
+
+1. Run the `create-task` and `pickers` journeys on Android, as in End to end journeys.
+2. Open each changed screen in light and dark. Tap every changed control and look at the screenshots.
+3. Check each recorded gap on the device. List them with `gh pr list --state merged --search '"Native gap:" in:body'`.
+4. Report each fault with its screenshot. Fix a fault that blocks a user from finishing a task, and leave cosmetic ones for the native release.
+
+Desktop hosts get no visual run while they are frozen. `bun run check` covers them.
+
 ## Pick the test for a change
 
 Ask these in order and stop at the first yes.
