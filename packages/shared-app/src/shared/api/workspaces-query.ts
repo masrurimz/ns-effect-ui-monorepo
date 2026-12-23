@@ -9,13 +9,18 @@ import { TokenStore } from "../auth/token-store.ts";
 import { AccessClient } from "./access-client.ts";
 import { AccessApiFailure } from "./access-failure.ts";
 
+export const WorkspacesViewSchema = Schema.Struct({
+  currentTenantId: Schema.NullOr(Schema.String),
+  workspaces: Schema.Array(WorkspaceSummarySchema),
+});
+
 export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
   "app/Workspaces",
   {
     args: { cycle: Schema.Finite },
     error: AccessApiFailure,
     staleTime: "30 seconds",
-    success: Schema.Array(WorkspaceSummarySchema),
+    success: WorkspacesViewSchema,
   }
 ) {
   static readonly layer = this.toLayer(
@@ -28,23 +33,12 @@ export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
           const workspaces = yield* client.listWorkspaces();
           const stored = yield* tokenStore.getTenant;
 
-          const valid =
-            Option.isSome(stored) &&
-            workspaces.some(
-              (workspace) => workspace.tenantId === Redacted.value(stored.value)
-            );
-
-          if (!valid) {
-            const [first] = workspaces;
-
-            yield* tokenStore.setTenant(
-              first === undefined
-                ? Option.none()
-                : Option.some(Redacted.make(first.tenantId))
-            );
-          }
-
-          return workspaces;
+          return {
+            currentTenantId: Option.isSome(stored)
+              ? Redacted.value(stored.value)
+              : null,
+            workspaces,
+          };
         });
     })
   );

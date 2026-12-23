@@ -7,6 +7,7 @@ import {
   AuthFailureReasonSchema,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
+import { Authenticate, AuthModeSchema } from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
@@ -15,7 +16,6 @@ import {
   FIELD_LABEL_CLASS,
   SegmentedControl,
 } from "../../../shared/ui/index.ts";
-import { Authenticate, AuthModeSchema } from "./authenticate.ts";
 
 export const SignInPagePropsSchema = Schema.Struct({
   authError: Schema.String,

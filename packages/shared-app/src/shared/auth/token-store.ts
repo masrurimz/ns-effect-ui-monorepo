@@ -29,21 +29,28 @@ export class TokenStore extends Context.Service<
   TokenStore,
   TokenStoreService
 >()("shared/TokenStore") {
-  static readonly layerMemory = Layer.sync(TokenStore, () => {
-    let token: Option.Option<Redacted.Redacted> = Option.none();
-    let tenant: Option.Option<Redacted.Redacted> = Option.none();
+  static readonly layerTest = (initialTenant?: string) =>
+    Layer.sync(TokenStore, () => {
+      let token: Option.Option<Redacted.Redacted> = Option.none();
 
-    return TokenStore.of({
-      get: Effect.sync(() => token),
-      getTenant: Effect.sync(() => tenant),
-      set: (next) =>
-        Effect.sync(() => {
-          token = next;
-        }),
-      setTenant: (next) =>
-        Effect.sync(() => {
-          tenant = next;
-        }),
+      let tenant: Option.Option<Redacted.Redacted> =
+        initialTenant === undefined
+          ? Option.none()
+          : Option.some(Redacted.make(initialTenant));
+
+      return TokenStore.of({
+        get: Effect.sync(() => token),
+        getTenant: Effect.sync(() => tenant),
+        set: (next) =>
+          Effect.sync(() => {
+            token = next;
+          }),
+        setTenant: (next) =>
+          Effect.sync(() => {
+            tenant = next;
+          }),
+      });
     });
-  });
+
+  static readonly layerMemory = TokenStore.layerTest();
 }

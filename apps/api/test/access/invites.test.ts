@@ -1114,5 +1114,110 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         expect(rows[0]?.targetOrgId).toBe("orgbeta");
       })
     );
+
+    it.effect(
+      "accepted member creates, lists and toggles their own task over RPC and MCP, and cannot delete the inviter's task",
+      () =>
+        Effect.gen(function* memberTasks() {
+          clearTestMails();
+          const { databaseUrl } = yield* TestApi;
+          const a = yield* signUp("member-a@example.com");
+          const tenantId = yield* tenantOf(databaseUrl, a.userId);
+          const aClient = yield* rpcWithTenant(a.token, tenantId);
+
+          const aTask = yield* aClient["tasks.create"]({
+            priority: "normal",
+            tag: "Core",
+            title: "A task from owner",
+          });
+
+          yield* call(
+            a.token,
+            "post",
+            "/api/access/invites",
+            { email: "member-b@example.com", roleKey: "member" },
+            tenantId
+          );
+
+          const token = yield* mailToken("member-b@example.com");
+          const b = yield* signUp("member-b@example.com");
+
+          const accepted = yield* call(
+            b.token,
+            "post",
+            "/api/access/invites/accept",
+            { token }
+          );
+
+          expect(accepted.status).toBe(200);
+
+          const bClient = yield* rpcWithTenant(b.token, tenantId);
+
+          const bTask = yield* bClient["tasks.create"]({
+            priority: "high",
+            tag: "Core",
+            title: "B task in shared workspace",
+          });
+
+          expect(bTask.title).toBe("B task in shared workspace");
+
+          const listed = yield* bClient["tasks.list"]();
+
+          expect(listed.map((task) => task.title)).toContain(
+            "B task in shared workspace"
+          );
+
+          const toggled = yield* bClient["tasks.toggle"]({ id: bTask.id });
+
+          expect(toggled.done).toBe(true);
+
+          const deleteError = yield* Effect.flip(
+            bClient["tasks.delete"]({ id: aTask.id })
+          );
+
+          expect(deleteError._tag).toBe("Forbidden");
+
+          const mcpCreated = yield* Effect.gen(function* mcpCreate() {
+            const mcpClient = yield* McpClient.McpClient;
+            const tools = yield* mcpClient.listTools();
+            const create = tools.find((tool) => tool.name === "tasks.create");
+
+            expect(create).toBeDefined();
+
+            const tool = yield* Effect.fromNullishOr(create).pipe(Effect.orDie);
+
+            return yield* mcpClient.callTool({
+              arguments: {
+                priority: "normal",
+                tag: "Core",
+                title: "B task over MCP",
+              },
+              tool,
+            });
+          }).pipe(
+            Effect.provide(
+              McpClient.layerHttp({
+                headers: {
+                  authorization: `Bearer ${b.token}`,
+                  "x-tenant-id": tenantId,
+                },
+                name: "ns-effect-ui-test",
+                protocol: McpProtocol.v2025_11_25,
+                url: `${baseUrl}/mcp`,
+                version: "0.1.0",
+              })
+            ),
+            Effect.scoped
+          );
+
+          expect(JSON.stringify(mcpCreated)).toContain("B task over MCP");
+
+          const aListed = yield* aClient["tasks.list"]();
+
+          expect(aListed.map((task) => task.title)).toContain(
+            "B task in shared workspace"
+          );
+        })
+    );
   }
 );

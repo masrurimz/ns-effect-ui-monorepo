@@ -84,6 +84,12 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
 const makeAppTestLayer = (options?: {
   readonly failFirstTasksFetch?: boolean;
   readonly failPasswordReset?: boolean;
+  readonly staleTenantId?: string;
+  readonly workspaces?: readonly {
+    readonly tenantId: string;
+    readonly name: string;
+    readonly roleKey: string;
+  }[];
 }) => {
   const platform = TestPlatform.layer({
     device: {
@@ -167,10 +173,12 @@ const makeAppTestLayer = (options?: {
     DeleteTaskCommand.layer,
     RefreshTasksCommand.layer
   ).pipe(
-    Layer.provide(AccessClient.layerTest()),
-    Layer.provide(ApiClient.layerTest(initialTasks)),
+    Layer.provide(
+      AccessClient.layerTest({ workspaces: options?.workspaces ?? [] })
+    ),
+    Layer.provide(ApiClient.layerTest(initialTasks, options?.workspaces ?? [])),
     Layer.provide(AuthClient.layerTest()),
-    Layer.provide(TokenStore.layerMemory),
+    Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
     Layer.provide(platform)
   );
 
@@ -427,3 +435,27 @@ layer(makeAppTestLayer({ failPasswordReset: true }))(
     );
   }
 );
+
+layer(
+  makeAppTestLayer({
+    staleTenantId: "stale-tenant",
+    workspaces: [
+      {
+        name: "Member workspace",
+        roleKey: "member",
+        tenantId: "tenant-member",
+      },
+      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
+    ],
+  }),
+  { buildPerTest: true }
+)("Shared sample app stale tenant", (it) => {
+  it.effect("recovers from a stale stored tenant on first load", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.expect(byId("task-error")).toBeAbsent();
+    })
+  );
+});

@@ -2,20 +2,24 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Check } from "lucide";
 
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
 import { CurrentUserQuery } from "../../../shared/auth/index.ts";
+import { SignOut } from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
   CardContent,
   GroupedSeparator,
+  LucideIcon,
   groupedRowClass,
+  roleLabel,
 } from "../../../shared/ui/index.ts";
 import { ResendVerification } from "./resend-verification.ts";
-import { SignOut } from "./sign-out.ts";
 
 export const AccountPageModelSchema = Schema.Struct({
+  error: Schema.String,
   notice: Schema.String,
 });
 
@@ -39,6 +43,7 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
   ResendSucceeded: {},
   SignOutSucceeded: {},
   WorkspaceSwitched: {},
+  WorkspaceSwitchFailed: {},
 });
 
 export type AccountPageMessage = typeof AccountMessageSchema.Type;
@@ -60,7 +65,7 @@ export const AccountPageNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ notice: "" }),
+  init: () => ({ error: "", notice: "" }),
   update: {
     ClickedResend: ($) => {
       const user = AsyncResult.isSuccess($.queries.currentUser)
@@ -89,20 +94,32 @@ export const AccountPageNoDeps = Html.component({
       ),
     ClickedMembers: ($) => $.emit(AccountEventsSchema.RequestedMembers()),
     ClickedTasks: ($) => $.emit(AccountEventsSchema.RequestedTasks()),
-    ClickedWorkspace: ($, { tenantId }) =>
-      $.run(
+    ClickedWorkspace: ($, { tenantId }) => {
+      const current = AsyncResult.isSuccess($.queries.workspaces)
+        ? $.queries.workspaces.value.currentTenantId
+        : null;
+
+      if (current === tenantId) {
+        return $.model;
+      }
+
+      return $.run(
         SwitchWorkspace.make({ tenantId }).pipe(
           Command.match({
-            onFailure: () => AccountMessageSchema.WorkspaceSwitched(),
+            onFailure: () => AccountMessageSchema.WorkspaceSwitchFailed(),
             onSuccess: () => AccountMessageSchema.WorkspaceSwitched(),
           })
         )
-      ),
+      );
+    },
     ResendFailed: ($) =>
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
     SignOutSucceeded: ($) => $.emit(AccountEventsSchema.SignedOut()),
-    WorkspaceSwitched: ($) => $.evolve({ notice: "Workspace switched." }),
+    WorkspaceSwitched: ($) =>
+      $.evolve({ error: "", notice: "Workspace switched." }),
+    WorkspaceSwitchFailed: ($) =>
+      $.evolve({ error: "Could not switch workspace. Try again." }),
   },
   view(h, model) {
     const user = AsyncResult.isSuccess(h.queries.currentUser)
@@ -111,9 +128,12 @@ export const AccountPageNoDeps = Html.component({
 
     const failed = AsyncResult.isFailure(h.queries.currentUser);
 
-    const workspaces = AsyncResult.isSuccess(h.queries.workspaces)
+    const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
       ? h.queries.workspaces.value
-      : [];
+      : null;
+
+    const workspaces = workspacesView?.workspaces ?? [];
+    const currentTenantId = workspacesView?.currentTenantId ?? null;
 
     let statusText = failed ? "Could not load. Reload the page." : "Loading…";
 
@@ -195,9 +215,10 @@ export const AccountPageNoDeps = Html.component({
               h.h2.class("ml-5 text-lg font-semibold").children("Workspaces"),
               Card(h, { class: "min-w-0 gap-0 py-0" }).children(
                 CardContent(h, { class: "px-0 py-1.5" }).children(
-                  workspaces.flatMap((workspace, index) => [
-                    ...(index === 0 ? [] : [GroupedSeparator(h)]),
-                    h.button
+                  workspaces.flatMap((workspace, index) => {
+                    const isCurrent = workspace.tenantId === currentTenantId;
+
+                    const row = h.button
                       .id(`workspace-${workspace.tenantId}`)
                       .attr("type", "button")
                       .attr("aria-label", `Switch to ${workspace.name}`)
@@ -217,14 +238,32 @@ export const AccountPageNoDeps = Html.component({
                               .children(workspace.name),
                             h.span
                               .class("text-xs text-muted-foreground")
-                              .children(workspace.roleKey)
-                          )
-                      ),
-                  ])
+                              .children(roleLabel(workspace.roleKey))
+                          ),
+                        isCurrent
+                          ? LucideIcon(
+                              h,
+                              Check,
+                              "text-foreground size-4 shrink-0"
+                            )
+                          : h.span.class("size-4 shrink-0")
+                      );
+
+                    return [
+                      ...(index === 0 ? [] : [GroupedSeparator(h)]),
+                      isCurrent ? row.attr("aria-current", "true") : row,
+                    ];
+                  })
                 )
               ),
             ]
           : h.span.class("hidden"),
+        model.error === ""
+          ? h.p.class("hidden")
+          : h.p
+              .attr("role", "alert")
+              .class("ml-5 text-sm text-destructive")
+              .children(model.error),
         model.notice === ""
           ? h.p.class("hidden")
           : h.p

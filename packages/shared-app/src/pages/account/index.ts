@@ -8,4 +8,4 @@ export type {
 
 export { ResendVerification } from "./ui/resend-verification.ts";
 
-export { SignOut } from "./ui/sign-out.ts";
+export { SignOut } from "../../shared/auth/index.ts";

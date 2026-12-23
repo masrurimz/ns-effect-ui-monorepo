@@ -34,7 +34,6 @@ export const AppModelSchema = Schema.Struct({
   filter: FilterSchema,
   hapticsEnabled: Schema.Boolean,
   insetBottom: Schema.Finite,
-  inviteToken: Schema.String,
   insetTop: Schema.Finite,
   password: Schema.Redacted(Schema.String),
   priorityOpen: Schema.Boolean,
@@ -69,9 +68,9 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   RequestedCloseCharts: {},
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
+  RequestedCloseInvite: {},
   RequestedCloseTag: {},
   RequestedForgotPassword: {},
-  RequestedSignInFromInvite: { token: Schema.String },
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
   SelectedAuthMode: { mode: AuthModeSchema },
@@ -117,7 +116,6 @@ export const App = Html.component({
     hapticsEnabled: true,
     insetBottom: 0,
     insetTop: 0,
-    inviteToken: "",
     password: Redacted.make(""),
     priorityOpen: false,
     route: $.props.route,
@@ -136,26 +134,12 @@ export const App = Html.component({
 
   update: {
     Authenticated: ($) =>
-      $.model.inviteToken === ""
-        ? $.evolve({ authError: "", password: Redacted.make("") }).run(
-            TriggerHaptic.make({
-              enabled: $.model.hapticsEnabled,
-              style: "success",
-            })
-          )
-        : $.evolve({
-            authError: "",
-            inviteToken: "",
-            password: Redacted.make(""),
-          }).run(
-            AppNavigation.Invite.push({
-              search: { token: $.model.inviteToken },
-            }).pipe(Command.asNoop),
-            TriggerHaptic.make({
-              enabled: $.model.hapticsEnabled,
-              style: "success",
-            })
-          ),
+      $.evolve({ authError: "", password: Redacted.make("") }).run(
+        TriggerHaptic.make({
+          enabled: $.model.hapticsEnabled,
+          style: "success",
+        })
+      ),
 
     ChangedRoute: ($, { route }) => $.evolve({ route }),
 
@@ -246,11 +230,13 @@ export const App = Html.component({
     InsetsChanged: ($, { bottom, top }) =>
       $.evolve({ insetBottom: bottom, insetTop: top }),
 
+    RequestedCloseInvite: ($) =>
+      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+
     InviteAccepted: ($) =>
-      $.evolve({
-        inviteToken: "",
-        syncCycle: (c) => c + 1,
-      }).run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.evolve({ syncCycle: (c) => c + 1 }).run(
+        AppNavigation.Tasks.replace().pipe(Command.asNoop)
+      ),
     PickedDraftTag: ($, { value }) =>
       $.evolve({ draftTag: value, tagOpen: false }),
 
@@ -269,10 +255,6 @@ export const App = Html.component({
     RequestedForgotPassword: ($) =>
       $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
 
-    RequestedSignInFromInvite: ($, { token }) =>
-      $.evolve({ inviteToken: token }).run(
-        AppNavigation.Tasks.replace().pipe(Command.asNoop)
-      ),
     RequestedCloseComposer: ($) =>
       $.run(
         AppNavigation.Tasks.replace().pipe(Command.asNoop),
@@ -375,8 +357,7 @@ export const App = Html.component({
         key: "invite",
         onEmit: {
           Accepted: () => AppMessageSchema.InviteAccepted(),
-          RequestedSignIn: ({ token }) =>
-            AppMessageSchema.RequestedSignInFromInvite({ token }),
+          RequestedTasks: () => AppMessageSchema.RequestedCloseInvite(),
         },
         props: { token: model.route.search.token ?? null },
       });

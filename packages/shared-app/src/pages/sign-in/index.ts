@@ -1,6 +1,6 @@
-export { AuthModeSchema, Authenticate } from "./ui/authenticate.ts";
+export { AuthModeSchema, Authenticate } from "../../shared/auth/index.ts";
 
-export type { AuthMode } from "./ui/authenticate.ts";
+export type { AuthMode } from "../../shared/auth/index.ts";
 
 export { SignInPage, SignInPageNoDeps } from "./ui/sign-in-page.ts";
 

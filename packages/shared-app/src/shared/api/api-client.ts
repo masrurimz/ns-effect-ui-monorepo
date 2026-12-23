@@ -13,8 +13,14 @@ import {
   CurrentUserProvider,
   CurrentUserRpcLive,
   TasksRpc,
+  WorkspaceSummarySchema,
 } from "@ns-effect-ui/contracts";
-import { Forbidden, model, TaskNotFound } from "@ns-effect-ui/domain";
+import {
+  Forbidden,
+  TenantSelectionRequired,
+  model,
+  TaskNotFound,
+} from "@ns-effect-ui/domain";
 import type { ActionName, Task } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Context from "effect/Context";
@@ -27,11 +33,14 @@ import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { RpcClient, RpcSerialization, RpcTest } from "effect/rpc";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
+import * as Schema from "effect/Schema";
 import { Query } from "effect/ui";
 
 import { SessionQuery } from "../auth/session.ts";
 import { TokenStore } from "../auth/token-store.ts";
 import { ApiBaseUrl, normalizeApiBaseUrl } from "./api-base-url.ts";
+import { storePickedWorkspace, withTenantRetry } from "./workspace-retry.ts";
+import type { WorkspaceSummary } from "./workspace-retry.ts";
 
 export type TasksRpcClient = RpcClient.FromGroup<
   typeof TasksRpc,
@@ -147,6 +156,34 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
         }
       });
 
+      const httpClient = yield* HttpClient.HttpClient;
+
+      const ensureWorkspace = Effect.gen(function* ensureValidWorkspace() {
+        const token = yield* tokenStore.get;
+
+        const request = HttpClientRequest.get(
+          `${baseUrl}/api/access/workspaces`
+        );
+
+        const authed = Option.isSome(token)
+          ? HttpClientRequest.bearerToken(Redacted.value(token.value))(request)
+          : request;
+
+        const workspaces = yield* httpClient.execute(authed).pipe(
+          Effect.flatMap((response) => response.text),
+          Effect.flatMap((text) =>
+            Effect.fromOption(
+              Schema.decodeUnknownOption(
+                Schema.fromJsonString(Schema.Array(WorkspaceSummarySchema))
+              )(text)
+            )
+          ),
+          Effect.orElseSucceed(() => [] as const)
+        );
+
+        yield* storePickedWorkspace(tokenStore, workspaces);
+      });
+
       const onAuthFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         effect.pipe(
           // oxlint-disable-next-line promise/prefer-await-to-callbacks -- an Effect tap handler is not a promise callback
@@ -163,12 +200,30 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
       const wrappedClient: TasksRpcClient = {
         "tasks.create": (payload, options) =>
-          onAuthFailure(client["tasks.create"](payload, options)),
+          onAuthFailure(
+            withTenantRetry(
+              client["tasks.create"](payload, options),
+              ensureWorkspace
+            )
+          ),
         "tasks.delete": (payload, options) =>
-          onAuthFailure(client["tasks.delete"](payload, options)),
-        "tasks.list": (options) => onAuthFailure(client["tasks.list"](options)),
+          onAuthFailure(
+            withTenantRetry(
+              client["tasks.delete"](payload, options),
+              ensureWorkspace
+            )
+          ),
+        "tasks.list": (options) =>
+          onAuthFailure(
+            withTenantRetry(client["tasks.list"](options), ensureWorkspace)
+          ),
         "tasks.toggle": (payload, options) =>
-          onAuthFailure(client["tasks.toggle"](payload, options)),
+          onAuthFailure(
+            withTenantRetry(
+              client["tasks.toggle"](payload, options),
+              ensureWorkspace
+            )
+          ),
       };
 
       return wrappedClient;
@@ -176,11 +231,21 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
   );
 
   static layerTest(
-    seed: readonly Task[] = []
+    seed: readonly Task[] = [],
+    workspaces: readonly WorkspaceSummary[] = []
   ): Layer.Layer<ApiClient, never, TokenStore> {
     return Layer.effect(
       ApiClient,
       Effect.gen(function* build() {
+        const tokenStore = yield* TokenStore;
+
+        const accessClient =
+          workspaces.length === 0
+            ? undefined
+            : {
+                listWorkspaces: () => Effect.succeed(workspaces),
+              };
+
         const state = yield* Ref.make({
           nextId: seed.length + 1,
           tasks: seed.map((task) => ({ ...task })),
@@ -285,7 +350,78 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           Layer.provideMerge(provider)
         );
 
-        return yield* RpcTest.makeClient(TasksRpc).pipe(Effect.provide(server));
+        const rawClient = yield* RpcTest.makeClient(TasksRpc).pipe(
+          Effect.provide(server)
+        );
+
+        const guardTenant = <A, E, R>(
+          effect: Effect.Effect<A, E, R>
+        ): Effect.Effect<A, E, R> =>
+          Effect.gen(function* guarded() {
+            if (accessClient === undefined) {
+              return yield* effect;
+            }
+
+            const available = yield* accessClient
+              .listWorkspaces()
+              .pipe(Effect.orElseSucceed(() => [] as const));
+
+            if (available.length === 0) {
+              return yield* effect;
+            }
+
+            const stored = yield* tokenStore.getTenant;
+
+            const valid =
+              Option.isSome(stored) &&
+              available.some(
+                (workspace) =>
+                  workspace.tenantId === Redacted.value(stored.value)
+              );
+
+            if (!valid && (Option.isSome(stored) || available.length > 1)) {
+              return yield* Effect.die(new TenantSelectionRequired());
+            }
+
+            return yield* effect;
+          });
+
+        const ensureWorkspace = Effect.gen(function* ensureTestWorkspace() {
+          if (accessClient === undefined) {
+            return;
+          }
+
+          const available = yield* accessClient
+            .listWorkspaces()
+            .pipe(Effect.orElseSucceed(() => [] as const));
+
+          yield* storePickedWorkspace(tokenStore, available);
+        });
+
+        const guardedClient: TasksRpcClient = {
+          "tasks.create": (payload, options) =>
+            withTenantRetry(
+              guardTenant(rawClient["tasks.create"](payload, options)),
+              ensureWorkspace
+            ),
+          "tasks.delete": (payload, options) =>
+            withTenantRetry(
+              guardTenant(rawClient["tasks.delete"](payload, options)),
+              ensureWorkspace
+            ),
+          "tasks.list": (options) =>
+            withTenantRetry(
+              guardTenant(rawClient["tasks.list"](options)),
+              ensureWorkspace
+            ),
+          "tasks.toggle": (payload, options) =>
+            withTenantRetry(
+              guardTenant(rawClient["tasks.toggle"](payload, options)),
+              ensureWorkspace
+            ),
+        };
+
+        return guardedClient;
       })
     );
   }
