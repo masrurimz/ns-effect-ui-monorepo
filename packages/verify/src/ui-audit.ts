@@ -793,6 +793,22 @@ const checkGroupedList = async (page: Page, token: string): Promise<void> => {
       details.push(
         `heading left ${headingRect.left.toFixed(1)} top ${headingRect.top.toFixed(1)}`
       );
+
+      const countSpan = heading.parentElement?.querySelector("span");
+      const countText = (countSpan?.textContent ?? "").trim();
+      const srShown = countSpan?.querySelector(".sr-only")?.textContent.trim();
+
+      if (!/^\d+ shown$/u.test(countText)) {
+        problems.push(`count text is '${countText}'`);
+      }
+
+      if (srShown !== "shown") {
+        problems.push("count has no sr-only shown");
+      }
+
+      if (countSpan?.getAttribute("aria-label") !== null) {
+        problems.push("count span carries an aria-label");
+      }
     }
 
     let firstTextInsideRow = false;
@@ -924,7 +940,7 @@ const checkControlHeights = async (
     const rangePass =
       innerWidth >= 768
         ? t.height >= 32 && t.height <= 36 && n.height >= 32 && n.height <= 36
-        : t.height >= 44 && n.height >= 44;
+        : t.height >= 43 && t.height <= 45 && n.height >= 43 && n.height <= 45;
 
     return {
       detail: `track ${t.height.toFixed(1)} newtask ${n.height.toFixed(1)} diff ${diff.toFixed(1)} vw ${innerWidth}`,
@@ -936,6 +952,283 @@ const checkControlHeights = async (
 };
 
 /* oxlint-enable eslint/complexity */
+
+const checkSegmentedRaised = async (
+  page: Page,
+  token: string
+): Promise<void> => {
+  const result = await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+    const luminance = (color: string): number => {
+      const parts = color
+        .replace(/rgba?\(/u, "")
+        .replace(/\)/u, "")
+        .split(",")
+        .map(Number);
+
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback, helpers cannot live in module scope
+      const channel = (value: number): number => {
+        const scaled = value / 255;
+
+        return scaled <= 0.03928
+          ? scaled / 12.92
+          : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+
+      return (
+        0.2126 * channel(parts[0] ?? 0) +
+        0.7152 * channel(parts[1] ?? 0) +
+        0.0722 * channel(parts[2] ?? 0)
+      );
+    };
+
+    const track = document.querySelector("#task-filters");
+
+    const selected = document.querySelector(
+      '#task-filters [data-active="true"]'
+    );
+
+    if (track === null || selected === null) {
+      return { detail: "track or selected segment missing", pass: false };
+    }
+
+    const surface = selected.querySelector("span") ?? selected;
+    const trackBg = getComputedStyle(track).backgroundColor;
+    const selectedBg = getComputedStyle(surface).backgroundColor;
+    const diff = luminance(selectedBg) - luminance(trackBg);
+
+    return {
+      detail: `selected ${selectedBg} track ${trackBg} lumDiff ${diff.toFixed(4)}`,
+      pass:
+        selectedBg !== "rgba(0, 0, 0, 0)" &&
+        selectedBg !== "transparent" &&
+        diff > 0.002,
+    };
+  });
+
+  recordCheck(`segmented-raised-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent inset measurements in one DOM snapshot */
+const checkContentInset = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const heading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Tasks"
+    );
+
+    const row = document.querySelector<HTMLElement>("[data-task-row]");
+    const listCard = row?.closest<HTMLElement>("[data-size]");
+    const circle = row?.querySelector("[data-done]");
+
+    const chartCard = document
+      .querySelector('canvas[aria-label="Tasks by Priority"]')
+      ?.closest<HTMLElement>("figure")
+      ?.closest<HTMLElement>("[data-size]");
+
+    const chartTitle = [...(chartCard?.querySelectorAll("h2") ?? [])].find(
+      (el) => (el.textContent ?? "").trim() === "Tasks by Priority"
+    );
+
+    const settingsHeading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Settings"
+    );
+
+    const switchBtn = document.querySelector("#switch-haptics");
+    const settingsCard = switchBtn?.closest<HTMLElement>("[data-size]");
+
+    const settingsText = [...(settingsCard?.querySelectorAll("p") ?? [])].find(
+      (el) => (el.textContent ?? "").trim() === "Native Haptics Layer"
+    );
+
+    const deleteSvg = row?.querySelector('button[aria-label^="Delete "] svg');
+    const trackEl = switchBtn?.querySelector(":scope > span");
+
+    if (
+      heading === undefined ||
+      listCard === undefined ||
+      listCard === null ||
+      circle === null ||
+      circle === undefined ||
+      chartCard === undefined ||
+      chartCard === null ||
+      chartTitle === undefined ||
+      settingsHeading === undefined ||
+      settingsCard === undefined ||
+      settingsCard === null ||
+      settingsText === undefined ||
+      deleteSvg === null ||
+      deleteSvg === undefined ||
+      trackEl === null ||
+      trackEl === undefined
+    ) {
+      return { detail: "inset element missing", pass: false };
+    }
+
+    const offsets = [
+      heading.getBoundingClientRect().left -
+        listCard.getBoundingClientRect().left,
+      circle.getBoundingClientRect().left -
+        listCard.getBoundingClientRect().left,
+      chartTitle.getBoundingClientRect().left -
+        chartCard.getBoundingClientRect().left,
+      settingsHeading.getBoundingClientRect().left -
+        settingsCard.getBoundingClientRect().left,
+      settingsText.getBoundingClientRect().left -
+        settingsCard.getBoundingClientRect().left,
+    ];
+
+    const trailing = [
+      listCard.getBoundingClientRect().right -
+        deleteSvg.getBoundingClientRect().right,
+      settingsCard.getBoundingClientRect().right -
+        trackEl.getBoundingClientRect().right,
+    ];
+
+    const all = [...offsets, ...trailing];
+
+    return {
+      detail: `insets ${offsets.map((value) => value.toFixed(1)).join(",")} trailing ${trailing.map((value) => value.toFixed(1)).join(",")}`,
+      pass: all.every((value) => Math.abs(value - 20) <= 0.5),
+    };
+  });
+
+  recordCheck(`content-inset-${token}`, result.pass, result.detail);
+};
+
+/* oxlint-enable eslint/complexity */
+
+const checkSectionGaps = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const chartCard = document
+      .querySelector('canvas[aria-label="Tasks by Priority"]')
+      ?.closest<HTMLElement>("figure")
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    const row = document.querySelector("[data-task-row]");
+
+    const listCard = row
+      ?.closest<HTMLElement>("[data-size]")
+      ?.getBoundingClientRect();
+
+    const settingsHeading = [...document.querySelectorAll("h2")].find(
+      (el) => (el.textContent ?? "").trim() === "Settings"
+    );
+
+    if (
+      chartCard === undefined ||
+      listCard === undefined ||
+      settingsHeading === undefined
+    ) {
+      return { detail: "section element missing", pass: false };
+    }
+
+    const gap =
+      innerWidth < 768
+        ? chartCard.top - listCard.bottom
+        : settingsHeading.getBoundingClientRect().top - chartCard.bottom;
+
+    return {
+      detail: `gap ${gap.toFixed(1)} vw ${innerWidth}`,
+      pass: gap >= 31 && gap <= 33,
+    };
+  });
+
+  recordCheck(`section-gap-${token}`, result.pass, result.detail);
+};
+
+const checkDanglingDots = async (page: Page, token: string): Promise<void> => {
+  await page
+    .getByText("Audit seed due task", { exact: true })
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => null);
+  await page.waitForTimeout(400);
+
+  const result = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-task-row]")];
+
+    const targets = rows.filter(
+      (row) =>
+        (row.textContent ?? "").includes("Audit seed due task") ||
+        (row.textContent ?? "").includes("Audit created at")
+    );
+
+    const problems: string[] = [];
+    let visibleDots = 0;
+
+    for (const row of targets) {
+      const rowText = (row.textContent ?? "").trim().slice(0, 32);
+
+      const dots = [...row.querySelectorAll("span")].filter(
+        (el) =>
+          el.children.length === 0 && (el.textContent ?? "").trim() === "·"
+      );
+
+      const leaves = [...row.querySelectorAll("*")].flatMap((el) => {
+        const text = [...el.childNodes]
+          .flatMap((node) =>
+            node.nodeType === 3 ? [node.nodeValue ?? ""] : []
+          )
+          .join("")
+          .trim();
+
+        const rect = el.getBoundingClientRect();
+
+        return text !== "" &&
+          text !== "·" &&
+          el.closest(".sr-only") === null &&
+          rect.width > 0 &&
+          rect.height > 0
+          ? [rect]
+          : [];
+      });
+
+      for (const dot of dots) {
+        const rect = dot.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+
+        if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) {
+          continue;
+        }
+
+        const hit = document.elementFromPoint(cx, cy);
+        const visible = hit === dot || (hit !== null && dot.contains(hit));
+
+        if (!visible) {
+          continue;
+        }
+
+        visibleDots += 1;
+
+        const sameLine = (leaf: DOMRect): boolean =>
+          Math.min(leaf.bottom, rect.bottom) - Math.max(leaf.top, rect.top) > 0;
+
+        const before = leaves.some(
+          (leaf) => sameLine(leaf) && leaf.right <= rect.left + 1
+        );
+
+        const after = leaves.some(
+          (leaf) => sameLine(leaf) && leaf.left >= rect.right - 1
+        );
+
+        if (!before || !after) {
+          problems.push(
+            `dot at ${rect.left.toFixed(0)},${rect.top.toFixed(0)} before=${String(before)} after=${String(after)} in '${rowText}'`
+          );
+        }
+      }
+    }
+
+    return {
+      detail: `rows ${targets.length} visible dots ${visibleDots}${problems.length === 0 ? "" : ` | ${problems.join("; ")}`}`,
+      pass: targets.length > 0 && visibleDots > 0 && problems.length === 0,
+    };
+  });
+
+  recordCheck(`dangling-dots-${token}`, result.pass, result.detail);
+};
 
 /* oxlint-disable eslint/complexity -- rendered-page audit branches on many independent supporting-line measurements in one DOM snapshot */
 const checkRowSupporting = async (page: Page, token: string): Promise<void> => {
@@ -2305,6 +2598,7 @@ const seed = async (browser: Browser, base: string): Promise<void> => {
   }
 };
 
+/* oxlint-disable eslint/complexity -- width driver branches on per-width checks and flows in one scenario */
 const runWidth = async (
   browser: Browser,
   base: string,
@@ -2378,6 +2672,8 @@ const runWidth = async (
     );
     await checkGroupedList(page, config.token);
     await checkControlHeights(page, config.token);
+    await checkSegmentedRaised(page, config.token);
+    await checkContentInset(page, config.token);
     await checkSettings(page, config.token);
     await checkMutedContrast(page, config.token);
 
@@ -2385,8 +2681,13 @@ const runWidth = async (
       await checkStatColumnEdges(page, config.token);
     }
 
+    if (config.token === "320" || config.token === "390") {
+      await checkDanglingDots(page, config.token);
+    }
+
     if (config.token === "390" || config.token === "1440") {
       await checkRowSupporting(page, config.token);
+      await checkSectionGaps(page, config.token);
     }
 
     await checkStatCards(page, config.token);
@@ -2776,6 +3077,9 @@ const runWidth = async (
   }
 };
 
+/* oxlint-enable eslint/complexity */
+
+/* oxlint-disable eslint/complexity -- dark driver branches on per-width checks in one scenario */
 const runDark = async (
   browser: Browser,
   base: string,
@@ -2804,11 +3108,19 @@ const runDark = async (
 
     await checkFlushList(page, darkConfig.token, false);
     await checkGroupedList(page, darkConfig.token);
+    await checkSegmentedRaised(page, darkConfig.token);
+    await checkContentInset(page, darkConfig.token);
     await checkSettings(page, darkConfig.token);
     await checkMutedContrast(page, darkConfig.token);
 
     if (config.token === "390") {
       await checkRowSupporting(page, darkConfig.token);
+      await checkDanglingDots(page, darkConfig.token);
+      await checkSectionGaps(page, darkConfig.token);
+    }
+
+    if (config.token === "1440") {
+      await checkSectionGaps(page, darkConfig.token);
     }
 
     if (config.token === "390") {
@@ -2856,6 +3168,8 @@ const runDark = async (
     await context.close();
   }
 };
+
+/* oxlint-enable eslint/complexity */
 
 type PartAKind = "priority" | "tag" | "due";
 
