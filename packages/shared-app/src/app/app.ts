@@ -199,6 +199,7 @@ export const App = Html.component({
             () => "Cannot reach the server. Check your connection."
           ),
           Match.tag("RateLimited", (failure) => failure.message),
+          Match.tag("Rejected", (failure) => failure.message),
           Match.tag("Unauthorized", (failure) => failure.message),
           Match.exhaustive
         ),

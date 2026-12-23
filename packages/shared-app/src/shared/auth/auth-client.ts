@@ -14,6 +14,7 @@ import {
   ForbiddenReasonSchema,
   NetworkReasonSchema,
   RateLimitedReasonSchema,
+  RejectedReasonSchema,
   UnauthorizedReasonSchema,
 } from "./auth-failure.ts";
 import type { AuthFailureReason } from "./auth-failure.ts";
@@ -103,6 +104,18 @@ const toAuthFailureReason = (
 
   if (status === 403) {
     return ForbiddenReasonSchema.make({ rules: [] });
+  }
+
+  if (status === 400) {
+    return RejectedReasonSchema.make({
+      message: "Use a valid email and a password of at least 8 characters.",
+    });
+  }
+
+  if (status === 422) {
+    return RejectedReasonSchema.make({
+      message: "That email already has an account. Sign in instead.",
+    });
   }
 
   return NetworkReasonSchema.make({ cause: error });

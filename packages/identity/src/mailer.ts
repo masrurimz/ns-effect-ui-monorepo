@@ -1,4 +1,4 @@
-import { Config, Context, Effect, Layer } from "effect";
+import { Config, Context, Effect, Layer, Redacted } from "effect";
 import * as nodemailer from "nodemailer";
 
 import { MailError } from "./mail-error.ts";
@@ -55,9 +55,9 @@ export class Mailer extends Context.Service<Mailer, MailerService>()(
       })
     );
 
-  static readonly layerSmtp = (url: string, from: string) =>
+  static readonly layerSmtp = (url: Redacted.Redacted, from: string) =>
     Layer.sync(Mailer, () => {
-      const transport = nodemailer.createTransport(url);
+      const transport = nodemailer.createTransport(Redacted.value(url));
 
       return Mailer.of({
         send: (message) =>
@@ -90,15 +90,15 @@ export class Mailer extends Context.Service<Mailer, MailerService>()(
       }
 
       if (transport === "smtp") {
-        const url = yield* Config.String("SMTP_URL").pipe(
-          Config.withDefault("")
+        const url = yield* Config.Redacted("SMTP_URL").pipe(
+          Config.withDefault(Redacted.make(""))
         );
 
         const from = yield* Config.String("MAIL_FROM").pipe(
           Config.withDefault("")
         );
 
-        if (url === "" || from === "") {
+        if (Redacted.value(url) === "" || from === "") {
           return yield* Effect.die(
             new Error(
               "SMTP_URL and MAIL_FROM are required when MAIL_TRANSPORT=smtp"
@@ -117,5 +117,3 @@ export class Mailer extends Context.Service<Mailer, MailerService>()(
     })
   );
 }
-
-export type MailerServiceType = MailerService;

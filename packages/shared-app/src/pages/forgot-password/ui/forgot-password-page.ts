@@ -13,6 +13,7 @@ import { RequestPasswordReset } from "./request-password-reset.ts";
 
 export const ForgotPasswordPageModelSchema = Schema.Struct({
   email: Schema.String,
+  error: Schema.String,
   sent: Schema.Boolean,
 });
 
@@ -41,7 +42,7 @@ export const ForgotPasswordPageNoDeps = Html.component({
   name: "ForgotPasswordPage",
   props: Schema.Struct({}),
 }).make({
-  init: () => ({ email: "", sent: false }),
+  init: () => ({ email: "", error: "", sent: false }),
   update: {
     ClickedSignIn: ($) => $.emit(ForgotPasswordEventsSchema.RequestedSignIn()),
     ClickedSubmit: ($) =>
@@ -54,7 +55,8 @@ export const ForgotPasswordPageNoDeps = Html.component({
         )
       ),
     EmailUpdated: ($, { value }) => $.evolve({ email: value }),
-    RequestFailed: ($) => $.evolve({ sent: true }),
+    RequestFailed: ($) =>
+      $.evolve({ error: "Could not send the link. Try again." }),
     RequestSucceeded: ($) => $.evolve({ sent: true }),
   },
   view(h, model) {
@@ -113,11 +115,16 @@ export const ForgotPasswordPageNoDeps = Html.component({
                           ForgotPasswordMessageSchema.EmailUpdated({ value })
                         )
                     ),
-                    h.p
-                      .class("text-xs text-muted-foreground")
-                      .children(
-                        "Enter your account email and we will send a reset link."
-                      ),
+                    model.error === ""
+                      ? h.p
+                          .class("text-xs text-muted-foreground")
+                          .children(
+                            "Enter your account email and we will send a reset link."
+                          )
+                      : h.p
+                          .attr("role", "alert")
+                          .class("text-xs text-red-500")
+                          .children(model.error),
                     h.button
                       .id("submit-forgot-btn")
                       .attr("type", "submit")
@@ -127,7 +134,7 @@ export const ForgotPasswordPageNoDeps = Html.component({
                       .children("Send reset link"),
                     h.button
                       .attr("type", "button")
-                      .class("text-xs text-primary underline")
+                      .class("min-h-11 text-xs text-primary underline")
                       .on("click", ForgotPasswordMessageSchema.ClickedSignIn())
                       .children("Back to sign in")
                   )

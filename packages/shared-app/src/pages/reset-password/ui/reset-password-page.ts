@@ -1,8 +1,14 @@
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import {
+  AuthFailureReasonSchema,
+  MIN_PASSWORD_LENGTH,
+  PASSWORD_TOO_SHORT,
+} from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
@@ -20,6 +26,7 @@ export type ResetPasswordPageProps = typeof ResetPasswordPagePropsSchema.Type;
 
 export const ResetPasswordPageModelSchema = Schema.Struct({
   error: Schema.String,
+  linkDead: Schema.Boolean,
   password: Schema.Redacted(Schema.String),
 });
 
@@ -36,7 +43,7 @@ export const ResetPasswordMessageSchema = UiSchema.TaggedEnum({
   ClickedForgot: {},
   ClickedSubmit: {},
   PasswordUpdated: { value: Schema.Redacted(Schema.String) },
-  ResetFailed: {},
+  ResetFailed: { reason: AuthFailureReasonSchema },
   ResetSucceeded: {},
 });
 
@@ -49,30 +56,42 @@ export const ResetPasswordPageNoDeps = Html.component({
   name: "ResetPasswordPage",
   props: ResetPasswordPagePropsSchema,
 }).make({
-  init: () => ({ error: "", password: Redacted.make("") }),
+  init: () => ({ error: "", linkDead: false, password: Redacted.make("") }),
   update: {
     ClickedForgot: ($) =>
       $.emit(ResetPasswordEventsSchema.RequestedForgotPassword()),
-    ClickedSubmit: ($) =>
-      $.props.token === null
-        ? $.model
-        : $.run(
-            ResetPassword.make({
-              newPassword: $.model.password,
-              token: $.props.token ?? "",
-            }).pipe(
-              Command.match({
-                onFailure: () => ResetPasswordMessageSchema.ResetFailed(),
-                onSuccess: () => ResetPasswordMessageSchema.ResetSucceeded(),
-              })
-            )
-          ),
+    ClickedSubmit: ($) => {
+      const { token } = $.props;
+
+      if (token === null) {
+        return $.model;
+      }
+
+      if (Redacted.value($.model.password).length < MIN_PASSWORD_LENGTH) {
+        return $.evolve({ error: PASSWORD_TOO_SHORT, linkDead: false });
+      }
+
+      return $.run(
+        ResetPassword.make({ newPassword: $.model.password, token }).pipe(
+          Command.match({
+            onFailure: ({ reason }) =>
+              ResetPasswordMessageSchema.ResetFailed({ reason }),
+            onSuccess: () => ResetPasswordMessageSchema.ResetSucceeded(),
+          })
+        )
+      );
+    },
     PasswordUpdated: ($, { value }) => $.evolve({ password: value }),
-    ResetFailed: ($) =>
-      $.evolve({
-        error: "This link has expired or was already used.",
-        password: Redacted.make(""),
-      }),
+    ResetFailed: ($, { reason }) =>
+      Predicate.isTagged("Rejected")(reason)
+        ? $.evolve({
+            error: "This link has expired or was already used.",
+            linkDead: true,
+          })
+        : $.evolve({
+            error: "Could not set the password. Try again.",
+            linkDead: false,
+          }),
     ResetSucceeded: ($) => $.emit(ResetPasswordEventsSchema.PasswordReset()),
   },
   view(h, model) {
@@ -136,7 +155,7 @@ export const ResetPasswordPageNoDeps = Html.component({
                     model.error === ""
                       ? h.p
                           .class("text-xs text-muted-foreground")
-                          .children("Choose a password you have not used here.")
+                          .children(PASSWORD_TOO_SHORT)
                       : h.div
                           .class("flex flex-col gap-2")
                           .children(
@@ -145,14 +164,18 @@ export const ResetPasswordPageNoDeps = Html.component({
                               .attr("role", "alert")
                               .class("text-xs text-red-500")
                               .children(model.error),
-                            h.button
-                              .attr("type", "button")
-                              .class("text-xs text-primary underline")
-                              .on(
-                                "click",
-                                ResetPasswordMessageSchema.ClickedForgot()
-                              )
-                              .children("Request a new link")
+                            model.linkDead
+                              ? h.button
+                                  .attr("type", "button")
+                                  .class(
+                                    "min-h-11 text-xs text-primary underline"
+                                  )
+                                  .on(
+                                    "click",
+                                    ResetPasswordMessageSchema.ClickedForgot()
+                                  )
+                                  .children("Request a new link")
+                              : null
                           ),
                     h.button
                       .id("submit-reset-btn")

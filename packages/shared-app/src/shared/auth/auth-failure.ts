@@ -8,6 +8,10 @@ export const RateLimitedReasonSchema = Schema.TaggedStruct("RateLimited", {
   message: Schema.String,
 });
 
+export const RejectedReasonSchema = Schema.TaggedStruct("Rejected", {
+  message: Schema.String,
+});
+
 export const UnauthorizedReasonSchema = Schema.TaggedStruct("Unauthorized", {
   message: Schema.String,
 });
@@ -25,6 +29,7 @@ export const AuthFailureReasonSchema = Schema.TaggedUnion({
   Forbidden: { rules: Schema.Array(Schema.String) },
   Network: { cause: Schema.suspend(() => Schema.Unknown) },
   RateLimited: { message: Schema.String },
+  Rejected: { message: Schema.String },
   Unauthorized: { message: Schema.String },
 });
 

@@ -21,9 +21,9 @@ Set these values in the environment of the shell or in your deploy tool. Do not 
 | `APP_PORT` | Optional. The local port the proxy forwards to. The default is 3000. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Extra addresses that may sign in, separated by commas. Add it under `app` in the compose file. |
 | `OTLP_TRACES_URL` | Optional. Sends traces to an OpenTelemetry collector. Add it under `app` in the compose file. |
-| `MAIL_TRANSPORT` | `smtp` in production. The default `log` prints password reset and verification links to the app container log, so anyone with log access can take over an account. Set `smtp` before real users sign up. |
+| `MAIL_TRANSPORT` | `smtp` sends mail. `log` prints password reset links to the app log instead, so anyone who can read the log can take over an account. Use `log` only to try the app out. |
 | `SMTP_URL` | Required when `MAIL_TRANSPORT=smtp`. An `smtp://` URL for your mail server, such as `smtp://user:password@mail.example.com:587`. |
-| `MAIL_FROM` | The address reset and verification mail comes from. Required when `MAIL_TRANSPORT=smtp`. The default is `noreply@localhost`. |
+| `MAIL_FROM` | Required when `MAIL_TRANSPORT=smtp`. The address that reset and verification mail comes from. |
 
 ## Start it
 

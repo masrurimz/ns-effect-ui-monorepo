@@ -17,7 +17,6 @@ import type { CurrentUser } from "@ns-effect-ui/domain";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
-import { eq } from "drizzle-orm";
 import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 import {
   Config,
@@ -120,6 +119,13 @@ export const makeAuth = (config: {
     );
 
   return betterAuth({
+    advanced: {
+      backgroundTasks: {
+        handler: (task) => {
+          void task;
+        },
+      },
+    },
     baseURL: config.baseURL,
     database: drizzleAdapter(config.db, {
       provider: "pg",
@@ -142,30 +148,7 @@ export const makeAuth = (config: {
     },
     emailAndPassword: {
       enabled: true,
-      onPasswordReset: ({ user: resetUser }) =>
-        Effect.runPromise(
-          Effect.gen(function* revokeSessions() {
-            const exit = yield* Effect.exit(
-              Effect.tryPromise({
-                catch: (cause) => new AuthBackendError({ cause }),
-                try: () =>
-                  config.db
-                    .delete(session)
-                    .where(eq(session.userId, resetUser.id)),
-              }).pipe(Effect.asVoid)
-            );
-
-            if (Exit.isFailure(exit)) {
-              yield* Effect.logError(
-                "Failed to revoke sessions after password reset",
-                {
-                  cause: Cause.pretty(exit.cause),
-                  userId: resetUser.id,
-                }
-              );
-            }
-          })
-        ),
+      revokeSessionsOnPasswordReset: true,
       sendResetPassword: ({ token, user: resetUser }) => {
         const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
 

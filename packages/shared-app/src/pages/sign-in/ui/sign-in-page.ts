@@ -3,7 +3,10 @@ import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { AuthFailureReasonSchema } from "../../../shared/auth/index.ts";
+import {
+  AuthFailureReasonSchema,
+  PASSWORD_TOO_SHORT,
+} from "../../../shared/auth/index.ts";
 import {
   APP_TITLE,
   Card,
@@ -177,7 +180,7 @@ export const SignInPageNoDeps = Html.component({
                         .children(
                           h.props.authMode === "sign-in"
                             ? "Use your existing account."
-                            : "Create an account with your email and password."
+                            : PASSWORD_TOO_SHORT
                         )
                     : h.p
                         .id("auth-error")
@@ -194,7 +197,7 @@ export const SignInPageNoDeps = Html.component({
                   h.props.authMode === "sign-in"
                     ? h.button
                         .attr("type", "button")
-                        .class("text-xs text-primary underline")
+                        .class("min-h-11 text-xs text-primary underline")
                         .on(
                           "click",
                           SignInPageMessageSchema.ClickedForgotPassword()

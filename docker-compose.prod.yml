@@ -35,8 +35,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
       DATABASE_URL: postgres://ns_app:${APP_DATABASE_PASSWORD}@db:5432/app
-      MAIL_FROM: ${MAIL_FROM:-noreply@localhost}
-      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-log}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:?set MAIL_TRANSPORT to smtp or log}
       SMTP_URL: ${SMTP_URL:-}
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"

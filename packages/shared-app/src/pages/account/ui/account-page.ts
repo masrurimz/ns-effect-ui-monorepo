@@ -89,7 +89,8 @@ export const AccountPageNoDeps = Html.component({
       ? h.queries.currentUser.value
       : null;
 
-    let statusText = "Loading…";
+    const failed = AsyncResult.isFailure(h.queries.currentUser);
+    let statusText = failed ? "Could not load. Reload the page." : "Loading…";
 
     if (user !== null) {
       statusText = user.emailVerified ? "Verified" : "Not verified";
@@ -106,7 +107,7 @@ export const AccountPageNoDeps = Html.component({
             h.h1.class("text-2xl font-bold").children(APP_TITLE),
             h.p.class("ep-hero-subtitle text-sm").children("Your account.")
           ),
-        h.h2.class("ml-1 text-lg font-semibold").children("Account"),
+        h.h2.class("ml-5 text-lg font-semibold").children("Account"),
         Card(h, { class: "min-w-0 gap-0 py-0" }).children(
           CardContent(h, { class: "px-0 py-1.5" }).children(
             h.div
@@ -138,36 +139,32 @@ export const AccountPageNoDeps = Html.component({
                       .id("resend-verification-btn")
                       .attr("type", "button")
                       .class(
-                        "min-h-11 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
+                        "min-h-11 px-3 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
                       )
                       .on("click", AccountMessageSchema.ClickedResend())
                       .children("Resend")
                   : h.span.class("hidden")
               ),
             GroupedSeparator(h),
-            h.div
-              .class(`${groupedRowClass} py-3`)
-              .children(
-                h.button
-                  .id("sign-out-btn")
-                  .attr("type", "button")
-                  .class(
-                    "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
-                  )
-                  .on("click", AccountMessageSchema.ClickedSignOut())
-                  .children("Sign out")
+            h.button
+              .id("sign-out-btn")
+              .attr("type", "button")
+              .class(
+                "flex w-full min-h-12 items-center px-5 text-left text-sm font-semibold text-destructive"
               )
+              .on("click", AccountMessageSchema.ClickedSignOut())
+              .children("Sign out")
           )
         ),
         model.notice === ""
           ? h.p.class("hidden")
           : h.p
               .attr("role", "status")
-              .class("text-xs text-muted-foreground")
+              .class("ml-5 text-xs text-muted-foreground")
               .children(model.notice),
         h.button
           .attr("type", "button")
-          .class("text-xs text-primary underline")
+          .class("min-h-11 text-xs text-primary underline")
           .on("click", AccountMessageSchema.ClickedTasks())
           .children("Back to tasks")
       );

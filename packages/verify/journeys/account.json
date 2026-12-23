@@ -3,6 +3,12 @@
   { "do": "shot", "name": "01-sign-in" },
   { "do": "click", "text": "Sign up" },
   { "do": "fill", "label": "Email", "value": "account-a@example.com" },
+  { "do": "fill", "label": "Password", "value": "short" },
+  { "do": "click", "text": "Continue" },
+  {
+    "do": "expect",
+    "text": "Use a valid email and a password of at least 8 characters."
+  },
   { "do": "fill", "label": "Password", "value": "account-password-123" },
   { "do": "click", "text": "Continue" },
   { "do": "expect", "text": "+ New Task" },
@@ -35,6 +41,10 @@
   { "do": "mail", "path": "/reset-password?token=" },
   { "do": "expect", "text": "Set new password" },
   { "do": "shot", "name": "06-reset-password" },
+  { "do": "fill", "label": "New password", "value": "short" },
+  { "do": "click", "text": "Set new password" },
+  { "do": "expect", "text": "Use a password of at least 8 characters." },
+  { "do": "shot", "name": "06b-short-password" },
   { "do": "fill", "label": "New password", "value": "new-password-456" },
   { "do": "click", "text": "Set new password" },
   { "do": "expect", "text": "Continue" },
@@ -49,6 +59,13 @@
   { "do": "click", "text": "Sign out" },
   { "do": "expect", "text": "Continue" },
   { "do": "click", "text": "Sign up" },
+  { "do": "fill", "label": "Email", "value": "account-a@example.com" },
+  { "do": "fill", "label": "Password", "value": "account-password-123" },
+  { "do": "click", "text": "Continue" },
+  {
+    "do": "expect",
+    "text": "That email already has an account. Sign in instead."
+  },
   { "do": "fill", "label": "Email", "value": "account-b@example.com" },
   { "do": "fill", "label": "Password", "value": "account-password-123" },
   { "do": "click", "text": "Continue" },
