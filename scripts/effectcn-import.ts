@@ -675,6 +675,18 @@ const applyLocalFixes = (name: string, content: string): string => {
       "h.h2.class(",
       "card title heading level"
     );
+    result = fix(
+      result,
+      'default: "border bg-card shadow-sm"',
+      'default: "bg-card"',
+      "borderless default card"
+    );
+    result = fix(
+      result,
+      'muted: "border border-transparent bg-muted"',
+      'muted: "bg-muted"',
+      "borderless muted card"
+    );
   }
 
   if (name === "tabs.ts") {
