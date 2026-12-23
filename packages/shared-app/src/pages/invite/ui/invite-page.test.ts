@@ -4,14 +4,14 @@ import * as Layer from "effect/Layer";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
 import { AccessClient } from "../../../shared/api/index.ts";
-import { Authenticate } from "../../../shared/auth/authenticate.ts";
 import {
   AuthClient,
+  Authenticate,
   CurrentUserQuery,
   SessionQuery,
+  SignOut,
   TokenStore,
 } from "../../../shared/auth/index.ts";
-import { SignOut } from "../../../shared/auth/sign-out.ts";
 import { AcceptInvite } from "./accept-invite.ts";
 import { InvitePageNoDeps } from "./invite-page.ts";
 import { InvitePreviewQuery } from "./invite-preview-query.ts";
