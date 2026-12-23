@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.git
+.env
+.verify
+artifacts
+apps/mobile/platforms
+apps/mobile/.ns-vite-build

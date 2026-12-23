@@ -36,7 +36,7 @@ export type DatabaseService = Effect.Success<typeof dbEffect> & {
 export class Database extends Context.Service<Database, DatabaseService>()(
   "db/Database"
 ) {
-  static readonly layer = Layer.effect(
+  private static readonly layerClient = Layer.effect(
     Database,
     Effect.gen(function* makeDatabase() {
       const db = yield* dbEffect;
@@ -79,9 +79,17 @@ export class Database extends Context.Service<Database, DatabaseService>()(
 
       return Database.of(service);
     })
-  ).pipe(
+  );
+
+  static readonly layer = this.layerClient.pipe(
     Layer.provide(
       PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") })
+    )
+  );
+
+  static readonly layerOwner = this.layerClient.pipe(
+    Layer.provide(
+      PgClient.layerConfig({ url: Config.Redacted("DATABASE_MIGRATE_URL") })
     )
   );
 }

@@ -10,26 +10,25 @@ A full-stack Bun monorepo template built on Effect. One Effect UI app runs on th
 
 ## Get started
 
-From the repository root, install dependencies and start the web app:
+You need Bun and Docker. Run these commands from the repository root:
 
 ```sh
 bun install
-bun run dev:web
+cp .env.example .env
+docker compose up -d --wait db
+bun run db:migrate
+bun run dev
 ```
 
-Open the URL printed by Vite. Edit `packages/shared-app/src/app/app.ts` to change the shared sample app. Its shared styles are in `packages/shared-app/src/app/styles/`. Platform entry points in `apps/*/src/main.ts` mount the same component with their respective hosts and platform layers.
+Open <http://localhost:5173>, choose **Sign up**, and create a task. `bun run dev` starts the API on port 3000 and the web app on port 5173. The web app needs exactly that port, because sign-in accepts only the address in `BETTER_AUTH_URL`. CI runs this command block on every change.
+
+Edit `packages/shared-app/src/app/app.ts` to change the shared sample app. Its shared styles are in `packages/shared-app/src/app/styles/`. Platform entry points in `apps/*/src/main.ts` mount the same component with their respective hosts and platform layers.
 
 ## Backend
 
-Copy [.env.example](.env.example) to `.env`. Start Postgres, apply the migration, and start the API:
+The API reads `PORT` (default 3000) and requires `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. [.env.example](.env.example) explains each value. `DATABASE_URL` connects as the `ns_app` role, which cannot bypass row-level security. `db:migrate` connects as the database owner through `DATABASE_MIGRATE_URL`. The migration creates `ns_app` with no password, and `db:migrate` sets it from `APP_DATABASE_PASSWORD` when that variable is present.
 
-```sh
-docker compose up -d db
-DATABASE_URL="$DATABASE_MIGRATE_URL" bun run db:migrate
-bun run dev:api
-```
-
-The API reads `PORT` (default 3000) and requires `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. `DATABASE_URL` connects as the `ns_app` role, which cannot bypass row-level security. Migrations run as the database owner. The migration creates `ns_app` with no password, and `db:migrate` sets it from `APP_DATABASE_PASSWORD` when that variable is present. The development Postgres service listens on host port 55432.
+The development Postgres service listens on host port 55432 and keeps its data in a Docker volume. `docker compose down -v` deletes that data.
 
 Build standalone binaries that serve the API and the web build from one port, with no Bun install needed at run time:
 
@@ -42,6 +41,8 @@ DATABASE_URL=... BETTER_AUTH_SECRET=... BETTER_AUTH_URL=http://your-origin dist/
 Config comes from real environment only; the binaries do not load `.env` or `bunfig.toml`. `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` name the one public origin the binary is served from.
 
 `packages/domain` has no internal package dependencies. `packages/contracts` and `packages/db` depend only on `packages/domain` for internal package dependencies. Packages never depend on apps.
+
+To put the app on a server, follow the [deploy guide](docs/deploy.md).
 
 Run database tests with `bun run test:db`. Database tests use Docker Postgres.
 
@@ -57,7 +58,8 @@ Run these commands from the repository root:
 
 | Command | Purpose |
 | --- | --- |
-| `bun run check` | Type-check the workspaces. |
+| `bun run dev` | Start the API and the web app together. |
+| `bun run check` | Run lint, format, types, formal models and tests. |
 | `bun run test` | Run the Vitest suite. |
 | `bun run test:watch` | Run Vitest in watch mode. |
 | `bun run dev:web` | Start the web development server. |

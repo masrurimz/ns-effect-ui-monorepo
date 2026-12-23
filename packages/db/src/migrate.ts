@@ -35,4 +35,4 @@ const program = Effect.gen(function* migrateDatabase() {
   yield* Effect.logInfo("migrated");
 });
 
-BunRuntime.runMain(program.pipe(Effect.provide(Database.layer)));
+BunRuntime.runMain(program.pipe(Effect.provide(Database.layerOwner)));

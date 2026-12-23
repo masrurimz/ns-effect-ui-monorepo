@@ -19,5 +19,6 @@ export default defineConfig({
       "/api": apiBaseUrl,
       "/rpc": apiBaseUrl,
     },
+    strictPort: true,
   },
 });

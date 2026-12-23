@@ -124,10 +124,10 @@ export class TestPostgres extends Context.Service<
 
       yield* psql(`CREATE DATABASE ${templateName}`);
       yield* run("bun", ["run", "src/migrate.ts"], {
-        DATABASE_URL: migrateUrlFor(templateName),
+        DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
       });
       yield* run("bun", ["run", "src/migrate.ts"], {
-        DATABASE_URL: migrateUrlFor(templateName),
+        DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
       });
 
       yield* psql(
