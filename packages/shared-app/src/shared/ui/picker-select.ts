@@ -99,7 +99,7 @@ export const PickerSelect = <Msg>(
                     : options.onPicked(item.value),
                 selected,
               }).children(
-                h.span.children(item.label),
+                h.span.class("min-w-0 flex-1 truncate").children(item.label),
                 selected
                   ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
                   : h.span.class("size-4 shrink-0")
@@ -143,7 +143,7 @@ export const PickerSelect = <Msg>(
             const selected = item.value === options.value;
 
             return SelectItem(h, select, {
-              class: `${popoverOptionRowClass} px-1`,
+              class: `${popoverOptionRowClass} [&_svg]:size-4 [&_svg]:text-foreground`,
               value: item.value,
             })
               .attr("aria-label", `${options.label} ${item.label}`)

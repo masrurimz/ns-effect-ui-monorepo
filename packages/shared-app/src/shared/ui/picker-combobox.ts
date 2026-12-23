@@ -124,7 +124,7 @@ const PickerComboboxSheet = <Msg>(
     selected: false,
   }).children(
     LucideIcon(h, Plus, "text-muted-foreground size-4 shrink-0"),
-    h.span.class("min-w-0 flex-1").children(`Use “${sheetText}”`),
+    h.span.class("min-w-0 flex-1 truncate").children(`Use “${sheetText}”`),
     h.span.class("size-4 shrink-0")
   );
 
@@ -143,13 +143,15 @@ const PickerComboboxSheet = <Msg>(
         item.disabled === true ? undefined : options.onPicked(item.value),
       selected,
     }).children(
-      h.span.children(
-        item.label.slice(0, at),
-        h.span
-          .class("font-bold")
-          .children(item.label.slice(at, at + query.length)),
-        item.label.slice(at + query.length)
-      ),
+      h.span
+        .class("min-w-0 flex-1 truncate")
+        .children(
+          item.label.slice(0, at),
+          h.span
+            .class("font-bold")
+            .children(item.label.slice(at, at + query.length)),
+          item.label.slice(at + query.length)
+        ),
       selected
         ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
         : h.span.class("size-4 shrink-0")
@@ -191,7 +193,7 @@ const PickerComboboxSheet = <Msg>(
           .class(sheetCardClass)
           .children(
             h.div
-              .class("flex max-h-64 flex-col overflow-y-auto")
+              .class("flex max-h-[272px] flex-col overflow-y-auto")
               .children(...cardEntries, ...emptyRow)
           )
       )
@@ -267,7 +269,7 @@ const PickerComboboxPopover = <Msg>(
               ? [LucideIcon(h, Plus, "text-muted-foreground size-4 shrink-0")]
               : []),
             h.span
-              .class("min-w-0 flex-1")
+              .class("min-w-0 flex-1 truncate")
               .children(isUseItem ? `Use “${trimmedQuery}”` : item.label),
             selected
               ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")

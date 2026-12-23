@@ -2693,6 +2693,109 @@ const sheetMetricsInPage = (kind: string): SheetMetrics => {
 };
 /* oxlint-enable eslint/complexity */
 
+/* oxlint-disable eslint/complexity -- tag sheet audit swaps text in one DOM pass and restores it */
+const checkTagSheetText = async (page: Page, prefix: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>(
+      "dialog[open] [data-sheet-card]"
+    );
+
+    const list = card?.firstElementChild ?? null;
+    const trigger = document.querySelector("#draft-tag-combobox");
+
+    const row = card?.querySelector(
+      '[role="option"][aria-selected="false"]:not([aria-label^="+ Use"])'
+    );
+
+    if (
+      card === null ||
+      list === null ||
+      row === null ||
+      row === undefined ||
+      trigger === null
+    ) {
+      return { long: ["tag sheet, row or trigger missing"], peek: null };
+    }
+
+    const listBottom = list.getBoundingClientRect().bottom;
+
+    const cut = [...list.querySelectorAll('[role="option"]')]
+      .map((option) => option.getBoundingClientRect())
+      .find((rect) => rect.top < listBottom && rect.bottom > listBottom + 1);
+
+    const scrolls = list.scrollHeight > list.clientHeight + 1;
+
+    const peek = scrolls
+      ? Math.round(cut === undefined ? 0 : listBottom - cut.top)
+      : null;
+
+    const long: string[] = [];
+
+    for (const [name, target] of [
+      ["row", row],
+      ["trigger", trigger],
+    ] as const) {
+      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+
+      let longest: Node | null = null;
+
+      while (walker.nextNode() !== null) {
+        if (
+          (walker.currentNode.nodeValue ?? "").length >
+          (longest?.nodeValue ?? "").length
+        ) {
+          longest = walker.currentNode;
+        }
+      }
+
+      if (longest === null) {
+        long.push(`${name} has no text`);
+        continue;
+      }
+
+      const original = longest.nodeValue;
+      const before = target.getBoundingClientRect();
+
+      longest.nodeValue = "t".repeat(100);
+
+      const after = target.getBoundingClientRect();
+      const icon = target.lastElementChild?.getBoundingClientRect();
+
+      if (Math.abs(after.height - before.height) > 1) {
+        long.push(
+          `${name} height ${Math.round(before.height)} to ${Math.round(after.height)}`
+        );
+      }
+
+      if (icon === undefined || icon.right > before.right || icon.width < 15) {
+        long.push(
+          `${name} icon pushed to ${Math.round(icon?.right ?? -1)} of ${Math.round(before.right)}`
+        );
+      }
+
+      longest.nodeValue = original;
+    }
+
+    return { long, peek };
+  });
+
+  recordCheck(
+    `${prefix}-peek`,
+    result.peek === null || (result.peek >= 12 && result.peek <= 36),
+    `cutRowVisible=${result.peek ?? "list fits"}`
+  );
+
+  recordCheck(
+    `${prefix}-long-text`,
+    result.long.length === 0,
+    result.long.length === 0
+      ? "100 characters stay inside"
+      : result.long.join("; ")
+  );
+};
+
+/* oxlint-enable eslint/complexity */
+
 /* oxlint-disable eslint/complexity -- sheet audit branches on many independent grouped measurements from one DOM snapshot */
 const checkSheetGrouped = async (
   page: Page,
@@ -2836,6 +2939,8 @@ const checkSheetGrouped = async (
         ? "search field missing"
         : `h=${metrics.search.height.toFixed(1)} bg=${metrics.search.bg} border=${metrics.search.borderTopWidth} w=${metrics.search.width.toFixed(1)} cardW=${cardRect.width.toFixed(1)}`
     );
+
+    await checkTagSheetText(page, prefix);
   }
 
   if (kind === "priority") {
@@ -3363,12 +3468,24 @@ const popoverMetricsInPage = (kind: string) => {
 
   const list = popup?.querySelector('[role="listbox"]') ?? null;
   const popupStyle = popup === null ? null : getComputedStyle(popup);
+  const fieldRect = field?.getBoundingClientRect();
+  const popupRect = popup?.getBoundingClientRect();
+
+  const checkSvg =
+    popup?.querySelector('[role="option"][data-selected] svg') ?? null;
+
   const listStyle = list === null ? null : getComputedStyle(list);
   const timeInput = popup?.querySelector('[aria-label="Due time"]') ?? null;
   const timeStyle = timeInput === null ? null : getComputedStyle(timeInput);
 
   return {
     cardProbe: probeBg("--card"),
+    checkColor: checkSvg === null ? null : getComputedStyle(checkSvg).color,
+    edgeOffsets:
+      fieldRect === undefined || popupRect === undefined
+        ? null
+        : [popupRect.left - fieldRect.left, popupRect.right - fieldRect.right],
+    foreground: probeBg("--foreground"),
     chevronInset:
       field === null ||
       field === undefined ||
@@ -3424,6 +3541,18 @@ const checkPopoverGrouped = async (
     );
   } else {
     const selected = metrics.rows.filter((row) => row.selected);
+
+    recordCheck(
+      `${prefix}-edges`,
+      metrics.edgeOffsets?.every((offset) => Math.abs(offset) <= 1) === true,
+      `popup minus field left/right=${metrics.edgeOffsets?.map((offset) => offset.toFixed(1)).join("/") ?? "?"}`
+    );
+
+    recordCheck(
+      `${prefix}-check-color`,
+      metrics.checkColor === metrics.foreground,
+      `check=${metrics.checkColor ?? "?"} foreground=${metrics.foreground}`
+    );
 
     const textDiff =
       metrics.fieldTextLeft === null || metrics.rows.length === 0

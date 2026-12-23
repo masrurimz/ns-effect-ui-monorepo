@@ -114,7 +114,7 @@ export const PickerFieldTrigger = <Msg>(
     )
     .on("click", options.onOpen)
     .children(
-      h.span.children(options.text),
+      h.span.class("min-w-0 flex-1 truncate").children(options.text),
       LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
     );
 
