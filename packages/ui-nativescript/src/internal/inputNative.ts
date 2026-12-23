@@ -16,6 +16,7 @@ interface AndroidTextChildLike {
   getClass(): { getName(): string }
   layout(left: number, top: number, right: number, bottom: number): void
   addOnLayoutChangeListener(listener: unknown): void
+  setBackground(drawable: unknown): void
 }
 
 const stretchedTextChildren = new WeakSet<object>()
@@ -62,6 +63,11 @@ function syncAndroidTextInput(view: NSView): void {
   stretch()
   if (stretchedTextChildren.has(child)) return
   stretchedTextChildren.add(child)
+  try {
+    child.setBackground(null)
+  } catch {
+    // Background clearing is best-effort; the stretched layout still applies.
+  }
   try {
     const { android } = androidRuntime()
     const listener = new android.view.View.OnLayoutChangeListener({
