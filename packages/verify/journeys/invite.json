@@ -104,5 +104,8 @@
   { "do": "expect", "text": "Continue" },
   { "do": "mail", "path": "/invite?token=" },
   { "do": "expect", "text": "This invite was revoked." },
-  { "do": "shot", "name": "04-invite-revoked" }
+  { "do": "shot", "name": "04-invite-revoked" },
+  { "do": "goto", "path": "/invite?token=invalid-token" },
+  { "do": "expect", "text": "This invite is not valid." },
+  { "do": "shot", "name": "05-invite-invalid" }
 ]

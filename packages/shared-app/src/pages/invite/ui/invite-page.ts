@@ -119,6 +119,7 @@ const statusMessage = (status: string) => {
 const inviteBodyText = (input: {
   readonly preview: InvitePreview | null;
   readonly previewErrorCode: string | null;
+  readonly previewLoaded: boolean;
   readonly token: string | null;
 }) => {
   if (input.token === null) {
@@ -133,6 +134,10 @@ const inviteBodyText = (input: {
 
   if (input.preview !== null && input.preview.status !== "pending") {
     return statusMessage(input.preview.status);
+  }
+
+  if (input.previewLoaded) {
+    return "This invite is not valid.";
   }
 
   return "Loading…";
@@ -395,6 +400,7 @@ export const InvitePageNoDeps = Html.component({
     const bodyText = inviteBodyText({
       preview,
       previewErrorCode: previewError?.code ?? null,
+      previewLoaded: AsyncResult.isSuccess(previewResult),
       token: h.props.token,
     });
 
