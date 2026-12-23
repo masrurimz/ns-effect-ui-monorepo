@@ -1058,7 +1058,7 @@ export const TasksPageNoDeps = Html.component({
                                 .class(
                                   `flex h-9 w-full items-center justify-center rounded-md md:h-7 ${
                                     h.props.filter === key
-                                      ? "bg-popover text-foreground shadow-sm"
+                                      ? "bg-card text-foreground shadow-sm dark:bg-input"
                                       : "text-muted-foreground"
                                   }`
                                 )

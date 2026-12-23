@@ -995,14 +995,14 @@ const checkSegmentedRaised = async (
     const surface = selected.querySelector("span") ?? selected;
     const trackBg = getComputedStyle(track).backgroundColor;
     const selectedBg = getComputedStyle(surface).backgroundColor;
-    const diff = luminance(selectedBg) - luminance(trackBg);
+    const ratio = (luminance(selectedBg) + 0.05) / (luminance(trackBg) + 0.05);
 
     return {
-      detail: `selected ${selectedBg} track ${trackBg} lumDiff ${diff.toFixed(4)}`,
+      detail: `selected ${selectedBg} track ${trackBg} contrast ${ratio.toFixed(2)}`,
       pass:
         selectedBg !== "rgba(0, 0, 0, 0)" &&
         selectedBg !== "transparent" &&
-        diff > 0.002,
+        ratio >= 1.2,
     };
   });
 
