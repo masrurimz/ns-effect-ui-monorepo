@@ -5,6 +5,7 @@ import { Command } from "effect/ui";
 import { TasksQuery, TasksTag } from "../api/index.ts";
 import { AuthClient } from "./auth-client.ts";
 import { AuthFailure } from "./auth-failure.ts";
+import { CurrentUserQuery } from "./current-user-query.ts";
 import { SessionQuery } from "./session.ts";
 
 export const AuthModeSchema = Schema.Literals(["sign-in", "sign-up"]);
@@ -20,7 +21,7 @@ export class Authenticate extends Command.Service<Authenticate>()(
       password: Schema.Redacted(Schema.String),
     },
     error: AuthFailure,
-    invalidates: () => [SessionQuery, TasksTag, TasksQuery],
+    invalidates: () => [CurrentUserQuery, SessionQuery, TasksTag, TasksQuery],
   }
 ) {
   static readonly layer = this.toLayer(
