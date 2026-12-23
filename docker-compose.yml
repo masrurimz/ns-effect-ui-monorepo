@@ -5,7 +5,15 @@ services:
       POSTGRES_DB: app
       POSTGRES_PASSWORD: postgres
       POSTGRES_USER: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
     ports:
-      - "55432:5432"
-    tmpfs:
-      - /var/lib/postgresql/data
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

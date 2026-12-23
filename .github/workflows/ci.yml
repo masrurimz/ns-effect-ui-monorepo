@@ -55,6 +55,20 @@ jobs:
           path: artifacts/verify/ci/
           if-no-files-found: error
 
+  quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+      - run: bun scripts/quickstart.ts
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+      - run: bun scripts/image-check.ts
+
   web:
     runs-on: ubuntu-latest
     steps:
@@ -73,7 +87,7 @@ jobs:
           docker run -d --rm --name ns-migrate-ci -e POSTGRES_DB=app -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 127.0.0.1:55439:5432 --tmpfs /var/lib/postgresql/data postgres:17-alpine
           for attempt in $(seq 1 30); do docker exec ns-migrate-ci pg_isready -U postgres -d app && break; sleep 1; done
           cd /tmp
-          DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55439/app APP_DATABASE_PASSWORD=ci-app "$GITHUB_WORKSPACE/dist/ns-migrate"
+          DATABASE_MIGRATE_URL=postgres://postgres:postgres@127.0.0.1:55439/app APP_DATABASE_PASSWORD=ci-app "$GITHUB_WORKSPACE/dist/ns-migrate"
           docker exec ns-migrate-ci psql -U postgres -d app -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
           docker rm -f ns-migrate-ci
       - run: bun run proof compiled-server --run ci-compiled

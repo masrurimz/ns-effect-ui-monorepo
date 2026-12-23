@@ -177,7 +177,7 @@ const up = async (): Promise<void> => {
         .env({
           ...process.env,
           APP_DATABASE_PASSWORD: appPassword,
-          DATABASE_URL: ownerUrl,
+          DATABASE_MIGRATE_URL: ownerUrl,
         })
         .nothrow()
         .quiet();

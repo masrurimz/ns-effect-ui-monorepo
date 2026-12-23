@@ -33,7 +33,7 @@ The product ships on the web first. Native phones come later. Desktop apps are f
 - Host apps import `packages/shared-app` and the vendored UI packages. They may not import each other.
 - Fix violations in code. Do not weaken a rule to make a violation pass.
 - `packages/access` has no internal package dependencies. `packages/domain` depends only on `packages/access` for internal package dependencies. `packages/contracts` and `packages/db` depend only on `packages/domain` for internal package dependencies. Packages never depend on apps.
-- Backend commands are `bun run dev:api`, `bun run db:migrate`, and `bun run test:db`.
+- `bun run dev` starts the API and the web app. Backend commands are `bun run dev:api`, `bun run db:migrate`, and `bun run test:db`.
 
 ## Tooling
 
