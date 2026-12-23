@@ -87,7 +87,7 @@ const PickerComboboxSheet = <Msg>(
     .attr("placeholder", "Search tags")
     .attr("aria-label", "Search tags")
     .class(
-      "h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none"
+      "h-full min-h-11 min-w-0 flex-1 bg-card px-2 text-sm text-foreground outline-none"
     )
     .value(options.query)
     .on("input", ({ value }) => options.onQuery(value));

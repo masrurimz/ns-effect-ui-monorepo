@@ -1148,9 +1148,9 @@ export const TasksPageNoDeps = Html.component({
                                     )
                                 )
                                 .children(
-                                  h.span
+                                  h.div
                                     .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                          "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
                                     )
                                     .children(
                                       parts.thumb(
@@ -1196,9 +1196,9 @@ export const TasksPageNoDeps = Html.component({
                                     )
                                 )
                                 .children(
-                                  h.span
+                                  h.div
                                     .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                          "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
                                     )
                                     .children(
                                       parts.thumb(
