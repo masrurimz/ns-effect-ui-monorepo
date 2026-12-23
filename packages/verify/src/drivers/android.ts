@@ -245,13 +245,56 @@ export const createAndroidDriver = async ({
   ): Promise<{ node: SnapshotNode; ref: string }> => {
     const name = target.label ?? target.text ?? "";
 
-    const candidatesOf = (nodes: SnapshotNode[]): SnapshotNode[] =>
-      nodes.filter((node) => {
+    const candidatesOf = (nodes: SnapshotNode[]): SnapshotNode[] => {
+      const byIndexOf = new Map(
+        nodes.map((candidate) => [candidate.index, candidate])
+      );
+
+      const hiddenTextOf = (node: SnapshotNode): string => {
+        const parts: string[] = [];
+
+        for (const descendant of nodes) {
+          if (
+            descendant.index === node.index ||
+            descendant.rect === undefined
+          ) {
+            continue;
+          }
+
+          if (descendant.rect.width !== 0 || (descendant.label ?? "") === "") {
+            continue;
+          }
+
+          let parent = descendant.parentIndex;
+
+          while (parent !== undefined && parent !== node.index) {
+            parent = byIndexOf.get(parent)?.parentIndex;
+          }
+
+          if (parent === node.index) {
+            parts.push(descendant.label ?? "");
+          }
+        }
+
+        return parts.join("");
+      };
+
+      return nodes.filter((node) => {
         if (target.label === undefined) {
+          const own = normalizeSpace(
+            node.label ?? node.value ?? node.identifier ?? ""
+          );
+
+          const hidden = normalizeSpace(hiddenTextOf(node));
+
+          const wanted = normalizeSpace(name);
+
           return (
-            normalizeSpace(
-              node.label ?? node.value ?? node.identifier ?? ""
-            ) === normalizeSpace(name)
+            own === wanted ||
+            own.endsWith(`·${wanted}`) ||
+            own.endsWith(` ${wanted}`) ||
+            normalizeSpace(`${hidden}${own}`) === wanted ||
+            normalizeSpace(`${own}${hidden}`) === wanted
           );
         }
 
@@ -262,6 +305,7 @@ export const createAndroidDriver = async ({
           (accessible === name || accessible.startsWith(`${name}. `))
         );
       });
+    };
 
     const poll = async (deadline: number): Promise<CaptureSnapshotResult> => {
       const current = await client.capture.snapshot();
@@ -274,10 +318,6 @@ export const createAndroidDriver = async ({
 
       return await poll(deadline);
     };
-
-    if (target.label === undefined) {
-      await client.command.wait({ selector: selector(target), timeoutMs });
-    }
 
     const snapshot = await poll(Date.now() + timeoutMs);
 
@@ -310,7 +350,10 @@ export const createAndroidDriver = async ({
     const fits = {
       click: (node: SnapshotNode) => node.hittable === true,
       expect: () => true,
-      fill: containsEditable,
+      fill: (node: SnapshotNode) =>
+        node.editable === true ||
+        (containsEditable(node) &&
+          !candidates.some((candidate) => candidate.editable === true)),
     } satisfies Record<typeof action, (node: SnapshotNode) => boolean>;
 
     const suitable = candidates.filter(fits[action]);
@@ -644,6 +687,102 @@ export const createAndroidDriver = async ({
       }
 
       return `sheet [0,${screenWidth}]`;
+    },
+    expectThumbInside: async (target) => {
+      const name = target.label ?? target.text ?? "";
+
+      const pollSwitch = async (
+        deadline: number,
+        polls: number
+      ): Promise<CaptureSnapshotResult> => {
+        const current = await client.capture.snapshot();
+
+        const found = current.nodes.some(
+          (candidate) =>
+            candidate.type === "android.widget.Switch" &&
+            (candidate.label ?? "").includes(name)
+        );
+
+        if (found || Date.now() >= deadline) {
+          return current;
+        }
+
+        if (polls % 8 === 7) {
+          adb(
+            "-s",
+            serial,
+            "shell",
+            "input",
+            "swipe",
+            "540",
+            "1800",
+            "540",
+            "700",
+            "300"
+          );
+        }
+
+        await delay(250);
+
+        return await pollSwitch(deadline, polls + 1);
+      };
+
+      const snapshot = await pollSwitch(Date.now() + 30_000, 0);
+
+      const node = snapshot.nodes.find(
+        (candidate) =>
+          candidate.type === "android.widget.Switch" &&
+          (candidate.label ?? "").includes(name)
+      );
+
+      if (node === undefined) {
+        throw new Error(`No switch ${JSON.stringify(target)}`);
+      }
+
+      const byIndex = new Map(snapshot.nodes.map((n) => [n.index, n]));
+
+      const descendants = snapshot.nodes.filter((candidate) => {
+        let parent = candidate.parentIndex;
+
+        while (parent !== undefined && parent !== node.index) {
+          parent = byIndex.get(parent)?.parentIndex;
+        }
+
+        return parent === node.index && candidate.rect !== undefined;
+      });
+
+      const [thumb] = descendants
+        .filter(
+          (candidate) =>
+            candidate.rect !== undefined &&
+            candidate.rect.width < (node.rect?.width ?? 0)
+        )
+        .toSorted(
+          (a, b) =>
+            (a.rect?.width ?? 0) * (a.rect?.height ?? 0) -
+            (b.rect?.width ?? 0) * (b.rect?.height ?? 0)
+        );
+
+      const marginDp =
+        ((node.rect?.x ?? 0) +
+          (node.rect?.width ?? 0) -
+          ((thumb?.rect?.x ?? 0) + (thumb?.rect?.width ?? 0))) *
+        (160 / 420);
+
+      if (thumb === undefined || marginDp < 1) {
+        throw new Error(
+          `Switch thumb margin ${marginDp.toFixed(1)}dp in ${JSON.stringify(target)}, want at least 1dp inside the track`
+        );
+      }
+
+      adb(
+        "-s",
+        serial,
+        "shell",
+        "for i in 1 2 3 4; do input swipe 540 700 540 1800 300; sleep 0.2; done"
+      );
+
+      return `thumb inside by ${marginDp.toFixed(1)}dp`;
     },
     expectGone: async (target) => {
       await client.command.wait({ absent: selector(target), timeoutMs });

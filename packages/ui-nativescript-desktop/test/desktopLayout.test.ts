@@ -378,6 +378,7 @@ describe("arbitrary values, margins and text flags", () => {
       resolveDesktopStyle("input", className, {}, lightPalette.foreground, false, 460).borderWidth
     expect(resolve("bg-transparent")).toBe(0)
     expect(resolve("border bg-transparent")).toBe(1)
+    expect(resolve("border-0 bg-card")).toBe(0)
     expect(resolve("")).toBe(1)
   })
 

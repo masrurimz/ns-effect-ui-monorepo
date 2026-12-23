@@ -164,6 +164,10 @@ const perform = async (step: StepValue): Promise<string> => {
       return await driver.expectFullWidth(step);
     }
 
+    case "expectThumbInside": {
+      return await driver.expectThumbInside(step);
+    }
+
     case "expectCentered": {
       return await driver.expectCentered(step);
     }

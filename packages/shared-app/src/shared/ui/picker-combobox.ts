@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
-import { Check, Plus, Search } from "lucide";
+import { Check, Plus } from "lucide";
 
 import {
   ComboboxClear,
@@ -28,6 +28,7 @@ import {
   SheetHeader,
 } from "./picker-surface.ts";
 import type { PickerSurfaceKind } from "./picker-surface.ts";
+import { SearchField } from "./search-field.ts";
 
 export interface PickerComboboxItem {
   readonly disabled?: boolean | undefined;
@@ -83,28 +84,16 @@ const PickerComboboxSheet = <Msg>(
     text: options.value ?? "",
   });
 
-  const searchInput = h.input
-    .attr("placeholder", "Search tags")
-    .attr("aria-label", "Search tags")
-    .class(
-      "h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none"
-    )
-    .value(options.query)
-    .on("input", ({ value }) => options.onQuery(value));
-
-  const searchField =
-    options.id === undefined
-      ? searchInput
-      : searchInput.id(`${options.id}-search`);
-
-  const search = h.div
-    .class(
-      "mb-3 flex h-11 w-full flex-row items-center rounded-xl bg-card px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring/40"
-    )
-    .children(
-      LucideIcon(h, Search, "text-muted-foreground size-4 shrink-0"),
-      options.open ? searchField : h.span.class("min-w-0 flex-1")
-    );
+  const search = h.div.class("mb-3 h-11 w-full").children(
+    options.open
+      ? SearchField(h, {
+          id: options.id === undefined ? undefined : `${options.id}-search`,
+          label: "Search tags",
+          onInput: options.onQuery,
+          value: options.query,
+        })
+      : null
+  );
 
   const doneButton = h.button
     .attr("type", "button")

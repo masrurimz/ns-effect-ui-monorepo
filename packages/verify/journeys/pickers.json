@@ -5,6 +5,7 @@
   { "do": "click", "text": "Continue" },
   { "do": "expect", "text": "+ New Task" },
   { "do": "expect", "text": "Syncing", "gone": true },
+  { "do": "expectThumbInside", "label": "Native Haptics Layer" },
   { "do": "click", "text": "+ New Task" },
   { "do": "expect", "text": "New Task" },
   { "do": "shot", "name": "01-composer" },

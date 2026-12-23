@@ -1148,9 +1148,9 @@ export const TasksPageNoDeps = Html.component({
                                     )
                                 )
                                 .children(
-                                  h.span
+                                  h.div
                                     .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                      "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
                                     )
                                     .children(
                                       parts.thumb(
@@ -1196,9 +1196,9 @@ export const TasksPageNoDeps = Html.component({
                                     )
                                 )
                                 .children(
-                                  h.span
+                                  h.div
                                     .class(
-                                      "flex h-6 w-[42px] items-center rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+                                      "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
                                     )
                                     .children(
                                       parts.thumb(
@@ -1214,38 +1214,40 @@ export const TasksPageNoDeps = Html.component({
                     )
                   ),
 
-                Card(h, { class: "min-w-0" }).children(
-                  CardHeader(h).children(
-                    CardTitle(h).children("Effect Query Runtime"),
-                    CardAction(h).children(
-                      h.button
-                        .id("sync-feed-btn")
-                        .attr("type", "button")
-                        .class(
-                          "px-3 py-1.5 max-md:py-3.5 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
-                        )
-                        .on("click", TasksPageMessageSchema.ClickedSyncFeed())
-                        .children(syncing ? "Syncing..." : "Refresh")
-                    )
-                  ),
-                  CardContent(h).children(
-                    snapshot
-                      ? h.div
-                          .class("flex flex-col gap-1")
-                          .children(
-                            h.p
-                              .id("telemetry-status")
-                              .class("text-sm font-semibold text-foreground")
-                              .children(snapshot.status),
-                            h.p
-                              .class("text-xs text-muted-foreground")
-                              .children(
-                                `Host: ${snapshot.hostLabel} • Frame budget: ${snapshot.latencyMs}ms`
-                              )
+                h.div.class("flex min-w-0 flex-col").children(
+                  Card(h, { class: "min-w-0 grow" }).children(
+                    CardHeader(h).children(
+                      CardTitle(h).children("Effect Query Runtime"),
+                      CardAction(h).children(
+                        h.button
+                          .id("sync-feed-btn")
+                          .attr("type", "button")
+                          .class(
+                            "px-3 py-1.5 max-md:py-3.5 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
                           )
-                      : h.p
-                          .class("text-sm text-muted-foreground")
-                          .children("Querying Effect fiber runtime...")
+                          .on("click", TasksPageMessageSchema.ClickedSyncFeed())
+                          .children(syncing ? "Syncing..." : "Refresh")
+                      )
+                    ),
+                    CardContent(h).children(
+                      snapshot
+                        ? h.div
+                            .class("flex flex-col gap-1")
+                            .children(
+                              h.p
+                                .id("telemetry-status")
+                                .class("text-sm font-semibold text-foreground")
+                                .children(snapshot.status),
+                              h.p
+                                .class("text-xs text-muted-foreground")
+                                .children(
+                                  `Host: ${snapshot.hostLabel} • Frame budget: ${snapshot.latencyMs}ms`
+                                )
+                            )
+                        : h.p
+                            .class("text-sm text-muted-foreground")
+                            .children("Querying Effect fiber runtime...")
+                    )
                   )
                 )
               )

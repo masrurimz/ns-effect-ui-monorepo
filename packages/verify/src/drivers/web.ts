@@ -229,6 +229,39 @@ export const createWebDriver = async ({
 
       return `sheet width ${want}`;
     },
+    expectThumbInside: async (target) => {
+      const locator = locate(target).first();
+
+      await locator.waitFor({ state: "visible", timeout: 10_000 });
+
+      const result = await locator.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+
+        const spans = [...el.querySelectorAll("span")].map((span) => {
+          const rect = span.getBoundingClientRect();
+
+          return {
+            right: rect.right - box.right,
+            width: rect.width,
+          };
+        });
+
+        const thumb = spans.at(-1);
+
+        return {
+          margin: thumb === undefined ? -1 : -thumb.right,
+          thumbWidth: thumb?.width ?? 0,
+        };
+      });
+
+      if (result.thumbWidth <= 0 || result.margin < 1) {
+        throw new Error(
+          `Switch thumb margin ${result.margin.toFixed(1)}px in ${JSON.stringify(target)}, want at least 1px inside the track`
+        );
+      }
+
+      return `thumb inside by ${result.margin.toFixed(1)}px`;
+    },
     expectGone: async (target) => {
       await locate(target).waitFor({ state: "hidden", timeout: 10_000 });
     },

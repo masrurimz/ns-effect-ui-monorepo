@@ -167,6 +167,7 @@ export interface AndroidClipboardManagerLike {
 /** @internal */
 export interface AndroidInputMethodManagerLike {
   hideSoftInputFromWindow(token: unknown, flags: number): boolean
+  showSoftInput(view: unknown, flags: number): boolean
 }
 
 /** @internal */
