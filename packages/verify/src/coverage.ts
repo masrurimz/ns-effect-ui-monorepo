@@ -215,6 +215,7 @@ export const coverage: readonly Entry[] = [
     ],
     id: "account",
     rule: "A new user verifies their email from a real mail link, signs out, resets a forgotten password from a real mail link, is refused with the old password and accepted with the new one, and a second user on the same browser never sees the first user's tasks. Reset answers never reveal whether an address has an account.",
-    sawFail: "TBD",
+    sawFail:
+      "With the verified status expected as Verified! the journey failed at step 24 waiting for that text, after the real Mailpit verification link and the created task passed. Measured during development on a fresh stack.",
   },
 ];

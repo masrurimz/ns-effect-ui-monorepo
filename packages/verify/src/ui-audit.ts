@@ -4073,6 +4073,67 @@ const seed = async (browser: Browser, base: string): Promise<void> => {
   }
 };
 
+const shotAccountPages = async (
+  page: Page,
+  config: WidthConfig,
+  base: string
+): Promise<void> => {
+  await page.goto(`${base}/forgot-password`);
+  await page.getByText("Send reset link", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "forgot-password",
+    "Forgot password page with the account email field and Send reset link button.",
+    false
+  );
+  await page.goto(`${base}/reset-password?token=audit-bogus-token`);
+  await page.getByText("Set new password", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "reset-password",
+    "Reset password page reached from a mail link, new password field and Set new password button.",
+    false
+  );
+  await page.goto(`${base}/verify-email?token=audit-bogus-token`);
+  await page
+    .getByText("This verification link has expired or is invalid.", {
+      exact: true,
+    })
+    .waitFor();
+  await shot(
+    page,
+    config,
+    "verify-email",
+    "Verify email page with an invalid token showing the expired or invalid message.",
+    false
+  );
+  recordCheck(
+    `account-pages-${config.token}`,
+    true,
+    "forgot, reset and verify pages rendered with their expected states"
+  );
+};
+
+const shotAccountPage = async (
+  page: Page,
+  config: WidthConfig,
+  base: string
+): Promise<void> => {
+  await page.locator("#open-account-btn").click();
+  await page.getByText("Sign out", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "account",
+    "Account page from the dashboard header, email row, email status row and Sign out button.",
+    false
+  );
+  await page.goto(base);
+  await waitDashboard(page);
+};
+
 /* oxlint-disable eslint/complexity -- width driver branches on per-width checks and flows in one scenario */
 const runWidth = async (
   browser: Browser,
@@ -4111,6 +4172,10 @@ const runWidth = async (
       ]);
     }
 
+    await shotAccountPages(page, config, base);
+    await page.goto(base);
+    await page.locator("#auth-mode-sign-in").waitFor();
+
     await page.locator("#auth-mode-sign-up").click();
     await page.waitForTimeout(300);
     await shot(
@@ -4141,6 +4206,8 @@ const runWidth = async (
       "Dashboard with the default All filter, hero, stats, five seeded tasks plus any created earlier, Tasks heading with count and segmented filters on the page, borderless list card holding only rows with one quiet supporting line each.",
       false
     );
+
+    await shotAccountPage(page, config, base);
 
     await checkFlushList(
       page,
@@ -4625,6 +4692,9 @@ const runDark = async (
       "Dark scheme dashboard under prefers-color-scheme dark, dark class on the root element.",
       false
     );
+
+    await shotAccountPages(page, darkConfig, base);
+    await shotAccountPage(page, darkConfig, base);
 
     await checkFlushList(page, darkConfig.token, false);
     await checkGroupedList(page, darkConfig.token);
