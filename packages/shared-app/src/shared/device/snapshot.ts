@@ -1,7 +1,6 @@
 import { DeviceInfo } from "@effect/ui-nativescript/Platform";
 import type { DeviceInfoData } from "@effect/ui-nativescript/Platform";
 import * as Effect from "effect/Effect";
-import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { Query } from "effect/ui";
 
@@ -21,8 +20,6 @@ const SnapshotSchema = Schema.Struct({
   latencyMs: Schema.Finite,
   locale: Schema.String,
   pointerCoarse: Schema.Boolean,
-  revision: Schema.Finite,
-  runtimeLabel: Schema.String,
   status: Schema.String,
   timeZone: Schema.String,
   tracksScroll: Schema.Boolean,
@@ -48,12 +45,10 @@ export class FetchSnapshot extends Query.Service<FetchSnapshot>()(
         new Intl.DateTimeFormat().resolvedOptions();
 
       const timeZone = zoneName ?? "UTC";
-      const syncCounter = yield* Ref.make(0);
 
-      return ({ cycle }) =>
+      return () =>
         Effect.gen(function* fetch() {
           yield* Effect.sleep("120 millis");
-          const syncCount = yield* Ref.updateAndGet(syncCounter, (n) => n + 1);
 
           return {
             hostLabel: info.model,
@@ -63,8 +58,6 @@ export class FetchSnapshot extends Query.Service<FetchSnapshot>()(
             pointerCoarse: info.isNative
               ? false
               : globalThis.matchMedia("(pointer: coarse)").matches,
-            revision: cycle + syncCount,
-            runtimeLabel: `${info.platform.toUpperCase()} • ${info.osVersion}`,
             status: info.isNative
               ? "Native UI Thread Healthy"
               : "Browser DOM Healthy",

@@ -18,6 +18,13 @@ import {
 import type { Snapshot } from "../../../shared/device/index.ts";
 import {
   APP_TITLE,
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   Chart,
   ChartSpec,
   DueRowSpan,
@@ -25,6 +32,7 @@ import {
   PickerCombobox,
   PickerDateTime,
   PickerSelect,
+  Separator,
   badgeVariants,
   buttonVariants,
   dueDraftForValue,
@@ -215,11 +223,13 @@ const priorities: readonly Priority[] = ["high", "normal", "low"];
 const epochMonth = DateTime.makeUnsafe("1970-01-01T00:00:00Z");
 
 interface TaskListOptions {
+  readonly itemSize: number;
   readonly locale: string | undefined;
   readonly renderAll: boolean;
   readonly rowPad: string;
   readonly tasks: readonly Task[];
   readonly timeZone: string;
+  readonly titleInset: number;
 }
 
 const TaskRowContent = (
@@ -230,7 +240,9 @@ const TaskRowContent = (
 ) => [
   h.button
     .attr("type", "button")
-    .class("flex flex-row items-center gap-3 flex-1 min-w-0 text-left")
+    .class(
+      "flex min-h-11 flex-row items-center gap-3 flex-1 min-w-0 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+    )
     .on("click", TasksPageMessageSchema.ToggledTask({ id: task.id }))
     .children(
       h.span
@@ -271,7 +283,7 @@ const TaskRowContent = (
     .attr("type", "button")
     .attr("aria-label", `Delete ${task.title}`)
     .class(
-      "flex shrink-0 items-center justify-center px-2 py-1 rounded-lg bg-secondary text-muted-foreground text-xs font-semibold max-md:size-11 max-md:rounded-full"
+      "flex shrink-0 items-center justify-center px-2 py-1 rounded-lg bg-secondary text-muted-foreground text-xs font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none max-md:size-11 max-md:rounded-full"
     )
     .on("click", TasksPageMessageSchema.DeletedTask({ id: task.id }))
     .children("✕"),
@@ -279,17 +291,25 @@ const TaskRowContent = (
 
 const TaskList = (
   h: Html.H<TasksPageMessage>,
-  { locale, renderAll, rowPad, tasks, timeZone }: TaskListOptions
+  {
+    itemSize,
+    locale,
+    renderAll,
+    rowPad,
+    tasks,
+    timeZone,
+    titleInset,
+  }: TaskListOptions
 ) =>
   VirtualList(h, {
     props: {
       initialCount: renderAll ? tasks.length : undefined,
-      itemSize: 72,
+      itemSize,
       keys: tasks.map((task) => task.id),
       scrollContainer: "nearest",
     },
     view: (virtualList) =>
-      virtualList.list(h.div.class("flex min-w-0 flex-col gap-2")).children(
+      virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
         virtualList.items.flatMap((index) => {
           const task = tasks[index];
 
@@ -298,14 +318,23 @@ const TaskList = (
             : [
                 virtualList
                   .item({
-                    element: h.div
-                      .key(task.id)
-                      .class(
-                        `flex min-w-0 flex-row items-center justify-between gap-3 ${rowPad} rounded-xl bg-background border border-border`
-                      ),
+                    element: h.div.key(task.id).class("flex min-w-0 flex-col"),
                     index,
                   })
-                  .children(...TaskRowContent(h, task, locale, timeZone)),
+                  .children(
+                    index === 0
+                      ? undefined
+                      : h.div
+                          .attr("data-row-separator", "")
+                          .style({ marginLeft: `${titleInset}px` })
+                          .children(Separator(h)),
+                    h.div
+                      .attr("data-task-row", "")
+                      .class(
+                        `flex min-w-0 flex-row items-center justify-between gap-3 ${rowPad} hover:bg-accent/60 focus-within:bg-accent/60 active:bg-accent`
+                      )
+                      .children(...TaskRowContent(h, task, locale, timeZone))
+                  ),
               ];
         })
       ),
@@ -564,6 +593,33 @@ export const TasksPageNoDeps = Html.component({
     const total = tasks.length;
     const completed = tasks.filter((t) => t.done).length;
     const rate = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+    const statCards = [
+      {
+        context: `${total - completed} open`,
+        id: "stat-total",
+        label: "Tasks",
+        labelFor: "Total tasks",
+        value: String(total),
+        valueClass: "text-foreground",
+      },
+      {
+        context: `${completed} of ${total} done`,
+        id: "stat-done",
+        label: "Done",
+        labelFor: "Completed tasks",
+        value: String(completed),
+        valueClass: "text-brand",
+      },
+      {
+        context: `of ${total} tasks`,
+        id: "stat-rate",
+        label: "Progress",
+        labelFor: undefined,
+        value: `${rate}%`,
+        valueClass: "text-foreground",
+      },
+    ];
 
     const visibleTasks = tasks.filter((t) => {
       if (h.props.filter === "active") {
@@ -858,20 +914,6 @@ export const TasksPageNoDeps = Html.component({
           )
           .children(
             h.div
-              .class("flex flex-row items-center justify-between gap-2")
-              .children(
-                h.span
-                  .class(
-                    "ep-hero-pill px-3 py-1 rounded-full text-xs font-semibold"
-                  )
-                  .children(snapshot ? snapshot.runtimeLabel : "Connecting..."),
-                h.span
-                  .class(
-                    "ep-hero-pill px-3 py-1 rounded-full text-xs font-semibold"
-                  )
-                  .children(snapshot ? `Rev #${snapshot.revision}` : "Syncing")
-              ),
-            h.div
               .class("flex flex-row items-center justify-between gap-3")
               .children(
                 h.h1.class("text-2xl font-bold").children(APP_TITLE),
@@ -891,51 +933,24 @@ export const TasksPageNoDeps = Html.component({
               )
           ),
 
-        h.section
-          .class("grid grid-cols-3 gap-3")
-          .children(
-            h.div
-              .class(
-                "flex flex-col gap-1 p-3 rounded-xl bg-card border border-border"
-              )
-              .children(
-                h.span
-                  .class("text-xs font-medium text-muted-foreground")
-                  .children("Tasks"),
-                h.p
-                  .id("stat-total")
-                  .attr("aria-label", "Total tasks")
-                  .class("text-2xl font-bold text-foreground")
-                  .children(String(total))
+        h.section.class("grid grid-cols-3 gap-3").children(
+          ...statCards.map((stat) =>
+            Card(h, { class: "min-w-0", size: "sm" }).children(
+              CardHeader(h).children(
+                CardDescription(h).children(stat.label),
+                CardTitle(h, { class: `tabular-nums ${stat.valueClass}` })
+                  .id(stat.id)
+                  .attr("aria-label", stat.labelFor)
+                  .children(stat.value)
               ),
-            h.div
-              .class(
-                "flex flex-col gap-1 p-3 rounded-xl bg-card border border-border"
-              )
-              .children(
-                h.span
-                  .class("text-xs font-medium text-muted-foreground")
-                  .children("Completed"),
+              CardFooter(h).children(
                 h.p
-                  .id("stat-done")
-                  .attr("aria-label", "Completed tasks")
-                  .class("text-2xl font-bold text-brand")
-                  .children(String(completed))
-              ),
-            h.div
-              .class(
-                "flex flex-col gap-1 p-3 rounded-xl bg-card border border-border"
+                  .class("text-xs text-muted-foreground")
+                  .children(stat.context)
               )
-              .children(
-                h.span
-                  .class("text-xs font-medium text-muted-foreground")
-                  .children("Progress"),
-                h.p
-                  .id("stat-rate")
-                  .class("text-2xl font-bold text-foreground")
-                  .children(`${rate}%`)
-              )
-          ),
+            )
+          )
+        ),
 
         h.div
           .class("grid grid-cols-1 gap-4 lg:grid-cols-3 items-start min-w-0")
@@ -1000,22 +1015,12 @@ export const TasksPageNoDeps = Html.component({
                     )
                 ),
 
-              h.section
-                .class(
-                  "flex min-w-0 flex-col gap-2 p-4 rounded-2xl bg-card border border-border"
-                )
-                .children(
-                  h.div
-                    .class(
-                      "flex min-w-0 flex-row flex-wrap items-center justify-between gap-2 mb-1"
-                    )
-                    .children(
-                      h.h2
-                        .class("text-base font-bold text-foreground")
-                        .children(
-                          `Active Milestones · ${visibleTasks.length} shown`
-                        )
-                    ),
+              Card(h, { class: "min-w-0" }).children(
+                CardHeader(h).children(
+                  CardTitle(h).children("Active Milestones"),
+                  CardDescription(h).children(`${visibleTasks.length} shown`)
+                ),
+                CardContent(h).children(
                   taskStatus ??
                     (visibleTasks.length === 0
                       ? h.p
@@ -1026,54 +1031,53 @@ export const TasksPageNoDeps = Html.component({
                             'No tasks in this view. Tap "+ New Task" to add one.'
                           )
                       : TaskList(h, {
+                          itemSize: h.props.compactMode ? 61 : 69,
                           locale,
                           renderAll: renderAllRows,
                           rowPad,
                           tasks: visibleTasks,
                           timeZone,
+                          titleInset: h.props.compactMode ? 48 : 52,
                         }))
                 )
+              )
             ),
             h.aside
               .class(
                 "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1 min-w-0"
               )
               .children(
-                h.section
-                  .class(
-                    "flex min-w-0 flex-col gap-3 p-4 rounded-2xl bg-card border border-border md:col-span-2 lg:col-span-1"
-                  )
-                  .children(
-                    Chart(h, {
-                      props: {
-                        categoryKey: "priority",
-                        config: {
-                          done: { label: "Completed", tone: "chart-2" },
-                          open: { label: "Open", tone: "chart-1" },
-                        },
-                        data: priorityRows,
-                        height: 192,
-                        id: "priority-chart",
-                        series: ["open", "done"],
-                        spec: ChartSpec.Bar({
-                          layout: "vertical",
-                          stacked: true,
-                        }),
-                        title: "Tasks by Priority",
+                h.div.class("min-w-0 md:col-span-2 lg:col-span-1").children(
+                  Chart(h, {
+                    props: {
+                      categoryKey: "priority",
+                      config: {
+                        done: { label: "Completed", tone: "chart-2" },
+                        open: { label: "Open", tone: "chart-1" },
                       },
-                    })
-                  ),
+                      data: priorityRows,
+                      description: "Open and completed tasks by priority.",
+                      height: 192,
+                      id: "priority-chart",
+                      series: ["open", "done"],
+                      spec: ChartSpec.Bar({
+                        layout: "vertical",
+                        stacked: true,
+                      }),
+                      title: "Tasks by Priority",
+                    },
+                  })
+                ),
 
-                h.section
-                  .class(
-                    "flex min-w-0 flex-col gap-3 p-4 rounded-2xl bg-card border border-border"
-                  )
-                  .children(
-                    h.h2
-                      .class("text-base font-bold text-foreground")
-                      .children("Effect UI Kit + Platform Layers"),
+                Card(h, { class: "min-w-0" }).children(
+                  CardHeader(h).children(
+                    CardTitle(h).children("Effect UI Kit + Platform Layers")
+                  ),
+                  CardContent(h).children(
                     h.div
-                      .class("flex flex-row items-center justify-between gap-3")
+                      .class(
+                        "flex flex-row items-center justify-between gap-3 py-2"
+                      )
                       .children(
                         h.div
                           .class("flex flex-col flex-1 min-w-0")
@@ -1113,8 +1117,11 @@ export const TasksPageNoDeps = Html.component({
                               ),
                         })
                       ),
+                    Separator(h),
                     h.div
-                      .class("flex flex-row items-center justify-between gap-3")
+                      .class(
+                        "flex flex-row items-center justify-between gap-3 py-2"
+                      )
                       .children(
                         h.div
                           .class("flex flex-col flex-1 min-w-0")
@@ -1156,33 +1163,24 @@ export const TasksPageNoDeps = Html.component({
                               ),
                         })
                       )
-                  ),
-
-                h.section
-                  .class(
-                    "flex min-w-0 flex-col gap-3 p-4 rounded-2xl bg-card border border-border"
                   )
-                  .children(
-                    h.div
-                      .class("flex flex-row items-center justify-between gap-2")
-                      .children(
-                        h.div
-                          .class("flex flex-row items-center gap-2")
-                          .children(
-                            h.span.class("bg-primary w-2.5 h-2.5 rounded-full"),
-                            h.h2
-                              .class("text-base font-bold text-foreground")
-                              .children("Effect Query Runtime")
-                          ),
-                        h.button
-                          .id("sync-feed-btn")
-                          .attr("type", "button")
-                          .class(
-                            "px-3 py-1.5 max-md:py-3.5 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
-                          )
-                          .on("click", TasksPageMessageSchema.ClickedSyncFeed())
-                          .children(syncing ? "Syncing..." : "Refresh")
-                      ),
+                ),
+
+                Card(h, { class: "min-w-0" }).children(
+                  CardHeader(h).children(
+                    CardTitle(h).children("Effect Query Runtime"),
+                    CardAction(h).children(
+                      h.button
+                        .id("sync-feed-btn")
+                        .attr("type", "button")
+                        .class(
+                          "px-3 py-1.5 max-md:py-3.5 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
+                        )
+                        .on("click", TasksPageMessageSchema.ClickedSyncFeed())
+                        .children(syncing ? "Syncing..." : "Refresh")
+                    )
+                  ),
+                  CardContent(h).children(
                     snapshot
                       ? h.div
                           .class("flex flex-col gap-1")
@@ -1201,6 +1199,7 @@ export const TasksPageNoDeps = Html.component({
                           .class("text-sm text-muted-foreground")
                           .children("Querying Effect fiber runtime...")
                   )
+                )
               )
           ),
 

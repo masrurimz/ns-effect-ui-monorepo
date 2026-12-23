@@ -6,6 +6,14 @@ import * as Stream from "effect/Stream";
 import { Mount, UiSchema } from "effect/ui";
 import { Canvas, Html, HtmlSubscription } from "effect/ui/html";
 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../effectcn/index.ts";
 import { ChartConfigSchema } from "./chart-config.ts";
 import { layoutChart, seriesColor } from "./chart-layout.ts";
 import { chartPalette } from "./chart-palette.ts";
@@ -185,132 +193,140 @@ export const Chart = Html.component({
     const columnLabel = (key: string): string =>
       h.props.config[key]?.label ?? key;
 
-    return h.figure
-      .id(h.props.id)
-      .class("flex flex-col gap-3 w-full min-w-0")
+    const legend = h.div
+      .class("flex flex-row flex-wrap gap-3")
+      .style({ marginLeft: `${layout.plotLeft}px` })
       .children(
-        h.figcaption
-          .class("text-base font-bold text-foreground")
-          .children(h.props.title),
+        legendKeys.map((key) => {
+          const color = seriesColor(h.props.config, palette, key);
+
+          return h.div
+            .class("flex flex-row items-center gap-1.5")
+            .children(
+              h.span
+                .class("h-2.5 w-2.5 rounded-sm")
+                .style({ backgroundColor: color }),
+              h.span
+                .class("text-xs text-muted-foreground")
+                .children(legendLabel(key))
+            );
+        })
+      );
+
+    return Card(h, { class: "w-full min-w-0" }).children(
+      CardHeader(h).children(
+        CardTitle(h).children(h.props.title),
         h.props.description === undefined
           ? undefined
-          : h.p
-              .class("text-sm text-muted-foreground")
-              .children(h.props.description),
-        layout.hasData
-          ? h.div.class("flex flex-col gap-3 w-full min-w-0").children(
-              h.div
-                .class("w-full min-w-0")
-                .onMount(
-                  MeasureChartWidth({}).pipe(
-                    Mount.map((measuredWidth) =>
-                      ChartMessageSchema.Measured({ width: measuredWidth })
-                    )
-                  )
-                )
-                .children(
-                  Canvas.view(h, {
-                    height: h.props.height,
-                    onPointerDown: ({ x, y }) => {
-                      const index = layout.hit(x, y);
-
-                      return index === null
-                        ? ChartMessageSchema.Cleared()
-                        : ChartMessageSchema.Selected({ index });
-                    },
-                    pixelRatio: "auto",
-                    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
-                    shapes: layout.shapes,
-                    width,
-                  })
-                    .attr("role", "img")
-                    .attr("aria-label", h.props.title)
-                    .children(h.props.title)
-                ),
-              h.div
-                .class("flex flex-row flex-wrap gap-3")
-                .style({ marginLeft: `${layout.plotLeft}px` })
-                .children(
-                  legendKeys.map((key) => {
-                    const color = seriesColor(h.props.config, palette, key);
-
-                    return h.div
-                      .class("flex flex-row items-center gap-1.5")
-                      .children(
-                        h.span
-                          .class("h-2.5 w-2.5 rounded-sm")
-                          .style({ backgroundColor: color }),
-                        h.span
-                          .class("text-xs text-muted-foreground")
-                          .children(legendLabel(key))
-                      );
-                  })
-                ),
-              selectedRow === undefined
-                ? undefined
-                : h.div
-                    .id(`${h.props.id}-tooltip`)
-                    .attr("role", "status")
-                    .class(
-                      "rounded-md border border-border bg-card px-2.5 py-1.5 text-xs shadow"
-                    )
-                    .children(
-                      h.p
-                        .class("font-semibold text-foreground")
-                        .children(
-                          String(selectedRow[h.props.categoryKey] ?? "")
-                        ),
-                      columnKeys.map((key) => {
-                        const color = categorical
-                          ? seriesColor(
-                              h.props.config,
-                              palette,
-                              String(selectedRow[h.props.categoryKey] ?? "")
-                            )
-                          : seriesColor(h.props.config, palette, key);
-
-                        return h.div
-                          .class(
-                            "flex flex-row items-center justify-between gap-3"
-                          )
-                          .children(
-                            h.div
-                              .class("flex flex-row items-center gap-1.5")
-                              .children(
-                                h.span
-                                  .class("h-2.5 w-2.5 rounded-sm")
-                                  .style({ backgroundColor: color }),
-                                h.span.children(columnLabel(key))
-                              ),
-                            h.span.children(String(selectedRow[key] ?? 0))
-                          );
-                      })
-                    ),
-              h.table
-                .class("sr-only")
-                .children(
-                  h.caption.children(h.props.title),
-                  h.thead.children(
-                    h.tr.children(
-                      h.th.children(""),
-                      ...columnKeys.map((key) =>
-                        h.th.children(columnLabel(key))
-                      )
-                    )
-                  ),
-                  h.tbody.children(
-                    h.props.data.map((row) =>
-                      h.tr.children(
-                        h.th.children(String(row[h.props.categoryKey] ?? "")),
-                        ...columnKeys.map((key) =>
-                          h.td.children(String(row[key] ?? 0))
+          : CardDescription(h).children(h.props.description)
+      ),
+      CardContent(h).children(
+        h.figure
+          .id(h.props.id)
+          .class("flex flex-col gap-3 w-full min-w-0")
+          .children(
+            layout.hasData
+              ? h.div.class("flex flex-col gap-3 w-full min-w-0").children(
+                  h.div
+                    .class("w-full min-w-0")
+                    .onMount(
+                      MeasureChartWidth({}).pipe(
+                        Mount.map((measuredWidth) =>
+                          ChartMessageSchema.Measured({ width: measuredWidth })
                         )
                       )
                     )
-                  )
+                    .children(
+                      Canvas.view(h, {
+                        height: h.props.height,
+                        onPointerDown: ({ x, y }) => {
+                          const index = layout.hit(x, y);
+
+                          return index === null
+                            ? ChartMessageSchema.Cleared()
+                            : ChartMessageSchema.Selected({ index });
+                        },
+                        pixelRatio: "auto",
+                        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
+                        shapes: layout.shapes,
+                        width,
+                      })
+                        .attr("role", "img")
+                        .attr("aria-label", h.props.title)
+                        .children(h.props.title)
+                    ),
+                  selectedRow === undefined
+                    ? undefined
+                    : h.div
+                        .id(`${h.props.id}-tooltip`)
+                        .attr("role", "status")
+                        .class(
+                          "rounded-md border border-border bg-card px-2.5 py-1.5 text-xs shadow"
+                        )
+                        .children(
+                          h.p
+                            .class("font-semibold text-foreground")
+                            .children(
+                              String(selectedRow[h.props.categoryKey] ?? "")
+                            ),
+                          columnKeys.map((key) => {
+                            const color = categorical
+                              ? seriesColor(
+                                  h.props.config,
+                                  palette,
+                                  String(selectedRow[h.props.categoryKey] ?? "")
+                                )
+                              : seriesColor(h.props.config, palette, key);
+
+                            return h.div
+                              .class(
+                                "flex flex-row items-center justify-between gap-3"
+                              )
+                              .children(
+                                h.div
+                                  .class("flex flex-row items-center gap-1.5")
+                                  .children(
+                                    h.span
+                                      .class("h-2.5 w-2.5 rounded-sm")
+                                      .style({ backgroundColor: color }),
+                                    h.span.children(columnLabel(key))
+                                  ),
+                                h.span.children(String(selectedRow[key] ?? 0))
+                              );
+                          })
+                        ),
+                  h.table
+                    .class("sr-only")
+                    .children(
+                      h.caption.children(h.props.title),
+                      h.thead.children(
+                        h.tr.children(
+                          h.th.children(""),
+                          ...columnKeys.map((key) =>
+                            h.th.children(columnLabel(key))
+                          )
+                        )
+                      ),
+                      h.tbody.children(
+                        h.props.data.map((row) =>
+                          h.tr.children(
+                            h.th.children(
+                              String(row[h.props.categoryKey] ?? "")
+                            ),
+                            ...columnKeys.map((key) =>
+                              h.td.children(String(row[key] ?? 0))
+                            )
+                          )
+                        )
+                      )
+                    )
                 )
-            )
-          : h.p.class("text-sm text-muted-foreground").children("No data yet")
-      );
+              : h.p
+                  .class("text-sm text-muted-foreground")
+                  .children("No data yet")
+          )
+      ),
+      layout.hasData ? CardFooter(h).children(legend) : undefined
+    );
   },
 });
