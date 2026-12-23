@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 
 import { checkChartCards, checkChartLabels } from "./ui-audit/chart.ts";
+import { checkMembersForm } from "./ui-audit/invite.ts";
 import { pickPriority } from "./ui-audit/priority.ts";
 import { checkSettings } from "./ui-audit/settings.ts";
 import { defectChecks, failures, recordCheck } from "./ui-audit/shared.ts";
@@ -3560,10 +3561,19 @@ const shotAccountPages = async (
     "Verify email page with an invalid token showing the expired or invalid message.",
     false
   );
+  await page.goto(`${base}/invite?token=audit-bogus-token`);
+  await page.getByText("This invite is not valid.", { exact: true }).waitFor();
+  await shot(
+    page,
+    config,
+    "invite-invalid",
+    "Invite page with an invalid token showing the not valid message.",
+    false
+  );
   recordCheck(
     `account-pages-${config.token}`,
     true,
-    "forgot, reset and verify pages rendered with their expected states"
+    "forgot, reset, verify and invite pages rendered with their expected states"
   );
 };
 
@@ -3583,6 +3593,16 @@ const shotAccountPage = async (
     "Account page from the dashboard header, email row, email status row and Sign out button.",
     false
   );
+  await page.goto(`${base}/members`);
+  await page.locator("#send-invite-btn").waitFor();
+  await shot(
+    page,
+    config,
+    "members",
+    "Members page with the member list and the invite form for the workspace chair.",
+    false
+  );
+  await checkMembersForm(page, config.token, config.width);
   await page.goto(base);
   await waitDashboard(page);
 };
