@@ -684,6 +684,236 @@ const checkFlushList = async (
   }
 };
 
+const checkFlushBleed = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const deletes = [
+      ...document.querySelectorAll<HTMLButtonElement>("button"),
+    ].filter((button) =>
+      (button.getAttribute("aria-label") ?? "").startsWith("Delete ")
+    );
+
+    const rows: HTMLElement[] = [];
+
+    for (const del of deletes) {
+      const el = del.parentElement;
+
+      if (el !== null && el.getBoundingClientRect().height > 0) {
+        rows.push(el);
+      }
+    }
+
+    rows.sort(
+      (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
+    );
+
+    const firstRow = rows.at(0);
+
+    if (firstRow === undefined) {
+      return {
+        detail: "no rows",
+        headerLineDetail: "no rows",
+        headerLinePass: false,
+        problems: ["no rows"],
+      };
+    }
+
+    let card: HTMLElement | null = null;
+    let ancestor = firstRow.parentElement;
+
+    while (ancestor !== null && card === null) {
+      const style = getComputedStyle(ancestor);
+
+      const borderSizes = [
+        style.borderTopWidth,
+        style.borderRightWidth,
+        style.borderBottomWidth,
+        style.borderLeftWidth,
+      ].map((value) => Number(value.replace("px", "")));
+
+      if (borderSizes.every((width) => width > 0)) {
+        card = ancestor;
+      }
+
+      ancestor = ancestor.parentElement;
+    }
+
+    if (card === null) {
+      return {
+        detail: "no bordered list card",
+        headerLineDetail: "no bordered list card",
+        headerLinePass: false,
+        problems: ["no bordered list card"],
+      };
+    }
+
+    const cardStyle = getComputedStyle(card);
+    const cardRect = card.getBoundingClientRect();
+    const borderLeft = Number(cardStyle.borderLeftWidth.replace("px", ""));
+    const borderRight = Number(cardStyle.borderRightWidth.replace("px", ""));
+    const firstRect = firstRow.getBoundingClientRect();
+    const leftGap = firstRect.left - (cardRect.left + borderLeft);
+    const rightGap = cardRect.right - borderRight - firstRect.right;
+    const problems: string[] = [];
+
+    const details: string[] = [
+      `row inset left ${leftGap.toFixed(1)} right ${rightGap.toFixed(1)}`,
+    ];
+
+    if (Math.abs(leftGap) > 1 || Math.abs(rightGap) > 1) {
+      problems.push(
+        `row span leftGap ${leftGap.toFixed(1)} rightGap ${rightGap.toFixed(1)}`
+      );
+    }
+
+    const circle = firstRow.querySelector("[data-done]");
+
+    const cardTitle = [...card.querySelectorAll("*")].find(
+      (el) =>
+        (el.textContent ?? "").trim() === "Active Milestones" &&
+        el.children.length === 0
+    );
+
+    if (circle === null || cardTitle === undefined) {
+      problems.push("circle or card title missing");
+    } else {
+      const circleLeft = circle.getBoundingClientRect().left;
+      const titleLeft = cardTitle.getBoundingClientRect().left;
+      const align = Math.abs(circleLeft - titleLeft);
+
+      details.push(
+        `circle-title align ${align.toFixed(1)} circle ${circleLeft.toFixed(1)} title ${titleLeft.toFixed(1)}`
+      );
+
+      if (align > 1) {
+        problems.push(`circle-title align ${align.toFixed(1)}`);
+      }
+    }
+
+    let headerLinePass = false;
+    let headerLineDetail = "card title missing";
+
+    if (cardTitle !== undefined) {
+      const titleRect = cardTitle.getBoundingClientRect();
+      const innerWidth = cardRect.width - borderLeft - borderRight;
+
+      const headerLines = [
+        ...card.querySelectorAll('[role="separator"]'),
+      ].filter((el) => {
+        const rect = el.getBoundingClientRect();
+
+        return (
+          rect.width >= innerWidth - 1 &&
+          rect.top >= titleRect.bottom - 1 &&
+          rect.top <= firstRect.top + 1
+        );
+      });
+
+      headerLinePass = headerLines.length === 1;
+      headerLineDetail = `${headerLines.length} full-width header line(s), innerWidth ${Math.round(innerWidth)}`;
+    }
+
+    return {
+      detail: details.join("; "),
+      headerLineDetail,
+      headerLinePass,
+      problems,
+    };
+  });
+
+  recordCheck(
+    `flush-fullbleed-${token}`,
+    result.problems.length === 0,
+    result.problems.length === 0
+      ? result.detail
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+  recordCheck(
+    `flush-header-line-${token}`,
+    result.headerLinePass,
+    result.headerLineDetail
+  );
+};
+
+const checkStatType = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const problems: string[] = [];
+    const details: string[] = [];
+
+    for (const id of ["stat-total", "stat-done", "stat-rate"]) {
+      const value = document.querySelector(`#${id}`);
+
+      if (value === null) {
+        problems.push(`${id} missing`);
+        continue;
+      }
+
+      if (/^H[1-6]$/u.test(value.tagName)) {
+        problems.push(`${id} is a heading (${value.tagName.toLowerCase()})`);
+      }
+
+      const valueSize = Number(
+        getComputedStyle(value).fontSize.replace("px", "")
+      );
+
+      if (valueSize < 24) {
+        problems.push(`${id} font-size ${valueSize}px`);
+      }
+
+      const card =
+        value.closest<HTMLElement>("[data-size]") ??
+        value.parentElement?.parentElement ??
+        value.parentElement;
+
+      const leaves =
+        card === null || card === undefined
+          ? []
+          : [...card.querySelectorAll("*")].filter(
+              (el) =>
+                el.children.length === 0 && (el.textContent ?? "").trim() !== ""
+            );
+
+      const context = leaves.find((el) =>
+        /open$|of \d+ done|of \d+ tasks|complete$/u.test(
+          (el.textContent ?? "").trim()
+        )
+      );
+
+      if (context === undefined) {
+        problems.push(`${id} has no context line`);
+        continue;
+      }
+
+      const contextStyle = getComputedStyle(context);
+
+      const lineHeight =
+        Number(contextStyle.lineHeight.replace("px", "")) ||
+        Number(contextStyle.fontSize.replace("px", "")) * 1.2;
+
+      const contextHeight = context.getBoundingClientRect().height;
+
+      if (contextHeight > lineHeight * 1.5) {
+        problems.push(
+          `${id} context wraps height ${Math.round(contextHeight)} line ${Math.round(lineHeight)}`
+        );
+      }
+
+      details.push(
+        `${id} font ${valueSize}px ctxHeight ${Math.round(contextHeight)}/${Math.round(lineHeight)}`
+      );
+    }
+
+    return { detail: details.join("; "), problems };
+  });
+
+  recordCheck(
+    `stat-type-${token}`,
+    result.problems.length === 0,
+    result.problems.length === 0
+      ? result.detail
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+};
+
 const checkStatCards = async (page: Page, token: string): Promise<void> => {
   const result = await page.evaluate(() => {
     const problems: string[] = [];
@@ -714,7 +944,9 @@ const checkStatCards = async (page: Page, token: string): Promise<void> => {
       );
 
       const context = leaves.find((el) =>
-        /open$|of \d+ done|of \d+ tasks/u.test((el.textContent ?? "").trim())
+        /open$|of \d+ done|of \d+ tasks|complete$/u.test(
+          (el.textContent ?? "").trim()
+        )
       );
 
       if (context === undefined) {
@@ -827,6 +1059,50 @@ const checkChartCards = async (page: Page, token: string): Promise<void> => {
     result.count > 0 && result.problems.length === 0,
     result.problems.length === 0
       ? `${result.count} charts: ${result.detail}`
+      : `${result.problems.join("; ")} | ${result.detail}`
+  );
+};
+
+const checkHeadings = async (page: Page, token: string): Promise<void> => {
+  const result = await page.evaluate(() => {
+    const heads = [
+      ...document.querySelectorAll("h1, h2, h3, h4, h5, h6"),
+    ].filter((el) => {
+      const rect = el.getBoundingClientRect();
+
+      return rect.width > 0 && rect.height > 0 && el.checkVisibility();
+    });
+
+    const problems: string[] = [];
+    const detail: string[] = [];
+    let previous = 0;
+
+    for (const [index, head] of heads.entries()) {
+      const level = Number(head.tagName.slice(1));
+
+      detail.push(`h${level} ${(head.textContent ?? "").trim().slice(0, 24)}`);
+
+      if (index === 0 && level !== 1) {
+        problems.push(`first heading is h${level}`);
+      }
+
+      if (index > 0 && level > previous + 1) {
+        problems.push(
+          `skip h${previous} to h${level} at "${(head.textContent ?? "").trim().slice(0, 24)}"`
+        );
+      }
+
+      previous = level;
+    }
+
+    return { detail: detail.join("; "), problems };
+  });
+
+  recordCheck(
+    `headings-${token}`,
+    result.problems.length === 0,
+    result.problems.length === 0
+      ? result.detail
       : `${result.problems.join("; ")} | ${result.detail}`
   );
 };
@@ -1530,8 +1806,11 @@ const runWidth = async (
       config.token,
       config.token === "390" || config.token === "1440"
     );
+    await checkFlushBleed(page, config.token);
     await checkStatCards(page, config.token);
+    await checkStatType(page, config.token);
     await checkChartCards(page, `dashboard-${config.token}`);
+    await checkHeadings(page, `dashboard-${config.token}`);
 
     if (config.width <= 430) {
       await checkTapTargets(page, config.token, "filter", ["#filter-all"]);
@@ -1616,6 +1895,65 @@ const runWidth = async (
         "Delete action of the long title row focused at 1440, focus ring on the row actions.",
         false
       );
+      await page.evaluate(() => {
+        const active = document.activeElement;
+
+        if (active instanceof HTMLElement) {
+          active.blur();
+        }
+      });
+      let toggleFocused = false;
+
+      for (let attempts = 0; attempts < 60 && !toggleFocused; attempts += 1) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- Tab presses must land one at a time so the observed focus order is the real one
+        await page.keyboard.press("Tab");
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each Tab press must settle before focus is read
+        toggleFocused = await page.evaluate(() => {
+          const active = document.activeElement;
+
+          return (
+            active?.tagName === "BUTTON" &&
+            active.closest("[data-task-row]") !== null &&
+            !(active.getAttribute("aria-label") ?? "").startsWith("Delete ")
+          );
+        });
+      }
+
+      await page.waitForTimeout(300);
+
+      const ring = await page.evaluate(() => {
+        const active = document.activeElement;
+        const row = active?.closest("[data-task-row]");
+        const style = active === null ? null : getComputedStyle(active);
+        const rect = active?.getBoundingClientRect();
+
+        return {
+          boxShadow: style?.boxShadow ?? "",
+          pass:
+            active !== null &&
+            style !== null &&
+            style.boxShadow !== "none" &&
+            rect !== undefined &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth &&
+            row !== null &&
+            row !== undefined &&
+            getComputedStyle(row).backgroundColor === "rgba(0, 0, 0, 0)",
+        };
+      });
+
+      recordCheck(
+        `row-toggle-focus-ring-${config.token}`,
+        toggleFocused && ring.pass,
+        `tabbed=${String(toggleFocused)} boxShadow=${ring.boxShadow}`
+      );
+      await shot(
+        page,
+        config,
+        "task-row-toggle-focus",
+        "Toggle button of a task row reached by keyboard Tab at 1440, focus ring visible inside the list card and no row tint stuck on.",
+        false
+      );
     }
 
     await page.locator("#open-charts-btn").scrollIntoViewIfNeeded();
@@ -1631,6 +1969,7 @@ const runWidth = async (
     );
     await checkChartLabels(page, config.token);
     await checkChartCards(page, `charts-${config.token}`);
+    await checkHeadings(page, `charts-${config.token}`);
     await shot(
       page,
       config,
@@ -1878,6 +2217,7 @@ const runDark = async (
     );
 
     await checkFlushList(page, darkConfig.token, false);
+    await checkFlushBleed(page, darkConfig.token);
 
     if (config.token === "390") {
       await page
