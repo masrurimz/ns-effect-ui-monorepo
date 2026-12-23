@@ -76,6 +76,16 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bun run build:web
 
+  template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+      - run: bun run init --name acme --title "Acme" --app-id com.acme.app --drop-desktop
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+
   compiled:
     runs-on: ubuntu-latest
     steps:

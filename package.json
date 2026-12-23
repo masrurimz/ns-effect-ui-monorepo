@@ -23,6 +23,7 @@
   },
   "type": "module",
   "scripts": {
+    "init": "bun run scripts/init.ts",
     "postinstall": "effect-tsgo patch --typescript",
     "lint": "oxlint",
     "fmt": "bun fmt --no-script --check .",
