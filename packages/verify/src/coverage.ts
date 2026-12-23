@@ -143,6 +143,22 @@ export const coverage: readonly Entry[] = [
       "With Total tasks expected at 1 for the second user, the journey failed at that step.",
   },
   {
+    check: { kind: "journey", needs: [] },
+    covers: [
+      "packages/shared-app/src/pages/members/**",
+      "packages/shared-app/src/pages/invite/**",
+      "packages/shared-app/src/shared/api/**",
+      "packages/shared-app/src/shared/auth/**",
+      "packages/contracts/src/access/**",
+      "apps/api/src/access/**",
+      "packages/db/src/orgs/**",
+    ],
+    id: "invite",
+    rule: "An owner invites an email as Member; the mail link opens the invite page, a mismatched account sees the mismatch message, the invited person signs up on that page and accepts, sees and creates tasks in the shared workspace, switches workspaces, and the owner sees the task. A member cannot list invites and sees no error or invite form. A revoked invite link shows as no longer valid.",
+    sawFail:
+      "Before the disabled fix the journey failed at the Send invite click with 'element is not enabled' because an empty disabled attribute still disabled the idle buttons. The access client tests failed with a 401 and a 500 both reporting 'Cannot reach the server' before the failure mapping split.",
+  },
+  {
     check: { kind: "journey", needs: ["create-task"] },
     covers: [
       "packages/shared-app/src/pages/tasks/**",
