@@ -5,7 +5,11 @@ import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { createAgentDeviceClient, formatPinnedRef } from "agent-device";
+import {
+  createAgentDeviceClient,
+  ensureDaemon,
+  formatPinnedRef,
+} from "agent-device";
 import type { CaptureSnapshotResult, SnapshotNode } from "agent-device";
 import { Exit, Schema } from "effect";
 
@@ -193,6 +197,8 @@ export const createAndroidDriver = async ({
       `Expected one booted Android device, found ${devices.length}; set VERIFY_ANDROID_SERIAL`
     );
   }
+
+  await ensureDaemon();
 
   const client = createAgentDeviceClient({
     session: `verify-${process.pid}-${crypto.randomUUID()}`,
