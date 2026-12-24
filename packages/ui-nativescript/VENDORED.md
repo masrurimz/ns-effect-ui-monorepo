@@ -7,6 +7,9 @@
 - Delete this folder when @effect/ui-nativescript is published.
 
 ## Local patches
+- `package.json`: Dependency pins only. `@nativescript/core` `~9.1.3` to `~9.2.2`, `@nativescript/tailwind` `4.0.10` to `4.3.0`, `@triniwiz/nativescript-masonkit` `1.0.0-beta.135` to `1.0.0-rc.11`, `effect` `^4.2.1` to `^4.2.2`, `@types/node` `^26.6.11` to `^26.6.12`, `postcss` `^8.5.33` to `^8.5.35`, so the vendored host typechecks against the versions the apps ship.
+- `src/internal/svg.ts`: Carry the SVG path parser locally (`PATH_MOVE` to `PATH_CLOSE`, `pathCommands`, arc to cubic conversion). Upstream issue: `@triniwiz/nativescript-masonkit` removed its `svg-path-commands.js` subpath between `1.0.0-beta.135` and the `1.0.0-rc` line, so the host no longer imports it. The parser is the `1.0.0-beta.135` module this file already imported, transcribed unchanged in behaviour.
+- `test/MasonPostcss.test.ts`: Expect `gap: calc(var(--spacing) * 4)` instead of a resolved number. Upstream issue: `@nativescript/tailwind` 4.3.0 keeps the `gap` declaration the 4.0.10 pin deleted for the restore step, so the spacing calc reaches MasonKit (which resolves `var(--spacing)`, emitted as a unitless number) as it already does for `padding`.
 - `src/internal/inputNative.ts`, `src/internal/platform.ts`, `src/internal/platformKit.ts`: Focus an Android text input and show the keyboard when its padding is tapped. Upstream issue: MasonKit lays the native `EditText` out inside the padding, so a padded search field ignored taps on its icon side.
 
 - `src/MasonHost.ts`, `src/NativeScriptHost.ts`: Add `RunOptions.onPage` before native view creation. Upstream issue: each host `run` owns its `Page` but does not expose it before native view creation, so apps cannot configure Android inset handling before the `Page` applies system bar padding.

@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:",
-    "@effect/sql-pg": "4.2.1",
+    "@effect/sql-pg": "4.2.2",
     "@ns-effect-ui/contracts": "workspace:*",
     "@ns-effect-ui/db": "workspace:*",
     "@ns-effect-ui/domain": "workspace:*",

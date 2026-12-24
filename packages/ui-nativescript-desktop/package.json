@@ -72,12 +72,12 @@
   },
   "peerDependencies": {
     "@effect/ui-nativescript": "^4.2.1",
-    "@nativescript/linux": "^0.1.0-alpha.0",
-    "@nativescript/linux-napi": "^0.1.0-alpha.0",
+    "@nativescript/linux": "^0.1.0-beta.0",
+    "@nativescript/linux-napi": "^0.1.0-beta.0",
     "@nativescript/macos-node-api": "^0.4.0 || ^0.5.0-beta.0",
     "@nativescript/windows": "^0.1.0-alpha.1 || ^1.0.0-beta.0",
     "@nativescript/windows-napi": "^1.0.0-beta.0",
-    "effect": "^4.2.1"
+    "effect": "^4.2.2"
   },
   "peerDependenciesMeta": {
     "@nativescript/linux": {
@@ -98,7 +98,7 @@
   },
   "devDependencies": {
     "@effect/ui-nativescript": "workspace:*",
-    "@types/node": "^26.6.11",
-    "effect": "^4.2.1"
+    "@types/node": "^26.6.12",
+    "effect": "^4.2.2"
   }
 }

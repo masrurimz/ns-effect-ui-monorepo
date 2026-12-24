@@ -113,7 +113,6 @@ export const CalendarGrid = <Msg>(
   calendar: CalendarParts,
   options: {
     readonly month?: CalendarMonth | undefined;
-    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined;
     readonly class?: string | undefined;
 
     readonly cellClass?: string | undefined;
@@ -165,7 +164,6 @@ export const CalendarGrid = <Msg>(
                       .day({
                         element: h.button.class(options.dayClass ?? dayClass),
                         date,
-                        unavailable: options.unavailable?.(date),
                       })
                       .children(String(DateTime.getPartUtc(date, "day")))
                   )

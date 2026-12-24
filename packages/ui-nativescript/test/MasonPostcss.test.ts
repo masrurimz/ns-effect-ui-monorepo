@@ -140,7 +140,7 @@ describe("MasonPostcss: declarations @nativescript/tailwind deletes", () => {
     expect(declarations(css, ".grow")).toEqual([{ "flex-grow": "1" }])
     expect(declarations(css, ".min-h-screen")).toEqual([{ "min-height": "100vh" }])
     expect(declarations(css, ".min-w-max")).toEqual([{ "min-width": "max-content" }])
-    expect(declarations(css, ".gap-4")).toEqual([{ gap: "16" }])
+    expect(declarations(css, ".gap-4")).toEqual([{ gap: "calc(var(--spacing) * 4)" }])
     expect(declarations(css, ".grid-cols-3")).toEqual([{ "grid-template-columns": "1fr 1fr 1fr" }])
     expect(declarations(css, ".max-w-md")).toEqual([{ "max-width": "var(--container-md)" }])
     expect(css).not.toMatch(/--ns-mason-keep-/)
@@ -171,7 +171,8 @@ describe("MasonPostcss: declarations @nativescript/tailwind deletes", () => {
 
   it("honors a custom --spacing scale in restored declarations", async () => {
     const css = await compile("gap-4", "@theme { --spacing: 0.5rem; }")
-    expect(declarations(css, ".gap-4")).toEqual([{ gap: "32" }])
+    expect(css).toContain("--spacing: 8")
+    expect(declarations(css, ".gap-4")).toEqual([{ gap: "calc(var(--spacing) * 4)" }])
   })
 
   it("leaves Tailwind out of the chain when tailwind is false", () => {

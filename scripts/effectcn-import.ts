@@ -657,6 +657,18 @@ const applyLocalFixes = (name: string, content: string): string => {
       'h.tr.class("grid grid-cols-7").attr("role", "row").children(',
       "tr layout"
     );
+    result = fix(
+      result,
+      "\n    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined",
+      "",
+      "unavailable option removal"
+    );
+    result = fix(
+      result,
+      "\n                unavailable: options.unavailable?.(date)",
+      "",
+      "unavailable day prop removal"
+    );
   }
 
   if (name === "range-calendar.ts") {
@@ -665,6 +677,39 @@ const applyLocalFixes = (name: string, content: string): string => {
       '"p-0 text-center has-data-[in-range]:bg-brand-wash',
       '"flex items-center justify-center p-0 text-center has-data-[in-range]:bg-brand-wash',
       "cell class"
+    );
+    result = fix(
+      result,
+      'import type { DateTime } from "effect"\n',
+      "",
+      "DateTime import removal"
+    );
+    result = fix(
+      result,
+      "\n    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined",
+      "",
+      "unavailable option removal"
+    );
+  }
+
+  if (name === "date-picker.ts") {
+    result = fix(
+      result,
+      'import type { DateTime } from "effect"\n',
+      "",
+      "DateTime import removal"
+    );
+    result = fix(
+      result,
+      "\n    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined",
+      "",
+      "unavailable option removal"
+    );
+    result = fix(
+      result,
+      "CalendarGrid(h, datePicker, { unavailable: options.unavailable })",
+      "CalendarGrid(h, datePicker)",
+      "CalendarGrid unavailable removal"
     );
   }
 

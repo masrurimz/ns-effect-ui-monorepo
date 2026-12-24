@@ -7,6 +7,7 @@
 - Delete this folder when @effect/ui-nativescript-desktop is published.
 
 ## Local patches
+- `package.json`: Dependency pins only. `effect` `^4.2.1` to `^4.2.2`, `@types/node` `^26.6.11` to `^26.6.12`, and the `@nativescript/linux` / `@nativescript/linux-napi` peers `^0.1.0-alpha.0` to `^0.1.0-beta.0`, so the vendored desktop host typechecks against the versions the apps ship. No vendored source changed for the bump.
 - `src/LinuxHost.ts`, `src/internal/linuxRuntime.ts`, `src/internal/desktopStyles.ts`: Focus an entry when its padding is pressed, and honour `border-0`. Upstream issue: GTK focuses only from the text, so a padded search field ignored presses on its icon side, and inputs kept their default border. Test: `test/desktopLayout.test.ts` ("draws an input with a transparent background without its default border").
 
 - `src/internal/desktopStyles.ts`, `src/internal/desktopLayout.ts`, `src/internal/desktopFrames.ts`: Resolve `pl-*`/`pr-*`/`pt-*`, `min-h-*`, `h-px`, `inline-flex` as a row, `text-[13px]`, `bg-border`, `text-destructive`, `opacity-*` on text, and stacked or `not-data-[…]` variants. Inherit font size and weight. Keep a stretched child inside its column's margins. Lay out every child of a flex row on its own. Leave `sr-only` text out of visible labels, drop items wholly outside an `overflow-hidden` box, and draw no border on a `bg-transparent` input. Upstream issue: these classes were ignored, so rows, hairlines, insets and task details lost their spacing. Tests: `test/desktopLayout.test.ts` ("arbitrary values, margins and text flags").

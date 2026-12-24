@@ -1,4 +1,3 @@
-import type { DateTime } from "effect";
 import type { Component } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { RangeCalendar } from "effect/ui/kit";
@@ -42,7 +41,6 @@ export const RangeCalendarGrid = <Msg>(
   h: Html.H<Msg>,
   rangeCalendar: RangeCalendarParts,
   options: {
-    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined;
     readonly class?: string | undefined;
   } = {}
 ) => CalendarGrid(h, rangeCalendar, { ...options, cellClass, dayClass });
