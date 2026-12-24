@@ -1,0 +1,16 @@
+diff --git a/lib/nativescript-config/index.js b/lib/nativescript-config/index.js
+index ec2a29ca3da8f290a7829a588bb1223892fd3e11..68bf40271f59b540927a930f141f8c9ea1fb71c3 100644
+--- a/lib/nativescript-config/index.js
++++ b/lib/nativescript-config/index.js
+@@ -157,7 +157,10 @@ function evaluateConfigFile(filePath, source = fs.readFileSync(filePath, "utf8")
+         ...Module._nodeModulePaths(path.dirname(filePath)),
+         ...module.paths,
+     ];
+-    withOwnModule(() => configModule._compile(code, filePath));
++    withOwnModule(() => {
++        const load = new Function("exports", "require", "module", "__filename", "__dirname", code);
++        load(configModule.exports, Module.createRequire(filePath), configModule, filePath, path.dirname(filePath));
++    });
+     const exported = configModule.exports;
+     return exported && exported.__esModule && "default" in exported
+         ? exported.default

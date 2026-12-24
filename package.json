@@ -10,15 +10,15 @@
       "apps/*"
     ],
     "catalog": {
-      "@effect/platform-bun": "4.2.1",
-      "@effect/platform-node": "4.2.1",
-      "@effect/vitest": "4.2.1",
-      "@types/node": "^24.0.0",
+      "@effect/platform-bun": "4.2.2",
+      "@effect/platform-node": "4.2.2",
+      "@effect/vitest": "4.2.2",
+      "@types/node": "^26.6.12",
       "drizzle-orm": "1.0.0-rc.6",
-      "effect": "4.2.1",
+      "effect": "4.2.2",
       "tailwindcss": "^4.3.5",
       "typescript": "7.1.2",
-      "vite": "^8.0.0"
+      "vite": "^8.4.6"
     }
   },
   "type": "module",
@@ -52,27 +52,26 @@
     "bench:android": "bun scripts/bench-android.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "^4.2.1",
-    "effect": "^4.2.1"
+    "@effect/platform-bun": "^4.2.2",
+    "effect": "^4.2.2"
   },
   "devDependencies": {
     "@effect/tsgo": "0.79.0",
-    "@effect/vitest": "^4.2.1",
-    "@oxlint/plugins": "1.98.0",
+    "@effect/vitest": "^4.2.2",
+    "@oxlint/plugins": "1.99.0",
     "@types/bun": "^1.5.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "happy-dom": "^21.0.4",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
-    "ultracite": "8.4.0",
+    "ultracite": "8.4.1",
     "vitest": "^5.1.2"
   },
   "packageManager": "bun@1.5.0",
   "patchedDependencies": {
-    "@nativescript/core@9.1.4": "patches/@nativescript%2Fcore@9.1.4.patch",
-    "nativescript@9.1.2": "patches/nativescript@9.1.2.patch",
-    "effect@4.2.1": "patches/effect@4.2.1.patch"
+    "effect@4.2.2": "patches/effect@4.2.2.patch",
+    "nativescript@9.2.1": "patches/nativescript@9.2.1.patch"
   },
   "trustedDependencies": [
     "@tailwindcss/oxide",
