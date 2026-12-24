@@ -70,7 +70,7 @@
         "@nativescript-community/ui-canvas": "4.7.1",
         "@nativescript/core": "~9.2.2",
         "@ns-effect-ui/shared": "workspace:*",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "1.0.0-rc.8",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -197,7 +197,7 @@
         "@nativescript/core": "~9.2.2",
         "@nativescript/tailwind": "4.3.0",
         "@tailwindcss/postcss": "^4.3.5",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "1.0.0-beta.135",
         "@types/node": "^26.6.12",
         "effect": "^4.2.2",
         "postcss": "^8.5.35",
@@ -208,7 +208,7 @@
         "@nativescript/core": "^9.1.0",
         "@nativescript/tailwind": "^4.3.0",
         "@tailwindcss/postcss": "^4.0.0",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "^1.0.0-beta.135",
         "effect": "^4.2.2",
         "postcss": "^8.4.0",
         "postcss-nesting": "^13.0.2",
@@ -870,7 +870,7 @@
 
     "@tokenizer/token": ["@tokenizer/token@0.3.0", "", {}, "sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A=="],
 
-    "@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-rc.11", "", { "dependencies": { "@nativescript/font-manager": "^1.0.25" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-YjvcxHNxkYje9IQINlJi2QwgIokLWqAE5MsZU++VliO34K3RaJLN1XYg/vwPYlZv0CUEwf+A3a/CNLOF6oD+FQ=="],
+    "@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-beta.135", "", { "dependencies": { "@nativescript/font-manager": "^1.0.23" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-WCZI7HyvMou5BnEtXPf2PaHA0gb5FunPKOTtBslGX1ALQz4sNQ67c2UZf6nkKpU5VjWC7+5Ki72WEW1NVPBksw=="],
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
 
@@ -1859,6 +1859,8 @@
     "@npmcli/arborist/minimatch": ["minimatch@10.2.6", "", { "dependencies": { "brace-expansion": "^5.0.8" } }, "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A=="],
 
     "@npmcli/map-workspaces/minimatch": ["minimatch@11.0.12", "", { "dependencies": { "@isaacs/nonrecursive-glob-match": "^1.1.0", "brace-expansion": "^5.0.12" } }, "sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg=="],
+
+    "@ns-effect-ui/mobile/@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-rc.8", "", { "dependencies": { "@nativescript/font-manager": "^1.0.25" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-8xFCAPAoq1tLXpdIz2XakkjBsu3GUxpQrlYLVWaWhRLgHYA6g6wjTT21qrq8cPNVCcEhVGhNt4U9V66/aVEbyw=="],
 
     "@tailwindcss/oxide-wasm32-wasi/@emnapi/core": ["@emnapi/core@1.11.3", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.3", "tslib": "^2.4.0" }, "bundled": true }, "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg=="],
 
