@@ -16,7 +16,7 @@
     "@nativescript-community/ui-canvas": "4.7.1",
     "@nativescript/core": "~9.2.2",
     "@ns-effect-ui/shared": "workspace:*",
-    "@triniwiz/nativescript-masonkit": "1.0.0-rc.8",
+    "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
     "effect": "catalog:"
   },
   "devDependencies": {
