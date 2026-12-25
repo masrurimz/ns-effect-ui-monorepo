@@ -20,6 +20,7 @@ export {
   placement,
   roleName,
   seatId,
+  seatLive,
   subjectId,
   userSubject,
   validKindEdge,

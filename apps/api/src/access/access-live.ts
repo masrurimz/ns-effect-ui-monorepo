@@ -27,6 +27,7 @@ import {
   model,
   path,
   roleRank,
+  seatLive,
   subjectUserId,
   userSubject,
 } from "@ns-effect-ui/domain";
@@ -684,9 +685,17 @@ export const AccessLive = Layer.effect(
     const hashToken = (token: string) =>
       digestService.digestHex(Digest.sha256, new TextEncoder().encode(token));
 
+    const liveSeats = (ownerId: string, lock = false) =>
+      Effect.gen(function* loadLiveSeats() {
+        const seats = yield* repo.loadSeats(ownerId, lock);
+        const now = yield* DateTime.now;
+
+        return seats.filter((seat) => seatLive(seat, now));
+      });
+
     const strongestSeatOrg = (ownerId: string) =>
       Effect.gen(function* loadStrongestSeat() {
-        const seats = yield* repo.loadSeats(ownerId, true);
+        const seats = yield* liveSeats(ownerId, true);
 
         const [targetSeat] = seats.toSorted(
           (a, b) =>
@@ -704,7 +713,7 @@ export const AccessLive = Layer.effect(
           const ownerId = yield* humanSubjectId();
           const lockedGrants = yield* compileForSubject(subject);
           const members = yield* repo.listTenantMembers();
-          const seats = yield* repo.loadSeats(ownerId);
+          const seats = yield* liveSeats(ownerId);
 
           const myRoleKey =
             seats

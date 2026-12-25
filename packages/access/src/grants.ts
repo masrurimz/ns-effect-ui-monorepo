@@ -95,7 +95,10 @@ export const DelegationSchema = Schema.Struct({
 
 export type Delegation = typeof DelegationSchema.Type;
 
-const validSeat = (seat: Seat, now: DateTime.Utc): boolean => {
+export const seatLive = (
+  seat: Pick<Seat, "validFrom" | "validTo" | "orgEndsAt">,
+  now: DateTime.Utc
+): boolean => {
   if (DateTime.isGreaterThan(seat.validFrom, now)) {
     return false;
   }
@@ -259,7 +262,7 @@ const collectOverrideGrants = <C extends ModelConfig>(
   let unknown = unknownActions;
 
   for (const seat of seats) {
-    if (!validSeat(seat, now)) {
+    if (!seatLive(seat, now)) {
       continue;
     }
 
@@ -408,7 +411,7 @@ export const compileGrants = <C extends ModelConfig>(
   const grants: Grant[] = [];
 
   for (const seat of seats) {
-    if (!validSeat(seat, now)) {
+    if (!seatLive(seat, now)) {
       continue;
     }
 

@@ -100,7 +100,7 @@ const past = DateTime.toDateUtc(DateTime.makeUnsafe("2021-01-01T00:00:00Z"));
 
 const now = DateTime.toDateUtc(at);
 
-const justAfter = DateTime.toDateUtc(DateTime.add(at, { millis: 1 }));
+const justAfter = DateTime.toDateUtc(DateTime.add(at, { milliseconds: 1 }));
 
 const windows = [
   "open",
