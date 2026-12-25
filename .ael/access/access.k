@@ -315,6 +315,7 @@ _live_test = "apps/api/test/access/access-live.test.ts"
 _invites_test = "apps/api/test/access/invites.test.ts"
 _unit_b_test = "packages/db/test/access/unit-b.test.ts"
 _oracle_test = "packages/db/test/access/scope-equivalence.oracle.test.ts"
+_invite_roles_oracle = "apps/api/test/access/invite-roles.oracle.test.ts"
 
 impl.Bind(ref.invariant("deny_by_default")) {
     verified_by = [
@@ -360,11 +361,8 @@ impl.Bind(ref.invariant("agent_within_user")) {
     ]
 }
 impl.Bind(ref.invariant("sql_filter_matches_decide")) {
-    verified_by = [impl.symbol("scopewhere_agrees_with_the_independent_scope_rule::returns_the_rows_the_independent_rule_allows_on_generated_org_trees", file = _oracle_test)]
-    unverified = [
-        impl.Gap {reason = "The oracle covers only the three task actions on the ledger hierarchy for user subjects, with no delegation, context or forbid."}
-        impl.Gap {reason = "The pin covers the test block only, so a weakened comparison helper beside it passes ael check."}
-    ]
+    verified_by = [impl.file(_oracle_test)]
+    unverified = [impl.Gap {reason = "The oracle covers only the three task actions on the ledger hierarchy for user subjects, with no delegation or context."}]
 }
 impl.Bind(ref.invariant("approval_single_use")) {
     verified_by = [impl.symbol("accesslive_on_postgres::approval_is_single_use_and_the_write_audits_the_actor_chain", file = _live_test)]
@@ -406,5 +404,6 @@ impl.Bind(ref.invariant("invite_needs_current_authority")) {
         impl.symbol("accesslive_on_postgres::inviter_cannot_accept_their_own_invite", file = _live_test)
         impl.symbol("accesslive_on_postgres::removed_inviter_s_invite_creates_no_seat_and_stays_unused", file = _live_test)
         impl.symbol("accesslive_on_postgres::ledger_only_seat_holder_cannot_assign_on_a_dual_hierarchy_org", file = _live_test)
+        impl.file(_invite_roles_oracle)
     ]
 }

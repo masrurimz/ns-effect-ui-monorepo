@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./test/support/postgres.ts"
+    "./testing": "./test/support/postgres.ts",
+    "./testing/oracle-bridge": "./test/support/oracle-bridge.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",

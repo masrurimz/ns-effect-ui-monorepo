@@ -1,9 +1,16 @@
 import { fileURLToPath } from "node:url";
 
 import { NodeServices } from "@effect/platform-node";
-import { Context, Effect, Layer, Schedule, Stream, String } from "effect";
+import {
+  Config,
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Schedule,
+  Stream,
+} from "effect";
 import type { Scope } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { CommandFailed } from "./command-failed.ts";
@@ -28,8 +35,6 @@ export class TestPostgres extends Context.Service<
     TestPostgres,
     Effect.gen(function* startPostgres() {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const random = yield* SecureRandom.SecureRandom;
-      const uniqueId = Effect.map(random.uuidV4(), String.replaceAll("-", ""));
 
       const run = (
         command: string,
@@ -67,24 +72,29 @@ export class TestPostgres extends Context.Service<
           })
         );
 
-      const container = `ns-effect-ui-test-${yield* uniqueId}`;
-      yield* Effect.acquireRelease(
-        run("docker", [
-          "run",
-          "-d",
-          "--rm",
-          "--name",
-          container,
-          "--tmpfs",
-          "/var/lib/postgresql/data",
-          "-e",
-          `POSTGRES_PASSWORD=${password}`,
-          "-p",
-          "127.0.0.1::5432",
-          "postgres:17-alpine",
-        ]),
-        () => Effect.ignore(run("docker", ["rm", "-f", container]))
+      const reused = yield* Config.option(
+        Config.String("TEST_POSTGRES_CONTAINER")
       );
+
+      const container = Option.isSome(reused)
+        ? reused.value
+        : yield* Effect.acquireRelease(
+            run("docker", [
+              "run",
+              "-d",
+              "--rm",
+              "--label",
+              "ns-effect-ui-test",
+              "--tmpfs",
+              "/var/lib/postgresql/data",
+              "-e",
+              `POSTGRES_PASSWORD=${password}`,
+              "-p",
+              "127.0.0.1::5432",
+              "postgres:17-alpine",
+            ]),
+            (id) => Effect.ignore(run("docker", ["rm", "-f", id]))
+          );
 
       const psql = (statement: string) =>
         run("docker", [
@@ -97,6 +107,7 @@ export class TestPostgres extends Context.Service<
           "postgres",
           "-v",
           "ON_ERROR_STOP=1",
+          "-tA",
           "-c",
           statement,
         ]);
@@ -122,21 +133,30 @@ export class TestPostgres extends Context.Service<
       const appUrlFor = (database: string) =>
         `postgres://ns_app:${appPassword}@127.0.0.1:${port}/${database}`;
 
-      yield* psql(`CREATE DATABASE ${templateName}`);
-      yield* run("bun", ["run", "src/migrate.ts"], {
-        DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
-      });
-      yield* run("bun", ["run", "src/migrate.ts"], {
-        DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
-      });
-
-      yield* psql(
-        `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ns_app') THEN CREATE ROLE ns_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS; ELSE ALTER ROLE ns_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS; END IF; END $$;`
+      const prepared = yield* psql(
+        `SELECT 'prepared' FROM pg_database WHERE datname='${templateName}'`
       );
+
+      if (!prepared.includes("prepared")) {
+        yield* psql(`CREATE DATABASE ${templateName}`);
+        yield* run("bun", ["run", "src/migrate.ts"], {
+          DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
+        });
+        yield* run("bun", ["run", "src/migrate.ts"], {
+          DATABASE_MIGRATE_URL: migrateUrlFor(templateName),
+        });
+
+        yield* psql(
+          `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ns_app') THEN CREATE ROLE ns_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS; ELSE ALTER ROLE ns_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS; END IF; END $$;`
+        );
+      }
 
       const database = Effect.acquireRelease(
         Effect.gen(function* createDatabase() {
-          const name = `test_${yield* uniqueId}`;
+          const name = yield* psql(
+            "SELECT 'test_' || replace(gen_random_uuid()::text, '-', '')"
+          );
+
           yield* psql(`CREATE DATABASE ${name} TEMPLATE ${templateName}`);
 
           return name;
@@ -151,9 +171,5 @@ export class TestPostgres extends Context.Service<
         migrateUrl: migrateUrlFor,
       });
     }).pipe(Effect.orDie)
-  ).pipe(
-    Layer.provide(
-      Layer.mergeAll(NodeServices.layer, SecureRandom.layerWebCrypto)
-    )
-  );
+  ).pipe(Layer.provide(NodeServices.layer));
 }

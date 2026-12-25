@@ -33,6 +33,7 @@ export {
   not,
   or,
   resource,
+  subject,
   subjectUserId,
 } from "@ns-effect-ui/access";
 
