@@ -86,7 +86,7 @@ Check: `bun run test packages/shared-app/src/app/app.test.ts`
 
 ## 6. Tests
 
-Update the tests that name the sample in `packages/db/test/tasks/tasks.test.ts`, `packages/db/test/access/scope-where.test.ts`, `packages/db/test/access/scope-equivalence.oracle.test.ts`, `packages/domain/test/access.test.ts`, `packages/contracts/test/access.test.ts` and `packages/shared-app/src/app/app.test.ts`.
+Update the tests that name the sample in `packages/db/test/tasks/tasks.test.ts`, `packages/db/test/access/scope-where.test.ts`, `packages/db/test/access/scope-equivalence.oracle.test.ts`, `packages/domain/test/access.test.ts`, `packages/contracts/test/access.test.ts` and `packages/shared-app/src/app/app.test.ts`. If a renamed or edited test is bound in `.ael/access/`, update the binding and run `mise exec -- ael pin`.
 
 Diff-review every deleted line. Deleting a line that names a removed field can delete a whole single-line object that carries other fields, and the typecheck stays green while the test fails at runtime with a missing key.
 

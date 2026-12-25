@@ -247,6 +247,23 @@ An `expect` step with `text` matches the whole element text. A longer sentence t
 
 To add a journey, write the steps from the user's side and run it. Change one `has` or `equals` to a wrong value and see `FAILED`, then change it back. Add the journey to the coverage list with its `needs`.
 
+## AEL contracts
+
+`.ael/` records the access intent, component boundaries, invariants and decisions, and binds each invariant to the tests that guard it. CI job `ael` runs `ael check` offline. It is not part of `bun run check`.
+
+```sh
+mise exec -- ael contract apps/api/src/access/access-live.ts
+mise exec -- ael check
+mise exec -- ael inspect --kind decision
+```
+
+It fails on what the other gates miss: a deleted, skipped or edited bound test, a relative import across a forbidden package boundary, and a changed signature of an anchored function. It runs no test, and a bound test is pinned only inside its `it` block.
+
+- A failure on your own change usually means the change is wrong. Restore the test or the import.
+- A change you intend, such as new behavior in a bound test, needs `mise exec -- ael pin`. Commit `.ael/ael.pins` with the code, and say in the PR which pins moved and why.
+- `spec/readonly` flags an uncommitted `.ael/` edit. Commit it, or pass `--allow-spec-edit` for one run.
+- A new test that guards a rule in `.ael/` gets a `verified_by` binding there.
+
 ## The coverage list
 
 `packages/verify/src/coverage.ts` lists the rules worth naming. Each entry says which code can break the rule and which check guards it. Most plain tests have no entry, and they still run in `bun run check`.

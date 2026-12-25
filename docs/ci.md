@@ -10,6 +10,7 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 | --- | --- | --- |
 | `lint` | Installs with `bun install --frozen-lockfile`, then runs `bun run lint` and `bun run fmt`. | None |
 | `types` | Installs with `bun install --frozen-lockfile`, which runs the `effect-tsgo patch` postinstall, then runs every workspace `check` script in parallel. | None |
+| `ael` | Installs only the `ael` CLI that `mise.toml` pins, then runs `ael check --strict` against `.ael/` and writes `ael diff` into the job summary. It needs no Bun install and no network after the download. | None |
 | `formal` | Installs with `bun install --frozen-lockfile`, then runs `bun run check:formal`. | None |
 | `test` | Installs with `bun install --frozen-lockfile`, then runs `bun run test`. | None |
 | `journeys` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof --journeys --run ci` with the runner's Chrome and Docker. It starts an isolated web, API and Postgres stack and drives every browser journey. | `journeys`, the `artifacts/verify/ci/` folder with `report.md`, screenshots and step logs |

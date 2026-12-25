@@ -38,6 +38,7 @@ The product ships on the web first. Native phones come later. Desktop apps are f
 ## Tooling
 
 - Use Bun only. Run `bun install`. Run `bun <file>`. Never run `npm install` or `pnpm install`.
+- Before you edit `packages/{access,domain}`, `apps/api/src/access` or `packages/db/src/access`, read `mise exec -- ael contract <file>`. After, run `mise exec -- ael check`; "AEL contracts" in `.agents/skills/verify/SKILL.md` says what to do when it fails.
 - Run one check command: `bun run check`. It runs lint, format, typecheck, formal specs, and tests. `bun run typecheck` runs each workspace `check` script through `bun run --filter`.
 - Before you write or change a test, a TLA+ model or a browser journey, or claim a change works, follow `.agents/skills/verify/SKILL.md`. It is the only testing guide. `bun run proof` writes the PR proof report.
 - Before you write Effect code, follow `.agents/skills/effect-ts/SKILL.md` (the official Effect-TS skill). It sends you to `node_modules/effect/AGENTS.md`, which covers `effect/ui` too, and to the runnable examples in `node_modules/effect/ai-docs/src/`. Trust the installed version over memory: Effect 3 APIs do not exist here.

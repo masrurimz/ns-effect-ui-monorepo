@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "invariant.agent_within_user": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::agent_grants_never_exceed_the_delegating_human": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "052a1b4b0f645321995c839248198abba33e6a2c538c3e528c84b05a53a64ac9"
+        },
+        "packages::access::test::access.test::delegated_agents::an_agent_s_grants_never_exceed_its_user_s_grants": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "6dd3abee9373d0f119f7a041281583f027e0ca2c5ac4c5f8b1a7f79f954a075d"
+        },
+        "packages::access::test::access.test::delegated_agents::is_dead_at_the_exact_expiry_and_revocation_instants": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "483018c108f799f201aceed970c1b1561de46cc393ad3264bb49af02304a2a8f"
+        }
+      }
+    },
+    "invariant.approval_single_use": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::approval_is_single_use_and_the_write_audits_the_actor_chain": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "37f6403f02c43a6c49aacf9fcbfb81e36ad3ab8c405a41d4cfe018b704431628"
+        }
+      }
+    },
+    "invariant.approver_is_another_human": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::delegating_user_cannot_approve_their_own_delegation": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "2d81275a12954e926a7de797dad6675a9cfdd9975cad0114aa87eb548ded2b70"
+        }
+      }
+    },
+    "invariant.audit_denials_and_writes": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::write_changes_the_row_and_records_the_allow_with_its_grant": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "dc54c80f81aef1ccc7b6944da9dd7a1a29e7a06ade8967d6270c631ce88bb465"
+        },
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::write_fails_forbidden_runs_no_body_and_records_the_denial": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "8da5e7d237089a6490835341e7a3a0012fafae5c2251a2af91bb76ea75d06895"
+        }
+      }
+    },
+    "invariant.bulk_all_or_nothing": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::writemany_with_one_refused_row_changes_no_row_and_records_one_denial": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "95bfd08b7b8997580a02a02524e23857686899d1e500dd1f3e64d6b7a56bd1b8"
+        }
+      }
+    },
+    "invariant.deny_by_default": {
+      "verifier_symbols": {
+        "packages::access::test::access.test::decide::denies_by_default": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "5b5f9957cf3680399df06e765d625040ffdbf5315d9e4a9dd6fc3a670ca42693"
+        },
+        "packages::access::test::access.test::decide::missing_context_denies_but_a_valid_context_allows": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "e9bf260482ccc4d219ecb757c93bb2616e08d894a1261f9bdfd434d2f7cfbddb"
+        }
+      }
+    },
+    "invariant.forbid_beats_permit": {
+      "verifier_symbols": {
+        "packages::access::test::access.test::authorization_properties::a_forbid_always_beats_a_permit": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "8345c97ad10397b1728b656a0208b92e70578a4cac025ead96dc68d179bd7e3b"
+        },
+        "packages::access::test::access.test::decide::forbid_wins_over_a_grant": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "23dd4e6af115c7987e7c7e40b4ccc7a85b7d401b099fd1c591d67bd4afabba8a"
+        }
+      }
+    },
+    "invariant.hidden_is_not_found": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::require_fails_forbidden_when_the_read_is_allowed_but_the_delete_is_not": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "69e97eef6264d9e6b14ee3e6d0304291689389d74ce95688ed16578438524b1d"
+        },
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::require_fails_notfound_for_a_task_the_read_rule_hides": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "36ddf571bd939508f9bb264a388f1325f84fdde2fd6d4b29ea3c10d07192e866"
+        }
+      }
+    },
+    "invariant.hierarchy_isolation": {
+      "verifier_symbols": {
+        "packages::access::test::access.test::hierarchies_and_kinds::a_grant_never_covers_a_placement_in_another_hierarchy": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "ef46c61bf6f78875856335d10ceb366cb4a0738cab348942e8bb1b7763d00015"
+        }
+      }
+    },
+    "invariant.invite_needs_current_authority": {
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::inviter_cannot_accept_their_own_invite": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "d08467a8ced639f11a8003728d7466a75e6d66581e9c7e89f805f75820d88d3f"
+        },
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::ledger_only_seat_holder_cannot_assign_on_a_dual_hierarchy_org": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "8eaeb718d1612ea05e67c7034278db1291055e741332b32c968e6ccca9580675"
+        },
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::removed_inviter_s_invite_creates_no_seat_and_stays_unused": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "7ae672983acc230df53fdff7a3863ec77b8405d77992e74d02e4db22ea82b331"
+        }
+      }
+    },
+    "invariant.no_self_seat": {
+      "verifier_symbols": {
+        "packages::domain::test::access.test::no_self_seat_forbid::a_chair_can_assign_someone_else": {
+          "file": "packages/domain/test/access.test.ts",
+          "body_hash": "1ad8d16af856df44441e3ccc832fd5baa093dd1cda5323a8bdb8091eb0dc6da6"
+        },
+        "packages::domain::test::access.test::no_self_seat_forbid::a_chair_cannot_assign_themselves": {
+          "file": "packages/domain/test/access.test.ts",
+          "body_hash": "168fb456c2e5bbbfde4251a2d7ea55e05dabf490648216c05127c56978eb2479"
+        }
+      }
+    },
+    "invariant.overrides_only_widen": {
+      "verifier_symbols": {
+        "packages::access::test::access.test::authorization_properties::a_locked_action_is_never_widened_by_an_override": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "36c97045b8b9641d133c8d9207801d1b716e4052bc0a5a4e662d119a314c0cd0"
+        },
+        "packages::access::test::access.test::compilegrants::an_override_on_the_chair_role_is_dropped": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "0a659d02dbe349a5ce8d1cd81fe7b8cf864aa77f413f4b421e82868cfd06d0c6"
+        },
+        "packages::access::test::access.test::compilegrants::lock_breaking_overrides_change_nothing": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "b0e267620002d7440707024e5b13dececc1589663ee266291f8db72cd73b84b5"
+        },
+        "packages::access::test::access.test::compilegrants::no_override_exceeds_the_chair_scope": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "0e5e175438bff2fd74715f04b518e60f7fe526fa9d4ecdcdd0d0c576c418d672"
+        },
+        "packages::access::test::access.test::compilegrants::overrides_never_change_an_allow_into_a_deny": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "f903f1a88e94dabdb00ea664b68528e90f354bfdeb5d67cb513b04348b0139f3"
+        }
+      }
+    },
+    "invariant.path_prefix_boundary": {
+      "verifier_symbols": {
+        "packages::access::test::access.test::decide::a_b_does_not_cover_a_bc": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "9633b41d485d968e8d22ae8a91205f2aa5978165527bfb725a5624e893f20e5e"
+        },
+        "packages::access::test::access.test::scope::path_prefix_uses_the_dot_boundary": {
+          "file": "packages/access/test/access.test.ts",
+          "body_hash": "89bd844a99bd6b90c0a33bf363c8f92ee370a5f85e2369bd108374b111708658"
+        }
+      }
+    },
+    "invariant.revoke_waits_for_writes": {
+      "verifier_files": {
+        "packages/verify/models/AgentWrite.tla": {
+          "content_hash": "62778bddf86e11682d4b05941139a43ee06ece7cdf19bf6c97c2f9d37dffe58a"
+        }
+      },
+      "verifier_symbols": {
+        "apps::api::test::access::access-live.test::accesslive_on_postgres::revoking_a_delegation_waits_for_an_approved_agent_write_in_flight": {
+          "file": "apps/api/test/access/access-live.test.ts",
+          "body_hash": "93e88d637f2b6e9f93843b098e76bb9cdeb3d323c4d9bf6b5e15f056a96e5943"
+        }
+      }
+    },
+    "invariant.sql_filter_matches_decide": {
+      "verifier_symbols": {
+        "packages::db::test::access::scope-equivalence.oracle.test::scopewhere_agrees_with_the_independent_scope_rule::returns_the_rows_the_independent_rule_allows_on_generated_org_trees": {
+          "file": "packages/db/test/access/scope-equivalence.oracle.test.ts",
+          "body_hash": "a6399b1251758de89c3f0d3ceec8adc2ed6fc52095e118870130475527d4112c"
+        }
+      }
+    },
+    "invariant.tenant_isolation": {
+      "verifier_symbols": {
+        "packages::db::test::access::unit-b.test::unit_b_database_behavior::returns_no_tenant_rows_without_tenant_context_and_app_role_cannot_bypass": {
+          "file": "packages/db/test/access/unit-b.test.ts",
+          "body_hash": "1402d6fde7d09a7810f5f20fab4c212e01e657958c5db1089cdc5feb2b2766b0"
+        },
+        "packages::db::test::access::unit-b.test::unit_b_database_behavior::two_sequential_tenants_on_one_pool_never_see_each_other_s_rows": {
+          "file": "packages/db/test/access/unit-b.test.ts",
+          "body_hash": "40771c9136641d09205e7ea02a9a4282f78d7eb799d5f089a4dd8910b5d35374"
+        },
+        "scripts::tenant-rls.test::tenant_table_row_level_security::grants_and_isolates_every_tenant_table": {
+          "file": "scripts/tenant-rls.test.ts",
+          "body_hash": "00653c6abf3ec0ceab96f50276de3685bf806d0bba80b671bcfb18d3821adf17"
+        }
+      }
+    },
+    "component.db_access": {
+      "signatures": {
+        "packages::db::src::access::access-repo::AccessRepo": {
+          "file": "packages/db/src/access/access-repo.ts",
+          "signature_hash": "b14188189d5da1309680f7f62ffe7a8fae0b3b4215d223ed34abd2bcbc37e184"
+        }
+      }
+    },
+    "operation.access_engine::compile_grants": {
+      "signatures": {
+        "packages::access::src::grants::compileGrants": {
+          "file": "packages/access/src/grants.ts",
+          "signature_hash": "e02e4c101e467d77dda88e758a90c661a4fa1a88674d1b07044e8a7930bcf4fc"
+        },
+        "packages::access::src::grants::intersectWithDelegation": {
+          "file": "packages/access/src/grants.ts",
+          "signature_hash": "f961ca64be3f54a818a3db195ffa2c6dc9f0871330e0596c43688a2ab4979064"
+        }
+      }
+    },
+    "operation.access_engine::decide": {
+      "signatures": {
+        "packages::access::src::decide::decide": {
+          "file": "packages/access/src/decide.ts",
+          "signature_hash": "3aa68a19e80cff4e57b2ef96972cfcd2a80ce4ccc6bae3f67c81a7bf0011c4ac"
+        }
+      }
+    },
+    "operation.db_access::scope_where": {
+      "signatures": {
+        "packages::db::src::access::scope-where::scopeWhere": {
+          "file": "packages/db/src/access/scope-where.ts",
+          "signature_hash": "b4274d5a6c40190844cec381a911746bc8295f83bb6ba51c20214de804201c5e"
+        }
+      }
+    }
+  }
+}
