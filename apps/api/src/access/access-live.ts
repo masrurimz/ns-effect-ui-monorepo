@@ -54,6 +54,7 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 
 import { CurrentSubject } from "./current-subject.ts";
+import { isUniqueViolation } from "./is-unique-violation.ts";
 import { DenialRecorder } from "./request-context.ts";
 
 type Config = typeof model.config;
@@ -106,18 +107,6 @@ const escapeHtml = (value: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-
-const isUniqueViolation = (error: DatabaseError): boolean => {
-  let text = "";
-
-  try {
-    text = JSON.stringify(error.cause) ?? "";
-  } catch {
-    text = String(error.cause);
-  }
-
-  return text.includes("23505") || text.includes("duplicate key");
-};
 
 const tenantMissing = () =>
   new DatabaseError({
@@ -923,10 +912,7 @@ export const AccessLive = Layer.effect(
               yield* repo.lockInviteEmail(tenantId, email);
 
               if (existingUserId !== undefined) {
-                const existingSeats = yield* repo.loadSeats(
-                  existingUserId,
-                  true
-                );
+                const existingSeats = yield* liveSeats(existingUserId, true);
 
                 if (existingSeats.length > 0) {
                   return yield* new InviteRejected({

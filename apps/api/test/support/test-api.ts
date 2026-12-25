@@ -48,11 +48,16 @@ const testMailer = Layer.succeed(
   })
 );
 
-export const testClock: { pinned: number | undefined } = { pinned: undefined };
+interface PinnableClock {
+  pinned: number | undefined;
+}
+
+export const testClock: PinnableClock = { pinned: undefined };
 
 const pinnableClock = Layer.effect(
   Clock.Clock,
-  Effect.map(Clock.Clock, (live) => {
+  Effect.gen(function* buildClock() {
+    const live = yield* Clock.Clock;
     const millis = () => testClock.pinned ?? live.currentTimeMillisUnsafe();
 
     const nanos = () =>

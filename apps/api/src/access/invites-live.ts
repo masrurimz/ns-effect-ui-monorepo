@@ -6,17 +6,21 @@ import {
   Forbidden,
   assignActionForRole,
   model,
+  seatLive,
   userSubject,
 } from "@ns-effect-ui/domain";
 import type {
   ActionName,
   ConditionValue,
+  DatabaseError,
   Decision,
   Grants,
   ResourceValue,
 } from "@ns-effect-ui/domain";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
+
+import { isUniqueViolation } from "./is-unique-violation.ts";
 
 type Config = typeof model.config;
 
@@ -245,7 +249,7 @@ export const InvitesLive = Layer.effect(
 
             const existingSeats = yield* repo.loadSeats(input.userId);
 
-            if (existingSeats.length > 0) {
+            if (existingSeats.some((seat) => seatLive(seat, now))) {
               return yield* new InviteRejected({
                 reason: "already-member",
               });
@@ -255,13 +259,27 @@ export const InvitesLive = Layer.effect(
               .uuidV4()
               .pipe(Effect.map((id) => `seat-${id}`));
 
-            const inserted = yield* repo.insertSeat({
-              id: seatId,
-              orgId: lockedInvite.targetOrgId,
-              roleKey: lockedInvite.roleKey,
-              tenantId: lockedInvite.tenantId,
-              userId: input.userId,
-            });
+            const inserted = yield* repo
+              .insertSeat({
+                id: seatId,
+                orgId: lockedInvite.targetOrgId,
+                roleKey: lockedInvite.roleKey,
+                tenantId: lockedInvite.tenantId,
+                userId: input.userId,
+              })
+              .pipe(
+                Effect.catchTag(
+                  "DatabaseError",
+                  (
+                    error: DatabaseError
+                  ): Effect.Effect<never, InviteRejected | DatabaseError> =>
+                    isUniqueViolation(error)
+                      ? Effect.fail(
+                          new InviteRejected({ reason: "already-member" })
+                        )
+                      : Effect.fail(error)
+                )
+              );
 
             const [seat] = inserted;
 

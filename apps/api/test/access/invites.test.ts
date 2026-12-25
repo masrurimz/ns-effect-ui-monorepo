@@ -127,6 +127,15 @@ const mailToken = (email: string) =>
     return match?.groups?.token ?? "";
   });
 
+const accept = (token: string, email: string) =>
+  Effect.gen(function* acceptInvite() {
+    return yield* bodyOf(
+      yield* call(token, "post", "/api/access/invites/accept", {
+        token: yield* mailToken(email),
+      })
+    );
+  });
+
 const addSeat = (
   databaseUrl: string,
   tenantId: string,
@@ -928,7 +937,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           const token = yield* mailToken("agent-accept@example.com");
 
-          const accept = yield* call(
+          const refused = yield* call(
             secret,
             "post",
             "/api/access/invites/accept",
@@ -937,7 +946,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             }
           );
 
-          expect(accept.status).toBe(403);
+          expect(refused.status).toBe(403);
         })
     );
 
@@ -1222,87 +1231,170 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
     );
 
     it.effect(
-      "withdraws and audits an invite whose mail cannot be sent",
+      "invites back a user whose seat ended, and refuses one whose seat is only scheduled",
       () =>
-        Effect.gen(function* mailFailure() {
+        Effect.gen(function* endedSeat() {
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
-          const chair = yield* signUp("chair-mailfail@example.com");
+          const chair = yield* signUp("chair-ended@example.com");
+          const former = yield* signUp("former@example.com");
+          const scheduled = yield* signUp("scheduled@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
-          const email = "unreachable@example.com";
-          mailOutage.down = true;
+          const rootOrg = yield* orgOf(databaseUrl, chair.userId);
+          const day = 24 * 60 * 60 * 1000;
+          const now = DateTime.toEpochMillis(yield* DateTime.now);
 
-          const refused = yield* bodyOf(
-            yield* call(
-              chair.token,
-              "post",
-              "/api/access/invites",
-              { email, roleKey: "member" },
-              tenantId
-            )
-          ).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                mailOutage.down = false;
+          const seatWindow = (
+            userId: string,
+            validFrom: number,
+            validTo: number | null
+          ) =>
+            inDatabase(
+              databaseUrl,
+              Effect.gen(function* setWindow() {
+                const db = yield* Database;
+
+                yield* db.withTenant(
+                  tenantId,
+                  db
+                    .update(seats)
+                    .set({
+                      validFrom: DateTime.toDateUtc(
+                        DateTime.makeUnsafe(validFrom)
+                      ),
+                      validTo:
+                        validTo === null
+                          ? null
+                          : DateTime.toDateUtc(DateTime.makeUnsafe(validTo)),
+                    })
+                    .where(eq(seats.userId, userId))
+                );
               })
-            )
-          );
+            );
 
-          expect(refused.status).toBe(502);
-          expect(refused.text).toContain("InviteMailFailed");
-
-          const pending = yield* call(
-            chair.token,
-            "get",
-            "/api/access/invites",
-            undefined,
-            tenantId
-          );
-
-          expect(yield* parsePendingList(yield* pending.text)).toStrictEqual([]);
-
-          const stored = yield* inDatabase(
-            databaseUrl,
-            Effect.gen(function* readInviteAndAudit() {
-              const db = yield* Database;
-
-              return yield* db.withTenant(
-                tenantId,
-                Effect.gen(function* readRows() {
-                  const rows = yield* db
-                    .select()
-                    .from(invites)
-                    .where(eq(invites.email, email));
-
-                  const audit = yield* db
-                    .select()
-                    .from(accessDecisions)
-                    .where(eq(accessDecisions.tenantId, tenantId));
-
-                  return { audit, rows };
-                })
+          const invite = (email: string) =>
+            Effect.gen(function* sendInvite() {
+              return yield* bodyOf(
+                yield* call(
+                  chair.token,
+                  "post",
+                  "/api/access/invites",
+                  { email, roleKey: "member" },
+                  tenantId
+                )
               );
-            })
-          );
+            });
 
-          expect(stored.rows.map((row) => row.revokedAt === null)).toStrictEqual(
-            [false]
-          );
-
+          expect((yield* invite("former@example.com")).status).toBe(200);
           expect(
-            stored.audit
-              .map(
-                (row) =>
-                  `${row.action} ${row.decision} ${JSON.stringify(row.reasons).includes("invite:mail-failed") ? "withdrawn" : "created"}`
-              )
-              .toSorted()
-          ).toStrictEqual([
-            "org.invite allow created",
-            "org.invite allow withdrawn",
-            "org.seat.assign_member allow created",
-            "org.seat.assign_member allow withdrawn",
-          ]);
+            (yield* accept(former.token, "former@example.com")).status
+          ).toBe(200);
+          yield* seatWindow(former.userId, now - 2 * day, now - day);
+
+          expect((yield* invite("former@example.com")).status).toBe(200);
+          expect(
+            (yield* accept(former.token, "former@example.com")).status
+          ).toBe(200);
+
+          yield* addSeat(databaseUrl, tenantId, {
+            orgId: rootOrg,
+            roleKey: "member",
+            userId: scheduled.userId,
+          });
+          yield* seatWindow(scheduled.userId, now + day, null);
+
+          expect((yield* invite("scheduled@example.com")).status).toBe(200);
+
+          const refused = yield* accept(
+            scheduled.token,
+            "scheduled@example.com"
+          );
+
+          expect(refused.status).toBe(422);
+          expect(refused.text).toContain("already-member");
         })
+    );
+
+    it.effect("withdraws and audits an invite whose mail cannot be sent", () =>
+      Effect.gen(function* mailFailure() {
+        clearTestMails();
+        const { databaseUrl } = yield* TestApi;
+        const chair = yield* signUp("chair-mailfail@example.com");
+        const tenantId = yield* tenantOf(databaseUrl, chair.userId);
+        const email = "unreachable@example.com";
+        mailOutage.down = true;
+
+        const refused = yield* bodyOf(
+          yield* call(
+            chair.token,
+            "post",
+            "/api/access/invites",
+            { email, roleKey: "member" },
+            tenantId
+          )
+        ).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              mailOutage.down = false;
+            })
+          )
+        );
+
+        expect(refused.status).toBe(502);
+        expect(refused.text).toContain("InviteMailFailed");
+
+        const pending = yield* call(
+          chair.token,
+          "get",
+          "/api/access/invites",
+          undefined,
+          tenantId
+        );
+
+        expect(yield* parsePendingList(yield* pending.text)).toStrictEqual([]);
+
+        const stored = yield* inDatabase(
+          databaseUrl,
+          Effect.gen(function* readInviteAndAudit() {
+            const db = yield* Database;
+
+            return yield* db.withTenant(
+              tenantId,
+              Effect.gen(function* readRows() {
+                const rows = yield* db
+                  .select()
+                  .from(invites)
+                  .where(eq(invites.email, email));
+
+                const audit = yield* db
+                  .select()
+                  .from(accessDecisions)
+                  .where(eq(accessDecisions.tenantId, tenantId));
+
+                return { audit, rows };
+              })
+            );
+          })
+        );
+
+        expect(stored.rows.map((row) => row.revokedAt === null)).toStrictEqual([
+          false,
+        ]);
+
+        expect(
+          stored.audit
+            .map(
+              (row) =>
+                `${row.action} ${row.decision} ${JSON.stringify(row.reasons).includes("invite:mail-failed") ? "withdrawn" : "created"}`
+            )
+            .toSorted()
+        ).toStrictEqual([
+          "org.invite allow created",
+          "org.invite allow withdrawn",
+          "org.seat.assign_member allow created",
+          "org.seat.assign_member allow withdrawn",
+        ]);
+      })
     );
 
     it.effect(
@@ -1316,9 +1408,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const email = "hosted@example.com";
 
           const created = yield* HttpClient.execute(
-            HttpClientRequest.post(
-              "http://evil.test/api/access/invites"
-            ).pipe(
+            HttpClientRequest.post("http://evil.test/api/access/invites").pipe(
               HttpClientRequest.bearerToken(chair.token),
               HttpClientRequest.setHeaders({
                 forwarded: "host=evil.test;proto=https",
