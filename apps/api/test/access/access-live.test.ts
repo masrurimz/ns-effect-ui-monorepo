@@ -1367,7 +1367,9 @@ layer(TestPostgres.layer, {
     inTree(
       Effect.gen(function* endedSeatIgnored() {
         yield* seedTree;
+
         const db = yield* Database;
+
         const ended = DateTime.toDateUtc(
           DateTime.makeUnsafe("2021-01-01T00:00:00Z")
         );
@@ -1407,6 +1409,7 @@ layer(TestPostgres.layer, {
         const member = yield* asUser("eastmember", (access) =>
           access.listMembers()
         );
+
         const chair = yield* asUser("inviter", (access) =>
           access.listMembers()
         );

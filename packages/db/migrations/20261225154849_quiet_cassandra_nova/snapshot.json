@@ -3,18 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "d9a9bd19-d621-49e9-a163-954b73164520",
-  "prevIds": [
-    "79d3fe5b-e434-403c-8699-e6282560b97f"
-  ],
+  "prevIds": ["79d3fe5b-e434-403c-8699-e6282560b97f"],
   "footprints": [
     {
       "statementType": "alter_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "seats",
-        "valid_from"
-      ],
+      "statementTarget": ["column", "public", "seats", "valid_from"],
       "writes": [
         "s|colprop|public.seats.valid_from.type",
         "s|colprop|public.seats.valid_from.default"
@@ -28,12 +21,7 @@
     },
     {
       "statementType": "alter_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "seats",
-        "valid_to"
-      ],
+      "statementTarget": ["column", "public", "seats", "valid_to"],
       "writes": [
         "s|colprop|public.seats.valid_to.type",
         "s|colprop|public.seats.valid_to.default"

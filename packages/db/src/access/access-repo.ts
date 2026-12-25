@@ -607,6 +607,7 @@ export class AccessRepo extends Context.Service<
           )(rows.rows);
 
           const now = yield* DateTime.now;
+
           return decoded.flatMap((row) =>
             row.valid_from === null ||
             seatLive(

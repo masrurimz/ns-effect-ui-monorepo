@@ -415,6 +415,7 @@ const observeSeating = (history: Seating) =>
     const db = yield* Database;
     const repo = yield* AccessRepo;
     const { owner, prefix, tenantId } = yield* names;
+
     const workspaces = history.held.map((window, index) => ({
       index,
       tenantId: tenantId(`w${index}`),
@@ -454,6 +455,7 @@ const observeSeating = (history: Seating) =>
             workspace.tenantId,
             Effect.all([repo.loadSeats(owner), repo.listTenantMembers()])
           );
+
           const compiled = model.compileGrants(
             held,
             [],
@@ -729,13 +731,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           [
             "a seat lives through its end instant",
             "membership",
-            [
-              "open",
-              "ends-now",
-              "ends-later",
-              "starts-now",
-              "org-ends-later",
-            ],
+            ["open", "ends-now", "ends-later", "starts-now", "org-ends-later"],
           ],
         ] as const
       ).map(([name, surface, live]) => ({
