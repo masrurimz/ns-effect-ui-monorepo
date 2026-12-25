@@ -46,6 +46,7 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.
 - Oxlint stays for lint. Format runs Bun's built-in formatter, which reads the existing `oxfmt.config.ts`; the `oxfmt` package is gone.
 - `everystate` checks the TLA+ models. It is TLC-compatible, written in Rust, and needs no Java.
+- Oracle tests use `@tanstack/oracles` with `fast-check` and run inside `bun run test`. The library is pre-1.0, so its version is exact. Its gap check stays out of CI, because a full run takes more than an hour.
 - `tla-ts` (npm `tla`) checks `delegation.tla.ts`, which imports the real `compileGrants`, so no hand-written model can drift from it. It is a research preview, so its version is pinned exactly. It runs on Node only, because under Bun it cannot load `effect`. It translates `effect` itself to TLA+, which needs a 4 GB Node heap and about 20 seconds per run.
 
 ## Revisit triggers

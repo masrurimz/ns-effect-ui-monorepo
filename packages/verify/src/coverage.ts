@@ -52,9 +52,53 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/orgs/**",
     ],
     id: "scope-filter",
-    rule: "The SQL scope filter returns exactly the tasks the independent scope rule allows, for every user and task action in the oracle grammar.",
+    rule: "The SQL scope filter returns exactly the tasks the independent scope rule allows, for every user and task action in the oracle grammar, and translates list and compound forbid conditions.",
     sawFail:
-      "Calibration rejects allow-all, deny-all, prefix subtree, self without owner and own_org as subtree on every campaign. A plain-prefix subtree mutant and a compiled own_org-to-subtree mutant each failed the oracle after the boundary witness and independent rule landed. Both survived the earlier oracle.",
+      "Calibrations reject allow-all, deny-all, prefix subtree, self without owner, own_org as subtree, ignored overrides, ended seats, ignored forbids and ignored grants. Porting to @tanstack/oracles found that an in-list condition failed on Postgres and that a negation passed as a plain condition was dropped, and both failed the law before their fixes. Planted bugs in seat validity, seat ownership and self versus own_org coverage each failed it.",
+  },
+  {
+    check: {
+      files: ["apps/api/test/access/invite-roles.oracle.test.ts"],
+      kind: "oracle",
+    },
+    covers: [
+      "packages/domain/src/access.ts",
+      "apps/api/src/access/access-live.ts",
+      "apps/api/src/access/invites-live.ts",
+    ],
+    id: "invite-role-assignment",
+    rule: "Only a role the table allows can invite or assign a role, and accept and revoke apply the inviter's current seats.",
+    sawFail:
+      "Planted bugs that let officers assign officers, skip the inviter recheck on accept, or skip the assign check on revoke each failed the oracle.",
+  },
+  {
+    check: {
+      files: ["apps/api/test/access/invite-lifecycle.oracle.test.ts"],
+      kind: "oracle",
+    },
+    covers: [
+      "apps/api/src/access/access-live.ts",
+      "apps/api/src/access/invites-live.ts",
+      "packages/db/src/access/access-repo.ts",
+    ],
+    id: "invite-lifecycle",
+    rule: "An invite is accepted once, by the invited account, while pending and unexpired; re-inviting and revoking end it, and each change is audited.",
+    sawFail:
+      "Planted bugs that accept revoked invites, skip the email check, keep the older invite pending, or audit a revoke that changed nothing each failed the oracle.",
+  },
+  {
+    check: {
+      files: ["apps/api/test/access/tenant-selection.oracle.test.ts"],
+      kind: "oracle",
+    },
+    covers: [
+      "apps/api/src/access/tenant-selection.ts",
+      "packages/db/migrations/**",
+    ],
+    id: "tenant-membership",
+    rule: "The chosen tenant is one that the caller's open seats or enabled agent rows hold.",
+    sawFail:
+      "Planted bugs that trust a requested tenant, pick one of several tenants, or count ended seats in tenant_members_by_user each failed the oracle.",
   },
   {
     check: {

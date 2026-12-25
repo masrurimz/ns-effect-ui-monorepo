@@ -97,6 +97,11 @@
       }
     },
     "invariant.invite_needs_current_authority": {
+      "verifier_files": {
+        "apps/api/test/access/invite-roles.oracle.test.ts": {
+          "content_hash": "96e10dfa006e414e603783f2af899cd11ea78ccfd5ac4755426383d41e41988f"
+        }
+      },
       "verifier_symbols": {
         "apps::api::test::access::access-live.test::accesslive_on_postgres::inviter_cannot_accept_their_own_invite": {
           "file": "apps/api/test/access/access-live.test.ts",
@@ -174,10 +179,9 @@
       }
     },
     "invariant.sql_filter_matches_decide": {
-      "verifier_symbols": {
-        "packages::db::test::access::scope-equivalence.oracle.test::scopewhere_agrees_with_the_independent_scope_rule::returns_the_rows_the_independent_rule_allows_on_generated_org_trees": {
-          "file": "packages/db/test/access/scope-equivalence.oracle.test.ts",
-          "body_hash": "a6399b1251758de89c3f0d3ceec8adc2ed6fc52095e118870130475527d4112c"
+      "verifier_files": {
+        "packages/db/test/access/scope-equivalence.oracle.test.ts": {
+          "content_hash": "83cba82d5d5cad125c0f656802c0e08337044b3d4c0118aa8965f6a0bd112976"
         }
       }
     },

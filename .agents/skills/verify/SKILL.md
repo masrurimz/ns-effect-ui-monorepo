@@ -88,49 +88,46 @@ bun run test:db
 
 ## Oracle tests
 
-An oracle test answers the same question in two independent ways, on many generated inputs, and fails when the answers differ. Write one when the inputs are too many to list by hand and a second, simpler way to compute the answer exists. Without an independent second answer, write example tests. The method follows the [TanStack Oracle Testing Rubric](https://tanstack.com/db/latest/docs/contributing/oracle-rubric).
+An oracle test answers the same question in two independent ways, on many generated inputs, and fails when the answers differ. Write one when the inputs are too many to list by hand and a second, simpler way to compute the answer exists. Without an independent second answer, write example tests. Oracles use [`@tanstack/oracles`](https://tanstack.com/oracles/latest/docs) and follow its [checklist](https://github.com/TanStack/oracles/blob/main/packages/oracles/docs/oracle-checklist.md).
 
-The worked example is `packages/db/test/access/scope-equivalence.oracle.test.ts`. Its question is "which tasks may this user read, toggle or delete?"
+| Oracle | Law |
+| --- | --- |
+| `packages/db/test/access/scope-equivalence.oracle.test.ts` | The SQL scope filter returns the tasks the role table allows, and translates forbid conditions. |
+| `apps/api/test/access/invite-roles.oracle.test.ts` | Who may invite and assign which role, at create, accept and revoke time. |
+| `apps/api/test/access/invite-lifecycle.oracle.test.ts` | Accept, revoke, expire, re-invite and preview sequences, with their audit rows. |
+| `apps/api/test/access/tenant-selection.oracle.test.ts` | Tenant choice, pure and over the membership function in Postgres. |
+
+The worked example is the scope oracle. Its question is "which tasks may this user read, toggle or delete?"
 
 - The production answer comes from the SQL filter `scopeWhere` on real Postgres, fed by `compileGrants` and `scopeFilter` as the tasks repository composes them.
 - The independent answer recomputes membership seat by seat from the tree rows and the domain role table (`packages/domain/src/access.ts`). It does not call `decide`, `compileGrants` or `scopeFilter`, so a wrong compiled grant cannot agree with itself.
-- A seed builds random org trees with seats, roles, overrides and tasks, plus one boundary substructure in every tree. A normal run executes the fixed seed 0 campaign and one random campaign, 25 trees each, in a fresh database per campaign. Every tree puts a chair and a member at an anchor org, a task at a prefix-sharing sibling org, a task at a child org, and tasks at the anchor owned by another user and by the member. That is the witness pair for the subtree, `own_org` and `self` boundaries.
-- A calibration test feeds wrong answers (allow-all, deny-all, subtree as a plain path prefix, `self` without the owner check, `own_org` widened to subtree) into the same comparison and must reject each one. Production mutants prove the same point against `scopeWhere` itself.
-- Limits of the worked example. Only the three task actions on the `ledger` hierarchy, user subjects, and seats that are valid at the fixed now. No delegation, agent subject, context or forbid reaches these actions. The `tree` and `none` scopes are unreachable for task actions in the domain role table, so this oracle says nothing about them. The comparison is sorted task id sets, so it claims no row order.
+- Generated org trees carry one boundary substructure: a task at a prefix-sharing sibling org, a task at a child org, and tasks at the anchor owned by another user and by the member.
 
 To write one:
 
-1. Write the rule in one sentence and name the file that promises it. Access rules live in `packages/access/src/grants.ts`. Reorg rules live in `packages/db/src/reorgs/schema.ts`.
-2. Pick the second answer. It may share types with production, but not the machinery it checks. If it needs the production helper to compute its answer, it is not independent.
-3. Drive the real entry point and compare what a caller observes. No internal helper may produce the observed value.
-4. Generate inputs from a seed. A normal run executes the same campaign twice, once at a documented fixed seed and once at a drawn seed, with the same generators and budget. Read the seed and the run index from the environment for direct replay, and print the replay command on failure. Setting either env value runs only that replay.
-5. Add a calibration test that plugs in a wrong implementation, such as an allow-all filter, a dropped guard or an off-by-one boundary. Assert that the oracle reports mismatches.
-6. Add example tests on both sides of each threshold.
-7. Name the file `*.oracle.test.ts` and add an entry to the coverage list.
+1. Register each law with `oracleProperty`. Give it `law` (statement, authority file, limits), `owns` (the production code it judges), a `model`, a `driver` and a `check`.
+2. Pick an independent model. It may share types with production, but not the machinery it checks.
+3. Drive the real entry point and observe what a caller sees. Turn a production crash into an observed value, so the law rejects it instead of the run dying.
+4. Add a calibration for each wrong implementation the law must reject, such as an allow-all filter or a dropped guard.
+5. Declare the states the law needs in `states`, and build a constructed history for each.
+6. Name the file `*.oracle.test.ts`, and add an entry to the coverage list. Oxlint applies the `oracle/*` rules to these files. The `oracle/law-block` rule stays off, because this repo bans comments.
+7. Keep Effect programs behind `oracleBridge` from `@ns-effect-ui/db/testing/oracle-bridge`, which builds the layer once per file and runs each history inside it.
+
+A failing run prints its replay command (`ORACLE_SEED`, `ORACLE_PATH`, `ORACLE_PROPERTY`, `ORACLE_UNIT`).
+
+### Gap check
+
+The gap check mutates the code that `owns` names and reports each mutant that no law rejects. Run it when you write or change an oracle. It is not part of `bun run check`. It allows each mutant 10 seconds, so give it one running Postgres server instead of one container per mutant.
 
 ```sh
-SCOPE_ORACLE_SEED=7 SCOPE_ORACLE_RUN=3 bun run test packages/db/test/access/scope-equivalence.oracle.test.ts
-SCOPE_ORACLE_RANDOM=1 bun run test packages/db/test/access/scope-equivalence.oracle.test.ts
+docker run -d --rm --name oracle-pg --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=500
+export TEST_POSTGRES_CONTAINER=oracle-pg
+bun run test packages/db/test/access/scope-equivalence.oracle.test.ts
+mise exec -- node node_modules/@tanstack/oracles/oracle-gaps/index.mjs --package . --source packages/access/src/grants.ts --contexts 2 --no-store
+docker rm -f oracle-pg
 ```
 
-To review one, score it against the [TanStack Oracle Testing Rubric](https://tanstack.com/db/latest/docs/contributing/oracle-rubric) (ORC-001 to ORC-016) and keep the evidence. This repo bans comments in code, so the law, its limits and this card live here and in the coverage entry, beside the oracle file that names them. The rubric's `oracleProperty` registration is TanStack's own machinery and is not required here. The card, shortened to this repo:
-
-- ORC-001 Contract. The promised law, its authority file and what the oracle does not establish are named.
-- ORC-002 Independence. The expected answer shares no classifier, compiler or filter with production. The production driver may still compose the real entry point.
-- ORC-003 Literate responsibilities. Contract, model, history grammar, production driver and refinement check stay distinguishable, and prose beside them says why the model predicts the promise.
-- ORC-004 Grammar controls. The bounded domains are stated, each axis can matter, a nearby invalid or excluded case is named, and known valid witnesses can be reconstructed from the seed.
-- ORC-005 Production path. The real entry point runs on the real store at a named checkpoint, and the recorder can represent the violations the law cares about.
-- ORC-006 Calibration. At least one plausible wrong answer reaches the same checkpoint and is rejected. Classify a mutant outcome honestly, including survival.
-- ORC-007 Campaigns. A normal run executes the same property at a documented seed and at a drawn seed. A failure prints a replay command that reruns the one seed and run directly.
-- ORC-008 Stateful model. Only for a stateful model. Say whether a legal next action can tell apart states proposed as equal. A stateless recomputation does not need this.
-- ORC-009 Vocabulary. Model-only terms map to production terms through the project glossary.
-- ORC-010 Failure fidelity. Shrinking or cleanup must not replace the primary mismatch, and resources still release on failure.
-- ORC-011 Second formulation. When a reviewer names a shared-fault hypothesis, add a meaningfully different formulation or record why it is out of scope.
-- ORC-012 Review evidence. Record met, gap or not applicable for every other ORC item, with file and line evidence, tied to the reviewed head.
-- ORC-013 Boundary witness. For a threshold or range law, a legal witness on the premise side and a nearby in-domain witness that a plausible wrong boundary would misjudge. Opposite sides of a threshold alone do not prove the boundary sits in the right place.
-- ORC-014 Controlled premise. Name any premise a fixture supplies and point to the real provider or host witness, or mark the cross-boundary claim unresolved.
-- ORC-015 Declared states. For a generated campaign that claims reach, declare the states its laws need and fail when a normal campaign does not reach them. A construction that enters the state in every tree discharges this without a framework.
-- ORC-016 Law-only file. An oracle file holds the property, its calibrations and fixed histories run through the same model and comparison. Ordinary example tests belong in ordinary test files.
+The first test run prepares the template database on the shared server. `--source` picks the files to mutate. A full run over every owned file takes more than an hour. For each gap, add a law, or show that no caller can see the difference.
 
 An oracle checks one history at a time. Orders between transactions belong to formal models.
 
