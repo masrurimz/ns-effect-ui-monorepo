@@ -4,5 +4,5 @@
     "types": ["node", "bun"],
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "models/**/*.ts"]
 }

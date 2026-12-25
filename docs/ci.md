@@ -11,7 +11,7 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 | `lint` | Installs with `bun install --frozen-lockfile`, then runs `bun run lint` and `bun run fmt`. | None |
 | `types` | Installs with `bun install --frozen-lockfile`, which runs the `effect-tsgo patch` postinstall, then runs every workspace `check` script in parallel. | None |
 | `ael` | Installs only the `ael` CLI that `mise.toml` pins, then runs `ael check --strict` against `.ael/` and writes `ael diff` into the job summary. It needs no Bun install and no network after the download. | None |
-| `formal` | Installs with `bun install --frozen-lockfile`, then runs `bun run check:formal`. | None |
+| `formal` | Installs with `bun install --frozen-lockfile`, sets up the Node that `mise.toml` pins, then runs `bun run check:formal`. `tla-ts` needs Node. | None |
 | `test` | Installs with `bun install --frozen-lockfile`, then runs `bun run test`. | None |
 | `journeys` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof --journeys --run ci` with the runner's Chrome and Docker. It starts an isolated web, API and Postgres stack and drives every browser journey. | `journeys`, the `artifacts/verify/ci/` folder with `report.md`, screenshots and step logs |
 | `web` | Installs with `bun install --frozen-lockfile`, then runs `bun run build:web`. | None |
@@ -29,7 +29,7 @@ gh workflow run native.yml --ref main
 | `android` | Sets up JDK 21 and the Bun workspace. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build android` from `apps/mobile`. | `android-apk`, with `app.apk` at the artifact root |
 | `ios` | Sets up the Bun workspace on a macOS runner. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build ios` from `apps/mobile`. The default build targets the simulator. | `ios-simulator-app`, a gzipped tarball that contains the simulator `.app` bundle |
 
-Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. The CLI 9.2.1 compiles `nativescript.config.ts` through `Module#_compile`, a private Node API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.2.1.patch` evaluates the config with `new Function` and `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
+Bun installs dependencies and runs every script, the NativeScript CLI included. Only the `formal` job installs Node, for `tla-ts`. The CLI 9.2.1 compiles `nativescript.config.ts` through `Module#_compile`, a private Node API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.2.1.patch` evaluates the config with `new Function` and `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
 
 Every job checks out the repo, then runs `.github/actions/setup-bun`. That composite action reads the Bun version from `package.json` (`bun-version-file`, currently 1.5.0) and runs `bun install --frozen-lockfile`.
 
@@ -46,6 +46,7 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.
 - Oxlint stays for lint. Format runs Bun's built-in formatter, which reads the existing `oxfmt.config.ts`; the `oxfmt` package is gone.
 - `everystate` checks the TLA+ models. It is TLC-compatible, written in Rust, and needs no Java.
+- `tla-ts` (npm `tla`) checks `delegation.tla.ts`, which imports the real `compileGrants`, so no hand-written model can drift from it. It is a research preview, so its version is pinned exactly. It runs on Node only, because under Bun it cannot load `effect`. It translates `effect` itself to TLA+, which needs a 4 GB Node heap and about 20 seconds per run.
 
 ## Revisit triggers
 

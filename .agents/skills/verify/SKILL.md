@@ -19,7 +19,7 @@ The repo follows the Testing Trophy. Static checks run on everything. Integratio
 | Layer | What it catches | Lives in | Runs in |
 | --- | --- | --- | --- |
 | Static | Type errors, Effect rule violations, lint and format, wrong imports between slices and packages | `tsc` 7, oxlint, `bun fmt`, `scripts/slices.test.ts`, `scripts/deps.test.ts` | `check`, CI `lint`, `types`, `test` |
-| Formal | A bad order of steps between transactions, or a deadline crossed | `packages/verify/models/` | `check`, CI `formal` |
+| Formal | A bad order of steps between transactions, or a deadline crossed | `packages/verify/models/` (`.tla` and `.tla.ts`) | `check`, CI `formal` |
 | Unit | A wrong result from pure logic | `packages/access/test/`, `packages/domain/test/`, `packages/contracts/test/`, `packages/llm/test/` | `check`, CI `test` |
 | Integration | Wrong behavior on real Postgres, over HTTP, or through app Layers | `packages/db/test/`, `apps/api/test/`, shared-app tests beside their slice | `check`, CI `test` |
 | Oracle, inside integration | Two implementations of one rule that disagree on generated inputs | `*.oracle.test.ts` | `check`, CI `test` |
@@ -136,12 +136,15 @@ An oracle checks one history at a time. Orders between transactions belong to fo
 
 ## Formal models
 
-A formal model checks one thing. It checks the order of steps when two things happen at the same time, or when time crosses a deadline. It does not check business rules, UI, or anything inside a single request. The model is a small hand-written TLA+ description of the steps, not our code. `everystate`, a TLC-compatible checker written in Rust, tries every possible order at a small size. It needs no Java, which is banned on this host.
+A formal model checks one thing. It checks the order of steps when two things happen at the same time, or when time crosses a deadline. It does not check business rules, UI, or anything inside a single request. It comes in two forms, and both try every possible order at a small size without Java, which is banned on this host.
+
+- A `.tla` model is a small hand-written TLA+ description of the steps, not our code. `everystate`, a TLC-compatible checker written in Rust, checks it.
+- A `.tla.ts` harness imports the code itself. [tla-ts](https://www.tla-ts.com/docs) translates the harness and everything it imports to TLA+. Prefer it when the rule is pure logic with no transaction or lock, because it cannot drift from the code.
 
 | Model | Steps it shuffles | What must always hold | Size |
 | --- | --- | --- | --- |
 | `AgentWrite` | Two agent writes and one revoke. Each write reads grants, passes the approval gate, consumes the approval and commits | `ApprovalAtMostOnce`: one approval lets at most one write commit. `NoWriteAfterRevoke`: once `revokeDelegation` returns, no write that was already running commits | 2 writers, 1 revoke, 36 states |
-| `Delegation` | Clock ticks, revoke, use | `NoUseAfterExpiry`, `NoUseAfterRevocation` | time 0 to 3, expiry at 2 |
+| `Delegation` (`.tla.ts`) | Clock ticks, revoke, use | `noUseAfterExpiry`, `noUseAfterRevocation`, `liveDelegationGrants` | time 0 to 3, expiry at 2, 28 states |
 | `Reorg` | Clock ticks, apply | `AppliedImpliesDue`, `AppliedAtMostOnce`, `NewParentImpliesApplied` | time 0 to 3, effective at 2 |
 
 How `AgentWrite` maps to `apps/api/src/access/access-live.ts`:
@@ -154,34 +157,42 @@ How `AgentWrite` maps to `apps/api/src/access/access-live.ts`:
 | `Commit` | The `db.withTenant` transaction commits after the write body |
 | `RevokeUpdate`, `RevokeCommit` | `revokeDelegation` updates `revoked_at`. The update waits while any writer holds the share lock |
 
-The model constants are the guards. `LockDelegation` is the `FOR SHARE` on `loadDelegations`. `ConsumeChecksPending` is the `status = 'pending'` condition. `Delegation` models `intersectWithDelegation` in `packages/access/src/grants.ts`. `Reorg` models the due check in `list_due_reorg_tenants()` in `packages/db/migrations/20261208162946_unit_b_tenant/migration.sql`. No code applies change events yet, so its `Apply` step describes the intended applier.
+The model constants are the guards. `LockDelegation` is the `FOR SHARE` on `loadDelegations`. `ConsumeChecksPending` is the `status = 'pending'` condition. `Delegation` has no mapping table, because `models/delegation.tla.ts` calls `compileGrants` for an agent subject and so runs `intersectWithDelegation` in `packages/access/src/grants.ts`. `Reorg` models the due check in `list_due_reorg_tenants()` in `packages/db/migrations/20261208162946_unit_b_tenant/migration.sql`. No code applies change events yet, so its `Apply` step describes the intended applier.
 
-`packages/verify/src/formal.ts` asserts three things for each model.
+`packages/verify/src/formal.ts` asserts these for each model.
 
 1. The real configuration, with every guard on, passes every invariant.
-2. Each guard turned off breaks the invariant named for it. A variant that still passes means the model cannot see that guard.
-3. `models/traces/<Model>.good.jsonl` conforms and `<Model>.bad.jsonl` does not. The traces are written by hand from the witness test scenarios. They are not recordings of real runs.
+2. Each guard turned off breaks the invariant named for it. A variant that still passes means the model cannot see that guard. For a `.tla.ts` harness, the runner copies `packages/access/src`, replaces the guard's condition with `false` in the copy, and checks the harness against the copy. A guard condition that no longer appears exactly once in the file fails the run.
+3. For a `.tla` model only, `models/traces/<Model>.good.jsonl` conforms and `<Model>.bad.jsonl` does not. The traces are written by hand from the witness test scenarios. They are not recordings of real runs. A harness has no traces. Its `liveDelegationGrants` invariant shows that a live delegation does grant, so a compiler that grants nothing cannot pass.
 
-A model is not the code, so each model needs a witness, which is a Postgres test that drives the real code through the bad order. Without the witness, a passing model says nothing about the code.
+A `.tla` model is not the code, so it needs a witness, which is a Postgres test that drives the real code through the bad order. Without the witness, a passing model says nothing about the code. A harness runs the code, and its coverage entry still names the test that guards the same rule.
 
 - `AgentWrite`: "revoking a delegation waits for an approved agent write in flight" and "approval is single-use and the write audits the actor chain" in `apps/api/test/access/access-live.test.ts`. The race test uses two fibers, a `Deferred` inside the write body, and lock waits read from `pg_stat_activity`.
 - `Delegation`: "is dead at the exact expiry and revocation instants" in `packages/access/test/access.test.ts`.
 - `Reorg`: the due listing tests in `packages/db/test/reorgs/reorg.test.ts`.
 
+Writing a harness:
+
+- A top-level `let` is state. An exported function that changes state is an action. An exported function that returns a boolean is an invariant.
+- Call the code under test from actions only. `effect` fills caches on first use, so an invariant that calls it changes the program's state and `tla-ts` rejects the run. The same caches make `Delegation` count 28 states where the clock and revocation alone make 14.
+- A run that skips an export fails in `formal.ts`, because the states behind that export were never visited.
+- `tla-ts` needs Node, which `mise.toml` pins. Each run needs a 4 GB heap (`formal.ts` sets `NODE_OPTIONS`) and takes about 20 seconds. More than one worker multiplies the memory.
+
 ```sh
 bun run check:formal
+bun packages/verify/src/formal.ts Delegation
 bun packages/verify/src/formal.ts AgentWrite
 packages/verify/node_modules/.bin/everystate packages/verify/models/AgentWrite.tla -config packages/verify/models/AgentWrite.cfg -workers 2
 ```
 
-The last command prints a counterexample as numbered states. Retell it as steps in the code's words, for example "w1 reads grants and passes the gate, the owner revokes and the revoke returns, w1 commits". Then decide which side is wrong.
+The last command prints a counterexample as numbered states. To see a harness counterexample, run `NODE_OPTIONS=--max-old-space-size=4096 packages/verify/node_modules/.bin/tla packages/verify/models/delegation.tla.ts -workers 1`. Retell it as steps in the code's words, for example "w1 reads grants and passes the gate, the owner revokes and the revoke returns, w1 commits". Then decide which side is wrong.
 
 - **Real bug.** Each step maps to code in the table above, and Postgres allows that order under read committed. Write the witness test first and watch it fail on Postgres, then fix the code. The revoke race was found this way.
 - **Model error.** A step has no code behind it, or the model allows an order the code forbids. Fix the model, then confirm the guard-off variant still breaks its invariant.
 
 Keep the invariant as it is until you know which one it is. A model weakened until it passes proves nothing.
 
-When a change touches code a model covers, `bun run proof` runs that model and its witness. Update the model and the mapping table in the same commit as the code. A new guard gets a constant and a variant in `formal.ts`. Model a new lifecycle only when it has several actors and an order that tests rarely reach. Candidates are an approval decided while a write runs, invite acceptance, and credential rotation. Local runs stay at `-workers 2`.
+When a change touches code a model covers, `bun run proof` runs that model and its witness. Update a `.tla` model and the mapping table in the same commit as the code. A new guard gets a variant in `formal.ts`: a constant for a `.tla` model, or the guard's source text for a harness. Model a new lifecycle only when it has several actors and an order that tests rarely reach. Candidates are an approval decided while a write runs, invite acceptance, and credential rotation. Local runs stay at `-workers 2`.
 
 ## End to end journeys
 
@@ -303,6 +314,6 @@ The scoped run is never the only safety net. CI runs every check on every PR, so
 ## Limits
 
 - Android journeys run only by hand. iOS and desktop hosts have no driver.
-- Formal models hold only at their small sizes, and they can drift from the code. The coverage list makes a covered change run its model, but someone still has to update the model.
+- Formal models hold only at their small sizes. A `.tla` model can drift from the code. The coverage list makes a covered change run its model, but someone still has to update the model.
 - The formal traces are hand-written.
 - `bun test` cannot run the `@effect/vitest` suites today. Tooling decisions and their revisit triggers live in `docs/ci.md`.
