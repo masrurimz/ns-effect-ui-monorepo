@@ -16,6 +16,7 @@ import {
   roleName,
   roleRank,
   seatId,
+  seatLive,
   subjectId,
   userSubject,
 } from "@ns-effect-ui/domain";
@@ -85,25 +86,33 @@ export interface DelegationInput {
 
 const toDatabaseError = (cause: unknown) => new DatabaseError({ cause });
 
-const toSeat = (
-  row: typeof seats.$inferSelect,
-  placements: readonly Placement[],
-  orgEndsAt: Date | null
-): Seat => ({
-  id: seatId(row.id),
+const seatWindow = (row: {
+  readonly validFrom: Date;
+  readonly validTo: Date | null;
+  readonly orgEndsAt: Date | null;
+}): Pick<Seat, "validFrom" | "validTo" | "orgEndsAt"> => ({
   orgEndsAt:
-    orgEndsAt === null
+    row.orgEndsAt === null
       ? undefined
-      : DateTime.makeUnsafe(orgEndsAt.toISOString()),
-  orgId: orgId(row.orgId),
-  placements,
-  role: roleName(row.roleKey),
-  userId: subjectId(row.userId),
+      : DateTime.makeUnsafe(row.orgEndsAt.toISOString()),
   validFrom: DateTime.makeUnsafe(row.validFrom.toISOString()),
   validTo:
     row.validTo === null
       ? undefined
       : DateTime.makeUnsafe(row.validTo.toISOString()),
+});
+
+const toSeat = (
+  row: typeof seats.$inferSelect,
+  placements: readonly Placement[],
+  orgEndsAt: Date | null
+): Seat => ({
+  ...seatWindow({ ...row, orgEndsAt }),
+  id: seatId(row.id),
+  orgId: orgId(row.orgId),
+  placements,
+  role: roleName(row.roleKey),
+  userId: subjectId(row.userId),
 });
 
 const scopeOf = (value: string): Override["scope"] | undefined => {
@@ -149,9 +158,12 @@ const OrgFactRow = Schema.Struct({
 });
 
 const TenantMemberRow = Schema.Struct({
+  org_ends_at: Schema.NullOr(Schema.Date),
   org_id: Schema.NullOr(Schema.String),
   role_key: Schema.NullOr(Schema.String),
   tenant_id: Schema.String,
+  valid_from: Schema.NullOr(Schema.Date),
+  valid_to: Schema.NullOr(Schema.Date),
 });
 
 const InviteLookupRow = Schema.Struct({
@@ -587,18 +599,34 @@ export class AccessRepo extends Context.Service<
       const loadTenantMembers = Effect.fn("db.loadTenantMembers")(
         function* loadTenantMembers(userId: string) {
           const rows = yield* db.execute(
-            sql`SELECT * FROM tenant_members_by_user(${userId})`
+            sql`SELECT * FROM tenant_membership_rows_by_user(${userId})`
           );
 
           const decoded = yield* Schema.decodeUnknownEffect(
             Schema.Array(TenantMemberRow)
           )(rows.rows);
 
-          return decoded.map((row) => ({
-            orgId: row.org_id,
-            roleKey: row.role_key,
-            tenantId: row.tenant_id,
-          }));
+          const now = yield* DateTime.now;
+
+          return decoded.flatMap((row) =>
+            row.valid_from === null ||
+            seatLive(
+              seatWindow({
+                orgEndsAt: row.org_ends_at,
+                validFrom: row.valid_from,
+                validTo: row.valid_to,
+              }),
+              now
+            )
+              ? [
+                  {
+                    orgId: row.org_id,
+                    roleKey: row.role_key,
+                    tenantId: row.tenant_id,
+                  },
+                ]
+              : []
+          );
         },
         Effect.mapError(toDatabaseError)
       );
@@ -1315,16 +1343,35 @@ export class AccessRepo extends Context.Service<
             .select({
               email: user.email,
               name: user.name,
+              orgEndsAt: orgs.endsAt,
               roleKey: seats.roleKey,
               userId: seats.userId,
+              validFrom: seats.validFrom,
+              validTo: seats.validTo,
             })
             .from(seats)
             .innerJoin(user, eq(seats.userId, user.id))
-            .where(isNull(seats.validTo))
+            .innerJoin(
+              orgs,
+              and(eq(seats.tenantId, orgs.tenantId), eq(seats.orgId, orgs.id))
+            )
             .orderBy(asc(user.email))
             .pipe(Effect.mapError(toDatabaseError));
 
-          return rows;
+          const now = yield* DateTime.now;
+
+          return rows.flatMap((row) =>
+            seatLive(seatWindow(row), now)
+              ? [
+                  {
+                    email: row.email,
+                    name: row.name,
+                    roleKey: row.roleKey,
+                    userId: row.userId,
+                  },
+                ]
+              : []
+          );
         }
       );
 

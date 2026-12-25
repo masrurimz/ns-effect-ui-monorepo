@@ -1,5 +1,6 @@
 import { expect, layer } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer } from "effect";
+import { sql } from "drizzle-orm";
+import { ConfigProvider, DateTime, Effect, Layer } from "effect";
 
 import { AccessRepo } from "../../src/access/access-repo.ts";
 import { seats } from "../../src/access/schema.ts";
@@ -79,5 +80,68 @@ layer(TestPostgres.layer, {
         Effect.provideService(ConfigProvider.ConfigProvider, provider)
       );
     })
+  );
+
+  it.effect(
+    "starts a seat at the insert instant whatever the session timezone",
+    () =>
+      Effect.gen(function* checkDefaultStart() {
+        const url = yield* (yield* TestPostgres).database;
+        const provider = ConfigProvider.fromEnv({ env: { DATABASE_URL: url } });
+
+        yield* Effect.gen(function* check() {
+          const db = yield* Database;
+          const repo = yield* AccessRepo;
+          yield* db.insert(user).values({
+            email: "holder@example.com",
+            id: "holder",
+            name: "Holder",
+          });
+          yield* db.withTenant(
+            "tenant",
+            Effect.gen(function* insertInJakarta() {
+              yield* db.execute(sql`SET LOCAL timezone = 'Asia/Jakarta'`);
+              yield* db
+                .insert(orgKinds)
+                .values({ baseKind: "team", id: "team", tenantId: "tenant" });
+              yield* db.insert(orgs).values({
+                id: "org",
+                kindId: "team",
+                name: "Org",
+                tenantId: "tenant",
+              });
+              yield* db.insert(orgPaths).values({
+                hierarchy: "ledger",
+                orgId: "org",
+                path: "org",
+                tenantId: "tenant",
+              });
+              yield* db.insert(seats).values({
+                id: "seat",
+                orgId: "org",
+                roleKey: "chair",
+                tenantId: "tenant",
+                userId: "holder",
+              });
+
+              const [seat] = yield* repo.loadSeats("holder");
+              const after = DateTime.add(yield* DateTime.now, { minutes: 1 });
+              const before = DateTime.subtract(after, { minutes: 2 });
+
+              expect(seat).toBeDefined();
+              expect(
+                seat !== undefined &&
+                  DateTime.isLessThan(seat.validFrom, after) &&
+                  DateTime.isGreaterThan(seat.validFrom, before)
+              ).toBe(true);
+            })
+          );
+        }).pipe(
+          Effect.provide(
+            AccessRepo.layer.pipe(Layer.provideMerge(Database.layer))
+          ),
+          Effect.provideService(ConfigProvider.ConfigProvider, provider)
+        );
+      })
   );
 });

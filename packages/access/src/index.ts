@@ -81,6 +81,7 @@ export {
   GrantSchema,
   GrantsSchema,
   OverrideSchema,
+  seatLive,
   SeatSchema,
   stripCompiledGrants,
 } from "./grants.ts";

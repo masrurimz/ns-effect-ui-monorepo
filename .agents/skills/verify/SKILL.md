@@ -95,7 +95,7 @@ An oracle test answers the same question in two independent ways, on many genera
 | `packages/db/test/access/scope-equivalence.oracle.test.ts` | The SQL scope filter returns the tasks the role table allows, and translates forbid conditions. |
 | `apps/api/test/access/invite-roles.oracle.test.ts` | Who may invite and assign which role, at create, accept and revoke time. |
 | `apps/api/test/access/invite-lifecycle.oracle.test.ts` | Accept, revoke, expire, re-invite and preview sequences, with their audit rows. |
-| `apps/api/test/access/tenant-selection.oracle.test.ts` | Tenant choice, pure and over the membership function in Postgres. |
+| `apps/api/test/access/tenant-selection.oracle.test.ts` | Tenant choice, pure and over Postgres membership, and that membership, grants and the member list agree on which seats are live. |
 
 The worked example is the scope oracle. Its question is "which tasks may this user read, toggle or delete?"
 

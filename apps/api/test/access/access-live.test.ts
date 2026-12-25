@@ -1362,4 +1362,61 @@ layer(TestPostgres.layer, {
         })
       )
   );
+
+  it.effect("an ended seat neither names the role nor picks the org", () =>
+    inTree(
+      Effect.gen(function* endedSeatIgnored() {
+        yield* seedTree;
+
+        const db = yield* Database;
+
+        const ended = DateTime.toDateUtc(
+          DateTime.makeUnsafe("2021-01-01T00:00:00Z")
+        );
+
+        yield* db.withTenant(
+          tenantId,
+          db.insert(seats).values([
+            {
+              id: "seat-ended-chair",
+              orgId: "west",
+              roleKey: "chair",
+              tenantId,
+              userId: "eastmember",
+              validFrom: since,
+              validTo: ended,
+            },
+            {
+              id: "seat-ended-east",
+              orgId: "east",
+              roleKey: "chair",
+              tenantId,
+              userId: "inviter",
+              validFrom: since,
+              validTo: ended,
+            },
+            {
+              id: "seat-live-west",
+              orgId: "west",
+              roleKey: "chair",
+              tenantId,
+              userId: "inviter",
+              validFrom: since,
+            },
+          ])
+        );
+
+        const member = yield* asUser("eastmember", (access) =>
+          access.listMembers()
+        );
+
+        const chair = yield* asUser("inviter", (access) =>
+          access.listMembers()
+        );
+
+        expect(member.myRoleKey).toBe("member");
+        expect(chair.canInvite).toBe(true);
+      })
+    )
+  );
 });

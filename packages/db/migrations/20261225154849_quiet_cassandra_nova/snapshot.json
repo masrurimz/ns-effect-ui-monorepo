@@ -1,0 +1,53 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d9a9bd19-d621-49e9-a163-954b73164520",
+  "prevIds": ["79d3fe5b-e434-403c-8699-e6282560b97f"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "seats", "valid_from"],
+      "writes": [
+        "s|colprop|public.seats.valid_from.type",
+        "s|colprop|public.seats.valid_from.default"
+      ],
+      "reads": [
+        "n|tbl|public.seats",
+        "n|sch|public",
+        "n|col|public.seats.valid_from"
+      ],
+      "sqlHash": "3805169bec6805cd"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "seats", "valid_to"],
+      "writes": [
+        "s|colprop|public.seats.valid_to.type",
+        "s|colprop|public.seats.valid_to.default"
+      ],
+      "reads": [
+        "n|tbl|public.seats",
+        "n|sch|public",
+        "n|col|public.seats.valid_to"
+      ],
+      "sqlHash": "6101d7ed3869f96e"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"seats\",\"valid_from\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"seats\",\"valid_to\"]",
+      "set": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ]
+}

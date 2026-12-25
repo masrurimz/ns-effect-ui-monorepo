@@ -26,8 +26,10 @@ export const seats = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id),
-    validFrom: timestamp("valid_from").notNull().defaultNow(),
-    validTo: timestamp("valid_to"),
+    validFrom: timestamp("valid_from", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    validTo: timestamp("valid_to", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.tenantId, table.id], name: "seats_pkey" }),

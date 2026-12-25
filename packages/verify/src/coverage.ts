@@ -93,12 +93,14 @@ export const coverage: readonly Entry[] = [
     },
     covers: [
       "apps/api/src/access/tenant-selection.ts",
+      "packages/access/src/grants.ts",
+      "packages/db/src/access/access-repo.ts",
       "packages/db/migrations/**",
     ],
     id: "tenant-membership",
-    rule: "The chosen tenant is one that the caller's open seats or enabled agent rows hold.",
+    rule: "The chosen tenant is one that the caller's live seats or enabled agent rows hold, and tenant membership, grants and the member list agree on which seats are live.",
     sawFail:
-      "Planted bugs that trust a requested tenant, pick one of several tenants, or count ended seats in tenant_members_by_user each failed the oracle.",
+      "Planted bugs that trust a requested tenant, pick one of several tenants, count only seats with no end date in tenant membership or the member list, or keep a seat live at its end instant each failed the oracle.",
   },
   {
     check: {
