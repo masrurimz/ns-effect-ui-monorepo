@@ -991,6 +991,7 @@ export const AccessLive = Layer.effect(
               ]);
 
               return {
+                assignAction,
                 email,
                 expiresAt,
                 id,
@@ -1003,6 +1004,30 @@ export const AccessLive = Layer.effect(
           )
         );
 
+        const withdrawUnmailed = Effect.gen(function* withdrawUnmailedEffect() {
+          yield* db.withTenant(
+            tenantId,
+            Effect.gen(function* revokeAndAudit() {
+              if (yield* repo.revokeInvite(created.id)) {
+                yield* recordAudits(
+                  ["org.invite", created.assignAction].map((action) => ({
+                    action,
+                    after: { inviteId: created.id },
+                    before: null,
+                    decision: "allow" as const,
+                    reasons: ["invite:mail-failed"],
+                    resourceId: created.targetOrgId,
+                    resourceType: "Org",
+                    subjectId: subjectUserId(subject),
+                  }))
+                );
+              }
+            })
+          );
+
+          return yield* new InviteMailFailed({ reason: "mail-failed" });
+        });
+
         const baseUrl = yield* RuntimeConfig.URL("BETTER_AUTH_URL").pipe(
           RuntimeConfig.option,
           Effect.orElseSucceed(() => Option.none<URL>())
@@ -1011,9 +1036,7 @@ export const AccessLive = Layer.effect(
         const origin = Option.getOrUndefined(baseUrl)?.origin;
 
         if (origin === undefined) {
-          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
-
-          return yield* new InviteMailFailed({ reason: "mail-failed" });
+          return yield* withdrawUnmailed;
         }
 
         const inviterName =
@@ -1042,9 +1065,7 @@ export const AccessLive = Layer.effect(
         );
 
         if (Exit.isFailure(sent)) {
-          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
-
-          return yield* new InviteMailFailed({ reason: "mail-failed" });
+          return yield* withdrawUnmailed;
         }
 
         return {

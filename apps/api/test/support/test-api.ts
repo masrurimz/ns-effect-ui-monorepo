@@ -1,9 +1,17 @@
 import { expect } from "@effect/vitest";
 import { AccessRepo, Database } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
-import { Mailer } from "@ns-effect-ui/identity";
+import { MailError, Mailer } from "@ns-effect-ui/identity";
 import type { MailMessage } from "@ns-effect-ui/identity";
-import { ConfigProvider, Context, Effect, Layer, Schema } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Schema,
+} from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -21,6 +29,48 @@ export const testMails: MailMessage[] = [];
 export const clearTestMails = (): void => {
   testMails.length = 0;
 };
+
+export const mailOutage = { down: false };
+
+const testMailer = Layer.succeed(
+  Mailer,
+  Mailer.of({
+    send: (message) =>
+      Effect.suspend(() => {
+        if (mailOutage.down) {
+          return Effect.fail(new MailError({ cause: new Error("smtp down") }));
+        }
+
+        testMails.push(message);
+
+        return Effect.void;
+      }),
+  })
+);
+
+export const testClock: { pinned: number | undefined } = { pinned: undefined };
+
+const pinnableClock = Layer.effect(
+  Clock.Clock,
+  Effect.map(Clock.Clock, (live) => {
+    const millis = () => testClock.pinned ?? live.currentTimeMillisUnsafe();
+
+    const nanos = () =>
+      testClock.pinned === undefined
+        ? live.currentTimeNanosUnsafe()
+        : Duration.toNanosUnsafe(Duration.millis(testClock.pinned));
+
+    return {
+      currentTimeMillis: Effect.sync(millis),
+      currentTimeMillisUnsafe: millis,
+      currentTimeNanos: Effect.sync(nanos),
+      currentTimeNanosUnsafe: nanos,
+      monotonicTimeNanos: live.monotonicTimeNanos,
+      monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+      sleep: (duration: Duration.Duration) => live.sleep(duration),
+    };
+  })
+);
 
 export class TestApi extends Context.Service<
   TestApi,
@@ -44,7 +94,8 @@ const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) => {
       );
 
       const withMailer = Layer.provide(withConfig, mailerLayer);
-      const withServices = Layer.provide(withMailer, HttpServer.layerServices);
+      const withClock = Layer.provide(withMailer, pinnableClock);
+      const withServices = Layer.provide(withClock, HttpServer.layerServices);
 
       const app = yield* Effect.acquireRelease(
         Effect.sync(() =>
@@ -71,7 +122,7 @@ const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) => {
   return Layer.provide(live, TestPostgres.layer);
 };
 
-export const TestApiLive = makeTestApiLive(Mailer.layerTest(testMails));
+export const TestApiLive = makeTestApiLive(testMailer);
 
 export const TestApiLiveFailingMail = makeTestApiLive(
   Mailer.layerFailing(new Error("smtp down"))

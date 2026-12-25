@@ -32,6 +32,7 @@ import {
   TestApiLive,
   baseUrl,
   clearTestMails,
+  mailOutage,
   membersForUser,
   signUp,
   testMails,
@@ -1217,6 +1218,130 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           expect(aListed.map((task) => task.title)).toContain(
             "B task in shared workspace"
           );
+        })
+    );
+
+    it.effect(
+      "withdraws and audits an invite whose mail cannot be sent",
+      () =>
+        Effect.gen(function* mailFailure() {
+          clearTestMails();
+          const { databaseUrl } = yield* TestApi;
+          const chair = yield* signUp("chair-mailfail@example.com");
+          const tenantId = yield* tenantOf(databaseUrl, chair.userId);
+          const email = "unreachable@example.com";
+          mailOutage.down = true;
+
+          const refused = yield* bodyOf(
+            yield* call(
+              chair.token,
+              "post",
+              "/api/access/invites",
+              { email, roleKey: "member" },
+              tenantId
+            )
+          ).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                mailOutage.down = false;
+              })
+            )
+          );
+
+          expect(refused.status).toBe(502);
+          expect(refused.text).toContain("InviteMailFailed");
+
+          const pending = yield* call(
+            chair.token,
+            "get",
+            "/api/access/invites",
+            undefined,
+            tenantId
+          );
+
+          expect(yield* parsePendingList(yield* pending.text)).toStrictEqual([]);
+
+          const stored = yield* inDatabase(
+            databaseUrl,
+            Effect.gen(function* readInviteAndAudit() {
+              const db = yield* Database;
+
+              return yield* db.withTenant(
+                tenantId,
+                Effect.gen(function* readRows() {
+                  const rows = yield* db
+                    .select()
+                    .from(invites)
+                    .where(eq(invites.email, email));
+
+                  const audit = yield* db
+                    .select()
+                    .from(accessDecisions)
+                    .where(eq(accessDecisions.tenantId, tenantId));
+
+                  return { audit, rows };
+                })
+              );
+            })
+          );
+
+          expect(stored.rows.map((row) => row.revokedAt === null)).toStrictEqual(
+            [false]
+          );
+
+          expect(
+            stored.audit
+              .map(
+                (row) =>
+                  `${row.action} ${row.decision} ${JSON.stringify(row.reasons).includes("invite:mail-failed") ? "withdrawn" : "created"}`
+              )
+              .toSorted()
+          ).toStrictEqual([
+            "org.invite allow created",
+            "org.invite allow withdrawn",
+            "org.seat.assign_member allow created",
+            "org.seat.assign_member allow withdrawn",
+          ]);
+        })
+    );
+
+    it.effect(
+      "mails a link to the configured origin whatever host the request names",
+      () =>
+        Effect.gen(function* linkOrigin() {
+          clearTestMails();
+          const { databaseUrl } = yield* TestApi;
+          const chair = yield* signUp("chair-host@example.com");
+          const tenantId = yield* tenantOf(databaseUrl, chair.userId);
+          const email = "hosted@example.com";
+
+          const created = yield* HttpClient.execute(
+            HttpClientRequest.post(
+              "http://evil.test/api/access/invites"
+            ).pipe(
+              HttpClientRequest.bearerToken(chair.token),
+              HttpClientRequest.setHeaders({
+                forwarded: "host=evil.test;proto=https",
+                host: "evil.test",
+                origin: "https://evil.test",
+                "x-forwarded-host": "evil.test",
+                "x-forwarded-proto": "https",
+                "x-tenant-id": tenantId,
+              }),
+              HttpClientRequest.bodyJsonUnsafe({ email, roleKey: "member" })
+            )
+          );
+
+          expect(created.status).toBe(200);
+
+          const mail = testMails.find((entry) => entry.to === email);
+          const content = `${mail?.text} ${mail?.html}`;
+
+          expect(
+            (content.match(/https?:\/\/[^\s"<]+/gu) ?? []).map(
+              (link) => new URL(link).origin
+            )
+          ).toStrictEqual([baseUrl, baseUrl, baseUrl]);
         })
     );
   }
