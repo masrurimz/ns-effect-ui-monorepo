@@ -4,12 +4,14 @@ import {
   Database,
   agents,
   orgKinds,
+  orgPaths,
   orgs,
   seats,
   user,
 } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { oracleBridge } from "@ns-effect-ui/db/testing/oracle-bridge";
+import { model, userSubject } from "@ns-effect-ui/domain";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import {
@@ -21,6 +23,7 @@ import {
   Option,
   Ref,
 } from "effect";
+import { TestClock } from "effect/testing";
 import * as fc from "fast-check";
 
 import { selectTenant } from "../../src/access/tenant-selection.ts";
@@ -89,12 +92,60 @@ const choose = (
   return first;
 };
 
-const windows = ["open", "ended", "ending-later"] as const;
+const at = DateTime.makeUnsafe("2026-12-08T00:00:00Z");
+
+const epoch = DateTime.toDateUtc(DateTime.makeUnsafe("2020-01-01T00:00:00Z"));
+
+const past = DateTime.toDateUtc(DateTime.makeUnsafe("2021-01-01T00:00:00Z"));
+
+const now = DateTime.toDateUtc(at);
+
+const justAfter = DateTime.toDateUtc(DateTime.add(at, { millis: 1 }));
+
+const windows = [
+  "open",
+  "ended",
+  "ends-now",
+  "ends-later",
+  "starts-now",
+  "starts-later",
+  "org-ends-now",
+  "org-ends-later",
+] as const;
+
+type Window = (typeof windows)[number];
+
+const liveWindows = new Set<Window>([
+  "open",
+  "ends-later",
+  "starts-now",
+  "org-ends-later",
+]);
+
+const windowRows: Readonly<
+  Record<
+    Window,
+    {
+      readonly validFrom: Date;
+      readonly validTo: Date | null;
+      readonly orgEndsAt: Date | null;
+    }
+  >
+> = {
+  ended: { orgEndsAt: null, validFrom: epoch, validTo: past },
+  "ends-later": { orgEndsAt: null, validFrom: epoch, validTo: justAfter },
+  "ends-now": { orgEndsAt: null, validFrom: epoch, validTo: now },
+  open: { orgEndsAt: null, validFrom: epoch, validTo: null },
+  "org-ends-later": { orgEndsAt: justAfter, validFrom: epoch, validTo: null },
+  "org-ends-now": { orgEndsAt: now, validFrom: epoch, validTo: null },
+  "starts-later": { orgEndsAt: null, validFrom: justAfter, validTo: null },
+  "starts-now": { orgEndsAt: null, validFrom: now, validTo: null },
+};
 
 interface SeatRow {
   readonly tenant: Tenant;
   readonly holder: "principal" | "other";
-  readonly window: (typeof windows)[number];
+  readonly window: Window;
 }
 
 interface AgentRow {
@@ -138,7 +189,7 @@ const heldTenants = (history: Membership, rules: Rules): readonly Tenant[] => {
     .filter(
       (seat) =>
         (!rules.ownSeatsOnly || seat.holder === "principal") &&
-        (!rules.endedSeatsDropped || seat.window === "open")
+        (!rules.endedSeatsDropped || liveWindows.has(seat.window))
     )
     .map((seat) => seat.tenant);
 };
@@ -198,31 +249,82 @@ const bridge = oracleBridge(
   Layer.merge(database, Layer.effect(Histories, Ref.make(0)))
 );
 
-const epoch = DateTime.toDateUtc(DateTime.makeUnsafe("2020-01-01T00:00:00Z"));
+const atSeatInstant = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  TestClock.setTime(DateTime.toEpochMillis(at)).pipe(
+    Effect.andThen(effect),
+    Effect.provide(TestClock.layer())
+  );
 
-const past = DateTime.toDateUtc(DateTime.makeUnsafe("2021-01-01T00:00:00Z"));
+const names = Effect.gen(function* nameHistory() {
+  const sequence = yield* Ref.updateAndGet(yield* Histories, (n) => n + 1);
+  const prefix = `t${sequence}x`;
 
-const future = DateTime.toDateUtc(DateTime.makeUnsafe("2999-01-01T00:00:00Z"));
+  return {
+    agent: `agt_${prefix}`,
+    other: `${prefix}other`,
+    owner: `${prefix}owner`,
+    prefix,
+    tenantId: (name: string) => `${prefix}${name}`,
+  };
+});
+
+const seatWorkspace = (
+  tenantId: string,
+  held: readonly {
+    readonly id: string;
+    readonly userId: string;
+    readonly window: Window;
+  }[]
+) =>
+  Effect.gen(function* seedSeats() {
+    const db = yield* Database;
+
+    for (const seat of held) {
+      const window = windowRows[seat.window];
+      const orgId = `${seat.id}o`;
+
+      yield* db.insert(orgs).values({
+        endsAt: window.orgEndsAt,
+        id: orgId,
+        kindId: "team",
+        name: orgId,
+        tenantId,
+      });
+      yield* db.insert(orgPaths).values({
+        hierarchy: "ledger",
+        orgId,
+        path: `${tenantId}.${orgId}`,
+        tenantId,
+      });
+      yield* db.insert(seats).values({
+        id: seat.id,
+        orgId,
+        roleKey: "member",
+        tenantId,
+        userId: seat.userId,
+        validFrom: window.validFrom,
+        validTo: window.validTo,
+      });
+    }
+  });
+
+const insertUsers = (ids: readonly string[]) =>
+  Effect.gen(function* seedUsers() {
+    const db = yield* Database;
+
+    yield* db
+      .insert(user)
+      .values(ids.map((id) => ({ email: `${id}@example.com`, id, name: id })));
+  });
 
 const selectFromDatabase = (history: Membership) =>
   Effect.gen(function* runMembership() {
     const db = yield* Database;
     const repo = yield* AccessRepo;
-    const sequence = yield* Ref.updateAndGet(yield* Histories, (n) => n + 1);
-    const prefix = `t${sequence}x`;
-    const owner = `${prefix}owner`;
-    const other = `${prefix}other`;
-    const agent = `agt_${prefix}`;
-    const tenantId = (name: string) => `${prefix}${name}`;
+    const { agent, other, owner, prefix, tenantId } = yield* names;
     const principal = history.principal === "agent" ? agent : owner;
 
-    yield* db.insert(user).values(
-      [owner, other].map((id) => ({
-        email: `${id}@example.com`,
-        id,
-        name: id,
-      }))
-    );
+    yield* insertUsers([owner, other]);
 
     const seeding = tenants.map((name) =>
       db.withTenant(
@@ -251,28 +353,21 @@ const selectFromDatabase = (history: Membership) =>
             ]);
           }
 
-          const rows = history.seats.flatMap((seat, index) =>
-            seat.tenant === name
-              ? [
-                  {
-                    id: `${prefix}s${index}`,
-                    orgId: id,
-                    roleKey: `member-${index}`,
-                    tenantId: id,
-                    userId: seat.holder === "principal" ? principal : other,
-                    validFrom: epoch,
-                    validTo: {
-                      ended: past,
-                      "ending-later": future,
-                      open: null,
-                    }[seat.window],
-                  },
-                ]
-              : []
-          );
-
-          if (history.principal === "user" && rows.length > 0) {
-            yield* db.insert(seats).values(rows);
+          if (history.principal === "user") {
+            yield* seatWorkspace(
+              id,
+              history.seats.flatMap((seat, index) =>
+                seat.tenant === name
+                  ? [
+                      {
+                        id: `${prefix}s${index}`,
+                        userId: seat.holder === "principal" ? principal : other,
+                        window: seat.window,
+                      },
+                    ]
+                  : []
+              )
+            );
           }
         })
       )
@@ -280,7 +375,7 @@ const selectFromDatabase = (history: Membership) =>
 
     yield* Effect.all(seeding);
 
-    const members = yield* repo.loadTenantMembers(principal);
+    const members = yield* atSeatInstant(repo.loadTenantMembers(principal));
 
     const wanted = Option.fromNullOr(history.requested).pipe(
       Option.map(tenantId),
@@ -290,6 +385,105 @@ const selectFromDatabase = (history: Membership) =>
     const answer = yield* chosen(members, wanted);
 
     return answer.startsWith(prefix) ? answer.slice(prefix.length) : answer;
+  });
+
+const surfaces = ["membership", "grants", "member-list"] as const;
+
+type Surface = (typeof surfaces)[number];
+
+interface Seating {
+  readonly held: readonly Window[];
+}
+
+const seating: fc.Arbitrary<Seating> = fc.record({
+  held: fc.array(fc.constantFrom(...windows), {
+    maxLength: windows.length,
+    minLength: 1,
+    size: "max",
+  }),
+});
+
+const everyWindow: Seating = { held: windows };
+
+const liveSeats = (history: Seating, live: ReadonlySet<Window>): string =>
+  history.held
+    .flatMap((window, index) => (live.has(window) ? [index] : []))
+    .join(",");
+
+const observeSeating = (history: Seating) =>
+  Effect.gen(function* runSeating() {
+    const db = yield* Database;
+    const repo = yield* AccessRepo;
+    const { owner, prefix, tenantId } = yield* names;
+    const workspaces = history.held.map((window, index) => ({
+      index,
+      tenantId: tenantId(`w${index}`),
+      window,
+    }));
+
+    yield* insertUsers([owner]);
+
+    for (const workspace of workspaces) {
+      yield* db.withTenant(
+        workspace.tenantId,
+        Effect.gen(function* seedSeating() {
+          yield* db.insert(orgKinds).values({
+            baseKind: "team",
+            id: "team",
+            tenantId: workspace.tenantId,
+          });
+          yield* seatWorkspace(workspace.tenantId, [
+            {
+              id: `${prefix}s${workspace.index}`,
+              userId: owner,
+              window: workspace.window,
+            },
+          ]);
+        })
+      );
+    }
+
+    return yield* atSeatInstant(
+      Effect.gen(function* readSurfaces() {
+        const members = yield* repo.loadTenantMembers(owner);
+        const granted: number[] = [];
+        const listed: number[] = [];
+
+        for (const workspace of workspaces) {
+          const [held, listing] = yield* db.withTenant(
+            workspace.tenantId,
+            Effect.all([repo.loadSeats(owner), repo.listTenantMembers()])
+          );
+          const compiled = model.compileGrants(
+            held,
+            [],
+            at,
+            userSubject(owner)
+          );
+
+          if (compiled.grants.length > 0) {
+            granted.push(workspace.index);
+          }
+
+          if (listing.some((member) => member.userId === owner)) {
+            listed.push(workspace.index);
+          }
+        }
+
+        const answers: Readonly<Record<Surface, string>> = {
+          grants: granted.join(","),
+          "member-list": listed.join(","),
+          membership: workspaces
+            .filter((workspace) =>
+              members.some((row) => row.tenantId === workspace.tenantId)
+            )
+            .map((workspace) => workspace.index)
+            .join(","),
+        };
+
+        return answers;
+      })
+    );
   });
 
 const observed = <A, E, R>(
@@ -485,15 +679,132 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
       id: "tenant-membership",
       law: {
         authority:
-          "tenant_members_by_user in packages/db/migrations and apps/api/src/access/tenant-selection.ts",
+          "seatLive in packages/access/src/grants.ts and apps/api/src/access/tenant-selection.ts",
         limits:
-          "Three workspaces. A user holds a workspace through a seat with no end date, so a seat with any end date, even a future one, does not count. An agent holds it while it is not disabled.",
+          "Three workspaces. A user holds a workspace through a seat that is live at the fixed instant. An agent holds it while it is not disabled.",
         statement:
-          "The tenant chosen for a principal is always one that its own open seats or enabled agent rows hold.",
+          "The tenant chosen for a principal is always one that its own live seats or enabled agent rows hold.",
       },
       model: (history) => expectedMembership(history, promised),
       owns: ["apps/api/src/access/tenant-selection.ts"],
       reached: membershipStates,
+    });
+
+    oracleProperty({
+      calibrations: (
+        [
+          [
+            "membership drops every dated seat",
+            "membership",
+            [
+              "open",
+              "starts-now",
+              "starts-later",
+              "org-ends-now",
+              "org-ends-later",
+            ],
+          ],
+          [
+            "the member list drops every dated seat",
+            "member-list",
+            [
+              "open",
+              "starts-now",
+              "starts-later",
+              "org-ends-now",
+              "org-ends-later",
+            ],
+          ],
+          [
+            "grants ignore the org end date",
+            "grants",
+            [
+              "open",
+              "ends-later",
+              "starts-now",
+              "org-ends-now",
+              "org-ends-later",
+            ],
+          ],
+          [
+            "a seat lives through its end instant",
+            "membership",
+            [
+              "open",
+              "ends-now",
+              "ends-later",
+              "starts-now",
+              "org-ends-later",
+            ],
+          ],
+        ] as const
+      ).map(([name, surface, live]) => ({
+        corrupt: (trace: readonly Observation[], history: Seating) =>
+          trace.map((observation) =>
+            observation.checkpoint === surface
+              ? {
+                  checkpoint: surface,
+                  value: liveSeats(history, new Set<Window>(live)),
+                }
+              : observation
+          ),
+        history: { fixed: "every window" },
+        law: "seat-window",
+        name,
+      })),
+      check: (_history, observations, owed) => {
+        for (const surface of surfaces) {
+          const failure = differs(
+            surface,
+            "seat-window",
+            observations.find((item) => item.checkpoint === surface)?.value,
+            owed
+          );
+
+          if (failure !== undefined) {
+            return failure;
+          }
+        }
+
+        return pass;
+      },
+      driver: (history, observe) =>
+        bridge.run(
+          observeSeating(history).pipe(
+            Effect.flatMap((answers) =>
+              Effect.sync(() => {
+                for (const surface of surfaces) {
+                  observe(surface, answers[surface]);
+                }
+              })
+            )
+          )
+        ),
+      histories: {
+        arbitrary: seating,
+        constructed: [
+          {
+            build: () => everyWindow,
+            enters: windows,
+            name: "one seat in every window",
+          },
+        ],
+        fixed: [{ history: everyWindow, name: "every window" }],
+        fixedSeeds: [0],
+        runs: 20,
+        states: windows,
+      },
+      id: "seat-window",
+      law: {
+        authority: "seatLive in packages/access/src/grants.ts",
+        limits:
+          "One user seat per workspace, no overrides, instants one millisecond apart at the threshold. Agent rows have no window.",
+        statement:
+          "Tenant membership, compiled grants and the member list count a seat exactly when it has started, has not ended and its org has not ended.",
+      },
+      model: (history) => liveSeats(history, liveWindows),
+      owns: ["apps/api/src/access/tenant-selection.ts"],
+      reached: (history) => history.held,
     });
   }
 );
