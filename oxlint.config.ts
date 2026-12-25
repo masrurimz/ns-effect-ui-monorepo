@@ -21,6 +21,7 @@ export default defineConfig({
       specifier: "./scripts/oxlint-plugin-patterns.ts",
     },
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
+    { name: "oracle", specifier: "@tanstack/eslint-plugin-oracles" },
     {
       name: "anti-slop-effect",
       specifier: "./tools/oxlint/anti-slop/effect/index.ts",
@@ -38,6 +39,17 @@ export default defineConfig({
       rules: {
         "no-empty-function": "error",
         "promise/prefer-await-to-then": "error",
+      },
+    },
+    {
+      files: ["**/*.oracle.test.ts"],
+      rules: {
+        "oracle/no-disabled": "error",
+        "oracle/no-unit-test": "error",
+        "oracle/oracle-property-only": "error",
+        "oracle/owns": "error",
+        "oracle/pure-model": "error",
+        "oracle/replayable-seed": "error",
       },
     },
   ],

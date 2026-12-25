@@ -128,7 +128,7 @@ export interface OperandBuilder {
 }
 
 export const toCondition = (input: ConditionInput): Condition =>
-  "condition" in input ? input.condition : input;
+  "_tag" in input ? input : input.condition;
 
 export const isConditionRecord = (
   value: ConditionValue | readonly ConditionValue[] | OperandBuilder

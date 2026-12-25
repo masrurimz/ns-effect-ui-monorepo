@@ -2,16 +2,20 @@ import { expectTypeOf, it } from "@effect/vitest";
 import {
   Access,
   agentSubject,
+  and,
   AuthZenConfigurationSchema,
   AuthZenEvaluationSchema,
   AuthZenEvaluationsRequestSchema,
   compileGrants,
   DeniedSchema,
+  evaluateCondition,
   formatTrace,
   hierarchy,
   isWithin,
+  not,
   orgId,
   placement,
+  resource as resourceField,
   roleName,
   scopeAtLeast,
   ScopeSchema,
@@ -227,6 +231,14 @@ const decide = (
     })
   );
 };
+
+it("keeps a negation that is composed as a plain condition", () => {
+  const notDone = not(resourceField("done").eq(true)).condition;
+  const values = { context: undefined, resource: { done: true }, subject: {} };
+
+  expect(evaluateCondition(and(notDone).condition, values)).toBe(false);
+  expect(evaluateCondition(not(notDone).condition, values)).toBe(true);
+});
 
 describe("decide", () => {
   it("denies by default", () => {

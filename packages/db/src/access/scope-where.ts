@@ -161,6 +161,28 @@ const binarySql = (
   return equal ? sql`${left} = ${right}` : sql`${left} <> ${right}`;
 };
 
+const inSql = (
+  table: ScopedTable,
+  filter: ScopeFilter,
+  item: { readonly left: Operand; readonly right: Operand }
+): SQL => {
+  const left = operandSql(table, filter, item.left);
+
+  const values = Match.value(item.right).pipe(
+    Match.tag("value", (right): readonly unknown[] =>
+      Array.isArray(right.value) ? [right.value].flat() : []
+    ),
+    Match.orElse(() => untranslatable("an in list that is not a value list"))
+  );
+
+  return values.length === 0
+    ? sql`false`
+    : sql`${left} IN (${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `
+      )})`;
+};
+
 const conditionSql = (
   table: ScopedTable,
   filter: ScopeFilter,
@@ -187,11 +209,7 @@ const conditionSql = (
     ),
     Match.tag("eq", (item) => binarySql(table, filter, item, true)),
     Match.tag("neq", (item) => binarySql(table, filter, item, false)),
-    Match.tag(
-      "in",
-      (item) =>
-        sql`${operandSql(table, filter, item.left)} = ANY(${operandSql(table, filter, item.right)})`
-    ),
+    Match.tag("in", (item) => inSql(table, filter, item)),
     Match.exhaustive
   );
 
