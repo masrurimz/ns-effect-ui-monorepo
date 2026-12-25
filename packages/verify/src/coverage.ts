@@ -96,7 +96,7 @@ export const coverage: readonly Entry[] = [
     id: "delegation-lifetime",
     rule: "A delegation grants nothing at or after its expiry or revocation instant.",
     sawFail:
-      "ExpiryWorks or RevokeWorks off breaks its invariant on every run.",
+      "Removing the expiry or the revocation guard from a copy of grants.ts breaks its invariant on every run.",
   },
   {
     check: {

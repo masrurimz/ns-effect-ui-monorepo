@@ -23,8 +23,12 @@ const referencedFiles = (entry: (typeof coverage)[number]): string[] => {
     }
 
     case "model": {
+      const harness = `packages/verify/models/${entry.check.model.toLowerCase()}.tla.ts`;
+
       return [
-        `packages/verify/models/${entry.check.model}.tla`,
+        existsSync(path.join(root, harness))
+          ? harness
+          : `packages/verify/models/${entry.check.model}.tla`,
         ...entry.check.witness,
       ];
     }

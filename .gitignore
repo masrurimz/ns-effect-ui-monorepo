@@ -13,5 +13,6 @@ bench.json
 packages/verify/models/states/
 packages/verify/models/*.db
 packages/verify/models/*.old
+packages/verify/.mutant-*/
 .verify/
 artifacts/verify/
