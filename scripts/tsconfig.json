@@ -13,6 +13,8 @@
     "tenant-rls.test.ts",
     "deps.test.ts",
     "effectcn-import.ts",
-    "effectcn-import.test.ts"
+    "effectcn-import.test.ts",
+    "vendored-drift.ts",
+    "vendored-drift.test.ts"
   ]
 }

@@ -28,7 +28,7 @@ gh workflow run native.yml --ref main
 | `android` | Sets up JDK 21 and the Bun workspace. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build android` from `apps/mobile`. | `android-apk`, with `app.apk` at the artifact root |
 | `ios` | Sets up the Bun workspace on a macOS runner. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build ios` from `apps/mobile`. The default build targets the simulator. | `ios-simulator-app`, a gzipped tarball that contains the simulator `.app` bundle |
 
-Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. The CLI 9.1.2 loads `nativescript.config.ts` through a private Node module API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.1.2.patch` loads the config through `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
+Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. The CLI 9.2.1 compiles `nativescript.config.ts` through `Module#_compile`, a private Node API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.2.1.patch` evaluates the config with `new Function` and `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
 
 Every job checks out the repo, then runs `.github/actions/setup-bun`. That composite action reads the Bun version from `package.json` (`bun-version-file`, currently 1.5.0) and runs `bun install --frozen-lockfile`.
 
@@ -39,7 +39,7 @@ The Android command uses `--copy-to` only to write the debug APK to a named file
 The testing method itself lives in `.agents/skills/verify/SKILL.md`. This section records why the tools are what they are.
 
 - Vitest stays. `@effect/vitest` layer helpers and root aliases drive the suite. `bun test` fails on these files today, because the imports register into the Vitest runner. Upstream Bun test support for Effect is an open request with an unmerged compatibility PR.
-- TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.0.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which carries the plugin and its rule severities. The vendored `packages/ui-nativescript*` and the tooling in `scripts/` and `packages/verify` extend plain `tsconfig.base.json`.
+- TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.1.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which carries the plugin and its rule severities. The vendored `packages/ui-nativescript*` and the tooling in `scripts/` and `packages/verify` extend plain `tsconfig.base.json`.
 - Native `bun check` stays out. On Bun 1.5.0 it still reports errors in files the gated `tsc` projects never check, and it does not run the Effect language-service diagnostics the patched `tsc` runs.
 - Shared versions live in the root catalog. Workspace manifests resolve `effect`, the `@effect/platform-*` packages, `@effect/vitest`, `drizzle-orm`, `typescript`, `vite`, `tailwindcss` and `@types/node` through `catalog:`. Change a version in the root `package.json` only.
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.
@@ -52,6 +52,14 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 - The Bun test runner, when upstream Effect ships Bun test support.
 - A Workers test pool, only if a Cloudflare Worker is deployed. This repo runs a Bun API server.
 - Native `bun check`, when its results match `tsc` 7 on shared-app.
+
+## Vendored drift
+
+`vendored-drift.yml` runs `bun run vendored:drift` every Monday at 02:00 UTC, and when you start it by hand. It reads each `packages/*/VENDORED.md`, compares the pinned commit with its upstream branch, and checks npm for the published package. The run fails when a branch moved, a branch is gone, or the package is published, and the log names the compare link or the next step. It stays out of pull request CI, because an upstream change must not block unrelated work.
+
+```sh
+gh workflow run vendored-drift.yml --ref main
+```
 
 ## Android benchmark
 

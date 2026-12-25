@@ -138,6 +138,8 @@ scripts/                   Benchmark runner
 
 The mobile and desktop host packages are vendored from nstudio's Effect branches. Delete each vendored package and use its published package when it becomes available. The source commits and removal conditions are in the [mobile vendoring note](packages/ui-nativescript/VENDORED.md) and [desktop vendoring note](packages/ui-nativescript-desktop/VENDORED.md).
 
+`bun run vendored:drift` compares each pinned commit with the tip of its upstream branch, and asks npm whether the package is published. It exits 1 and names the next step when a branch moved, a branch is gone, or the package is published. The `Vendored drift` workflow runs it every Monday, so a failed run is the signal to update or remove a vendored package.
+
 ## Known limits
 
 - The upstream host merge is paused until the Effect UI core API stabilizes. See [Effect-TS/effect#11652](https://github.com/Effect-TS/effect/pull/11652).
