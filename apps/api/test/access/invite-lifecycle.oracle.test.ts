@@ -160,14 +160,14 @@ interface Run {
 }
 
 const auditOf = (who: Person): string =>
-  `org.seat.assign_member allow Org root by ${who}: member seat`;
+  `org.seat.assign_member allow Org root by ${who}, role member: member seat`;
 
 const inviteAuditOf = (
-  change: "created" | "revoked" | "withdrawn",
+  change: "created member" | "revoked" | "withdrawn",
   to: Person
 ) =>
   ["org.invite", "org.seat.assign_member"].map(
-    (action) => `${action} allow Org root ${change} invite to ${to}`
+    (action) => `${action} allow Org root by chair ${change} invite to ${to}`
   );
 
 const previewOf = (invite: Invite, status: string): string =>
@@ -415,7 +415,7 @@ const simulate = (history: History, rules: Rules): Simulation => {
   return {
     audit: [
       ...accepted.map(auditOf),
-      ...issued.flatMap((invite) => inviteAuditOf("created", invite.to)),
+      ...issued.flatMap((invite) => inviteAuditOf("created member", invite.to)),
       ...revokedByChair.flatMap((to) => inviteAuditOf("revoked", to)),
       ...unmailed.flatMap((to) => inviteAuditOf("withdrawn", to)),
     ].toSorted(),
@@ -452,13 +452,17 @@ const PreviewSchema = Schema.NullOr(
   })
 );
 
-const AcceptedSchema = Schema.Struct({ seatId: Schema.String });
+const AcceptedSchema = Schema.Struct({
+  roleKey: Schema.String,
+  seatId: Schema.String,
+});
 
 const ReasonsSchema = Schema.Array(Schema.String);
 
 const InviteChangeSchema = Schema.Struct({
   email: Schema.optional(Schema.String),
   inviteId: Schema.String,
+  roleKey: Schema.optional(Schema.String),
 });
 
 const PendingSchema = Schema.Array(Schema.Struct({ email: Schema.String }));
@@ -762,6 +766,7 @@ const play = (history: History) =>
       db
         .select({
           id: seats.id,
+          roleKey: seats.roleKey,
           userId: seats.userId,
           validFrom: seats.validFrom,
           validTo: seats.validTo,
@@ -806,9 +811,11 @@ const play = (history: History) =>
             const by = row.actorId === row.subjectId ? who : "someone else";
 
             const held =
-              seat?.userId === row.subjectId ? "member seat" : "no seat";
+              seat?.userId === row.subjectId
+                ? `${seat.roleKey} seat`
+                : "no seat";
 
-            return `${head} by ${by}: ${held}`;
+            return `${head} by ${by}, role ${after.roleKey}: ${held}`;
           }
 
           const after = yield* Schema.decodeUnknownEffect(InviteChangeSchema)(
@@ -819,13 +826,20 @@ const play = (history: History) =>
             stored.find((item) => item.id === after.inviteId)?.email
           );
 
-          let change = after.email === undefined ? "revoked" : "created";
+          let change =
+            after.email === undefined ? "revoked" : `created ${after.roleKey}`;
 
           if (reasons.includes("invite:mail-failed")) {
             change = "withdrawn";
           }
 
-          return `${head} ${change} invite to ${to}`;
+          const actor =
+            row.subjectId === accounts.chair.userId &&
+            row.actorId === row.subjectId
+              ? "chair"
+              : "someone else";
+
+          return `${head} by ${actor} ${change} invite to ${to}`;
         })
       )
     );

@@ -1,5 +1,5 @@
 import { layer } from "@effect/vitest";
-import { Database, seats } from "@ns-effect-ui/db";
+import { Database, accessDecisions, seats } from "@ns-effect-ui/db";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { and, eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
@@ -122,7 +122,16 @@ interface Outcome {
   readonly create: string;
   readonly answer: string | null;
   readonly joined: readonly string[];
+  readonly denials: readonly string[];
 }
+
+const denialOf = (
+  held: readonly HeldSeat[],
+  target: number,
+  role: string,
+  rules: Rules
+): string =>
+  `${mayInvite(held, target, rules) ? `org.seat.assign_${role}` : "org.invite"} deny Org ${target} by chair`;
 
 const createOutcome = (
   history: History,
@@ -164,7 +173,16 @@ const expected = (history: History, rules: Rules): Outcome => {
   };
 
   if (create !== "200") {
-    return { ...view, answer: null, create, joined: [] };
+    return {
+      ...view,
+      answer: null,
+      create,
+      denials:
+        create === "403"
+          ? [denialOf(held, target, history.requested, rules)]
+          : [],
+      joined: [],
+    };
   }
 
   const current =
@@ -177,10 +195,16 @@ const expected = (history: History, rules: Rules): Outcome => {
     mayAssign(current, target, history.requested, rules);
 
   if (history.followUp === "revoke") {
+    const answer = revokeOutcome(current, allowed || !rules.revokeChecked);
+
     return {
       ...view,
-      answer: revokeOutcome(current, allowed || !rules.revokeChecked),
+      answer,
       create,
+      denials:
+        answer === "403"
+          ? [denialOf(current, target, history.requested, rules)]
+          : [],
       joined: [],
     };
   }
@@ -189,6 +213,7 @@ const expected = (history: History, rules: Rules): Outcome => {
     ...view,
     answer: allowed ? "200" : "422 invite-not-allowed",
     create,
+    denials: [],
     joined: allowed ? [`${history.requested} at ${target}`] : [],
   };
 };
@@ -239,6 +264,36 @@ const joinedSeats = (workspace: Workspace) =>
     return rows.map(
       (row) => `${row.roleKey} at ${workspace.orgIds.indexOf(row.orgId)}`
     );
+  });
+
+const deniedDecisions = (workspace: Workspace) =>
+  Effect.gen(function* readDenials() {
+    const db = yield* Database;
+    const people = yield* Accounts;
+
+    const rows = yield* db.withTenant(
+      workspace.tenantId,
+      db
+        .select()
+        .from(accessDecisions)
+        .where(
+          and(
+            eq(accessDecisions.decision, "deny"),
+            eq(accessDecisions.tenantId, workspace.tenantId)
+          )
+        )
+    );
+
+    return rows
+      .map((row) => {
+        const actor =
+          row.subjectId === people.chair.userId && row.actorId === row.subjectId
+            ? "chair"
+            : "someone else";
+
+        return `${row.action} deny ${row.resourceType} ${workspace.orgIds.indexOf(`${row.resourceId}`)} by ${actor}`;
+      })
+      .toSorted();
   });
 
 const bridge = workspaceBridge();
@@ -321,6 +376,7 @@ const play = (history: History) =>
       assignableRoles: view.assignableRoles,
       canInvite: view.canInvite,
       create: created.outcome,
+      denials: yield* deniedDecisions(workspace),
       joined: yield* joinedSeats(workspace),
       myRoleKey: view.myRoleKey,
     } satisfies Outcome;
