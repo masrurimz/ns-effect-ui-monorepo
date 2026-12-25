@@ -1,3 +1,4 @@
 [tools]
 bun = "1.5.0"
 java = "zulu-21"
+"github:0xff-ai/ael" = "0.3.0"

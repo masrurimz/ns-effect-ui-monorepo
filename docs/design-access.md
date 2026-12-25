@@ -1,6 +1,6 @@
 # Authorization design for ns-effect-ui
 
-Status: D1 to D10 were ratified on 2026-12-08. Units 1 and 2 are built. The amendment, D11 onward, was ratified on 2026-12-08 with the recommended answer to each decision, under the owner's instruction to proceed autonomously. D4, D6, and D10 are amended as noted. Units A to D implement it.
+Status: built. The requirements, invariants, decisions, rejected alternatives and the tests that guard them live in `.ael/`. Read them with `ael inspect --kind decision` or `ael contract <file>`. This page keeps the design walkthrough.
 
 ## Problem
 
@@ -57,24 +57,6 @@ Non-functional:
 AuthZEN calls the access target a `subject`. Audit also names the `actor` that performed the request. For a user these identify the same user. For an agent the actor is the agent and the subject is its delegating user.
 
 `packages/identity` owns who is calling. It owns users, sessions, bearer tokens, agent principals and delegations, and API keys. `packages/access` owns what a caller may do. Org structure is not a package. It stays in the `orgs` feature folder in each of domain, contracts, db, and api. In `packages/db`, dated reorg tables (`org_edges`, `org_change_events`) and the reorg repository live in the opt-in `reorgs/` folder, and `org_capabilities` lives in the opt-in `capabilities/` folder. A project that does not need dated reorg history or the example capability table deletes those two folders and their migrations. Agents, delegations, and approvals stay core in `access/`.
-
-### What the code takes from gatehouse-effect
-
-I read `src/gatehouse.ts` (675 lines, commit `275a6c1`). The design reuses five of its ideas and rejects three.
-
-| gatehouse-effect | In this design |
-| --- | --- |
-| `policyFactory` infers every type from `Schema` values | `Access.model` does the same for resources, actions, and context |
-| A check returns tagged data with a tree of results (`CombinedResult`) | `decide` returns the rules that decided, and `formatTrace` prints them for logs |
-| A denial is a `Schema.TaggedError` in the error channel (`AccessDenied`) | `Forbidden` and `NotFound` |
-| Policies have names and combine with `and`, `or`, and `not` | Forbids have names, and their conditions combine with the same three operators |
-| `Effect.fn` gives each policy a span | `require`, `write`, `writeMany`, `filter`, and `check` each open a span |
-
-Rejected:
-
-- **Predicates are functions that can return an Effect.** A function cannot become a SQL filter or go to the client. A list of N rows then runs N checks, and each check can do its own IO.
-- **The first grant wins.** `checkPermissions` returns at the first policy that grants. A policy with `intent: 'deny'` therefore cannot stop a grant from another policy. In this design a `forbid` always wins.
-- **One resource per call.** It has no list filter and no batch call.
 
 ## Coverage of access models
 
@@ -252,34 +234,6 @@ Locks:
 
 ## Structure
 
-### First draft
-
-```text
-packages/access/         model, permit and forbid builders, evaluate, Pdp service
-                        Pdp.layerCedar (WASM), Pdp.layerAuthZen(url)
-packages/domain/        access.ts keeps can() for the client
-packages/identity/      Better Auth with admin plugin (roles) and organization plugin
-apps/api/               fact loader, middleware, AuthZEN endpoints, policy combinators
-```
-
-### Simplified
-
-```diff
-- Pdp.layerCedar (WASM) and Pdp.layerAuthZen(url)
-+ one decide() function. A remote decision point can come later behind the same service.
-- gatehouse-effect, Permix, or cedar-wasm as a dependency
-+ no new dependency. The engine is about 300 to 500 lines of our code.
-- permit(...).when(fn) and policy combinators (and, or, not) for permits
-+ permits come only from the role table. Conditions exist only on forbid.
-- a role-rank rule for seat assignment
-+ one assign action per role, as rows in the role table
-- packages/domain/src/access.ts with can() and the Role type
-+ deleted. packages/domain/src/access.ts holds the model, the role table, and the forbids.
-- Better Auth admin plugin and organization plugin
-+ Better Auth becomes `packages/identity` for users, sessions, tokens, agent principals, delegations, and API keys
-+ Orgs and seats stay in our tables and `orgs` feature folders in domain, contracts, db, and api
-```
-
 ### Packages after the change
 
 | Package | Holds | Depends on |
@@ -311,7 +265,7 @@ The model, the role table, and the forbids are code in `packages/domain`, and th
 - `Access.layerTest` takes fixed grants and fixed resource facts. It runs `decide` on them, and it runs each body without a transaction and without an audit row. Tests of the domain logic then need no database.
 - `Forbidden` carries a decision id and the names of the rules that decided, such as `no_grant` or `forbid:no-self-seat`. A reason never holds data about another user.
 - `require` and `write` hide resources the subject cannot see. When the decision is deny, they run `decide` a second time with the resource type's `read` action and the same facts. If that answer is also deny, the error is `NotFound`. Otherwise the error is `Forbidden`. The second call does no IO. For `task.create` and `org.create` the resource is an Org, so the `read` action is `org.read` and uses the original action's hierarchy.
-- Read grants are a request snapshot. Every write reloads and locks seats and other mutable authorization inputs inside its transaction. D10 is amended for writes.
+- Read grants are a request snapshot. Every write reloads and locks seats and other mutable authorization inputs inside its transaction.
 - The service accumulates denials outside handler transactions. Middleware records them after the handler, even when it catches the error. Allowed writes are audited in their transaction. Agent reads, including list and `check` calls, are also recorded. A failed required audit fails the operation closed.
 
 ## Data/Flow
@@ -603,32 +557,6 @@ Units 1 and 2 are built. The following units amend them and complete the integra
 | C | Use `packages/identity` for identity. Move handlers to `Access`, add tenant and denial middleware, grants and AuthZEN endpoints, and delete legacy domain `can()`. Keep the access package's client `can`. | API and RPC tests cover authorization, transaction rollback, audit, and legacy caller removal. |
 | D | Add MCP agent authentication, delegation, approval binding and consumption, and agent read audit. | MCP tests cover expired and revoked delegation, approval failure and replay, user-grant intersection, and agent reads. |
 
-## Trade-offs
-
-| Decision | Gain | Cost |
-| --- | --- | --- |
-| Our engine, not Cedar's | Typed policies, no WASM, runs on iOS, small bundle | We own 300 to 500 lines. We lose Cedar's formal analysis tools. |
-| Permits only from the role table | One place to read who can do what. Overrides and SQL filters stay simple. | A rule such as "a member may toggle only open tasks" must be a `forbid`. |
-| One assign action per role | Seat assignment needs no rank rule | A model with six roles has six assign rows |
-| Grants on the client | Synchronous `can()` in views, offline use | Grants can be stale until the next response. The server check covers the gap. |
-| All seats apply | No session state, no switch-org endpoint | A user cannot "act as only one seat". The audit row of a single write names the seat that allowed the action. |
-| `text` path | Same prefix rule in SQL and TypeScript. No Postgres extension. | None measured. `ltree` and `LIKE` were not faster. |
-| Typed paths on resource rows | One indexed range per hierarchy grant | Reorgs rewrite affected paths. The amended form is not benchmarked. |
-| Write-time seat locks | Revocations serialize with writes | More locking and possible contention. Reads retain request snapshots. |
-| Dated history, current access | Fast current checks and auditable reorgs | Access cannot be evaluated as of a historical date. |
-| Forced tenant RLS | A missing application filter cannot cross tenants | Every transaction needs a tenant setting and a restricted app role. |
-| Agent approvals | A human authorizes each exact agent write | Approval creation and validation add latency and operational work. |
-
-Alternatives I rejected:
-
-| Option | Reason |
-| --- | --- |
-| `cedar-wasm` | A separate policy language as strings, 12.9 MB, and WebAssembly may not run on iOS (not tested) |
-| gatehouse-effect as a dependency | Pins `effect` 4.2.0 as a direct dependency and is not on npm. Its predicates are functions, and its first grant wins. The design reuses five of its ideas (see above). |
-| Permix | Its rules are functions, and `dehydrate` sends scoped rules to the client as `false` (seen on AKH) |
-| Better Auth `organization` and `admin` plugins | AKH chose to keep them out. Their roles are flat and have no scope over a tree. |
-| OPA, OpenFGA | Each needs its own server process. I did not research them in this session. |
-
 ## Deferred extensions
 
 | Deferred feature | Reason and extension point |
@@ -641,31 +569,3 @@ Alternatives I rejected:
 | Field-level rules | Row decisions do not redact columns. Add response projections and field policies at the service boundary. |
 | Separation of duties | Products have not defined conflicting roles or actions. Add a product-owned constraint checked in the write transaction. |
 | Period locks | Accounting periods are module data. Add an accounting-owned transactional check before the write. |
-
-## Decisions
-
-D1 to D10 were ratified in the first design. D4, D6, and D10 are amended below. D11 onward need ratification.
-
-| # | Question | Recommendation |
-| --- | --- | --- |
-| D1 | Is the template policy table correct? | Ratified, including a chair adding or removing another chair of the same org. |
-| D2 | Does `self` mean the user's resource in the seat's org? | Yes. Each scope contains the one before it. |
-| D3 | Do all valid seats apply at once? | Yes. |
-| D4 | Does sign-up create an isolated personal root and chair seat? | Amended. Self-serve products do; invite-only products add users to the inviting tenant. |
-| D5 | Does a hidden resource return 404 instead of 403? | Yes. |
-| D6 | Does audit record denials and allowed writes, but not allowed reads or `check` answers? | Amended. Audit also records agent reads and agent `check` calls. |
-| D7 | Is the override ceiling the chair's scope for the action? | Yes. An override cannot be wider. |
-| D8 | Are `packages/access`, `Access`, and `subject` acceptable names? | Yes. |
-| D9 | Does a bulk write with one refused row change no row? | Yes. |
-| D10 | Are grants a snapshot per request? | Amended. Reads use a request snapshot; writes reload and lock authorization inputs. |
-| D11 | How are hierarchy scopes isolated? | Bind every grant and placement to a product-declared hierarchy. Store one typed path per hierarchy each resource uses. |
-| D12 | Who defines kinds and nesting? | The product owns closed base kinds and parent rules. Tenants may create constrained subtypes only. |
-| D13 | How does a record keep its capability owner? | The owning module snapshots the nearest capable ancestor at creation and never rewrites it. |
-| D14 | How does a reorg affect access and history? | Apply a dated event atomically to current paths. Use dated history for reporting only. |
-| D15 | What isolates tenants? | Use root org ids as tenant ids and forced Postgres RLS under a non-owner app role. |
-| D16 | What can an agent do? | Intersect the user's current grants with the agent's allowed actions, hierarchy anchors, and expiry. |
-| D17 | What approves an agent write? | Require a single-use approval bound to the exact operation. Recheck the approver's authorization in the write transaction. The approver passes `decide` on a fresh snapshot and is a human other than the delegating user. |
-| D18 | What does audit record? | Retain actor, human subject, act chain, approval, and before and after values. Record agent reads and deny app-role updates and deletes. |
-| D19 | How does a write handle revocation? | Reload seats `FOR SHARE` and lock the other mutable authorization facts until commit. |
-| D20 | Can modules extend the decision algorithm? | No. Modules declare resource facts, including the stored capability-owner snapshot. The core never reads capability tables, and `decide` remains one fixed pure function. |
-| D21 | Where does identity live? | In `packages/identity`. Identity owns who is calling. Access owns what they may do. |
