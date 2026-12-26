@@ -13,7 +13,6 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "agent-device": "0.22.11",
-    "everystate": "^0.4.14",
     "playwright-core": "1.66.1",
     "tla": "0.0.24"
   }

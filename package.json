@@ -75,7 +75,8 @@
   "packageManager": "bun@1.5.0",
   "patchedDependencies": {
     "effect@4.2.2": "patches/effect@4.2.2.patch",
-    "nativescript@9.2.1": "patches/nativescript@9.2.1.patch"
+    "nativescript@9.2.1": "patches/nativescript@9.2.1.patch",
+    "tla@0.0.24": "patches/tla@0.0.24.patch"
   },
   "trustedDependencies": [
     "@tailwindcss/oxide",
