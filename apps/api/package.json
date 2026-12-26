@@ -17,8 +17,5 @@
     "@ns-effect-ui/identity": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
-  },
-  "devDependencies": {
-    "@effect/platform-node": "catalog:"
   }
 }
