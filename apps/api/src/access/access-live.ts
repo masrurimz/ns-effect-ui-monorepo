@@ -54,6 +54,7 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 
 import { CurrentSubject } from "./current-subject.ts";
+import { isUniqueViolation } from "./is-unique-violation.ts";
 import { DenialRecorder } from "./request-context.ts";
 
 type Config = typeof model.config;
@@ -106,18 +107,6 @@ const escapeHtml = (value: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-
-const isUniqueViolation = (error: DatabaseError): boolean => {
-  let text = "";
-
-  try {
-    text = JSON.stringify(error.cause) ?? "";
-  } catch {
-    text = String(error.cause);
-  }
-
-  return text.includes("23505") || text.includes("duplicate key");
-};
 
 const tenantMissing = () =>
   new DatabaseError({
@@ -923,10 +912,7 @@ export const AccessLive = Layer.effect(
               yield* repo.lockInviteEmail(tenantId, email);
 
               if (existingUserId !== undefined) {
-                const existingSeats = yield* repo.loadSeats(
-                  existingUserId,
-                  true
-                );
+                const existingSeats = yield* liveSeats(existingUserId, true);
 
                 if (existingSeats.length > 0) {
                   return yield* new InviteRejected({
@@ -991,6 +977,7 @@ export const AccessLive = Layer.effect(
               ]);
 
               return {
+                assignAction,
                 email,
                 expiresAt,
                 id,
@@ -1003,6 +990,30 @@ export const AccessLive = Layer.effect(
           )
         );
 
+        const withdrawUnmailed = Effect.gen(function* withdrawUnmailedEffect() {
+          yield* db.withTenant(
+            tenantId,
+            Effect.gen(function* revokeAndAudit() {
+              if (yield* repo.revokeInvite(created.id)) {
+                yield* recordAudits(
+                  ["org.invite", created.assignAction].map((action) => ({
+                    action,
+                    after: { inviteId: created.id },
+                    before: null,
+                    decision: "allow" as const,
+                    reasons: ["invite:mail-failed"],
+                    resourceId: created.targetOrgId,
+                    resourceType: "Org",
+                    subjectId: subjectUserId(subject),
+                  }))
+                );
+              }
+            })
+          );
+
+          return yield* new InviteMailFailed({ reason: "mail-failed" });
+        });
+
         const baseUrl = yield* RuntimeConfig.URL("BETTER_AUTH_URL").pipe(
           RuntimeConfig.option,
           Effect.orElseSucceed(() => Option.none<URL>())
@@ -1011,9 +1022,7 @@ export const AccessLive = Layer.effect(
         const origin = Option.getOrUndefined(baseUrl)?.origin;
 
         if (origin === undefined) {
-          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
-
-          return yield* new InviteMailFailed({ reason: "mail-failed" });
+          return yield* withdrawUnmailed;
         }
 
         const inviterName =
@@ -1042,9 +1051,7 @@ export const AccessLive = Layer.effect(
         );
 
         if (Exit.isFailure(sent)) {
-          yield* db.withTenant(tenantId, repo.revokeInvite(created.id));
-
-          return yield* new InviteMailFailed({ reason: "mail-failed" });
+          return yield* withdrawUnmailed;
         }
 
         return {

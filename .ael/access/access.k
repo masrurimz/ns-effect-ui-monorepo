@@ -404,6 +404,7 @@ impl.Bind(ref.invariant("invite_needs_current_authority")) {
         impl.symbol("accesslive_on_postgres::inviter_cannot_accept_their_own_invite", file = _live_test)
         impl.symbol("accesslive_on_postgres::removed_inviter_s_invite_creates_no_seat_and_stays_unused", file = _live_test)
         impl.symbol("accesslive_on_postgres::ledger_only_seat_holder_cannot_assign_on_a_dual_hierarchy_org", file = _live_test)
+        impl.symbol("invites_over_http::accept_waits_for_a_change_to_the_inviter_s_seat_then_judges_the_ended_seat", file = _invites_test)
         impl.file(_invite_roles_oracle)
     ]
 }

@@ -2,13 +2,12 @@ import { layer } from "@effect/vitest";
 import { Database, accessDecisions, invites, seats } from "@ns-effect-ui/db";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { DateTime, Effect, Schema } from "effect";
 import * as fc from "fast-check";
 
 import {
   Accounts,
-  addSeats,
   call,
   decodeBody,
   inviteToken,
@@ -16,18 +15,30 @@ import {
   workspaceBridge,
 } from "../support/oracle-workspace.ts";
 import type { Workspace } from "../support/oracle-workspace.ts";
+import { mailOutage, testClock } from "../support/test-api.ts";
 
 const people = ["invitee", "stranger"] as const;
 
 type Person = (typeof people)[number];
 
 type Step =
-  | { readonly kind: "invite"; readonly to: Person }
+  | {
+      readonly kind: "invite";
+      readonly to: Person;
+      readonly mail: "down" | "sent";
+    }
   | { readonly kind: "accept"; readonly invite: number; readonly by: Person }
   | { readonly kind: "revoke"; readonly invite: number }
-  | { readonly kind: "expire"; readonly invite: number }
+  | {
+      readonly kind: "expire";
+      readonly invite: number;
+      readonly exact: boolean;
+    }
+  | { readonly kind: "backlog"; readonly count: number; readonly hours: number }
   | { readonly kind: "preview"; readonly invite: number }
-  | { readonly kind: "join"; readonly who: Person };
+  | { readonly kind: "join"; readonly who: Person }
+  | { readonly kind: "leave"; readonly who: Person }
+  | { readonly kind: "schedule"; readonly who: Person };
 
 interface History {
   readonly steps: readonly Step[];
@@ -39,8 +50,20 @@ const inviteIndex = fc.nat(2);
 
 const step: fc.Arbitrary<Step> = fc.oneof(
   {
-    arbitrary: fc.record({ kind: fc.constant("invite"), to: person }),
+    arbitrary: fc.record({
+      kind: fc.constant("invite"),
+      mail: fc.constantFrom("sent" as const, "sent" as const, "down" as const),
+      to: person,
+    }),
     weight: 3,
+  },
+  {
+    arbitrary: fc.record({
+      count: fc.constantFrom(48, 49, 50),
+      hours: fc.constantFrom(23, 25),
+      kind: fc.constant("backlog"),
+    }),
+    weight: 1,
   },
   {
     arbitrary: fc.record({
@@ -59,6 +82,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   },
   {
     arbitrary: fc.record({
+      exact: fc.boolean(),
       invite: inviteIndex,
       kind: fc.constant("expire"),
     }),
@@ -72,8 +96,15 @@ const step: fc.Arbitrary<Step> = fc.oneof(
     weight: 2,
   },
   {
-    arbitrary: fc.record({ kind: fc.constant("join"), who: person }),
-    weight: 1,
+    arbitrary: fc.record({
+      kind: fc.constantFrom(
+        "join" as const,
+        "leave" as const,
+        "schedule" as const
+      ),
+      who: person,
+    }),
+    weight: 3,
   }
 );
 
@@ -88,36 +119,55 @@ interface Rules {
   readonly emailBound: boolean;
   readonly reinviteSupersedes: boolean;
   readonly usedStaysUsed: boolean;
+  readonly expiryInclusive: boolean;
+  readonly failedMailWithdraws: boolean;
+  readonly dailyLimit: number;
+  readonly windowHours: number;
+  readonly endedSeatsIgnored: boolean;
+  readonly scheduledSeatsAllowInvite: boolean;
 }
 
 const promised: Rules = {
+  dailyLimit: 50,
   emailBound: true,
+  endedSeatsIgnored: true,
   expiryBlocks: true,
+  expiryInclusive: true,
+  failedMailWithdraws: true,
   reinviteSupersedes: true,
   revokedBlocks: true,
+  scheduledSeatsAllowInvite: true,
   usedBlocks: true,
   usedStaysUsed: true,
+  windowHours: 24,
 };
+
+type Membership = "live" | "scheduled";
 
 interface Invite {
   readonly to: Person;
+  readonly mailed: boolean;
   used: boolean;
   revoked: boolean;
-  expired: boolean;
+  expiry: "future" | "now" | "past";
 }
 
 interface Run {
   readonly outcomes: readonly string[];
   readonly joined: readonly string[];
+  readonly pending: readonly string[];
   readonly audit: readonly string[];
 }
 
 const auditOf = (who: Person): string =>
-  `org.seat.assign_member allow Org root by ${who}: member seat`;
+  `org.seat.assign_member allow Org root by ${who}, role member: member seat`;
 
-const inviteAuditOf = (change: "created" | "revoked", to: Person) =>
+const inviteAuditOf = (
+  change: "created member" | "revoked" | "withdrawn",
+  to: Person
+) =>
   ["org.invite", "org.seat.assign_member"].map(
-    (action) => `${action} allow Org root ${change} invite to ${to}`
+    (action) => `${action} allow Org root by chair ${change} invite to ${to}`
   );
 
 const previewOf = (invite: Invite, status: string): string =>
@@ -128,6 +178,10 @@ interface Simulation extends Run {
 }
 
 const isPending = (invite: Invite): boolean => !invite.used && !invite.revoked;
+
+const isExpired = (invite: Invite, rules: Rules): boolean =>
+  invite.expiry === "past" ||
+  (invite.expiry === "now" && rules.expiryInclusive);
 
 const rejectionFor = (
   invite: Invite,
@@ -143,7 +197,7 @@ const rejectionFor = (
     return "422 invite-used";
   }
 
-  if (rules.expiryBlocks && invite.expired) {
+  if (rules.expiryBlocks && isExpired(invite, rules)) {
     return "422 invite-expired";
   }
 
@@ -154,7 +208,7 @@ const rejectionFor = (
   return member ? "422 already-member" : undefined;
 };
 
-const previewStatus = (invite: Invite): string => {
+const previewStatus = (invite: Invite, rules: Rules): string => {
   if (invite.used) {
     return "used";
   }
@@ -163,79 +217,126 @@ const previewStatus = (invite: Invite): string => {
     return "revoked";
   }
 
-  return invite.expired ? "expired" : "pending";
+  return isExpired(invite, rules) ? "expired" : "pending";
 };
 
 const simulate = (history: History, rules: Rules): Simulation => {
-  const sent: Invite[] = [];
-  const members = new Set<Person>();
+  const issued: Invite[] = [];
+  const members = new Map<Person, Membership>();
+  const formerMembers = new Set<Person>();
   const accepted: Person[] = [];
-  const withdrawn: Person[] = [];
+  const revokedByChair: Person[] = [];
+  const unmailed: Person[] = [];
+  const backlog: { count: number; hours: number }[] = [];
   const states = new Set<string>();
 
-  const pick = (index: number): Invite | undefined =>
-    sent[index % Math.max(sent.length, 1)];
+  const pick = (index: number): Invite | undefined => {
+    const mailed = issued.filter((invite) => invite.mailed);
 
-  const outcomes = history.steps.map((current) => {
-    if (current.kind === "invite") {
-      if (members.has(current.to)) {
-        return "422 already-member";
+    return mailed[index % Math.max(mailed.length, 1)];
+  };
+
+  const sendTo = (to: Person, mail: "down" | "sent"): string => {
+    const recent = backlog
+      .filter((seeded) => seeded.hours < rules.windowHours)
+      .reduce((total, seeded) => total + seeded.count, issued.length);
+
+    if (recent >= rules.dailyLimit) {
+      states.add("422 invite-limit");
+
+      return "422 invite-limit";
+    }
+
+    const held = members.get(to);
+
+    if (
+      held === "live" ||
+      (held === "scheduled" && !rules.scheduledSeatsAllowInvite) ||
+      (formerMembers.has(to) && !rules.endedSeatsIgnored)
+    ) {
+      return "422 already-member";
+    }
+
+    if (formerMembers.has(to)) {
+      states.add("ended-seat-invited");
+    }
+
+    if (backlog.reduce((total, seeded) => total + seeded.count, 0) >= 50) {
+      states.add("backlog-aged-out");
+    }
+
+    for (const invite of issued) {
+      if (rules.reinviteSupersedes && invite.to === to && isPending(invite)) {
+        invite.revoked = true;
+        states.add("superseded");
       }
+    }
 
-      for (const invite of sent) {
-        if (
-          rules.reinviteSupersedes &&
-          invite.to === current.to &&
-          isPending(invite)
-        ) {
-          invite.revoked = true;
-          states.add("superseded");
-        }
-      }
+    const invite: Invite = {
+      expiry: "future",
+      mailed: mail === "sent",
+      revoked: false,
+      to,
+      used: false,
+    };
 
-      sent.push({
-        expired: false,
-        revoked: false,
-        to: current.to,
-        used: false,
-      });
+    issued.push(invite);
 
+    if (mail === "sent") {
       return "200";
     }
 
-    if (current.kind === "join") {
-      members.add(current.who);
+    states.add("mail-failed");
 
-      return "done";
+    if (rules.failedMailWithdraws) {
+      invite.revoked = true;
+      unmailed.push(to);
     }
 
-    const invite = pick(current.invite);
+    return "502 mail-failed";
+  };
 
-    if (current.kind === "accept") {
-      if (invite === undefined) {
-        return "422 invite-not-found";
-      }
-
-      const rejection = rejectionFor(
-        invite,
-        current.by,
-        members.has(current.by),
-        rules
-      );
-
-      if (rejection !== undefined) {
-        states.add(rejection);
-
-        return rejection;
-      }
-
-      invite.used = true;
-      members.add(current.by);
-      accepted.push(current.by);
-
-      return "200";
+  const seat = (who: Person, membership: Membership): string => {
+    if (!members.has(who)) {
+      members.set(who, membership);
     }
 
+    return "done";
+  };
+
+  const accept = (invite: Invite | undefined, by: Person): string => {
+    if (invite === undefined) {
+      return "422 invite-not-found";
+    }
+
+    const rejection = rejectionFor(
+      invite,
+      by,
+      members.has(by) || (formerMembers.has(by) && !rules.endedSeatsIgnored),
+      rules
+    );
+
+    if (rejection !== undefined) {
+      states.add(rejection);
+
+      if (members.get(by) === "scheduled") {
+        states.add("scheduled-seat-held");
+      }
+
+      return rejection;
+    }
+
+    invite.used = true;
+    members.set(by, "live");
+    accepted.push(by);
+
+    return "200";
+  };
+
+  const actOn = (
+    current: Extract<Step, { readonly kind: "expire" | "preview" | "revoke" }>,
+    invite: Invite | undefined
+  ): string => {
     if (invite === undefined) {
       if (current.kind === "preview") {
         states.add("unknown-token");
@@ -247,13 +348,17 @@ const simulate = (history: History, rules: Rules): Simulation => {
     }
 
     if (current.kind === "expire") {
-      invite.expired = true;
+      invite.expiry = current.exact ? "now" : "past";
+
+      if (current.exact) {
+        states.add("exact-expiry");
+      }
 
       return "done";
     }
 
     if (current.kind === "preview") {
-      return previewOf(invite, previewStatus(invite));
+      return previewOf(invite, previewStatus(invite, rules));
     }
 
     if (invite.used) {
@@ -265,30 +370,74 @@ const simulate = (history: History, rules: Rules): Simulation => {
     if (changed || !rules.usedStaysUsed) {
       invite.revoked = true;
       invite.used = false;
-      withdrawn.push(invite.to);
+      revokedByChair.push(invite.to);
 
       return "200 true";
     }
 
     return "200 false";
+  };
+
+  const outcomes = history.steps.map((current) => {
+    if (current.kind === "invite") {
+      return sendTo(current.to, current.mail);
+    }
+
+    if (current.kind === "backlog") {
+      backlog.push(current);
+
+      return "done";
+    }
+
+    if (current.kind === "join") {
+      return seat(current.who, "live");
+    }
+
+    if (current.kind === "schedule") {
+      return seat(current.who, "scheduled");
+    }
+
+    if (current.kind === "leave") {
+      if (members.delete(current.who)) {
+        formerMembers.add(current.who);
+      }
+
+      return "done";
+    }
+
+    if (current.kind === "accept") {
+      return accept(pick(current.invite), current.by);
+    }
+
+    return actOn(current, pick(current.invite));
   });
 
   return {
     audit: [
       ...accepted.map(auditOf),
-      ...sent.flatMap((invite) => inviteAuditOf("created", invite.to)),
-      ...withdrawn.flatMap((to) => inviteAuditOf("revoked", to)),
+      ...issued.flatMap((invite) => inviteAuditOf("created member", invite.to)),
+      ...revokedByChair.flatMap((to) => inviteAuditOf("revoked", to)),
+      ...unmailed.flatMap((to) => inviteAuditOf("withdrawn", to)),
     ].toSorted(),
-    joined: people.filter((name) => members.has(name)),
+    joined: people.flatMap((name) => {
+      const held = members.get(name);
+
+      return held === undefined ? [] : [`${name} ${held}`];
+    }),
     outcomes,
+    pending: issued
+      .flatMap((invite) =>
+        isPending(invite) && !isExpired(invite, rules) ? [invite.to] : []
+      )
+      .toSorted(),
     states: [...states],
   };
 };
 
 const expected = (history: History, rules: Rules): Run => {
-  const { audit, joined, outcomes } = simulate(history, rules);
+  const { audit, joined, outcomes, pending } = simulate(history, rules);
 
-  return { audit, joined, outcomes };
+  return { audit, joined, outcomes, pending };
 };
 
 const CreatedSchema = Schema.Struct({ id: Schema.String });
@@ -303,14 +452,20 @@ const PreviewSchema = Schema.NullOr(
   })
 );
 
-const AcceptedSchema = Schema.Struct({ seatId: Schema.String });
+const AcceptedSchema = Schema.Struct({
+  roleKey: Schema.String,
+  seatId: Schema.String,
+});
 
 const ReasonsSchema = Schema.Array(Schema.String);
 
 const InviteChangeSchema = Schema.Struct({
   email: Schema.optional(Schema.String),
   inviteId: Schema.String,
+  roleKey: Schema.optional(Schema.String),
 });
+
+const PendingSchema = Schema.Array(Schema.Struct({ email: Schema.String }));
 
 interface Sent {
   readonly to: Person;
@@ -320,9 +475,14 @@ interface Sent {
 
 const bridge = workspaceBridge();
 
-const sendInvite = (workspace: Workspace, sent: Sent[], to: Person) =>
+const sendInvite = (
+  workspace: Workspace,
+  sent: Sent[],
+  { mail, to }: { readonly to: Person; readonly mail: "down" | "sent" }
+) =>
   Effect.gen(function* performInvite() {
     const { email } = (yield* Accounts)[to];
+    mailOutage.down = mail === "down";
 
     const created = yield* call({
       by: "chair",
@@ -330,7 +490,13 @@ const sendInvite = (workspace: Workspace, sent: Sent[], to: Person) =>
       path: "/api/access/invites",
       payload: { email, roleKey: "member" },
       tenantId: workspace.tenantId,
-    });
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          mailOutage.down = false;
+        })
+      )
+    );
 
     if (created.outcome === "200") {
       const { id } = yield* decodeBody(CreatedSchema, created.text);
@@ -340,48 +506,171 @@ const sendInvite = (workspace: Workspace, sent: Sent[], to: Person) =>
     return created.outcome;
   });
 
-const joinDirectly = (workspace: Workspace, who: Person) =>
-  Effect.gen(function* performJoin() {
+const clockNow = DateTime.now.pipe(
+  Effect.map((now) =>
+    DateTime.makeUnsafe(testClock.pinned ?? DateTime.toEpochMillis(now))
+  )
+);
+
+const unendedSeatsOf = (workspace: Workspace, who: Person) =>
+  Effect.gen(function* loadUnended() {
+    const accounts = yield* Accounts;
+
+    return and(
+      eq(seats.userId, accounts[who].userId),
+      eq(seats.tenantId, workspace.tenantId),
+      isNull(seats.validTo)
+    );
+  });
+
+const seatDirectly = (
+  workspace: Workspace,
+  { kind, who }: { readonly kind: "join" | "schedule"; readonly who: Person },
+  index: number
+) =>
+  Effect.gen(function* performSeat() {
     const accounts = yield* Accounts;
     const db = yield* Database;
-    const { tenantId } = workspace;
+    const { orgIds, tenantId } = workspace;
+    const unended = yield* unendedSeatsOf(workspace, who);
 
     const rows = yield* db.withTenant(
       tenantId,
-      db
-        .select({ id: seats.id })
-        .from(seats)
-        .where(
-          and(
-            eq(seats.userId, accounts[who].userId),
-            eq(seats.tenantId, tenantId)
-          )
-        )
+      db.select({ id: seats.id }).from(seats).where(unended)
     );
 
     if (rows.length === 0) {
-      yield* addSeats(
-        workspace,
-        [{ account: who, org: 0, role: "member" }],
-        who
+      const now = yield* clockNow;
+
+      yield* db.withTenant(
+        tenantId,
+        db.insert(seats).values({
+          id: `${tenantId}-${who}-${index}`,
+          orgId: orgIds[0] ?? "",
+          roleKey: "member",
+          tenantId,
+          userId: accounts[who].userId,
+          validFrom: DateTime.toDateUtc(
+            kind === "join"
+              ? DateTime.subtract(now, { minutes: 5 })
+              : DateTime.add(now, { days: 1 })
+          ),
+        })
       );
     }
 
     return "done";
   });
 
-const perform = (workspace: Workspace, sent: Sent[], current: Step) =>
-  Effect.gen(function* performStep() {
+const leave = (workspace: Workspace, who: Person) =>
+  Effect.gen(function* performLeave() {
+    const db = yield* Database;
+    const unended = yield* unendedSeatsOf(workspace, who);
+    const now = yield* clockNow;
+
+    yield* db.withTenant(
+      workspace.tenantId,
+      db
+        .update(seats)
+        .set({
+          validFrom: DateTime.toDateUtc(DateTime.subtract(now, { days: 2 })),
+          validTo: DateTime.toDateUtc(DateTime.subtract(now, { days: 1 })),
+        })
+        .where(unended)
+    );
+
+    return "done";
+  });
+
+const seedBacklog = (
+  workspace: Workspace,
+  batch: number,
+  { count, hours }: { readonly count: number; readonly hours: number }
+) =>
+  Effect.gen(function* insertBacklog() {
     const accounts = yield* Accounts;
     const db = yield* Database;
+    const { orgIds, tenantId } = workspace;
+    const now = yield* clockNow;
+    const targetOrgId = orgIds[0] ?? "";
+
+    yield* db.withTenant(
+      tenantId,
+      db.insert(invites).values(
+        Array.from({ length: count }, (_, index) => ({
+          createdAt: DateTime.toDateUtc(DateTime.subtract(now, { hours })),
+          email: `backlog-${batch}-${index}@example.com`,
+          expiresAt: DateTime.toDateUtc(DateTime.add(now, { days: 7 })),
+          id: `invite-${tenantId}-${batch}-${index}`,
+          invitedBy: accounts.chair.userId,
+          roleKey: "member",
+          targetOrgId,
+          tenantId,
+          tokenHash: `hash-${tenantId}-${batch}-${index}`,
+        }))
+      )
+    );
+
+    return "done";
+  });
+
+const expireInvite = (
+  workspace: Workspace,
+  id: string,
+  { exact }: { readonly exact: boolean }
+) =>
+  Effect.gen(function* moveExpiry() {
+    const db = yield* Database;
+
+    if (exact) {
+      testClock.pinned ??= DateTime.toEpochMillis(yield* DateTime.now) + 60_000;
+    }
+
+    const now = yield* clockNow;
+
+    yield* db.withTenant(
+      workspace.tenantId,
+      db
+        .update(invites)
+        .set({
+          expiresAt: DateTime.toDateUtc(
+            exact ? now : DateTime.subtract(now, { seconds: 1 })
+          ),
+        })
+        .where(eq(invites.id, id))
+    );
+
+    return "done";
+  });
+
+const perform = (
+  workspace: Workspace,
+  sent: Sent[],
+  current: Step,
+  index: number
+) =>
+  Effect.gen(function* performStep() {
+    const accounts = yield* Accounts;
     const { tenantId } = workspace;
 
     if (current.kind === "invite") {
-      return yield* sendInvite(workspace, sent, current.to);
+      return yield* sendInvite(workspace, sent, current);
     }
 
-    if (current.kind === "join") {
-      return yield* joinDirectly(workspace, current.who);
+    if (current.kind === "backlog") {
+      return yield* seedBacklog(workspace, index, current);
+    }
+
+    if (current.kind === "join" || current.kind === "schedule") {
+      return yield* seatDirectly(
+        workspace,
+        { kind: current.kind, who: current.who },
+        index
+      );
+    }
+
+    if (current.kind === "leave") {
+      return yield* leave(workspace, current.who);
     }
 
     const invite = sent[current.invite % Math.max(sent.length, 1)];
@@ -410,26 +699,10 @@ const perform = (workspace: Workspace, sent: Sent[], current: Step) =>
         : revoked.outcome;
     }
 
-    if (invite === undefined && current.kind === "expire") {
-      return "none";
-    }
-
     if (current.kind === "expire") {
-      const now = yield* DateTime.now;
-
-      yield* db.withTenant(
-        tenantId,
-        db
-          .update(invites)
-          .set({
-            expiresAt: DateTime.toDateUtc(
-              DateTime.subtract(now, { seconds: 1 })
-            ),
-          })
-          .where(eq(invites.id, invite?.id ?? ""))
-      );
-
-      return "done";
+      return invite === undefined
+        ? "none"
+        : yield* expireInvite(workspace, invite.id, current);
     }
 
     const preview = yield* call({
@@ -465,16 +738,44 @@ const play = (history: History) =>
     const sent: Sent[] = [];
 
     const outcomes = yield* Effect.all(
-      history.steps.map((current) => perform(workspace, sent, current))
+      history.steps.map((current, index) =>
+        perform(workspace, sent, current, index)
+      )
     );
+
+    const listed = yield* call({
+      by: "chair",
+      method: "GET",
+      path: "/api/access/invites",
+      tenantId: workspace.tenantId,
+    });
+
+    const stored = yield* db.withTenant(
+      workspace.tenantId,
+      db
+        .select({ email: invites.email, id: invites.id })
+        .from(invites)
+        .where(eq(invites.tenantId, workspace.tenantId))
+    );
+
+    const personOf = (email: string | undefined) =>
+      people.find((name) => accounts[name].email === email);
 
     const rows = yield* db.withTenant(
       workspace.tenantId,
       db
-        .select({ id: seats.id, userId: seats.userId })
+        .select({
+          id: seats.id,
+          roleKey: seats.roleKey,
+          userId: seats.userId,
+          validFrom: seats.validFrom,
+          validTo: seats.validTo,
+        })
         .from(seats)
         .where(eq(seats.tenantId, workspace.tenantId))
     );
+
+    const endOfRun = DateTime.toDateUtc(yield* clockNow);
 
     const decisions = yield* db.withTenant(
       workspace.tenantId,
@@ -510,32 +811,67 @@ const play = (history: History) =>
             const by = row.actorId === row.subjectId ? who : "someone else";
 
             const held =
-              seat?.userId === row.subjectId ? "member seat" : "no seat";
+              seat?.userId === row.subjectId
+                ? `${seat.roleKey} seat`
+                : "no seat";
 
-            return `${head} by ${by}: ${held}`;
+            return `${head} by ${by}, role ${after.roleKey}: ${held}`;
           }
 
           const after = yield* Schema.decodeUnknownEffect(InviteChangeSchema)(
             row.after
           );
 
-          const to = sent.find((item) => item.id === after.inviteId)?.to;
+          const to = personOf(
+            stored.find((item) => item.id === after.inviteId)?.email
+          );
 
-          const change = after.email === undefined ? "revoked" : "created";
+          let change =
+            after.email === undefined ? "revoked" : `created ${after.roleKey}`;
 
-          return `${head} ${change} invite to ${to}`;
+          if (reasons.includes("invite:mail-failed")) {
+            change = "withdrawn";
+          }
+
+          const actor =
+            row.subjectId === accounts.chair.userId &&
+            row.actorId === row.subjectId
+              ? "chair"
+              : "someone else";
+
+          return `${head} by ${actor} ${change} invite to ${to}`;
         })
       )
     );
 
+    const pending = (yield* decodeBody(PendingSchema, listed.text))
+      .map((item) => personOf(item.email))
+      .filter((name) => name !== undefined)
+      .toSorted();
+
     return {
       audit: audit.toSorted(),
-      joined: people.filter((name) =>
-        rows.some((row) => row.userId === accounts[name].userId)
-      ),
+      joined: people.flatMap((name) => {
+        const held = rows.find(
+          (row) => row.userId === accounts[name].userId && row.validTo === null
+        );
+
+        if (held === undefined) {
+          return [];
+        }
+
+        return [`${name} ${held.validFrom > endOfRun ? "scheduled" : "live"}`];
+      }),
       outcomes,
+      pending,
     } satisfies Run;
-  });
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        testClock.pinned = undefined;
+      })
+    )
+  );
 
 const observed = <A, E, R>(
   observe: (checkpoint: string, value: A | "production failed") => void,
@@ -558,7 +894,7 @@ const corrupted = (history: History, rules: Partial<Rules>) => [
   },
 ];
 
-const invite: Step = { kind: "invite", to: "invitee" };
+const invite: Step = { kind: "invite", mail: "sent", to: "invitee" };
 
 const accept: Step = { by: "invitee", invite: 0, kind: "accept" };
 
@@ -571,7 +907,7 @@ const acceptedTwice: History = { steps: [invite, accept, accept] };
 const expiredThenAccepted: History = {
   steps: [
     invite,
-    { invite: 0, kind: "expire" },
+    { exact: false, invite: 0, kind: "expire" },
     { invite: 0, kind: "preview" },
     accept,
   ],
@@ -600,6 +936,44 @@ const unknownToken: History = {
   steps: [{ invite: 0, kind: "preview" }, accept],
 };
 
+const expiringNow: History = {
+  steps: [
+    invite,
+    { exact: true, invite: 0, kind: "expire" },
+    { invite: 0, kind: "preview" },
+    accept,
+  ],
+};
+
+const mailFailed: History = {
+  steps: [
+    invite,
+    { kind: "invite", mail: "down", to: "invitee" },
+    accept,
+    { invite: 0, kind: "preview" },
+  ],
+};
+
+const atTheLimit: History = {
+  steps: [
+    { count: 49, hours: 23, kind: "backlog" },
+    invite,
+    { kind: "invite", mail: "sent", to: "stranger" },
+  ],
+};
+
+const agedBacklog: History = {
+  steps: [{ count: 50, hours: 25, kind: "backlog" }, invite, accept],
+};
+
+const invitedBackAfterLeaving: History = {
+  steps: [invite, accept, { kind: "leave", who: "invitee" }, invite, accept],
+};
+
+const scheduledSeat: History = {
+  steps: [{ kind: "schedule", who: "invitee" }, invite, accept],
+};
+
 const constructed = [
   { enters: "unknown-token", history: unknownToken },
   { enters: "422 invite-revoked", history: revokedThenAccepted },
@@ -609,6 +983,12 @@ const constructed = [
   { enters: "superseded", history: invitedAgain },
   { enters: "revoke-after-use", history: revokedAfterUse },
   { enters: "422 already-member", history: joinedElsewhere },
+  { enters: "exact-expiry", history: expiringNow },
+  { enters: "mail-failed", history: mailFailed },
+  { enters: "422 invite-limit", history: atTheLimit },
+  { enters: "backlog-aged-out", history: agedBacklog },
+  { enters: "ended-seat-invited", history: invitedBackAfterLeaving },
+  { enters: "scheduled-seat-held", history: scheduledSeat },
 ];
 
 layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
@@ -621,16 +1001,58 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             "revoked invites are accepted",
             "revokedBlocks",
             revokedThenAccepted,
+            false,
           ],
-          ["used invites are accepted again", "usedBlocks", acceptedTwice],
-          ["expiry is ignored", "expiryBlocks", expiredThenAccepted],
-          ["any account may accept", "emailBound", wrongAccount],
-          ["an old invite stays pending", "reinviteSupersedes", invitedAgain],
-          ["revoke reopens a used invite", "usedStaysUsed", revokedAfterUse],
+          [
+            "used invites are accepted again",
+            "usedBlocks",
+            acceptedTwice,
+            false,
+          ],
+          ["expiry is ignored", "expiryBlocks", expiredThenAccepted, false],
+          ["any account may accept", "emailBound", wrongAccount, false],
+          [
+            "an old invite stays pending",
+            "reinviteSupersedes",
+            invitedAgain,
+            false,
+          ],
+          [
+            "revoke reopens a used invite",
+            "usedStaysUsed",
+            revokedAfterUse,
+            false,
+          ],
+          [
+            "an invite lives at its expiry",
+            "expiryInclusive",
+            expiringNow,
+            false,
+          ],
+          [
+            "unmailed invites stay pending",
+            "failedMailWithdraws",
+            mailFailed,
+            false,
+          ],
+          ["one invite over the limit is sent", "dailyLimit", atTheLimit, 51],
+          ["old invites count forever", "windowHours", agedBacklog, 1e6],
+          [
+            "an ended seat still counts as membership",
+            "endedSeatsIgnored",
+            invitedBackAfterLeaving,
+            false,
+          ],
+          [
+            "a scheduled seat blocks the invite",
+            "scheduledSeatsAllowInvite",
+            scheduledSeat,
+            false,
+          ],
         ] as const
-      ).map(([name, rule, history]) => ({
+      ).map(([name, rule, history, wrong]) => ({
         corrupt: (_trace: readonly Observation[], run: History) =>
-          corrupted(run, { [rule]: false }),
+          corrupted(run, { [rule]: wrong }),
         history: { fixed: name },
         law: "run",
         name: `${name} is rejected: ${history.steps.length} steps`,
@@ -658,6 +1080,18 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           { history: wrongAccount, name: "any account may accept" },
           { history: invitedAgain, name: "an old invite stays pending" },
           { history: revokedAfterUse, name: "revoke reopens a used invite" },
+          { history: expiringNow, name: "an invite lives at its expiry" },
+          { history: mailFailed, name: "unmailed invites stay pending" },
+          { history: atTheLimit, name: "one invite over the limit is sent" },
+          { history: agedBacklog, name: "old invites count forever" },
+          {
+            history: invitedBackAfterLeaving,
+            name: "an ended seat still counts as membership",
+          },
+          {
+            history: scheduledSeat,
+            name: "a scheduled seat blocks the invite",
+          },
         ],
         fixedSeeds: [0],
         runs: 20,
@@ -668,9 +1102,9 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         authority:
           "apps/api/src/access/invites-live.ts accept rules and the invite revoke and re-invite rules in access-live.ts",
         limits:
-          "One workspace, one chair inviter, member invites to two existing accounts, steps run one after another. No concurrency, mail failure, invite limit, inviter demotion or exact expiry instant. Expiry is set by moving expires_at into the past.",
+          "One workspace, one chair inviter, member invites to two existing accounts, steps run one after another. No concurrency or inviter demotion. Expiry is set by moving expires_at into the past, or to an instant the clock is then held at. Older invites for the daily limit are inserted rows, 23 or 25 hours old. Seats that are joined, scheduled or ended are inserted or moved rows at the root org.",
         statement:
-          "An invite is accepted once, only by the invited account while it is pending, unexpired and not a member; re-inviting revokes the older pending invite, revoke changes only pending invites, preview reports the invite without accepting it, and each create, revoke and acceptance that changes state is audited.",
+          "An invite is accepted once, only by the invited account while it is pending, before its expiry instant and holding no live or scheduled seat; a user whose seat ended can be invited and accept again; a workspace sends at most 50 invites in 24 hours; an invite whose mail fails is withdrawn; re-inviting revokes the older pending invite, revoke changes only pending invites, preview reports the invite without accepting it, and each create, revoke, withdrawal and acceptance that changes state is audited.",
       },
       model: (history) => expected(history, promised),
       owns: [

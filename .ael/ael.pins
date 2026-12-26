@@ -99,7 +99,7 @@
     "invariant.invite_needs_current_authority": {
       "verifier_files": {
         "apps/api/test/access/invite-roles.oracle.test.ts": {
-          "content_hash": "96e10dfa006e414e603783f2af899cd11ea78ccfd5ac4755426383d41e41988f"
+          "content_hash": "385599ed821981b5bbb2756edb6fabf74716e9f72d8833b16b9898f38d4004cd"
         }
       },
       "verifier_symbols": {
@@ -114,6 +114,10 @@
         "apps::api::test::access::access-live.test::accesslive_on_postgres::removed_inviter_s_invite_creates_no_seat_and_stays_unused": {
           "file": "apps/api/test/access/access-live.test.ts",
           "body_hash": "7ae672983acc230df53fdff7a3863ec77b8405d77992e74d02e4db22ea82b331"
+        },
+        "apps::api::test::access::invites.test::invites_over_http::accept_waits_for_a_change_to_the_inviter_s_seat_then_judges_the_ended_seat": {
+          "file": "apps/api/test/access/invites.test.ts",
+          "body_hash": "a942a66c924348f771517b5334f7c166fbc2ef5f2911db621991567062d3f7f9"
         }
       }
     },
