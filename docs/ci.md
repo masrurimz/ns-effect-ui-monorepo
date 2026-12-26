@@ -39,12 +39,16 @@ The Android command uses `--copy-to` only to write the debug APK to a named file
 
 The testing method itself lives in `.agents/skills/verify/SKILL.md`. This section records why the tools are what they are.
 
-- Vitest stays. `@effect/vitest` layer helpers and root aliases drive the suite. `bun test` fails on these files today, because the imports register into the Vitest runner. Upstream Bun test support for Effect is an open request with an unmerged compatibility PR.
+- Vitest stays. On Bun 1.5.0, `bun test` runs 480 of the suite's tests but stops 15 files with errors: `it.each` from `@effect/vitest` is rejected, and the vendored packages' internal import paths do not resolve. Upstream Bun test support for Effect is an open request with an unmerged compatibility PR.
 - TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.1.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which carries the plugin and its rule severities. The vendored `packages/ui-nativescript*` and the tooling in `scripts/` and `packages/verify` extend plain `tsconfig.base.json`.
-- Native `bun check` stays out. On Bun 1.5.0 it still reports errors in files the gated `tsc` projects never check, and it does not run the Effect language-service diagnostics the patched `tsc` runs.
+- Native `bun check` stays out. It takes 6 seconds where the `tsc` gate takes 21, but it runs no Effect diagnostics. A floating Effect planted in `src` fails `tsc` and passes `bun check`.
 - Shared versions live in the root catalog. Workspace manifests resolve `effect`, the `@effect/platform-*` packages, `@effect/vitest`, `drizzle-orm`, `typescript`, `vite`, `tailwindcss` and `@types/node` through `catalog:`. Change a version in the root `package.json` only.
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.
-- Oxlint stays for lint. Format runs Bun's built-in formatter, which reads the existing `oxfmt.config.ts`; the `oxfmt` package is gone.
+- Oxlint stays for lint. `bun lint` runs our custom rules in about 60 percent of the time, but it has none of the 20 `jsdoc` rules and lacks `typescript/no-unsafe-class-instance-assignment`. It also still needs the `oxlint` and `ultracite` packages. Format runs Bun's built-in formatter, which reads the existing `oxfmt.config.ts`; the `oxfmt` package is gone.
+- `bun compile` builds the server and the migrator to machine code ahead of time. The server starts in 114 ms where `bun build --compile` took 267 ms, and holds 76 MB after 4,000 requests where it held 176 MB. Speed under steady load is the same. The binary is 101 MB, up from 94 MB. It keeps each embedded asset at its path relative to the sources, so asset paths resolve from `import.meta.url`.
+- Postgres goes through `@effect/sql-pg`, not `Bun.SQL`. It is already plain TypeScript with no Node driver under it. Effect has no `Bun.SQL` client, and Drizzle's Effect driver, `withTenant` and the tracing spans need Effect's client.
+- `Bun.redis`, `Bun.s3` and the HTTP/2 server stay unused. The template has no cache or object store, and a reverse proxy ends TLS, as `docs/deploy.md` says.
+- `node:` imports stay in scripts where Bun has no shorter equivalent. Bun implements them, so they do not need Node.
 - Oracle tests use `@tanstack/oracles` with `fast-check` and run inside `bun run test`. The library is pre-1.0, so its version is exact. Its gap check stays out of CI, because a full run takes more than an hour.
 - `tla-ts` (npm `tla`) checks every formal model and needs no Java. `delegation.tla.ts` imports the real `compileGrants`, so no hand-written model can drift from it. `AgentWrite.tla` and `Reorg.tla` describe Postgres locks, which `tla-ts` cannot import. It is a research preview, so its version is pinned exactly. It finds packages through Node's `module.registerHooks`, which Bun 1.5.0 lacks, so `patches/tla@0.0.24.patch` uses `Bun.resolveSync` instead.
 
@@ -54,7 +58,9 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 - Turborepo, when the CI gate stays over ten minutes or the workspaces pass twenty five.
 - The Bun test runner, when upstream Effect ships Bun test support.
 - A Workers test pool, only if a Cloudflare Worker is deployed. This repo runs a Bun API server.
-- Native `bun check`, when its results match `tsc` 7 on shared-app.
+- Native `bun check`, when it runs the Effect diagnostics.
+- `bun lint`, when it supports the `jsdoc` rules.
+- `Bun.SQL`, when Effect ships a client for it.
 
 ## Vendored drift
 

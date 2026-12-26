@@ -38,9 +38,6 @@
         "drizzle-orm": "catalog:",
         "effect": "catalog:",
       },
-      "devDependencies": {
-        "@effect/platform-node": "catalog:",
-      },
     },
     "apps/linux": {
       "name": "@ns-effect-ui/linux",

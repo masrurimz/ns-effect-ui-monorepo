@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import {
   BunHttpPlatform,
   BunHttpServer,
@@ -614,7 +616,7 @@ const webStaticLive = isStandaloneExecutable
   ? Layer.unwrap(
       Effect.gen(function* buildWebStatic() {
         const fileSystem = yield* FileSystem.FileSystem;
-        const root = `${import.meta.dirname}/dist`;
+        const root = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
         if (!(yield* fileSystem.exists(`${root}/index.html`))) {
           return yield* new EmbeddedWebMissing({ root });
