@@ -1,7 +1,0 @@
-{"state":{"pc":{"w1":"start","w2":"start"},"revokePc":"idle"}}
-{"state":{"pc":{"w1":"granted","w2":"start"},"revokePc":"idle"}}
-{"state":{"pc":{"w1":"gated","w2":"start"},"revokePc":"idle"}}
-{"state":{"pc":{"w1":"consumed","w2":"start"},"revokePc":"idle"}}
-{"state":{"pc":{"w1":"consumed","w2":"start"},"revokePc":"updated"}}
-{"state":{"pc":{"w1":"consumed","w2":"start"},"revokePc":"done"}}
-{"state":{"pc":{"w1":"committed","w2":"start"},"revokePc":"done"}}

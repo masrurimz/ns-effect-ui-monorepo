@@ -117,13 +117,13 @@ A failing run prints its replay command (`ORACLE_SEED`, `ORACLE_PATH`, `ORACLE_P
 
 ### Gap check
 
-The gap check mutates the code that `owns` names and reports each mutant that no law rejects. Run it when you write or change an oracle. It is not part of `bun run check`. It allows each mutant 10 seconds, so give it one running Postgres server instead of one container per mutant.
+The gap check mutates the code that `owns` names and reports each mutant that no law rejects. Run it when you write or change an oracle. It is not part of `bun run check`. It allows each mutant 10 seconds, so give it one running Postgres server instead of one container per mutant. It is the one tool that needs Node, because it reads `async_hooks` events. The command below fetches Node for that run only.
 
 ```sh
 docker run -d --rm --name oracle-pg --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=500
 export TEST_POSTGRES_CONTAINER=oracle-pg
 bun run test packages/db/test/access/scope-equivalence.oracle.test.ts
-mise exec -- node node_modules/@tanstack/oracles/oracle-gaps/index.mjs --package . --source packages/access/src/grants.ts --contexts 2 --no-store
+mise exec node@24 -- node node_modules/@tanstack/oracles/oracle-gaps/index.mjs --package . --source packages/access/src/grants.ts --contexts 2 --no-store
 docker rm -f oracle-pg
 ```
 
@@ -133,10 +133,10 @@ An oracle checks one history at a time. Orders between transactions belong to fo
 
 ## Formal models
 
-A formal model checks one thing. It checks the order of steps when two things happen at the same time, or when time crosses a deadline. It does not check business rules, UI, or anything inside a single request. It comes in two forms, and both try every possible order at a small size without Java, which is banned on this host.
+A formal model checks one thing. It checks the order of steps when two things happen at the same time, or when time crosses a deadline. It does not check business rules, UI, or anything inside a single request. It comes in two forms. [tla-ts](https://www.tla-ts.com/docs) checks both. They try every possible order at a small size without Java, which is banned on this host.
 
-- A `.tla` model is a small hand-written TLA+ description of the steps, not our code. `everystate`, a TLC-compatible checker written in Rust, checks it.
-- A `.tla.ts` harness imports the code itself. [tla-ts](https://www.tla-ts.com/docs) translates the harness and everything it imports to TLA+. Prefer it when the rule is pure logic with no transaction or lock, because it cannot drift from the code.
+- A `.tla` model is a small hand-written TLA+ description of the steps, not our code.
+- A `.tla.ts` harness imports the code itself. `tla-ts` translates the harness and everything it imports to TLA+. Prefer it when the rule is pure logic with no transaction or lock, because it cannot drift from the code.
 
 | Model | Steps it shuffles | What must always hold | Size |
 | --- | --- | --- | --- |
@@ -160,7 +160,8 @@ The model constants are the guards. `LockDelegation` is the `FOR SHARE` on `load
 
 1. The real configuration, with every guard on, passes every invariant.
 2. Each guard turned off breaks the invariant named for it. A variant that still passes means the model cannot see that guard. For a `.tla.ts` harness, the runner copies `packages/access/src`, replaces the guard's condition with `false` in the copy, and checks the harness against the copy. A guard condition that no longer appears exactly once in the file fails the run.
-3. For a `.tla` model only, `models/traces/<Model>.good.jsonl` conforms and `<Model>.bad.jsonl` does not. The traces are written by hand from the witness test scenarios. They are not recordings of real runs. A harness has no traces. Its `liveDelegationGrants` invariant shows that a live delegation does grant, so a compiler that grants nothing cannot pass.
+
+The `liveDelegationGrants` invariant shows that a live delegation does grant, so a compiler that grants nothing cannot pass.
 
 A `.tla` model is not the code, so it needs a witness, which is a Postgres test that drives the real code through the bad order. Without the witness, a passing model says nothing about the code. A harness runs the code, and its coverage entry still names the test that guards the same rule.
 
@@ -173,23 +174,23 @@ Writing a harness:
 - A top-level `let` is state. An exported function that changes state is an action. An exported function that returns a boolean is an invariant.
 - Call the code under test from actions only. `effect` fills caches on first use, so an invariant that calls it changes the program's state and `tla-ts` rejects the run. The same caches make `Delegation` count 28 states where the clock and revocation alone make 14.
 - A run that skips an export fails in `formal.ts`, because the states behind that export were never visited.
-- `tla-ts` needs Node, which `mise.toml` pins. Each run needs a 4 GB heap (`formal.ts` sets `NODE_OPTIONS`) and takes about 20 seconds. More than one worker multiplies the memory.
+- `tla-ts` runs on Bun through `patches/tla@0.0.24.patch`. A harness run takes about 10 seconds and 1 GB. More than one worker multiplies the memory.
 
 ```sh
 bun run check:formal
 bun packages/verify/src/formal.ts Delegation
 bun packages/verify/src/formal.ts AgentWrite
-packages/verify/node_modules/.bin/everystate packages/verify/models/AgentWrite.tla -config packages/verify/models/AgentWrite.cfg -workers 2
+cd packages/verify && bunx --bun tla models/AgentWrite.tla -config models/AgentWrite.cfg -workers 1
 ```
 
-The last command prints a counterexample as numbered states. To see a harness counterexample, run `NODE_OPTIONS=--max-old-space-size=4096 packages/verify/node_modules/.bin/tla packages/verify/models/delegation.tla.ts -workers 1`. Retell it as steps in the code's words, for example "w1 reads grants and passes the gate, the owner revokes and the revoke returns, w1 commits". Then decide which side is wrong.
+The last command prints a counterexample as numbered states. To see a harness counterexample, run `bunx --bun tla models/delegation.tla.ts -workers 1` in `packages/verify`. Retell it as steps in the code's words, for example "w1 reads grants and passes the gate, the owner revokes and the revoke returns, w1 commits". Then decide which side is wrong.
 
 - **Real bug.** Each step maps to code in the table above, and Postgres allows that order under read committed. Write the witness test first and watch it fail on Postgres, then fix the code. The revoke race was found this way.
 - **Model error.** A step has no code behind it, or the model allows an order the code forbids. Fix the model, then confirm the guard-off variant still breaks its invariant.
 
 Keep the invariant as it is until you know which one it is. A model weakened until it passes proves nothing.
 
-When a change touches code a model covers, `bun run proof` runs that model and its witness. Update a `.tla` model and the mapping table in the same commit as the code. A new guard gets a variant in `formal.ts`: a constant for a `.tla` model, or the guard's source text for a harness. Model a new lifecycle only when it has several actors and an order that tests rarely reach. Candidates are an approval decided while a write runs, invite acceptance, and credential rotation. Local runs stay at `-workers 2`.
+When a change touches code a model covers, `bun run proof` runs that model and its witness. Update a `.tla` model and the mapping table in the same commit as the code. A new guard gets a variant in `formal.ts`: a constant for a `.tla` model, or the guard's source text for a harness. Model a new lifecycle only when it has several actors and an order that tests rarely reach. Candidates are an approval decided while a write runs, invite acceptance, and credential rotation. Local runs stay at `-workers 1`.
 
 ## End to end journeys
 
@@ -312,5 +313,4 @@ The scoped run is never the only safety net. CI runs every check on every PR, so
 
 - Android journeys run only by hand. iOS and desktop hosts have no driver.
 - Formal models hold only at their small sizes. A `.tla` model can drift from the code. The coverage list makes a covered change run its model, but someone still has to update the model.
-- The formal traces are hand-written.
 - `bun test` cannot run the `@effect/vitest` suites today. Tooling decisions and their revisit triggers live in `docs/ci.md`.

@@ -258,7 +258,6 @@
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "agent-device": "0.22.11",
-        "everystate": "^0.4.14",
         "playwright-core": "1.66.1",
         "tla": "0.0.24",
       },
@@ -271,6 +270,7 @@
   "patchedDependencies": {
     "nativescript@9.2.1": "patches/nativescript@9.2.1.patch",
     "effect@4.2.2": "patches/effect@4.2.2.patch",
+    "tla@0.0.24": "patches/tla@0.0.24.patch",
   },
   "catalog": {
     "@effect/platform-bun": "4.2.2",
@@ -1223,8 +1223,6 @@
     "estree-walker": ["estree-walker@3.0.3", "", { "dependencies": { "@types/estree": "^1.0.0" } }, "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g=="],
 
     "esutils": ["esutils@2.0.3", "", {}, "sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g=="],
-
-    "everystate": ["everystate@0.4.14", "", { "bin": { "everystate": "bin/everystate.mjs" } }, "sha512-07sRsvgqiZ4KF5SpLXKbVFQG8BtcVTozHFx+lrtWSlVcgeKFBwHvaCiAEKNI2zkCDWHgoaVosLytC+WtxQ5nkQ=="],
 
     "execa": ["execa@10.2.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "figures": "^6.1.0", "get-stream": "^9.0.1", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.3.1", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "which-command": "^0.1.0", "yoctocolors": "^2.2.0" } }, "sha512-/Bofl3ZBh2Q4/PG0W63qFzP5vDAypi8Zc90UWTBzaDNIYiX7apPOd0N6L8hG8CojUdq4V51adu8BObP+iVsSTw=="],
 

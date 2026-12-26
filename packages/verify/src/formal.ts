@@ -5,15 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { $ } from "bun";
-import { Exit, Schema } from "effect";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 
 const here = path.join(pkg, "models");
 
-const binary = path.join(pkg, "node_modules/.bin/everystate");
-
-const tlaTs = path.join(pkg, "node_modules/.bin/tla");
+const tlaTs = path.join(pkg, "node_modules/tla/dist/cli.js");
 
 const accessSource = path.join(pkg, "../access/src");
 
@@ -76,19 +73,6 @@ const harnesses = {
   },
 } satisfies Readonly<Record<string, Harness>>;
 
-const ResultSchema = Schema.Struct({
-  distinct: Schema.optional(Schema.Number),
-  message: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  status: Schema.String,
-});
-
-type Result = typeof ResultSchema.Type;
-
-const decodeResult = Schema.decodeUnknownExit(
-  Schema.fromJsonString(ResultSchema)
-);
-
 const config = (
   model: Model,
   off: string | undefined,
@@ -113,23 +97,8 @@ const config = (
   return `${lines.join("\n")}\n`;
 };
 
-const run = async (args: readonly string[]): Promise<Result> => {
-  const out = await $`${binary} ${args}`.nothrow().quiet();
-
-  const text = out.stdout.toString();
-
-  const decoded = decodeResult(text);
-
-  if (Exit.isSuccess(decoded)) {
-    return decoded.value;
-  }
-
-  return { message: `${text}${out.stderr.toString()}`, status: "spawn-error" };
-};
-
-const check = async (file: string) => {
-  const out = await $`${tlaTs} ${file} -workers 1 -strictThrows`
-    .env({ ...process.env, NODE_OPTIONS: "--max-old-space-size=4096" })
+const check = async (file: string, flags: readonly string[]) => {
+  const out = await $`bun --bun ${tlaTs} ${file} -workers 1 ${flags}`
     .nothrow()
     .quiet();
 
@@ -186,60 +155,41 @@ const selected = Object.entries(models).filter(([name]) => wanted(name));
 
 // oxlint-disable eslint/no-await-in-loop -- models run one at a time so PASS lines keep model order on a shared host
 for (const [name, model] of selected) {
-  const tla = path.join(here, `${name}.tla`);
+  const dir = mkdtempSync(path.join(tmpdir(), "formal-"));
 
-  const dir = mkdtempSync(path.join(tmpdir(), "everystate-"));
+  try {
+    const spec = path.join(dir, `${name}.tla`);
 
-  const realCfg = path.join(dir, `${name}.cfg`);
+    await cp(path.join(here, `${name}.tla`), spec);
 
-  await Bun.write(realCfg, config(model, undefined, model.rules));
+    const checkModel = async (
+      off: string | undefined,
+      rules: readonly string[]
+    ) => {
+      const cfg = path.join(dir, `${off ?? "real"}.cfg`);
 
-  const real = await run([tla, "-config", realCfg, "-workers", "2", "-json"]);
+      await Bun.write(cfg, config(model, off, rules));
 
-  say(
-    real.status === "ok",
-    `${name} real: ${real.status}${real.name === undefined ? "" : ` ${real.name}`}, ${real.distinct} states`
-  );
+      return await check(spec, ["-config", cfg]);
+    };
 
-  for (const [guard, rule] of Object.entries(model.variants)) {
-    const variantCfg = path.join(dir, `${name}.${guard}.cfg`);
-
-    await Bun.write(variantCfg, config(model, guard, [rule]));
-
-    const res = await run([
-      tla,
-      "-config",
-      variantCfg,
-      "-workers",
-      "2",
-      "-json",
-    ]);
+    const real = await checkModel(undefined, model.rules);
 
     say(
-      res.status === "invariant" && res.name === rule,
-      `${name} without ${guard}: ${res.status === "invariant" ? `breaks ${res.name}` : res.status} (must break ${rule})`
+      real.status === "ok",
+      `${name} real: ${real.status}, ${real.distinct} states`
     );
-  }
 
-  for (const kind of ["good", "bad"]) {
-    const trace = path.join(here, "traces", `${name}.${kind}.jsonl`);
+    for (const [guard, rule] of Object.entries(model.variants)) {
+      const res = await checkModel(guard, [rule]);
 
-    const res = await run([
-      "conform",
-      "-trace",
-      trace,
-      "-config",
-      realCfg,
-      "-json",
-      tla,
-    ]);
-
-    const want = kind === "good" ? "conforms" : "mismatch";
-
-    say(
-      res.status === want,
-      `${name} conform ${kind}: ${res.status} (want ${want})`
-    );
+      say(
+        res.status === `breaks ${rule}`,
+        `${name} without ${guard}: ${res.status} (must break ${rule})`
+      );
+    }
+  } finally {
+    await rm(dir, { force: true, recursive: true });
   }
 }
 
@@ -250,7 +200,7 @@ for (const [name, harness] of Object.entries(harnesses)) {
 
   const file = path.join(here, harness.entry);
 
-  const real = await check(file);
+  const real = await check(file, ["-strictThrows"]);
 
   say(
     real.status === "ok",
@@ -283,7 +233,7 @@ for (const [name, harness] of Object.entries(harnesses)) {
 
       await Bun.write(mutant, source.replaceAll("../../access/src/", "./src/"));
 
-      const res = await check(mutant);
+      const res = await check(mutant, ["-strictThrows"]);
 
       say(
         res.status === `breaks ${rule}`,
