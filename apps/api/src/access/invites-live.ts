@@ -259,7 +259,7 @@ export const InvitesLive = Layer.effect(
               .uuidV4()
               .pipe(Effect.map((id) => `seat-${id}`));
 
-            const inserted = yield* repo
+            yield* repo
               .insertSeat({
                 id: seatId,
                 orgId: lockedInvite.targetOrgId,
@@ -281,15 +281,13 @@ export const InvitesLive = Layer.effect(
                 )
               );
 
-            const [seat] = inserted;
-
             yield* repo.recordDecision({
               actChain: [],
               action: assignAction,
               actorId: input.userId,
               after: {
                 roleKey: lockedInvite.roleKey,
-                seatId: seat?.id ?? seatId,
+                seatId,
               },
               approvalId: undefined,
               before: null,
