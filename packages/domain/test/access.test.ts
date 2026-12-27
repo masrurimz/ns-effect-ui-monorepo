@@ -138,6 +138,32 @@ describe("no-self-seat forbid", () => {
     expect(decision.allowed).toBe(true);
   });
 
+  it.each([
+    "org.seat.assign_chair",
+    "org.seat.assign_member",
+    "org.seat.assign_officer",
+    "org.seat.remove",
+  ] as const)(
+    "%s covers someone else's seat, never the chair's own",
+    (action) => {
+      const grants = model.compileGrants(
+        [seat("chair-a", "chair", "a")],
+        [],
+        now
+      );
+
+      const [own, other, unnamed] = model.check(grants, [
+        { action, context: { targetUserId: "u1" }, resource: org("a", "a") },
+        { action, context: { targetUserId: "u2" }, resource: org("a", "a") },
+        { action, resource: org("a", "a") },
+      ]);
+
+      expect(own?.reasons).toEqual(["forbid:no-self-seat"]);
+      expect(other?.allowed).toBe(true);
+      expect(unnamed?.reasons).toEqual(["missing_context"]);
+    }
+  );
+
   it("missing context denies", () => {
     const grants = model.compileGrants(
       [seat("chair-a", "chair", "a")],

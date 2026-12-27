@@ -60,7 +60,7 @@ const roleOrder = { chair: 0, member: 2, officer: 1 } as const;
 
 interface Rules {
   readonly officerAssigns: readonly string[];
-  readonly selfMemberRefused: boolean;
+  readonly selfRefused: boolean;
   readonly inviterRechecked: boolean;
   readonly chairCoversSubtree: boolean;
   readonly revokeChecked: boolean;
@@ -71,7 +71,7 @@ const promised: Rules = {
   inviterRechecked: true,
   officerAssigns: ["member"],
   revokeChecked: true,
-  selfMemberRefused: true,
+  selfRefused: true,
 };
 
 const covers = (seat: HeldSeat, target: number, rules: Rules): boolean =>
@@ -143,15 +143,12 @@ const createOutcome = (
     return "400";
   }
 
-  const selfMember =
-    rules.selfMemberRefused &&
-    history.recipient === "self" &&
-    history.requested === "member";
+  const selfAssigned = rules.selfRefused && history.recipient === "self";
 
   if (
     !mayInvite(held, target, rules) ||
     !mayAssign(held, target, history.requested, rules) ||
-    selfMember
+    selfAssigned
   ) {
     return "403";
   }
@@ -425,7 +422,7 @@ const states = (history: History): readonly string[] => {
     ...(history.followUp === "revoke" && outcome.answer === "403"
       ? ["revoke-refused"]
       : []),
-    ...(history.recipient === "self" && history.requested === "member"
+    ...(history.recipient === "self" && history.requested !== "owner"
       ? ["self-invite"]
       : []),
   ];
@@ -471,6 +468,8 @@ const selfInvite: History = {
   followUp: "accept",
 };
 
+const selfChairInvite: History = { ...selfInvite, requested: "chair" };
+
 const revokedByDemoted: History = { ...demotedToOfficer, followUp: "revoke" };
 
 layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
@@ -508,7 +507,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         },
         {
           corrupt: (_trace, history) =>
-            corrupted(history, { selfMemberRefused: false }),
+            corrupted(history, { selfRefused: false }),
           history: { fixed: "a self invite" },
           law: "outcome",
           name: "self assignment is allowed",
@@ -570,6 +569,11 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             name: "chair invites self as member",
           },
           {
+            build: (generated) => ({ ...generated, ...selfChairInvite }),
+            enters: ["self-invite"],
+            name: "chair invites self as chair",
+          },
+          {
             build: (generated) => ({ ...generated, ...revokedByDemoted }),
             enters: ["revoke-refused"],
             name: "revoke after demotion",
@@ -580,6 +584,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           { history: demoted, name: "a demoted inviter" },
           { history: movedUp, name: "an inviter moved up" },
           { history: selfInvite, name: "a self invite" },
+          { history: selfChairInvite, name: "a self chair invite" },
           { history: revokedByDemoted, name: "a demoted revoker" },
         ],
         fixedSeeds: [0],
@@ -601,7 +606,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         limits:
           "One org tree of four orgs, one inviter with up to three seats, invites sent to the inviter's strongest seat org. No delegations, agents, role overrides or concurrent writers.",
         statement:
-          "A chair may invite and assign every role in its subtree, an officer only members in its own org, a member nobody, nobody may assign a member seat to themselves, and both acceptance and revocation apply the inviter's current seats.",
+          "A chair may invite and assign every role in its subtree, an officer only members in its own org, a member nobody, nobody may assign any seat to themselves, and both acceptance and revocation apply the inviter's current seats.",
       },
       model: (history) => expected(history, promised),
       owns: [
