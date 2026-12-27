@@ -12,6 +12,8 @@ import {
 } from "@ns-effect-ui/domain";
 import type { ResourceValue, Seat } from "@ns-effect-ui/domain";
 import { DateTime, Effect } from "effect";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 
 const now = DateTime.makeUnsafe("2026-12-08T00:00:00Z");
 
@@ -24,7 +26,7 @@ const seat = (
   userId = "u1"
 ): Seat => ({
   id: seatId(id),
-  orgId: orgId(orgPath.split(".")[0] ?? orgPath),
+  orgId: orgId(Str.split(orgPath, ".")[0] ?? orgPath),
   placements: [placement("ledger", orgPath), placement("structure", orgPath)],
   role: roleName(role),
   userId: subjectId(userId),
@@ -68,7 +70,7 @@ describe("worked example", () => {
     });
 
     expect(decision.allowed).toBe(true);
-    expect(decision.reasons.join(" ")).toContain("grant:chair-a:role");
+    expect(Arr.join(decision.reasons, " ")).toContain("grant:chair-a:role");
   });
 
   it("member alone cannot delete a task they do not own, but can read it", () => {
@@ -100,7 +102,7 @@ describe("worked example", () => {
 
 describe("no-self-seat forbid", () => {
   it("the domain model carries the named forbid", () => {
-    expect(forbids.map((forbid) => forbid.name)).toContain("no-self-seat");
+    expect(Arr.map(forbids, (forbid) => forbid.name)).toContain("no-self-seat");
   });
 
   it("a chair cannot assign themselves", () => {

@@ -4,6 +4,7 @@ import { expect, layer } from "@effect/vitest";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/effect-postgres/migrator";
 import { ConfigProvider, Effect, Schema } from "effect";
+import * as Str from "effect/String";
 
 import { Database } from "../../src/database.ts";
 import { TestPostgres } from "../support/postgres.ts";
@@ -36,7 +37,11 @@ layer(TestPostgres.layer, {
       Effect.gen(function* rerunMigrations() {
         const testPostgres = yield* TestPostgres;
         const appUrl = yield* testPostgres.database;
-        const url = testPostgres.migrateUrl(new URL(appUrl).pathname.slice(1));
+
+        const url = testPostgres.migrateUrl(
+          Str.slice(new URL(appUrl).pathname, 1)
+        );
+
         const provider = ConfigProvider.fromEnv({ env: { DATABASE_URL: url } });
 
         yield* Effect.gen(function* rerun() {

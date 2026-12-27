@@ -1,4 +1,5 @@
-import { Data, Match, Predicate } from "effect";
+import { Data, Match, Predicate, Result } from "effect";
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 
 export type OperandSource = "resource" | "subject" | "context" | "value";
@@ -135,13 +136,11 @@ export const isConditionRecord = (
 ): value is Readonly<
   Record<string, ConditionValue | readonly ConditionValue[]>
 > =>
-  Predicate.isObject(value) &&
-  !Predicate.isDate(value) &&
-  !Array.isArray(value);
+  Predicate.isObject(value) && !Predicate.isDate(value) && !Arr.isArray(value);
 
 const isValueList = (
   value: ConditionValue | readonly ConditionValue[]
-): value is readonly ConditionValue[] => Array.isArray(value);
+): value is readonly ConditionValue[] => Arr.isArray(value);
 
 const isOperand = Schema.is(OperandSchema);
 
@@ -168,7 +167,7 @@ const makeConditionBuilder = (condition: Condition): ConditionBuilder => ({
   and: (...conditions) =>
     makeConditionBuilder(
       ConditionCase.and({
-        conditions: [condition, ...conditions.map(toCondition)],
+        conditions: [condition, ...Arr.map(conditions, toCondition)],
       })
     ),
   condition,
@@ -176,7 +175,7 @@ const makeConditionBuilder = (condition: Condition): ConditionBuilder => ({
   or: (...conditions) =>
     makeConditionBuilder(
       ConditionCase.or({
-        conditions: [condition, ...conditions.map(toCondition)],
+        conditions: [condition, ...Arr.map(conditions, toCondition)],
       })
     ),
 });
@@ -220,7 +219,7 @@ export const and = (
 ): ConditionBuilder =>
   makeConditionBuilder(
     ConditionCase.and({
-      conditions: conditions.map(toCondition),
+      conditions: Arr.map(conditions, toCondition),
     })
   );
 
@@ -229,7 +228,7 @@ export const or = (
 ): ConditionBuilder =>
   makeConditionBuilder(
     ConditionCase.or({
-      conditions: conditions.map(toCondition),
+      conditions: Arr.map(conditions, toCondition),
     })
   );
 
@@ -237,6 +236,10 @@ export const not = (condition: ConditionInput): ConditionBuilder =>
   makeConditionBuilder(
     ConditionCase.not({ condition: toCondition(condition) })
   );
+
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 const valuesEqual = (
   left: ConditionValue | readonly ConditionValue[],
@@ -253,12 +256,19 @@ const valuesEqual = (
   if (isValueList(left) && isValueList(right)) {
     return (
       left.length === right.length &&
-      left.every((item, index) => valuesEqual(item, right[index]))
+      Arr.every(left, (item, index) => valuesEqual(item, right[index]))
     );
   }
 
   if (isConditionRecord(left) && isConditionRecord(right)) {
-    return JSON.stringify(left) === JSON.stringify(right);
+    const leftJson = encodeUnknownJson(left);
+    const rightJson = encodeUnknownJson(right);
+
+    return (
+      Result.isSuccess(leftJson) &&
+      Result.isSuccess(rightJson) &&
+      leftJson.success === rightJson.success
+    );
   }
 
   return false;
@@ -300,7 +310,7 @@ const compare = (
 
   if (op === "in") {
     return isValueList(right)
-      ? right.some((item) => valuesEqual(left, item))
+      ? Arr.some(right, (item) => valuesEqual(left, item))
       : false;
   }
 
@@ -317,11 +327,11 @@ export const evaluateCondition = (
 ): boolean =>
   Match.valueTags(condition, {
     and: (node) =>
-      node.conditions.every((item) => evaluateCondition(item, values)),
+      Arr.every(node.conditions, (item) => evaluateCondition(item, values)),
     eq: (node) => compare(node, values, "eq"),
     in: (node) => compare(node, values, "in"),
     neq: (node) => compare(node, values, "neq"),
     not: (node) => !evaluateCondition(node.condition, values),
     or: (node) =>
-      node.conditions.some((item) => evaluateCondition(item, values)),
+      Arr.some(node.conditions, (item) => evaluateCondition(item, values)),
   });

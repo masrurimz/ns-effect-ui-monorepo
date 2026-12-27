@@ -28,7 +28,10 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
+import * as Rec from "effect/Record";
+import * as Str from "effect/String";
 
 import { Mailer } from "./mailer.ts";
 import type { MailMessage, MailerService } from "./mailer.ts";
@@ -42,7 +45,7 @@ export const seedPersonalOrg = (
 ) =>
   Effect.gen(function* seedPersonalOrgEffect() {
     const random = yield* SecureRandom.SecureRandom;
-    const orgId = `p${(yield* random.uuidV4()).replaceAll("-", "")}`;
+    const orgId = `p${Str.replaceAll(yield* random.uuidV4(), "-", "")}`;
 
     yield* db
       .withTenant(
@@ -51,7 +54,7 @@ export const seedPersonalOrg = (
           yield* db
             .insert(orgKinds)
             .values(
-              baseKinds.map((kind) => ({
+              Arr.map(baseKinds, (kind) => ({
                 baseKind: kind,
                 id: kind,
                 tenantId: orgId,
@@ -199,10 +202,10 @@ export class BetterAuth extends Context.Service<
         ).pipe(
           Config.withDefault(""),
           Config.map((value) =>
-            value
-              .split(",")
-              .map((origin) => origin.trim())
-              .filter((origin) => origin.length > 0)
+            Arr.filter(
+              Arr.map(Str.split(value, ","), (origin) => Str.trim(origin)),
+              (origin) => origin.length > 0
+            )
           )
         );
 
@@ -233,13 +236,18 @@ export const CurrentUserProviderLive = Layer.effect(
     const get = Effect.fn("auth.getCurrentUser")(function* getCurrentUser(
       headers: Record<string, string>
     ) {
-      const requestHeaders = new Headers(Object.entries(headers));
+      const requestHeaders = new Headers(Rec.toEntries(headers));
+
       const authorization = headers.authorization ?? headers.Authorization;
 
       if (authorization !== undefined) {
-        const [scheme, token] = authorization.split(" ");
+        const [scheme, token] = Str.split(authorization, " ");
 
-        if (scheme === "Bearer" && token?.startsWith("agt_") === true) {
+        if (
+          scheme === "Bearer" &&
+          token !== undefined &&
+          Str.startsWith("agt_")(token)
+        ) {
           const digest = yield* Effect.tryPromise({
             catch: (cause) => new AuthBackendError({ cause }),
             try: () =>
@@ -249,9 +257,12 @@ export const CurrentUserProviderLive = Layer.effect(
               ),
           });
 
-          const tokenHash = [...new Uint8Array(digest)]
-            .map((byte) => byte.toString(16).padStart(2, "0"))
-            .join("");
+          const tokenHash = Arr.join(
+            Arr.map([...new Uint8Array(digest)], (byte) =>
+              Str.padStart(byte.toString(16), 2, "0")
+            ),
+            ""
+          );
 
           const rows = yield* db
             .execute(

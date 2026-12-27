@@ -9,7 +9,7 @@ import type {
 import { InviteRejected } from "./invite-rejected.ts";
 
 export interface InvitesService {
-  readonly listWorkspaces: () => Effect.Effect<
+  readonly listWorkspaces: Effect.Effect<
     readonly WorkspaceSummary[],
     Forbidden | DatabaseError
   >;
@@ -41,7 +41,7 @@ export class Invites extends Context.Service<Invites, InvitesService>()(
           Effect.fail(new InviteRejected({ reason: "invite-not-found" })),
         acceptInviteByToken: () =>
           Effect.fail(new InviteRejected({ reason: "invite-not-found" })),
-        listWorkspaces: () => Effect.succeed([]),
+        listWorkspaces: Effect.succeed([]),
         previewInvite: () => Effect.succeed(null),
       })
     );

@@ -90,8 +90,6 @@ describe("planInit", () => {
     expect(files.get("README.md")).toContain("## Get started");
     expect(files.get(".github/workflows/ci.yml")).not.toContain("template");
     expect(files.get(".github/workflows/ci.yml")).toContain("test:");
-    expect(files.get("scripts/tsconfig.json")).not.toContain('"init.ts"');
-    expect(files.get("scripts/tsconfig.json")).not.toContain("init.test.ts");
   });
 
   it("keeps desktop apps when dropDesktop is false", () => {
@@ -195,9 +193,9 @@ describe("refusals", () => {
 
     expect(plan.ok).toBe(false);
 
-    if (!plan.ok) {
-      expect(plan.errors.length).toBeGreaterThan(0);
-    }
+    const errors = plan.ok ? [] : plan.errors;
+
+    expect(errors.length).toBeGreaterThan(0);
   });
 
   it("rejects an already initialised tree", () => {

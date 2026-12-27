@@ -3,8 +3,10 @@ import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, layer } from "@effect/vitest";
 import { Forbidden, initialTasks } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
 import type * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -71,7 +73,7 @@ const serverHas = (title: string) =>
     const client = yield* ApiClient;
     const tasks = yield* client["tasks.list"]();
 
-    return tasks.some((task) => task.title === title);
+    return Arr.some(tasks, (task) => task.title === title);
   });
 
 const fireInput = (
@@ -279,7 +281,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* fetchTasks() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {
@@ -290,7 +292,7 @@ const makeAppTestLayer = (options?: {
                   });
                 }
 
-                return initialTasks.map((task) => ({ ...task }));
+                return Arr.map(initialTasks, (task) => ({ ...task }));
               });
           })
         )
@@ -327,7 +329,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* runInvite() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {
@@ -356,7 +358,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* runRevoke() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {

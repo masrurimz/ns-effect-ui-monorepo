@@ -10,6 +10,7 @@ import type {
   AuthZenEvaluationsRequest,
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import {
@@ -107,11 +108,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
 
         const reasons = decision.context?.reasons;
 
-        if (!Array.isArray(reasons)) {
-          return yield* Effect.die("decision carried no reasons");
-        }
-
-        expect(reasons.length).toBeGreaterThan(0);
+        expect(Arr.isArray(reasons) && reasons.length > 0).toBe(true);
 
         return taskId;
       })
@@ -173,10 +170,9 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           AuthZenEvaluationsResponseSchema
         )(yield* response.json);
 
-        expect(decoded.evaluations.map((entry) => entry.decision)).toEqual([
-          true,
-          false,
-        ]);
+        expect(Arr.map(decoded.evaluations, (entry) => entry.decision)).toEqual(
+          [true, false]
+        );
 
         return decoded;
       })

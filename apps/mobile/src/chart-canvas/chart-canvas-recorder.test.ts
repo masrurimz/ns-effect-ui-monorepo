@@ -7,6 +7,9 @@ import type {
   Style,
 } from "@nativescript-community/ui-canvas";
 import type { Font } from "@nativescript/core";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import { Canvas } from "effect/ui/html";
 import { describe, expect, it } from "vitest";
 
@@ -178,7 +181,13 @@ const replayRecorder = (
 
     createFont: (font) => token<Font>(`font:${font}`),
 
-    createMatrix: (values) => token<Matrix>(`matrix:${values.join(",")}`),
+    createMatrix: (values) =>
+      token<Matrix>(
+        `matrix:${Arr.join(
+          Arr.map(values, (value) => `${value}`),
+          ","
+        )}`
+      ),
     createPaint: () => {
       const paint = createFakePaint();
 
@@ -227,8 +236,17 @@ describe("ChartCanvasRecorder", () => {
     recorder.fillRect(0, 0, 379, 240);
 
     const { calls } = replayRecorder(recorder, 379, 240);
-    const clipIndex = calls.findIndex((call) => call.method === "clipRect");
-    const drawIndex = calls.findIndex((call) => call.method === "drawRect");
+
+    const clipIndex = Option.getOrElse(
+      Arr.findFirstIndex(calls, (call) => call.method === "clipRect"),
+      () => -1
+    );
+
+    const drawIndex = Option.getOrElse(
+      Arr.findFirstIndex(calls, (call) => call.method === "drawRect"),
+      () => -1
+    );
+
     expect(calls[clipIndex]?.args).toEqual([0, 0, 379, 240]);
     expect(clipIndex).toBeGreaterThanOrEqual(0);
     expect(clipIndex).toBeLessThan(drawIndex);
@@ -246,10 +264,10 @@ describe("ChartCanvasRecorder", () => {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fake matrix token carries its values in name
         const matrixToken = call.args[0] as { readonly name: string };
 
-        const values = matrixToken.name
-          .slice("matrix:".length)
-          .split(",")
-          .map(Number);
+        const values = Arr.map(
+          Str.split(Str.slice(matrixToken.name, "matrix:".length), ","),
+          Number
+        );
 
         scaleX *= values[0] ?? 1;
         scaleY *= values[4] ?? 1;
@@ -276,7 +294,11 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
-    const rectCalls = result.calls.filter((call) => call.method === "drawRect");
+
+    const rectCalls = Arr.filter(
+      result.calls,
+      (call) => call.method === "drawRect"
+    );
 
     expect(rectCalls).toHaveLength(2);
     expect(rectCalls[0]?.args.slice(0, 4)).toEqual([10, 5, 40, 25]);
@@ -322,7 +344,6 @@ describe("ChartCanvasRecorder", () => {
     paintScene(grouped, [
       Canvas.Group({
         opacity: 0.5,
-        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
         shapes: [
           Canvas.Rect({
             fill: "rgba(0,144,255,0.35)",
@@ -374,7 +395,11 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
-    const rectCalls = result.calls.filter((call) => call.method === "drawRect");
+
+    const rectCalls = Arr.filter(
+      result.calls,
+      (call) => call.method === "drawRect"
+    );
 
     expect(rectCalls).toHaveLength(1);
     expect(result.paints[0]?.state.color).toBe("#00ff00");
@@ -408,7 +433,11 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
-    const pathCalls = result.calls.filter((call) => call.method === "drawPath");
+
+    const pathCalls = Arr.filter(
+      result.calls,
+      (call) => call.method === "drawPath"
+    );
 
     expect(pathCalls).toHaveLength(2);
     expect(result.paths[0]?.ops).toEqual([
@@ -448,7 +477,11 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
-    const textCalls = result.calls.filter((call) => call.method === "drawText");
+
+    const textCalls = Arr.filter(
+      result.calls,
+      (call) => call.method === "drawText"
+    );
 
     expect(textCalls).toHaveLength(1);
     expect(textCalls[0]?.args.slice(0, 3)).toEqual(["12", 36, 24]);

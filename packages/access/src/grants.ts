@@ -124,7 +124,7 @@ const grantsVersion = (subject: Subject, grants: readonly Grant[]): string =>
   String(
     Hash.string(
       JSON.stringify({
-        grants: grants.map((grant) => ({
+        grants: Array.map(grants, (grant) => ({
           action: grant.action,
           hierarchy: grant.anchor.hierarchy,
           path: grant.anchor.path,
@@ -375,9 +375,9 @@ const intersectWithDelegation = (
     return [];
   }
 
-  return grants.flatMap((grant) =>
+  return Array.flatMap(grants, (grant) =>
     delegation.allowedActions.includes(grant.action)
-      ? delegation.anchors.flatMap((anchor) => {
+      ? Array.flatMap(delegation.anchors, (anchor) => {
           const intersected = intersectGrant(grant, anchor);
 
           return intersected === undefined ? [] : [intersected];
@@ -438,7 +438,10 @@ export const compileGrants = <C extends ModelConfig>(
   unknownActions = collectOverrideGrants(
     model,
     roles,
-    seats.filter((seat) => seat.userId === subjectUserId(resolvedSubject)),
+    Array.filter(
+      seats,
+      (seat) => seat.userId === subjectUserId(resolvedSubject)
+    ),
     overrides,
     now,
     grants,

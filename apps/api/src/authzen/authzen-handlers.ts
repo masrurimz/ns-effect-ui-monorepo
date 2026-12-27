@@ -18,7 +18,9 @@ import type {
   DatabaseError,
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
 import type { ConfigError } from "effect/Config";
+import * as Rec from "effect/Record";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { CurrentSubject } from "../access/current-subject.ts";
@@ -32,8 +34,17 @@ export type AuthZenEvaluationError =
 
 type Action = ActionName<typeof model.config>;
 
-const isActionName = (name: string): name is Action =>
-  Object.hasOwn(model.config.actions, name);
+type ActionDefinition = (typeof model.config.actions)[Action];
+
+type ResourceDefinition =
+  (typeof model.config.resources)[keyof typeof model.config.resources];
+
+const isActionName = (name: string): name is Action => {
+  const actions: Readonly<Record<string, ActionDefinition>> =
+    model.config.actions;
+
+  return Rec.has(actions, name);
+};
 
 const decodeContext = Effect.fn("authzen.decodeContext")(
   function* decodeContext(
@@ -88,7 +99,10 @@ const toCheckItem = Effect.fn("authzen.toCheckItem")(function* toCheckItem(
 
   const { type } = resource;
 
-  if (!Object.hasOwn(model.config.resources, type)) {
+  const resources: Readonly<Record<string, ResourceDefinition>> =
+    model.config.resources;
+
+  if (!Rec.has(resources, type)) {
     return yield* new InvalidEvaluation({
       message: `unknown resource type ${type}`,
     });
@@ -124,7 +138,7 @@ const decideAll = Effect.fn("authzen.decideAll")(function* decideAll(
   if (semantic === "execute_all") {
     const decisions = yield* access.check(items);
 
-    return decisions.map(toResponse);
+    return Arr.map(decisions, toResponse);
   }
 
   const stopOn = semantic === "permit_on_first_permit";
@@ -133,9 +147,9 @@ const decideAll = Effect.fn("authzen.decideAll")(function* decideAll(
   for (const item of items) {
     const decisions = yield* access.check([item]);
 
-    responses.push(...decisions.map(toResponse));
+    responses.push(...Arr.map(decisions, toResponse));
 
-    if (decisions.some((decision) => decision.allowed === stopOn)) {
+    if (Arr.some(decisions, (decision) => decision.allowed === stopOn)) {
       break;
     }
   }

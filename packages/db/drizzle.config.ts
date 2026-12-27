@@ -1,6 +1,17 @@
 import { defineConfig } from "drizzle-kit";
+import { Config, ConfigProvider, Effect, Option } from "effect";
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = Option.getOrUndefined(
+  Effect.runSync(
+    Config.String("DATABASE_URL").pipe(
+      Effect.option,
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnv()
+      )
+    )
+  )
+);
 
 export default defineConfig({
   dbCredentials:

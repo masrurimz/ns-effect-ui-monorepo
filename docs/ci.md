@@ -8,8 +8,8 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 
 | Job | What it does | Artifact |
 | --- | --- | --- |
-| `lint` | Installs with `bun install --frozen-lockfile`, then runs `bun run lint` and `bun run fmt`. | None |
-| `types` | Installs with `bun install --frozen-lockfile`, which runs the `effect-tsgo patch` postinstall, then runs every workspace `check` script in parallel. | None |
+| `lint` | Installs with `bun install --frozen-lockfile`, then runs `bun run lint` (oxlint and Steiger) and `bun run fmt`. | None |
+| `types` | Installs with `bun install --frozen-lockfile`, which runs the `effect-tsgo patch` postinstall, then runs every workspace `check` script in parallel and type-checks `scripts/`. | None |
 | `ael` | Installs only the `ael` CLI that `mise.toml` pins, then runs `ael check --strict` against `.ael/` and writes `ael diff` into the job summary. It needs no Bun install and no network after the download. | None |
 | `formal` | Installs with `bun install --frozen-lockfile`, then runs `bun run check:formal`. | None |
 | `test` | Installs with `bun install --frozen-lockfile`, then runs `bun run test`. | None |
@@ -49,7 +49,7 @@ The Android command uses `--copy-to` only to write the debug APK to a named file
 The testing method itself lives in `.agents/skills/verify/SKILL.md`. This section records why the tools are what they are.
 
 - Vitest stays. On Bun 1.5.0, `bun test` runs 480 of the suite's tests but stops 15 files with errors: `it.each` from `@effect/vitest` is rejected, and the vendored packages' internal import paths do not resolve. Upstream Bun test support for Effect is an open request with an unmerged compatibility PR.
-- TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.1.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which carries the plugin and its rule severities. The vendored `packages/ui-nativescript*` and the tooling in `scripts/` and `packages/verify` extend plain `tsconfig.base.json`.
+- TypeScript 7 is the one checker. Every workspace `check` script runs `tsc --noEmit` from the catalog TypeScript 7.1.2. `postinstall` runs `effect-tsgo patch --typescript`, the official Effect TS7 integration, so `tsc` also reports the Effect diagnostics as errors. Repo projects extend `tsconfig.effect.json`, which holds the plugin and the official `strict` and `effect-native` rules. The tooling in `scripts/` and `packages/verify` extends `tsconfig.tools.json`, which holds `strict` only. The vendored `packages/ui-nativescript*` extend plain `tsconfig.base.json`.
 - Native `bun check` stays out. It takes 6 seconds where the `tsc` gate takes 21, but it runs no Effect diagnostics. A floating Effect planted in `src` fails `tsc` and passes `bun check`.
 - Shared versions live in the root catalog. Workspace manifests resolve `effect`, the `@effect/platform-*` packages, `@effect/vitest`, `drizzle-orm`, `typescript`, `vite`, `tailwindcss` and `@types/node` through `catalog:`. Change a version in the root `package.json` only.
 - Workspace checks run through `bun run --sequential --filter '*' check` locally. CI runs the same filter with `--parallel`. Dependents of a package run with `bun --filter '...@ns-effect-ui/domain' check`.

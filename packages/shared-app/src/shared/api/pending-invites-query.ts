@@ -19,7 +19,7 @@ export class PendingInvitesQuery extends Query.Service<PendingInvitesQuery>()(
     Effect.gen(function* buildPending() {
       const client = yield* AccessClient;
 
-      return () => client.listPendingInvites();
+      return () => client.listPendingInvites;
     })
   );
 }

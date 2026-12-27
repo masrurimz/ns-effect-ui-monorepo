@@ -6,6 +6,24 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^@nativescript\/core$/u,
+        replacement: fileURLToPath(
+          new URL(
+            "apps/mobile/test-stubs/nativescript-core.ts",
+            import.meta.url
+          )
+        ),
+      },
+      {
+        find: /^@triniwiz\/nativescript-masonkit$/u,
+        replacement: fileURLToPath(
+          new URL(
+            "apps/mobile/test-stubs/nativescript-masonkit.ts",
+            import.meta.url
+          )
+        ),
+      },
+      {
         find: /^@effect\/ui-nativescript\/internal\/(?<path>.*)$/u,
         replacement: fileURLToPath(
           new URL("packages/ui-nativescript/src/internal/$1", import.meta.url)

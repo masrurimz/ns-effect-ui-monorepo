@@ -9,7 +9,9 @@ import {
   userSubject,
 } from "@ns-effect-ui/domain";
 import { ConfigProvider, DateTime, Effect, Layer } from "effect";
+import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
+import * as Option from "effect/Option";
 
 import { seats } from "../../src/access/schema.ts";
 import { user } from "../../src/auth/schema.ts";
@@ -123,13 +125,16 @@ layer(TestPostgres.layer, {
             const listed = yield* repo.listTasks("owner-1");
 
             expect(
-              listed.find((task) => task.id === due.id)?.dueAt
-                ?.epochMilliseconds
+              Option.getOrUndefined(
+                Arr.findFirst(listed, (task) => task.id === due.id)
+              )?.dueAt?.epochMilliseconds
             ).toBe(
               DateTime.makeUnsafe("2026-12-25T02:05:00Z").epochMilliseconds
             );
             expect(
-              listed.find((task) => task.id === created.id)?.dueAt ?? null
+              Option.getOrUndefined(
+                Arr.findFirst(listed, (task) => task.id === created.id)
+              )?.dueAt ?? null
             ).toBeNull();
 
             yield* repo.deleteTask("owner-1", due.id);

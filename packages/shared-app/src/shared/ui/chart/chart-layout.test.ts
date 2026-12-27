@@ -1,4 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import type { Canvas } from "effect/ui/html";
 
@@ -12,7 +15,6 @@ const one = chartPalette("light").series["chart-1"];
 
 const two = chartPalette("light").series["chart-2"];
 
-// oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this type Shape
 type CanvasDrawItem = Canvas.Shape;
 
 interface Point {
@@ -68,7 +70,8 @@ const bottomLabels = (
   data: readonly ChartRow[],
   width: number
 ) =>
-  layoutFor(spec, data, ["open", "done"], null, width).shapes.filter(
+  Arr.filter(
+    layoutFor(spec, data, ["open", "done"], null, width).shapes,
     (item): item is Canvas.Text =>
       Predicate.isTagged("Text")(item) &&
       item.align === "center" &&
@@ -76,7 +79,7 @@ const bottomLabels = (
   );
 
 const overlaps = (marks: readonly Canvas.Text[]): boolean =>
-  marks.some((mark, index) => {
+  Arr.some(marks, (mark, index) => {
     const next = marks[index + 1];
 
     return (
@@ -100,9 +103,13 @@ const pointOf = (command: Canvas.PathCommand): Point => {
 };
 
 const pointsOf = (item: Canvas.Path): readonly Point[] =>
-  item.commands
-    .filter((command) => !Predicate.isTagged("Close")(command))
-    .map((command) => pointOf(command));
+  Arr.map(
+    Arr.filter(
+      item.commands,
+      (command) => !Predicate.isTagged("Close")(command)
+    ),
+    (command) => pointOf(command)
+  );
 
 const isFilled = (item: CanvasDrawItem): item is Canvas.Rect | Canvas.Path =>
   (Predicate.isTagged("Path")(item) || Predicate.isTagged("Rect")(item)) &&
@@ -110,7 +117,7 @@ const isFilled = (item: CanvasDrawItem): item is Canvas.Rect | Canvas.Path =>
   item.fill !== undefined;
 
 const filledItems = (drawn: readonly CanvasDrawItem[]) =>
-  drawn.filter(isFilled);
+  Arr.filter(drawn, isFilled);
 
 const boundsOf = (item: Canvas.Rect | Canvas.Path): ItemBox => {
   if (Predicate.isTagged("Rect")(item)) {
@@ -119,26 +126,41 @@ const boundsOf = (item: Canvas.Rect | Canvas.Path): ItemBox => {
 
   const points = pointsOf(item);
 
-  const xs = points.map((point) => point.x);
+  const xs = Arr.map(points, (point) => point.x);
 
-  const ys = points.map((point) => point.y);
+  const ys = Arr.map(points, (point) => point.y);
 
-  const x = Math.min(...xs);
+  const x = Arr.isReadonlyArrayNonEmpty(xs)
+    ? Arr.min(xs, Num.Order)
+    : Number.POSITIVE_INFINITY;
 
-  const y = Math.min(...ys);
+  const y = Arr.isReadonlyArrayNonEmpty(ys)
+    ? Arr.min(ys, Num.Order)
+    : Number.POSITIVE_INFINITY;
+
+  const maxX = Arr.isReadonlyArrayNonEmpty(xs)
+    ? Arr.max(xs, Num.Order)
+    : Number.NEGATIVE_INFINITY;
+
+  const maxY = Arr.isReadonlyArrayNonEmpty(ys)
+    ? Arr.max(ys, Num.Order)
+    : Number.NEGATIVE_INFINITY;
 
   return {
-    height: Math.max(...ys) - y,
-    width: Math.max(...xs) - x,
+    height: maxY - y,
+    width: maxX - x,
     x,
     y,
   };
 };
 
 const strokePath = (drawn: readonly CanvasDrawItem[], stroke: string) =>
-  drawn.find(
-    (item): item is Canvas.Path =>
-      Predicate.isTagged("Path")(item) && item.stroke === stroke
+  Option.getOrUndefined(
+    Arr.findFirst(
+      drawn,
+      (item): item is Canvas.Path =>
+        Predicate.isTagged("Path")(item) && item.stroke === stroke
+    )
   );
 
 const angleSweep = (
@@ -171,11 +193,16 @@ const outerPointsOf = (
 ): readonly Point[] => {
   const points = pointsOf(item);
 
-  const radiusMax = Math.max(
-    ...points.map((point) => Math.hypot(point.x - cx, point.y - cy))
+  const distances = Arr.map(points, (point) =>
+    Math.hypot(point.x - cx, point.y - cy)
   );
 
-  return points.filter(
+  const radiusMax = Arr.isReadonlyArrayNonEmpty(distances)
+    ? Arr.max(distances, Num.Order)
+    : Number.NEGATIVE_INFINITY;
+
+  return Arr.filter(
+    points,
     (point) => Math.hypot(point.x - cx, point.y - cy) >= radiusMax - 1e-6
   );
 };
@@ -187,7 +214,7 @@ describe("layoutChart bar", () => {
       barData
     );
 
-    const bars = filledItems(layout.shapes).map(boundsOf);
+    const bars = Arr.map(filledItems(layout.shapes), boundsOf);
 
     expect(bars).toHaveLength(3);
 
@@ -217,7 +244,7 @@ describe("layoutChart bar", () => {
       barData
     );
 
-    const bars = filledItems(layout.shapes).map(boundsOf);
+    const bars = Arr.map(filledItems(layout.shapes), boundsOf);
 
     expect(bars).toHaveLength(3);
     expect(bars[0]?.width).toBeCloseTo(55.2, 5);
@@ -234,7 +261,7 @@ describe("layoutChart bar", () => {
       barData
     );
 
-    const bars = filledItems(layout.shapes).map(boundsOf);
+    const bars = Arr.map(filledItems(layout.shapes), boundsOf);
 
     expect(bars).toHaveLength(3);
     expect(bars[0]?.x).toBeCloseTo(72, 5);
@@ -288,7 +315,7 @@ describe("layoutChart line and area", () => {
     expect(points[0]?.y).toBeCloseTo(174 - (2 / 4) * 166, 5);
     expect(points[1]?.y).toBeCloseTo(8, 5);
 
-    const dots = layout.shapes.filter((item): item is Canvas.Circle =>
+    const dots = Arr.filter(layout.shapes, (item): item is Canvas.Circle =>
       Predicate.isTagged("Circle")(item)
     );
 
@@ -314,15 +341,17 @@ describe("layoutChart line and area", () => {
 
     expect(line).toBeDefined();
 
-    if (line === undefined) {
-      return;
-    }
+    const commands = line?.commands ?? [];
 
     let current: Point | undefined;
 
     let segments = 0;
 
-    for (const command of line.commands) {
+    let samples = 0;
+
+    const outOfRange: number[] = [];
+
+    for (const command of commands) {
       if (Predicate.isTagged("MoveTo")(command)) {
         current = { x: command.x, y: command.y };
       } else if (
@@ -348,8 +377,11 @@ describe("layoutChart line and area", () => {
             3 * u * t * t * command.cp2y +
             t * t * t * to.y;
 
-          expect(y).toBeGreaterThanOrEqual(low - 1e-9);
-          expect(y).toBeLessThanOrEqual(high + 1e-9);
+          samples += 1;
+
+          if (!Num.between(y, { maximum: high + 1e-9, minimum: low - 1e-9 })) {
+            outOfRange.push(y);
+          }
         }
 
         segments += 1;
@@ -358,6 +390,8 @@ describe("layoutChart line and area", () => {
     }
 
     expect(segments).toBe(3);
+    expect(samples).toBe(63);
+    expect(outOfRange).toEqual([]);
   });
 
   it("stacks areas to the cumulative totals", () => {
@@ -369,13 +403,18 @@ describe("layoutChart line and area", () => {
       ]
     );
 
-    const fills = filledItems(layout.shapes).filter(
+    const fills = Arr.filter(
+      filledItems(layout.shapes),
       (item): item is Canvas.Path => Predicate.isTagged("Path")(item)
     );
 
-    const openArea = fills.find((item) => item.fill === withAlpha(one, 0.3));
+    const openArea = Option.getOrUndefined(
+      Arr.findFirst(fills, (item) => item.fill === withAlpha(one, 0.3))
+    );
 
-    const doneArea = fills.find((item) => item.fill === withAlpha(two, 0.3));
+    const doneArea = Option.getOrUndefined(
+      Arr.findFirst(fills, (item) => item.fill === withAlpha(two, 0.3))
+    );
 
     expect(openArea).toBeDefined();
     expect(doneArea).toBeDefined();
@@ -420,13 +459,14 @@ describe("layoutChart pie and radial", () => {
       "open",
     ]);
 
-    const slices = filledItems(layout.shapes).filter(
+    const slices = Arr.filter(
+      filledItems(layout.shapes),
       (item): item is Canvas.Path => Predicate.isTagged("Path")(item)
     );
 
     expect(slices).toHaveLength(2);
 
-    const sweeps = slices.map((slice) =>
+    const sweeps = Arr.map(slices, (slice) =>
       angleSweep(outerPointsOf(slice, 160, 100), 160, 100)
     );
 
@@ -458,13 +498,14 @@ describe("layoutChart pie and radial", () => {
   it("sweeps radial rings proportionally to the maximum", () => {
     const layout = layoutFor(ChartSpec.Radial(), pieData, ["open"]);
 
-    const rings = filledItems(layout.shapes).filter(
+    const rings = Arr.filter(
+      filledItems(layout.shapes),
       (item): item is Canvas.Path => Predicate.isTagged("Path")(item)
     );
 
     expect(rings).toHaveLength(2);
 
-    const sweeps = rings.map((ring) =>
+    const sweeps = Arr.map(rings, (ring) =>
       angleSweep(outerPointsOf(ring, 160, 100), 160, 100)
     );
 
@@ -494,16 +535,19 @@ describe("layoutChart radar", () => {
       "open",
     ]);
 
-    const polygon = layout.shapes.find(
-      (item): item is Canvas.Path =>
-        Predicate.isTagged("Path")(item) && item.fill === withAlpha(one, 0.22)
+    const polygon = Option.getOrUndefined(
+      Arr.findFirst(
+        layout.shapes,
+        (item): item is Canvas.Path =>
+          Predicate.isTagged("Path")(item) && item.fill === withAlpha(one, 0.22)
+      )
     );
 
     expect(polygon).toBeDefined();
 
     const points = polygon === undefined ? [] : pointsOf(polygon);
 
-    const radii = points.map((point) =>
+    const radii = Arr.map(points, (point) =>
       Math.hypot(point.x - 160, point.y - 100)
     );
 
@@ -544,12 +588,12 @@ describe("layoutChart radar", () => {
         240
       );
 
-      const marks = layout.shapes.filter((item): item is Canvas.Text =>
+      const marks = Arr.filter(layout.shapes, (item): item is Canvas.Text =>
         Predicate.isTagged("Text")(item)
       );
 
-      expect(marks.map((mark) => mark.content)).toEqual(
-        skillData.map((row) => String(row.day))
+      expect(Arr.map(marks, (mark) => mark.content)).toEqual(
+        Arr.map(skillData, (row) => String(row.day))
       );
 
       for (const mark of marks) {
@@ -618,8 +662,8 @@ describe("layoutChart category labels", () => {
       1200
     );
 
-    expect(marks.map((mark) => mark.content)).toEqual(
-      monthData.map((row) => String(row.day))
+    expect(Arr.map(marks, (mark) => mark.content)).toEqual(
+      Arr.map(monthData, (row) => String(row.day))
     );
     expect(overlaps(marks)).toBe(false);
   });

@@ -22,6 +22,7 @@ import {
 } from "@ns-effect-ui/domain";
 import type { ActionName, Task } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -224,12 +225,12 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           workspaces.length === 0
             ? undefined
             : {
-                listWorkspaces: () => Effect.succeed(workspaces),
+                listWorkspaces: Effect.succeed(workspaces),
               };
 
         const state = yield* Ref.make({
           nextId: seed.length + 1,
-          tasks: seed.map((task) => ({ ...task })),
+          tasks: Arr.map(seed, (task) => ({ ...task })),
         });
 
         const handlers = TasksRpc.toLayer({
@@ -267,8 +268,12 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
               const current = yield* Ref.get(state);
 
-              const index = current.tasks.findIndex(
-                (task) => task.id === payload.id
+              const index = Option.getOrElse(
+                Arr.findFirstIndex(
+                  current.tasks,
+                  (task) => task.id === payload.id
+                ),
+                () => -1
               );
 
               if (index === -1) {
@@ -277,7 +282,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
               yield* Ref.set(state, {
                 ...current,
-                tasks: current.tasks.filter((_, i) => i !== index),
+                tasks: Arr.filter(current.tasks, (_, i) => i !== index),
               });
 
               return yield* Effect.void;
@@ -288,7 +293,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
               const current = yield* Ref.get(state);
 
-              return current.tasks.map((task) => ({ ...task }));
+              return Arr.map(current.tasks, (task) => ({ ...task }));
             }),
           "tasks.toggle": (payload) =>
             Effect.gen(function* toggle() {
@@ -300,8 +305,8 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
               const current = yield* Ref.get(state);
 
-              const target = current.tasks.find(
-                (task) => task.id === payload.id
+              const target = Option.getOrUndefined(
+                Arr.findFirst(current.tasks, (task) => task.id === payload.id)
               );
 
               if (target === undefined) {
@@ -312,7 +317,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
               yield* Ref.set(state, {
                 ...current,
-                tasks: current.tasks.map((task) =>
+                tasks: Arr.map(current.tasks, (task) =>
                   task.id === payload.id ? updated : task
                 ),
               });
@@ -343,9 +348,9 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
               return yield* effect;
             }
 
-            const available = yield* accessClient
-              .listWorkspaces()
-              .pipe(Effect.orElseSucceed(() => [] as const));
+            const available = yield* accessClient.listWorkspaces.pipe(
+              Effect.orElseSucceed(() => [] as const)
+            );
 
             if (available.length === 0) {
               return yield* effect;
@@ -355,7 +360,8 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
 
             const valid =
               Option.isSome(stored) &&
-              available.some(
+              Arr.some(
+                available,
                 (workspace) =>
                   workspace.tenantId === Redacted.value(stored.value)
               );
@@ -371,7 +377,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           tokenStore,
           accessClient === undefined
             ? Effect.succeed([] as const)
-            : accessClient.listWorkspaces()
+            : accessClient.listWorkspaces
         );
 
         const guardedClient: TasksRpcClient = {

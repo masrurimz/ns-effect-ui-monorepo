@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Layer, Stream } from "effect";
+import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect";
+import * as Arr from "effect/Array";
 import { FetchHttpClient } from "effect/http";
 
 import { LlmHttpError, LlmProvider } from "../src/index.ts";
@@ -47,12 +48,19 @@ it.effect("http layer decodes an OpenAI-compatible stream", () =>
       { choices: [{ delta: {}, finish_reason: "stop" }], id: "chatcmpl-1" },
     ];
 
+    const frameLines = yield* Effect.all(
+      Arr.map(frames, (frame) =>
+        Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(frame).pipe(
+          Effect.map((json) => `data: ${json}\n\n`)
+        )
+      )
+    );
+
     const fetchValue = () =>
       Promise.resolve(
-        new Response(
-          `${frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("")}data: [DONE]\n\n`,
-          { headers: { "content-type": "text/event-stream" } }
-        )
+        new Response(`${Arr.join(frameLines, "")}data: [DONE]\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        })
       );
 
     const chunks = yield* complete("hello").pipe(

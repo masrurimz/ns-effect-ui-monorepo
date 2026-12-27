@@ -18,7 +18,9 @@ import type {
   ResourceValue,
 } from "@ns-effect-ui/domain";
 import { DateTime, Effect, Layer, Option } from "effect";
+import * as Arr from "effect/Array";
 import { Digest, SecureRandom } from "effect/crypto";
+import * as Str from "effect/String";
 
 import { isUniqueViolation } from "./is-unique-violation.ts";
 
@@ -42,7 +44,7 @@ const evaluate = (
   );
 };
 
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const normalizeEmail = (email: string) => Str.toLowerCase(Str.trim(email));
 
 export const InvitesLive = Layer.effect(
   Invites,
@@ -71,17 +73,16 @@ export const InvitesLive = Layer.effect(
     const hashToken = (token: string) =>
       digestService.digestHex(Digest.sha256, new TextEncoder().encode(token));
 
-    const listWorkspaces = () =>
-      Effect.gen(function* listWorkspacesEffect() {
-        const user = yield* humanUser;
-        const rows = yield* repo.loadWorkspaces(user.id);
+    const listWorkspaces = Effect.gen(function* listWorkspacesEffect() {
+      const user = yield* humanUser;
+      const rows = yield* repo.loadWorkspaces(user.id);
 
-        return rows.map((row) => ({
-          name: row.name,
-          roleKey: row.roleKey,
-          tenantId: row.tenantId,
-        }));
-      });
+      return Arr.map(rows, (row) => ({
+        name: row.name,
+        roleKey: row.roleKey,
+        tenantId: row.tenantId,
+      }));
+    });
 
     const previewInvite = (input: { readonly token: string }) =>
       Effect.gen(function* previewInviteEffect() {
@@ -178,7 +179,7 @@ export const InvitesLive = Layer.effect(
             }
 
             if (
-              lockedInvite.email.trim().toLowerCase() !== email ||
+              Str.toLowerCase(Str.trim(lockedInvite.email)) !== email ||
               lockedInvite.invitedBy === input.userId
             ) {
               return yield* new InviteRejected({
@@ -241,7 +242,7 @@ export const InvitesLive = Layer.effect(
 
             const existingSeats = yield* repo.loadSeats(input.userId);
 
-            if (existingSeats.some((seat) => seatLive(seat, now))) {
+            if (Arr.some(existingSeats, (seat) => seatLive(seat, now))) {
               return yield* new InviteRejected({
                 reason: "already-member",
               });

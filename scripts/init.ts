@@ -334,12 +334,6 @@ const withoutOwnFootprint = (
     return kept;
   }
 
-  if (path === "scripts/tsconfig.json") {
-    return lines.filter(
-      (line) => !line.includes('"init.ts"') && !line.includes('"init.test.ts"')
-    );
-  }
-
   return [...lines];
 };
 

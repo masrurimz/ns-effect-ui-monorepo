@@ -3,6 +3,7 @@ import type { EmptyRelations } from "drizzle-orm";
 import type { PgDialect } from "drizzle-orm/pg-core";
 import { PgRemoteSession } from "drizzle-orm/pg-proxy";
 import { Effect } from "effect";
+import * as Arr from "effect/Array";
 
 import { AuthTransaction } from "./auth-transaction.ts";
 import type { CreateTx, Run, RunInTransaction } from "./auth-transaction.ts";
@@ -58,7 +59,7 @@ export const createSession = function createSession(
           if (method === "all") {
             const rows = yield* statement.values;
 
-            return { rows: rows.map((row) => [...row]) };
+            return { rows: Arr.map(rows, (row) => [...row]) };
           }
 
           yield* statement.raw;

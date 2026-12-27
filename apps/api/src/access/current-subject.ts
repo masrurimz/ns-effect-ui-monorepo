@@ -7,6 +7,7 @@ import {
 } from "@ns-effect-ui/domain";
 import type { AccessSubject } from "@ns-effect-ui/domain";
 import { Context, Effect, Option, Ref } from "effect";
+import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
 
 import { DenialRecorder } from "./request-context.ts";
@@ -42,7 +43,7 @@ const denialRecorder = (tenantId: string) =>
         yield* db.withTenant(
           tenantId,
           Effect.all(
-            pending.map((entry) =>
+            Arr.map(pending, (entry) =>
               repo.recordDecision({
                 actChain: entry.actChain ?? [],
                 action: entry.action,

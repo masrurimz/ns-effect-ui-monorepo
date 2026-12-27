@@ -279,8 +279,20 @@ const assertState = (
   }
 };
 
+const waitForSettledAnimations = async (page: Page): Promise<void> => {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => {
+      if (animation.playState !== "running") {
+        return true;
+      }
+
+      return animation.effect?.getComputedTiming().iterations === Infinity;
+    })
+  );
+};
+
 const shot = async (page: Page, width: number, name: string): Promise<void> => {
-  await page.waitForTimeout(200);
+  await waitForSettledAnimations(page);
 
   await page.screenshot({
     fullPage: false,
@@ -567,7 +579,46 @@ const assertRadarLabels = async (
       return -1;
     }
 
-    await page.waitForTimeout(100);
+    const drewRadarInk = await page
+      .waitForFunction(
+        () => {
+          const node = document.querySelector("#radar-chart canvas");
+
+          if (!(node instanceof HTMLCanvasElement)) {
+            return false;
+          }
+
+          const context = node.getContext("2d");
+
+          if (context === null || node.width === 0) {
+            return false;
+          }
+
+          const { data } = context.getImageData(0, 0, node.width, node.height);
+
+          let inkCount = 0;
+
+          for (let index = 3; index < data.length; index += 4) {
+            if (data[index] !== 0) {
+              inkCount += 1;
+
+              if (inkCount > 100) {
+                return true;
+              }
+            }
+          }
+
+          return false;
+        },
+        undefined,
+        { polling: "raf", timeout: 5000 }
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    if (!drewRadarInk) {
+      return -1;
+    }
 
     return await sampleEdgeInk(attempt + 1);
   };
@@ -955,7 +1006,7 @@ const runCoarseCell = async (
 
     await captureState(page, sink, states, 1024, "coarse-composer", false);
 
-    await page.waitForTimeout(200);
+    await waitForSettledAnimations(page);
 
     await page.screenshot({
       fullPage: false,
@@ -985,7 +1036,7 @@ const runCoarseCell = async (
 
     await captureState(page, sink, states, 1024, "coarse-priority", false);
 
-    await page.waitForTimeout(200);
+    await waitForSettledAnimations(page);
 
     await page.screenshot({
       fullPage: false,
@@ -1018,7 +1069,7 @@ const runCoarseCell = async (
 
     await captureState(page, sink, states, 1024, "coarse-tag", false);
 
-    await page.waitForTimeout(200);
+    await waitForSettledAnimations(page);
 
     await page.screenshot({
       fullPage: false,
@@ -1047,7 +1098,7 @@ const runCoarseCell = async (
 
     await captureState(page, sink, states, 1024, "coarse-date", false);
 
-    await page.waitForTimeout(200);
+    await waitForSettledAnimations(page);
 
     await page.screenshot({
       fullPage: false,
@@ -1131,7 +1182,7 @@ if (startedStack) {
   }
 }
 
-const stateExit = Schema.decodeUnknownExit(Schema.fromJsonString(StateSchema))(
+const stateExit = Schema.decodeExit(Schema.fromJsonString(StateSchema))(
   await Bun.file(stateFile).text()
 );
 

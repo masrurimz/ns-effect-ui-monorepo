@@ -1133,13 +1133,12 @@ layer(TestPostgres.layer, {
           ])
         );
 
-        const member = yield* asUser("eastmember", (access) =>
-          access.listMembers()
+        const member = yield* asUser(
+          "eastmember",
+          (access) => access.listMembers
         );
 
-        const chair = yield* asUser("inviter", (access) =>
-          access.listMembers()
-        );
+        const chair = yield* asUser("inviter", (access) => access.listMembers);
 
         expect(member.myRoleKey).toBe("member");
         expect(chair.canInvite).toBe(true);

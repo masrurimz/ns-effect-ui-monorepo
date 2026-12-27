@@ -11,6 +11,7 @@ import {
 } from "@nativescript-community/ui-canvas";
 import type { Canvas as NativeCanvas } from "@nativescript-community/ui-canvas";
 import { Font } from "@nativescript/core";
+import * as Str from "effect/String";
 
 import { ChartCanvasRecorder } from "./chart-canvas-recorder.ts";
 import type {
@@ -36,8 +37,12 @@ const createNativeFont = (font: string): Font => {
   const size = sizeText === undefined ? 10 : Number(sizeText);
   const familyMatch = /px\s+(?<family>[^,]+)/u.exec(font);
 
+  const familyText = familyMatch?.groups?.family;
+
   const family =
-    familyMatch?.groups?.family?.trim().replaceAll('"', "") ?? "sans-serif";
+    familyText === undefined
+      ? "sans-serif"
+      : Str.replaceAll(Str.trim(familyText), '"', "");
 
   let nativeFont = new Font(family === "" ? "sans-serif" : family, size);
 

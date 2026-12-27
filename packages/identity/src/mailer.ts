@@ -1,4 +1,5 @@
 import { Config, Context, Effect, Layer, Redacted } from "effect";
+import * as Arr from "effect/Array";
 import * as nodemailer from "nodemailer";
 
 import { MailError } from "./mail-error.ts";
@@ -15,15 +16,18 @@ export interface MailerService {
 }
 
 const formatMessage = (from: string, message: MailMessage) =>
-  [
-    `From: ${from}`,
-    `To: ${message.to}`,
-    `Subject: ${message.subject}`,
-    "",
-    message.text,
-    "",
-    message.html,
-  ].join("\n");
+  Arr.join(
+    [
+      `From: ${from}`,
+      `To: ${message.to}`,
+      `Subject: ${message.subject}`,
+      "",
+      message.text,
+      "",
+      message.html,
+    ],
+    "\n"
+  );
 
 export class Mailer extends Context.Service<Mailer, MailerService>()(
   "identity/Mailer"

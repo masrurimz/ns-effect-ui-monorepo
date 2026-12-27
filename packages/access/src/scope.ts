@@ -1,5 +1,7 @@
-import { Order } from "effect";
+import { Order, Result } from "effect";
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 export const ScopeSchema = Schema.Literals([
   "none",
@@ -84,14 +86,23 @@ export const RoleNameSchema = Schema.String.check(
 
 export type RoleName = typeof RoleNameSchema.Type;
 
-export const path = (value: string): OrgPath =>
-  Schema.decodeSync(OrgPathSchema)(value);
+const decodeBranded =
+  <A, I>(schema: Schema.Codec<A, I>) =>
+  (input: I): A => {
+    const decoded = Schema.decodeResult(schema)(input);
 
-export const orgId = (value: string): OrgId =>
-  Schema.decodeSync(OrgIdSchema)(value);
+    if (Result.isFailure(decoded)) {
+      throw decoded.failure;
+    }
 
-export const subjectId = (value: string): SubjectId =>
-  Schema.decodeSync(SubjectIdSchema)(value);
+    return decoded.success;
+  };
+
+export const path = decodeBranded(OrgPathSchema);
+
+export const orgId = decodeBranded(OrgIdSchema);
+
+export const subjectId = decodeBranded(SubjectIdSchema);
 
 export const userSubject = (id: string): Subject =>
   UserSubjectSchema.make({ id: subjectId(id), type: "User" });
@@ -106,14 +117,11 @@ export const agentSubject = (id: string, delegatingUserId: string): Subject =>
 export const subjectUserId = (subject: Subject): SubjectId =>
   subject.type === "User" ? subject.id : subject.delegatingUserId;
 
-export const seatId = (value: string): SeatId =>
-  Schema.decodeSync(SeatIdSchema)(value);
+export const seatId = decodeBranded(SeatIdSchema);
 
-export const roleName = (value: string): RoleName =>
-  Schema.decodeSync(RoleNameSchema)(value);
+export const roleName = decodeBranded(RoleNameSchema);
 
-export const hierarchy = (value: string): HierarchyName =>
-  Schema.decodeSync(HierarchyNameSchema)(value);
+export const hierarchy = decodeBranded(HierarchyNameSchema);
 
 export const placement = (
   hierarchyName: string,
@@ -124,10 +132,10 @@ export const placement = (
 });
 
 export const pathFromIds = (ids: readonly OrgId[]): OrgPath =>
-  path(ids.join("."));
+  path(Arr.join(ids, "."));
 
 export const pathSegments = (value: string): readonly OrgId[] =>
-  value.split(".").map((part) => orgId(part));
+  Arr.map(Str.split(value, "."), (part) => orgId(part));
 
 export const rootOf = (value: string): OrgId => {
   const [root = ""] = pathSegments(value);
@@ -146,7 +154,7 @@ export const parentPath = (value: string): OrgPath | undefined => {
 };
 
 export const isWithin = (anchor: string, candidate: string): boolean =>
-  candidate === anchor || candidate.startsWith(`${anchor}.`);
+  candidate === anchor || Str.startsWith(candidate, `${anchor}.`);
 
 export const compareScopes = scopeOrder;
 

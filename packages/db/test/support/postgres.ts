@@ -11,7 +11,9 @@ import {
   Stream,
 } from "effect";
 import type { Scope } from "effect";
+import * as Arr from "effect/Array";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Str from "effect/String";
 
 import { CommandFailed } from "./command-failed.ts";
 
@@ -62,13 +64,13 @@ export class TestPostgres extends Context.Service<
 
             if (exitCode !== 0) {
               return yield* new CommandFailed({
-                command: [command, ...args].join(" "),
+                command: Arr.join([command, ...args], " "),
                 exitCode,
                 stderr,
               });
             }
 
-            return stdout.trim();
+            return Str.trim(stdout);
           })
         );
 
@@ -125,7 +127,7 @@ export class TestPostgres extends Context.Service<
       );
 
       const mapping = yield* run("docker", ["port", container, "5432/tcp"]);
-      const port = mapping.split(":").at(-1) ?? "";
+      const port = Str.split(mapping, ":").at(-1) ?? "";
 
       const migrateUrlFor = (database: string) =>
         `postgres://postgres:${password}@127.0.0.1:${port}/${database}`;
@@ -137,7 +139,7 @@ export class TestPostgres extends Context.Service<
         `SELECT 'prepared' FROM pg_database WHERE datname='${templateName}'`
       );
 
-      if (!prepared.includes("prepared")) {
+      if (!Str.includes(prepared, "prepared")) {
         yield* psql(`CREATE DATABASE ${templateName}`);
         yield* run("bun", ["run", "src/migrate.ts"], {
           DATABASE_MIGRATE_URL: migrateUrlFor(templateName),

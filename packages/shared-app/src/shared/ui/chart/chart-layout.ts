@@ -1,3 +1,5 @@
+import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Predicate from "effect/Predicate";
 import { Canvas } from "effect/ui/html";
 
@@ -7,7 +9,6 @@ import type { ChartPalette } from "./chart-palette.ts";
 import { bandScale, linearScale, niceTicks } from "./chart-scale.ts";
 import type { ChartRow, ChartSpec } from "./chart-spec.ts";
 
-// oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
 type CanvasDrawItem = Canvas.Shape;
 
 type PathCommand = Canvas.PathCommand;
@@ -28,7 +29,6 @@ export interface ChartLayout {
   readonly hasData: boolean;
   readonly hit: (x: number, y: number) => number | null;
   readonly plotLeft: number;
-  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
   readonly shapes: readonly CanvasDrawItem[];
 }
 
@@ -83,13 +83,13 @@ const radarLabelEdge = 2;
 const radarLabelHalfHeight = 6;
 
 const categoryStride = (labels: readonly string[], step: number): number => {
-  const widest = Math.max(0, ...labels.map(categoryLabelWidth));
+  const widest = Math.max(0, ...Arr.map(labels, categoryLabelWidth));
 
   return widest <= step ? 1 : Math.ceil(widest / step);
 };
 
 const categoryLabelsFor = (input: ChartLayoutInput): readonly string[] =>
-  input.data.map((row) => String(row[input.categoryKey] ?? ""));
+  Arr.map(input.data, (row) => String(row[input.categoryKey] ?? ""));
 
 const barRadius = 4;
 
@@ -109,7 +109,7 @@ const valueMatrix = (
   data: readonly ChartRow[],
   series: readonly string[]
 ): readonly (readonly number[])[] =>
-  data.map((row) => series.map((key) => numericValue(row, key)));
+  Arr.map(data, (row) => Arr.map(series, (key) => numericValue(row, key)));
 
 export const chartHasData = (input: ChartLayoutInput): boolean => {
   const [first] = input.series;
@@ -124,8 +124,8 @@ export const chartHasData = (input: ChartLayoutInput): boolean => {
 
   const keys = categorical ? [first] : input.series;
 
-  return input.data.some((row) =>
-    keys.some((key) => numericValue(row, key) > 0)
+  return Arr.some(input.data, (row) =>
+    Arr.some(keys, (key) => numericValue(row, key) > 0)
   );
 };
 
@@ -156,7 +156,6 @@ const emptyLayout = (plotLeft = 0): ChartLayout => ({
   hasData: false,
   hit: () => null,
   plotLeft,
-  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
   shapes: [],
 });
 
@@ -207,8 +206,8 @@ const ticksFor = (
     }
   }
 
-  const integer = matrix.every((values) =>
-    values.every((value) => Number.isInteger(value))
+  const integer = Arr.every(matrix, (values) =>
+    Arr.every(values, (value) => Number.isInteger(value))
   );
 
   return niceTicks(maxValue, 4, { integer });
@@ -484,7 +483,6 @@ const layoutBarVertical = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -589,7 +587,6 @@ const layoutBarHorizontal = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -600,7 +597,7 @@ const layoutBar = (input: ChartLayoutInput, spec: BarSpec): ChartLayout =>
     : layoutBarHorizontal(input, spec);
 
 const clamp = (value: number, low: number, high: number): number =>
-  Math.min(high, Math.max(low, value));
+  Num.clamp(value, { maximum: high, minimum: low });
 
 const curveSegments = (
   points: readonly Point[],
@@ -635,7 +632,7 @@ const curveSegments = (
     }
   }
 
-  const tangents: number[] = points.map((point, index) => {
+  const tangents: number[] = Arr.map(points, (point, index) => {
     const previous = slopes[index - 1];
     const next = slopes[index];
 
@@ -760,7 +757,7 @@ const pointsForSeries = (
   scaleY: (value: number) => number,
   baseline: number
 ): readonly Point[] =>
-  matrix.map((values, index) => {
+  Arr.map(matrix, (values, index) => {
     let value = baseline;
 
     if (stacked) {
@@ -858,7 +855,7 @@ const layoutLine = (
     }
   }
 
-  const hits: HitRect[] = input.data.map((_row, index) => ({
+  const hits: HitRect[] = Arr.map(input.data, (_row, index) => ({
     h: plot.bottom - plot.top,
     index,
     w: bands.step,
@@ -870,7 +867,6 @@ const layoutLine = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1000,7 +996,7 @@ const layoutArea = (
     }
   }
 
-  const hits: HitRect[] = input.data.map((_row, index) => ({
+  const hits: HitRect[] = Arr.map(input.data, (_row, index) => ({
     h: plot.bottom - plot.top,
     index,
     w: bands.step,
@@ -1012,7 +1008,6 @@ const layoutArea = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1110,7 +1105,7 @@ interface PolarSlice {
 const categoricalValues = (input: ChartLayoutInput): readonly number[] => {
   const key = input.series[0] ?? "";
 
-  return input.data.map((row) => numericValue(row, key));
+  return Arr.map(input.data, (row) => numericValue(row, key));
 };
 
 const layoutPie = (
@@ -1131,7 +1126,7 @@ const layoutPie = (
 
   const values = categoricalValues(input);
 
-  const total = values.reduce((sum, value) => sum + value, 0);
+  const total = Num.sumAll(values);
 
   const marks: CanvasDrawItem[] = [];
 
@@ -1196,7 +1191,6 @@ const layoutPie = (
       return null;
     },
     plotLeft: Math.max(0, cx - radiusOuter),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1269,8 +1263,10 @@ const layoutRadial = (input: ChartLayoutInput): ChartLayout => {
 
       for (const ring of ringList) {
         if (
-          distance >= ring.radiusInner &&
-          distance <= ring.radiusOuter &&
+          Num.between(distance, {
+            maximum: ring.radiusOuter,
+            minimum: ring.radiusInner,
+          }) &&
           angleOffset <= ring.sweep
         ) {
           return ring.index;
@@ -1280,7 +1276,6 @@ const layoutRadial = (input: ChartLayoutInput): ChartLayout => {
       return null;
     },
     plotLeft: Math.max(0, cx - radiusMax),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1432,7 +1427,7 @@ const layoutRadar = (
   for (const [seriesIndex, key] of input.series.entries()) {
     const color = seriesColor(input.config, input.palette, key);
 
-    const points = input.data.map((row, index) => {
+    const points = Arr.map(input.data, (_, index) => {
       const value = matrix[index]?.[seriesIndex] ?? 0;
 
       const radius = maxValue > 0 ? (value / maxValue) * radiusMax : 0;
@@ -1535,7 +1530,6 @@ const layoutRadar = (
       return Math.round(offset / step) % count;
     },
     plotLeft: Math.max(0, cx - radiusMax - radarLabelGap),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };

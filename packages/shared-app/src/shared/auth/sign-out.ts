@@ -30,7 +30,7 @@ export class SignOut extends Command.Service<SignOut>()("app/SignOut", {
     Effect.gen(function* build() {
       const authClient = yield* AuthClient;
 
-      return () => authClient.signOut();
+      return () => authClient.signOut;
     })
   );
 }

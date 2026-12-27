@@ -1,5 +1,6 @@
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
+import * as Str from "effect/String";
 
 export class ApiBaseUrl extends Context.Service<ApiBaseUrl, string>()(
   "shared/ApiBaseUrl"
@@ -8,4 +9,4 @@ export class ApiBaseUrl extends Context.Service<ApiBaseUrl, string>()(
 }
 
 export const normalizeApiBaseUrl = (url: string): string =>
-  url.endsWith("/") ? url.slice(0, -1) : url;
+  Str.endsWith(url, "/") ? Str.slice(url, 0, -1) : url;

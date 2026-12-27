@@ -11,13 +11,13 @@ export const grantsHandler = Effect.gen(function* getGrants() {
 export const workspacesHandler = Effect.gen(function* listWorkspaces() {
   const invites = yield* Invites;
 
-  return yield* invites.listWorkspaces();
+  return yield* invites.listWorkspaces;
 });
 
 export const membersHandler = Effect.gen(function* listMembers() {
   const access = yield* Access;
 
-  return yield* access.listMembers();
+  return yield* access.listMembers;
 });
 
 export const createInviteHandler = (payload: {
@@ -33,7 +33,7 @@ export const createInviteHandler = (payload: {
 export const listInvitesHandler = Effect.gen(function* listInvites() {
   const access = yield* Access;
 
-  return yield* access.listPendingInvites();
+  return yield* access.listPendingInvites;
 });
 
 export const revokeInviteHandler = (id: string) =>

@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { Match } from "effect";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 
 type ScopedTable = PgTable & {
   readonly done?: PgColumn;
@@ -13,13 +15,13 @@ type ScopedTable = PgTable & {
 };
 
 const anchorOrgOf = (anchorPath: string): string => {
-  const segments = anchorPath.split(".");
+  const segments = Str.split(anchorPath, ".");
 
   return segments.at(-1) ?? anchorPath;
 };
 
 const rootOfPath = (value: string): string => {
-  const segments = value.split(".");
+  const segments = Str.split(value, ".");
 
   return segments.at(0) ?? value;
 };
@@ -170,7 +172,7 @@ const inSql = (
 
   const values = Match.value(item.right).pipe(
     Match.tag("value", (right): readonly unknown[] =>
-      Array.isArray(right.value) ? [right.value].flat() : []
+      Arr.isArray(right.value) ? [right.value].flat() : []
     ),
     Match.orElse(() => untranslatable("an in list that is not a value list"))
   );
@@ -178,7 +180,7 @@ const inSql = (
   return values.length === 0
     ? sql`false`
     : sql`${left} IN (${sql.join(
-        values.map((value) => sql`${value}`),
+        Arr.map(values, (value) => sql`${value}`),
         sql`, `
       )})`;
 };
@@ -191,14 +193,14 @@ const conditionSql = (
   Match.value(condition).pipe(
     Match.tag("and", (item) =>
       combine(
-        item.conditions.map((child) => conditionSql(table, filter, child)),
+        Arr.map(item.conditions, (child) => conditionSql(table, filter, child)),
         sql`true`,
         (a, b) => sql`(${a} AND ${b})`
       )
     ),
     Match.tag("or", (item) =>
       combine(
-        item.conditions.map((child) => conditionSql(table, filter, child)),
+        Arr.map(item.conditions, (child) => conditionSql(table, filter, child)),
         sql`false`,
         (a, b) => sql`(${a} OR ${b})`
       )
@@ -215,7 +217,7 @@ const conditionSql = (
 
 export const scopeWhere = (table: ScopedTable, filter: ScopeFilter): SQL => {
   const allowed = combine(
-    filter.grants.map((grant) =>
+    Arr.map(filter.grants, (grant) =>
       grantCondition(table, filter.subjectId, grant)
     ),
     sql`false`,
@@ -227,7 +229,7 @@ export const scopeWhere = (table: ScopedTable, filter: ScopeFilter): SQL => {
   }
 
   const excluded = combine(
-    filter.forbids.map((forbid) =>
+    Arr.map(filter.forbids, (forbid) =>
       conditionSql(table, filter, forbid.condition)
     ),
     sql`false`,

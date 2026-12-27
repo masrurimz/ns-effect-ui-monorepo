@@ -7,7 +7,6 @@ import { cn } from "./cn.ts";
 type ProgressParts = Component.Headless.Parts<typeof Progress>;
 
 const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
-
 const variants = {
   default: "default",
   success: "success",

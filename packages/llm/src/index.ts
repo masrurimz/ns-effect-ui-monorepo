@@ -3,6 +3,7 @@ import {
   Context,
   Effect,
   Layer,
+  Option,
   Predicate,
   Schedule,
   Schema,
@@ -10,6 +11,7 @@ import {
 } from "effect";
 import { Sse } from "effect/encoding";
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
+import * as Str from "effect/String";
 
 import type { LlmError } from "./errors.ts";
 import { LlmDecodeError } from "./llm-decode-error.ts";
@@ -49,7 +51,7 @@ export class LlmProvider extends Context.Service<
         let total = 0;
 
         for (const char of prompt) {
-          total += char.codePointAt(0) ?? 0;
+          total += Option.getOrElse(Str.codePointAt(char, 0), () => 0);
         }
 
         const id = `chatcmpl-sim-${total}`;
@@ -91,7 +93,7 @@ export class LlmProvider extends Context.Service<
           return response.stream.pipe(
             Stream.decodeText(),
             Stream.pipeThroughChannel(Sse.decode()),
-            Stream.filter((event) => event.data.trim() !== "[DONE]"),
+            Stream.filter((event) => Str.trim(event.data) !== "[DONE]"),
             Stream.mapEffect((event) =>
               Schema.decodeEffect(Schema.fromJsonString(Frame))(
                 event.data

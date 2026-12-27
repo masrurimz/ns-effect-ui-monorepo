@@ -2,6 +2,7 @@ import { DatabaseError, TaskNotFound, TaskSchema } from "@ns-effect-ui/domain";
 import type { Priority, ScopeFilter, Task } from "@ns-effect-ui/domain";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
+import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
 
 import { scopeWhere } from "../access/scope-where.ts";
@@ -71,7 +72,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
 
       const decodeTasks = (rows: readonly TaskRow[]) =>
         Schema.decodeUnknownEffect(Schema.Array(TaskSchema))(
-          rows.map((row) => ({
+          Arr.map(rows, (row) => ({
             ...row,
             dueAt: row.dueAt === null ? null : DateTime.makeUnsafe(row.dueAt),
           }))
@@ -196,7 +197,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
         before: readonly { id: string }[],
         scope: ScopeFilter
       ) {
-        const ids = before.map((item) => item.id);
+        const ids = Arr.map(before, (item) => item.id);
 
         if (ids.length === 0) {
           return [];
@@ -210,14 +211,14 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
 
         const decoded = yield* decodeTasks(rows);
 
-        return decoded.map((task) => ({ after: task, id: task.id }));
+        return Arr.map(decoded, (task) => ({ after: task, id: task.id }));
       }, Effect.mapError(toDatabaseError));
 
       const deleteLocked = Effect.fn("db.deleteLocked")(function* deleteLocked(
         before: readonly { id: string }[],
         scope: ScopeFilter
       ) {
-        const ids = before.map((item) => item.id);
+        const ids = Arr.map(before, (item) => item.id);
 
         if (ids.length === 0) {
           return [];
@@ -230,7 +231,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
 
         const decoded = yield* decodeTasks(rows);
 
-        return decoded.map((task) => ({ after: task, id: task.id }));
+        return Arr.map(decoded, (task) => ({ after: task, id: task.id }));
       }, Effect.mapError(toDatabaseError));
 
       return TasksRepo.of({

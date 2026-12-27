@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
 import { TimeOfDay } from "effect/ui/kit";
 
 import {
@@ -181,12 +182,12 @@ describe("dueShortcuts", () => {
   it("uses the Jakarta day after the UTC day boundary", () => {
     const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "Asia/Jakarta");
 
-    expect(shortcuts.map((shortcut) => shortcut.label)).toEqual([
+    expect(Arr.map(shortcuts, (shortcut) => shortcut.label)).toEqual([
       "Today",
       "Tomorrow",
       "Next week",
     ]);
-    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
       epochOf(utc("2026-12-26T00:00:00Z")),
       epochOf(utc("2026-12-27T00:00:00Z")),
       epochOf(utc("2027-01-02T00:00:00Z")),
@@ -199,7 +200,7 @@ describe("dueShortcuts", () => {
       "America/New_York"
     );
 
-    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
       epochOf(utc("2026-12-25T00:00:00Z")),
       epochOf(utc("2026-12-26T00:00:00Z")),
       epochOf(utc("2027-01-01T00:00:00Z")),
@@ -209,7 +210,7 @@ describe("dueShortcuts", () => {
   it("keeps the UTC day in UTC", () => {
     const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "UTC");
 
-    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
       epochOf(utc("2026-12-25T00:00:00Z")),
       epochOf(utc("2026-12-26T00:00:00Z")),
       epochOf(utc("2027-01-01T00:00:00Z")),

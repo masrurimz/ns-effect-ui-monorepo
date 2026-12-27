@@ -1,8 +1,4 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node", "bun"],
-    "lib": ["ES2024", "DOM", "DOM.Iterable"]
-  },
+  "extends": "../../tsconfig.tools.json",
   "include": ["src/**/*.ts", "test/**/*.ts", "models/**/*.ts"]
 }

@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
 
 export interface SegmentedOption {
@@ -24,7 +25,7 @@ export const SegmentedControl = <Msg>(
     .attr("aria-label", options.ariaLabel)
     .class(`flex flex-row gap-1 rounded-lg bg-secondary ${options.class ?? ""}`)
     .children(
-      options.options.map((option) => {
+      Arr.map(options.options, (option) => {
         const active = option.value === options.value;
 
         return h.button

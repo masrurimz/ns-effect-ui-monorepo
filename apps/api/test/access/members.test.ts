@@ -2,7 +2,10 @@ import { expect, layer } from "@effect/vitest";
 import { accessDecisions, invites, seats } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { eq } from "drizzle-orm";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Result, Schema } from "effect";
+import * as Arr from "effect/Array";
+import * as Order from "effect/Order";
+import * as Str from "effect/String";
 
 import {
   asUser,
@@ -24,11 +27,14 @@ const invite = (userId: string, roleKey = "member") =>
 const revoke = (userId: string, id: string) =>
   asUser(userId, (access) => access.revokeInvite({ id }));
 
-const view = (userId: string) =>
-  asUser(userId, (access) => access.listMembers());
+const view = (userId: string) => asUser(userId, (access) => access.listMembers);
 
 const listing = (userId: string) =>
-  asUser(userId, (access) => access.listPendingInvites());
+  asUser(userId, (access) => access.listPendingInvites);
+
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 const denied = (resourceId: string, action = "org.invite") => ({
   action,
@@ -71,7 +77,7 @@ const seedOfficer = Effect.gen(function* seedWithOfficer() {
 });
 
 const recorded = (after: Readonly<Record<string, string>>) =>
-  ["org.invite", "org.seat.assign_member"].map((action) => ({
+  Arr.map(["org.invite", "org.seat.assign_member"], (action) => ({
     action,
     after,
     decision: "allow",
@@ -98,19 +104,28 @@ layer(TestPostgres.layer, {
         });
 
         expect(
-          chair.members.toSorted((a, b) => a.userId.localeCompare(b.userId))
+          Arr.sort(
+            chair.members,
+            Order.mapInput(
+              Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+              (member: (typeof chair.members)[number]) => member.userId
+            )
+          )
         ).toEqual(
-          [
-            ["chair", "chair"],
-            ["eastmember", "member"],
-            ["inviter", "officer"],
-            ["westmember", "member"],
-          ].map(([id, roleKey]) => ({
-            email: `${id}@example.com`,
-            name: id,
-            roleKey,
-            userId: id,
-          }))
+          Arr.map(
+            [
+              ["chair", "chair"],
+              ["eastmember", "member"],
+              ["inviter", "officer"],
+              ["westmember", "member"],
+            ],
+            ([id, roleKey]) => ({
+              email: `${id}@example.com`,
+              name: id,
+              roleKey,
+              userId: id,
+            })
+          )
         );
 
         expect(yield* view("inviter")).toMatchObject({
@@ -282,14 +297,20 @@ layer(TestPostgres.layer, {
 
           expect(stored?.revokedAt).not.toBeNull();
 
-          const withdrawal = (yield* decisions).filter(
-            (row) =>
-              JSON.stringify(row.after) ===
-              JSON.stringify({ inviteId: stored?.id })
-          );
+          const expectedAfter = encodeUnknownJson({ inviteId: stored?.id });
+
+          const withdrawal = Arr.filter(yield* decisions, (row) => {
+            const after = encodeUnknownJson(row.after);
+
+            return (
+              Result.isSuccess(after) &&
+              Result.isSuccess(expectedAfter) &&
+              after.success === expectedAfter.success
+            );
+          });
 
           expect(withdrawal).toEqual(
-            ["org.invite", "org.seat.assign_member"].map((action) => ({
+            Arr.map(["org.invite", "org.seat.assign_member"], (action) => ({
               action,
               after: { inviteId: stored?.id },
               decision: "allow",
@@ -327,7 +348,7 @@ layer(TestPostgres.layer, {
           inviteWest
         );
 
-        expect((yield* storedInvites).map(({ email }) => email)).toEqual([
+        expect(Arr.map(yield* storedInvites, ({ email }) => email)).toEqual([
           "westmember@example.com",
         ]);
       })

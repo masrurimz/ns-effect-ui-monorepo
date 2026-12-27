@@ -54,9 +54,11 @@ const tokenStoreLayer = Layer.sync(TokenStore, () =>
   })
 );
 
+const apiBaseUrlValue: unknown = import.meta.env.VITE_API_BASE_URL;
+
 const apiBaseUrl =
-  Schema.decodeUnknownSync(Schema.optional(Schema.String))(
-    import.meta.env.VITE_API_BASE_URL
+  Option.getOrUndefined(
+    Schema.decodeUnknownOption(Schema.optional(Schema.String))(apiBaseUrlValue)
   ) ?? "";
 
 const clientSupport = Layer.mergeAll(

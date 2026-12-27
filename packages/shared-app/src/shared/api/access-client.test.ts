@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Unauthorized } from "@ns-effect-ui/domain";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { TokenStore } from "../auth/token-store.ts";
@@ -16,9 +16,9 @@ type FetchFn = (
 const unauthorizedFetch: FetchFn = () =>
   Promise.resolve(
     Response.json(
-      Schema.encodeUnknownSync(Unauthorized)(
+      Schema.encodeOption(Unauthorized)(
         Unauthorized.make({ message: "Unauthorized" })
-      ),
+      ).pipe(Option.getOrElse(() => ({}))),
       { status: 401 }
     )
   );
@@ -32,7 +32,7 @@ const transportFetch: FetchFn = () =>
 const messageOf = (fetchFn: FetchFn) =>
   Effect.gen(function* readMessage() {
     const client = yield* AccessClient;
-    const result = yield* Effect.result(client.listMembers());
+    const result = yield* Effect.result(client.listMembers);
 
     if (!Predicate.isTagged("Failure")(result)) {
       return "no failure";

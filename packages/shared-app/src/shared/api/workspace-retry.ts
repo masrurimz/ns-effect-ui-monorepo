@@ -1,4 +1,5 @@
 import { WorkspaceSummarySchema } from "@ns-effect-ui/contracts";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";
@@ -15,8 +16,9 @@ export type WorkspaceSummary = typeof WorkspaceSummarySchema.Type;
 export const pickWorkspace = (
   workspaces: readonly WorkspaceSummary[]
 ): WorkspaceSummary | undefined =>
-  workspaces.find((workspace) => workspace.roleKey === "chair") ??
-  workspaces[0];
+  Option.getOrUndefined(
+    Arr.findFirst(workspaces, (workspace) => workspace.roleKey === "chair")
+  ) ?? workspaces[0];
 
 export const storePickedWorkspace = (
   tokenStore: TokenStoreService,
@@ -56,7 +58,7 @@ export const fetchWorkspaces = (
       Effect.flatMap((response) => response.text),
       Effect.flatMap((text) =>
         Effect.fromOption(
-          Schema.decodeUnknownOption(
+          Schema.decodeOption(
             Schema.fromJsonString(Schema.Array(WorkspaceSummarySchema))
           )(text)
         )
@@ -70,11 +72,9 @@ export const withTenantRetry = <A, E, R>(
   ensure: Effect.Effect<void>
 ): Effect.Effect<A, E, R> =>
   effect.pipe(
-    Effect.catchCause((cause) => {
-      if (Predicate.isTagged("TenantSelectionRequired")(Cause.squash(cause))) {
-        return ensure.pipe(Effect.flatMap(() => effect));
-      }
-
-      return Effect.failCause(cause);
-    })
+    Effect.catchCauseIf(
+      (cause) =>
+        Predicate.isTagged("TenantSelectionRequired")(Cause.squash(cause)),
+      () => ensure.pipe(Effect.flatMap(() => effect))
+    )
   );

@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
@@ -139,7 +140,7 @@ const ProfileCard = (
 
 const WorkspacesCard = (h: Html.H<AccountPageMessage>, view: WorkspacesView) =>
   Card(h, { class: PAGE_CARD_CLASS }).children(
-    view.workspaces.flatMap((workspace, index) => {
+    Arr.flatMap(view.workspaces, (workspace, index) => {
       const isCurrent = workspace.tenantId === view.currentTenantId;
 
       const row = h.button

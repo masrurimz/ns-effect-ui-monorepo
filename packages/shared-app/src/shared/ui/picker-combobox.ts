@@ -1,3 +1,6 @@
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
 import { Check, Plus } from "lucide";
@@ -60,15 +63,15 @@ const PickerComboboxSheet = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
-  const sheetText = options.query.trim();
+  const sheetText = Str.trim(options.query);
 
-  const query = sheetText.toLowerCase();
+  const query = Str.toLowerCase(sheetText);
 
   const visible =
     query === ""
       ? options.items
-      : options.items.filter((item) =>
-          item.label.toLowerCase().includes(query)
+      : Arr.filter(options.items, (item) =>
+          Str.includes(Str.toLowerCase(item.label), query)
         );
 
   const trigger = PickerFieldTrigger(h, {
@@ -92,7 +95,7 @@ const PickerComboboxSheet = <Msg>(
 
   const showUseRow =
     query !== "" &&
-    !options.items.some((item) => item.label.toLowerCase() === query);
+    !Arr.some(options.items, (item) => Str.toLowerCase(item.label) === query);
 
   const useRow = SheetOptionRow(h, {
     ariaLabel: `Add “${sheetText}” as a new tag`,
@@ -106,9 +109,13 @@ const PickerComboboxSheet = <Msg>(
     h.span.class("size-4 shrink-0")
   );
 
-  const optionRows = visible.map((item) => {
+  const optionRows = Arr.map(visible, (item) => {
     const selected = item.value === options.value;
-    const at = item.label.toLowerCase().indexOf(query);
+
+    const at = Option.getOrElse(
+      Str.indexOf(Str.toLowerCase(item.label), query),
+      () => 0
+    );
 
     return SheetOptionRow(h, {
       ariaLabel: `${options.label} ${item.label}`,
@@ -124,11 +131,11 @@ const PickerComboboxSheet = <Msg>(
       h.span
         .class("min-w-0 flex-1 truncate")
         .children(
-          item.label.slice(0, at),
+          Str.slice(item.label, 0, at),
           h.span
             .class("font-bold")
-            .children(item.label.slice(at, at + query.length)),
-          item.label.slice(at + query.length)
+            .children(Str.slice(item.label, at, at + query.length)),
+          Str.slice(item.label, at + query.length)
         ),
       selected
         ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
@@ -199,13 +206,13 @@ const PickerComboboxPopover = <Msg>(
 ) => {
   const queryText = options.open ? options.query : (options.value ?? "");
 
-  const trimmedQuery = queryText.trim();
+  const trimmedQuery = Str.trim(queryText);
 
-  const query = trimmedQuery.toLowerCase();
+  const query = Str.toLowerCase(trimmedQuery);
 
   const itemsWithUse =
     query !== "" &&
-    !options.items.some((item) => item.label.toLowerCase() === query)
+    !Arr.some(options.items, (item) => Str.toLowerCase(item.label) === query)
       ? [...options.items, { label: trimmedQuery, value: trimmedQuery }]
       : options.items;
 
@@ -241,10 +248,13 @@ const PickerComboboxPopover = <Msg>(
     },
     view: (combobox) => {
       const list = ComboboxList(h, combobox).children(
-        combobox.items.map((item) => {
+        Arr.map(combobox.items, (item) => {
           const isUseItem =
             item.value === trimmedQuery &&
-            !options.items.some((original) => original.value === item.value);
+            !Arr.some(
+              options.items,
+              (original) => original.value === item.value
+            );
 
           const selected = !isUseItem && item.value === options.value;
 

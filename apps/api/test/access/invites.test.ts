@@ -21,24 +21,32 @@ import {
   Fiber,
   Layer,
   Option,
+  Result,
   Schema,
 } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
+import * as Arr from "effect/Array";
 import { Digest } from "effect/crypto";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
+import * as Order from "effect/Order";
 import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as Str from "effect/String";
 
 import {
   TestApi,
   TestApiLive,
   baseUrl,
   clearTestMails,
-  mailOutage,
+  setMailOutage,
   membersForUser,
   signUp,
   testMails,
 } from "../support/test-api.ts";
+
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 const inDatabase = <A, E, R>(
   databaseUrl: string,
@@ -117,7 +125,9 @@ const parsePendingList = (text: string) =>
 const mailToken = (email: string) =>
   Effect.gen(function* readMail() {
     const mail = yield* Effect.sync(() =>
-      testMails.toReversed().find((entry) => entry.to === email)
+      Option.getOrUndefined(
+        Arr.findFirst(Arr.reverse(testMails), (entry) => entry.to === email)
+      )
     );
 
     expect(mail, `no mail for ${email}`).toBeDefined();
@@ -269,7 +279,8 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           );
 
           expect(
-            audits.some(
+            Arr.some(
+              audits,
               (row) =>
                 row.action === "org.invite" && row.subjectId === member.userId
             )
@@ -316,13 +327,16 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const rightRpc = yield* rpcWithTenant(a.token, tenantId);
 
           expect(
-            (yield* rightRpc["tasks.list"]()).map((task) => task.title)
+            Arr.map(yield* rightRpc["tasks.list"](), (task) => task.title)
           ).toEqual(["Tenant A task"]);
 
           const forgedMcp = yield* Effect.gen(function* mcpForged() {
             const mcpClient = yield* McpClient.McpClient;
             const tools = yield* mcpClient.listTools();
-            const list = tools.find((tool) => tool.name === "tasks.list");
+
+            const list = Option.getOrUndefined(
+              Arr.findFirst(tools, (tool) => tool.name === "tasks.list")
+            );
 
             expect(list).toBeDefined();
 
@@ -349,9 +363,15 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             Effect.exit
           );
 
+          const mcpValueJson = Exit.isFailure(forgedMcp)
+            ? ""
+            : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+                forgedMcp.value
+              );
+
           const mcpText = Exit.isFailure(forgedMcp)
             ? Cause.pretty(forgedMcp.cause)
-            : JSON.stringify(forgedMcp.value);
+            : mcpValueJson;
 
           expect(mcpText).toContain("Tenant selection required");
         })
@@ -415,10 +435,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const bClient = yield* rpcWithTenant(b.token, tenantId);
 
           expect(
-            (yield* bClient["tasks.list"]()).map((task) => task.title)
+            Arr.map(yield* bClient["tasks.list"](), (task) => task.title)
           ).toEqual(["Shared A task"]);
           expect(
-            (yield* aClient["tasks.list"]()).map((task) => task.title)
+            Arr.map(yield* aClient["tasks.list"](), (task) => task.title)
           ).toEqual(["Shared A task"]);
 
           const noHeader = yield* rpcWithTenant(b.token);
@@ -550,8 +570,8 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           const pending = yield* parsePendingList(list.text);
 
-          const revokedInvite = pending.find(
-            (row) => row.email === "revoked@example.com"
+          const revokedInvite = Option.getOrUndefined(
+            Arr.findFirst(pending, (row) => row.email === "revoked@example.com")
           );
 
           expect(revokedInvite).toBeDefined();
@@ -609,8 +629,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             )
           );
 
-          const crossInvite = (yield* parsePendingList(stillPending.text)).find(
-            (row) => row.email === "cross@example.com"
+          const crossInvite = Option.getOrUndefined(
+            Arr.findFirst(
+              yield* parsePendingList(stillPending.text),
+              (row) => row.email === "cross@example.com"
+            )
           );
 
           expect(crossInvite).toBeDefined();
@@ -660,7 +683,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const pending = yield* parsePendingList(list.text);
 
           expect(
-            pending.filter((row) => row.email === "race@example.com")
+            Arr.filter(pending, (row) => row.email === "race@example.com")
           ).toHaveLength(1);
 
           const token = yield* mailToken("race@example.com");
@@ -675,7 +698,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           );
 
           expect(
-            results.map((r) => r.status).toSorted((x, y) => x - y)
+            Arr.sort(
+              Arr.map(results, (r) => r.status),
+              Order.Number
+            )
           ).toEqual([200, 422]);
 
           const seatRows = yield* inDatabase(
@@ -810,8 +836,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(named.status).toBe(422);
 
-          const mail = testMails.find(
-            (entry) => entry.to === "named@example.com"
+          const mail = Option.getOrUndefined(
+            Arr.findFirst(
+              testMails,
+              (entry) => entry.to === "named@example.com"
+            )
           );
 
           expect(mail).toBeUndefined();
@@ -855,8 +884,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(created.status).toBe(200);
 
-          const mail = testMails.find(
-            (entry) => entry.to === "named2@example.com"
+          const mail = Option.getOrUndefined(
+            Arr.findFirst(
+              testMails,
+              (entry) => entry.to === "named2@example.com"
+            )
           );
 
           const sentence =
@@ -1003,8 +1035,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           const pending = yield* parsePendingList(list.text);
 
-          const chairInvite = pending.find(
-            (row) => row.email === "chair-invite@example.com"
+          const chairInvite = Option.getOrUndefined(
+            Arr.findFirst(
+              pending,
+              (row) => row.email === "chair-invite@example.com"
+            )
           );
 
           expect(chairInvite).toBeDefined();
@@ -1183,7 +1218,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           const listed = yield* bClient["tasks.list"]();
 
-          expect(listed.map((task) => task.title)).toContain(
+          expect(Arr.map(listed, (task) => task.title)).toContain(
             "B task in shared workspace"
           );
 
@@ -1200,7 +1235,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const mcpCreated = yield* Effect.gen(function* mcpCreate() {
             const mcpClient = yield* McpClient.McpClient;
             const tools = yield* mcpClient.listTools();
-            const create = tools.find((tool) => tool.name === "tasks.create");
+
+            const create = Option.getOrUndefined(
+              Arr.findFirst(tools, (tool) => tool.name === "tasks.create")
+            );
 
             expect(create).toBeDefined();
 
@@ -1230,11 +1268,15 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             Effect.scoped
           );
 
-          expect(JSON.stringify(mcpCreated)).toContain("B task over MCP");
+          const mcpCreatedJson = yield* Schema.encodeEffect(
+            Schema.fromJsonString(Schema.Unknown)
+          )(mcpCreated);
+
+          expect(mcpCreatedJson).toContain("B task over MCP");
 
           const aListed = yield* aClient["tasks.list"]();
 
-          expect(aListed.map((task) => task.title)).toContain(
+          expect(Arr.map(aListed, (task) => task.title)).toContain(
             "B task in shared workspace"
           );
         })
@@ -1332,7 +1374,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         const chair = yield* signUp("chair-mailfail@example.com");
         const tenantId = yield* tenantOf(databaseUrl, chair.userId);
         const email = "unreachable@example.com";
-        mailOutage.down = true;
+        setMailOutage(true);
 
         const refused = yield* bodyOf(
           yield* call(
@@ -1345,7 +1387,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         ).pipe(
           Effect.ensuring(
             Effect.sync(() => {
-              mailOutage.down = false;
+              setMailOutage(false);
             })
           )
         );
@@ -1387,17 +1429,23 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           })
         );
 
-        expect(stored.rows.map((row) => row.revokedAt === null)).toStrictEqual([
-          false,
-        ]);
+        expect(
+          Arr.map(stored.rows, (row) => row.revokedAt === null)
+        ).toStrictEqual([false]);
 
         expect(
-          stored.audit
-            .map(
-              (row) =>
-                `${row.action} ${row.decision} ${JSON.stringify(row.reasons).includes("invite:mail-failed") ? "withdrawn" : "created"}`
-            )
-            .toSorted()
+          Arr.sort(
+            Arr.map(stored.audit, (row) => {
+              const reasonsJson = encodeUnknownJson(row.reasons);
+
+              const reasonsText = Result.isSuccess(reasonsJson)
+                ? reasonsJson.success
+                : "";
+
+              return `${row.action} ${row.decision} ${Str.includes(reasonsText, "invite:mail-failed") ? "withdrawn" : "created"}`;
+            }),
+            Order.String
+          )
         ).toStrictEqual([
           "org.invite allow created",
           "org.invite allow withdrawn",
@@ -1434,11 +1482,18 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(created.status).toBe(200);
 
-          const mail = testMails.find((entry) => entry.to === email);
+          const mail = Option.getOrUndefined(
+            Arr.findFirst(testMails, (entry) => entry.to === email)
+          );
+
           const content = `${mail?.text} ${mail?.html}`;
 
           expect(
-            (content.match(/https?:\/\/[^\s"<]+/gu) ?? []).map(
+            Arr.map(
+              Option.getOrElse(
+                Str.match(content, /https?:\/\/[^\s"<]+/gu),
+                () => []
+              ),
               (link) => new URL(link).origin
             )
           ).toStrictEqual([baseUrl, baseUrl, baseUrl]);
@@ -1631,7 +1686,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
                   });
 
                   yield* db.insert(orgPaths).values(
-                    ["ledger", "structure"].map((hierarchy) => ({
+                    Arr.map(["ledger", "structure"], (hierarchy) => ({
                       hierarchy,
                       orgId: "orgseating",
                       path: `${rootOrg}.orgseating`,
@@ -1676,7 +1731,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const members = yield* membersForUser(databaseUrl, guest.userId);
 
           expect(
-            members.filter((member) => member.tenantId === tenantId)
+            Arr.filter(members, (member) => member.tenantId === tenantId)
           ).toHaveLength(1);
         })
     );

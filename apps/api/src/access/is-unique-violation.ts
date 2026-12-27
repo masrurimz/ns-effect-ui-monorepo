@@ -1,13 +1,17 @@
 import type { DatabaseError } from "@ns-effect-ui/domain";
+import { Result, Schema } from "effect";
+import * as Str from "effect/String";
+
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 export const isUniqueViolation = (error: DatabaseError): boolean => {
-  let text = "";
+  const encoded = encodeUnknownJson(error.cause);
 
-  try {
-    text = JSON.stringify(error.cause) ?? "";
-  } catch {
-    text = String(error.cause);
-  }
+  const text = Result.isSuccess(encoded)
+    ? encoded.success
+    : String(error.cause);
 
-  return text.includes("23505") || text.includes("duplicate key");
+  return Str.includes(text, "23505") || Str.includes(text, "duplicate key");
 };

@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { sql } from "drizzle-orm";
 import { ConfigProvider, Effect, Layer } from "effect";
+import * as Str from "effect/String";
 
 import { AccessRepo } from "../../src/access/access-repo.ts";
 import { agents } from "../../src/access/schema.ts";
@@ -16,7 +17,7 @@ const Agent = "agt_owner";
 
 const Credential = "cred-1";
 
-const TokenHash = "a".repeat(64);
+const TokenHash = Str.repeat("a", 64);
 
 layer(TestPostgres.layer, {
   excludeTestServices: true,
