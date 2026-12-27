@@ -1,51 +1,48 @@
-import type { Filter, Priority, Task } from "@ns-effect-ui/domain";
-import { FilterSchema, PrioritySchema } from "@ns-effect-ui/domain";
+import { PrioritySchema } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Layer from "effect/Layer";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Switch, TimeOfDay, VirtualList } from "effect/ui/kit";
-import { ChevronLeft, X } from "lucide";
+import { TimeOfDay } from "effect/ui/kit";
+import { X } from "lucide";
 
 import { TasksQuery, WorkspacesQuery } from "../../../shared/api/index.ts";
 import {
   browserViewport,
   FetchSnapshot,
-  watchInsets,
   watchKeyboard,
 } from "../../../shared/device/index.ts";
 import type { Snapshot } from "../../../shared/device/index.ts";
 import {
   APP_TITLE,
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Chart,
-  ChartSpec,
-  DueRowSpan,
+  BackButton,
+  dueDraftForValue,
   FIELD_CLASS,
   FIELD_LABEL_CLASS,
-  GroupedSeparator,
-  groupedRowClass,
+  isCompact,
   LucideIcon,
   PickerCombobox,
   PickerDateTime,
   PickerSelect,
-  SegmentedControl,
-  Separator,
-  dueDraftForValue,
-  isCompact,
   pickerSurface,
+  ScrollView,
+  SECONDARY_BUTTON_CLASS,
+  SectionTitle,
 } from "../../../shared/ui/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
-import { DeleteTaskCommand } from "./delete-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
+import {
+  HomeMain,
+  NewTaskFab,
+  priorities,
+  priorityLabel,
+  TaskStatus,
+  UndoToast,
+} from "./task-home.ts";
+import { TasksPageMessageSchema } from "./tasks-page-message.ts";
+import type { TasksPageMessage } from "./tasks-page-message.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
 export const TasksPagePropsSchema = Schema.Struct({
@@ -54,12 +51,14 @@ export const TasksPagePropsSchema = Schema.Struct({
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
   draftTitle: Schema.String,
-  filter: FilterSchema,
-  hapticsEnabled: Schema.Boolean,
+  hiddenTaskIds: Schema.Array(Schema.String),
+  insetBottom: Schema.Finite,
+  insetTop: Schema.Finite,
   priorityOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
+  undoTitle: Schema.NullOr(Schema.String),
 });
 
 export type TasksPageProps = typeof TasksPagePropsSchema.Type;
@@ -69,10 +68,10 @@ export const TasksPageModelSchema = Schema.Struct({
   draftDueDate: Schema.NullOr(Schema.DateTimeUtc),
   draftDueMonth: Schema.DateTimeUtc,
   draftDueTime: Schema.NullOr(TimeOfDay),
+  doneOpen: Schema.Boolean,
   dueOpen: Schema.Boolean,
-  insetBottom: Schema.Finite,
-  insetTop: Schema.Finite,
   keyboardHeight: Schema.Finite,
+  quickTitle: Schema.String,
   tagQuery: Schema.String,
 });
 
@@ -81,10 +80,11 @@ export type TasksPageModel = typeof TasksPageModelSchema.Type;
 export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   ClickedOpenAccount: {},
   ClickedOpenCharts: {},
-  ClickedOpenComposer: {},
+  ClickedOpenComposer: { title: Schema.String },
   ClickedSyncFeed: {},
+  ClickedUndo: {},
   CreatedTask: {},
-  DeletedTaskSucceeded: {},
+  DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
   PickedDraftTag: { value: Schema.String },
   RequestedCloseComposer: {},
@@ -93,63 +93,12 @@ export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
   SelectedDraftPriority: { priority: PrioritySchema },
-  SelectedFilter: { filter: FilterSchema },
-  ToggledCompactMode: { checked: Schema.Boolean },
-  ToggledHaptics: { checked: Schema.Boolean },
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
 });
 
 export type TasksPageEvent = typeof TasksPageEventsSchema.Type;
-
-export const TasksPageMessageSchema = UiSchema.TaggedEnum({
-  ClickedOpenAccount: {},
-  ClickedOpenCharts: {},
-  ClickedOpenComposer: {},
-  ClickedSyncFeed: {},
-  CommittedDraftDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-    value: Schema.NullOr(Schema.DateTimeUtc),
-  },
-  CreatedTask: {},
-  DeletedTask: { id: Schema.String },
-  DeletedTaskSucceeded: {},
-  FailedTask: { reason: Schema.String },
-  InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
-  KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },
-  PickedDraftTag: { value: Schema.String },
-  PickedDueDraftDay: {},
-  RequestedCloseComposer: {},
-  RequestedCloseDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-  },
-  RequestedClosePriority: {},
-  RequestedCloseTag: {},
-  RequestedOpenDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-  },
-  RequestedOpenPriority: {},
-  RequestedOpenTag: {},
-  SelectedDraftPriority: { priority: PrioritySchema },
-  SelectedFilter: { filter: FilterSchema },
-  SubmittedComposer: {},
-  ToggledCompactMode: { checked: Schema.Boolean },
-  ToggledHaptics: { checked: Schema.Boolean },
-  ToggledTask: { id: Schema.String },
-  UpdatedDraftTag: { value: Schema.String },
-  UpdatedDraftTitle: { value: Schema.String },
-  UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
-  UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
-  UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
-  UpdatedTagQuery: { value: Schema.String },
-  UpdatedTask: {},
-});
-
-export type TasksPageMessage = typeof TasksPageMessageSchema.Type;
 
 const composerCancelMessage = (input: {
   readonly dueOpen: boolean;
@@ -198,18 +147,6 @@ const currentWorkspaceHeader = (
   };
 };
 
-const priorityLabel: Record<Priority, string> = {
-  high: "High",
-  low: "Low",
-  normal: "Normal",
-};
-
-const filterLabels: readonly (readonly [Filter, string])[] = [
-  ["all", "All"],
-  ["active", "Active"],
-  ["done", "Done"],
-];
-
 const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
   const isNative = snapshot?.isNative === true;
 
@@ -230,7 +167,6 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
     composerFormClass: phoneComposer
       ? "flex flex-col gap-4"
       : "flex min-h-0 flex-1 flex-col gap-4 p-5",
-    dueTrailing: !phoneComposer,
     locale: snapshot?.locale,
     phoneComposer,
     renderAllRows: snapshot?.tracksScroll === false,
@@ -240,219 +176,9 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
   };
 };
 
-const priorities: readonly Priority[] = ["high", "normal", "low"];
-
 const defaultTag = "General";
 
 const epochMonth = DateTime.makeUnsafe("1970-01-01T00:00:00Z");
-
-interface TaskListOptions {
-  readonly dueTrailing: boolean;
-  readonly itemSize: number;
-  readonly locale: string | undefined;
-  readonly renderAll: boolean;
-  readonly rowPad: string;
-  readonly tasks: readonly Task[];
-  readonly timeZone: string;
-  readonly titleInset: number;
-}
-
-const TaskRowContent = (
-  h: Html.H<TasksPageMessage>,
-  task: Task,
-  locale: string | undefined,
-  timeZone: string,
-  dueTrailing: boolean
-) => {
-  const leadingDot = () =>
-    h.span
-      .attr("aria-hidden", "true")
-      .class("w-3.5 shrink-0 text-center")
-      .children("·");
-
-  const priorityPart = h.span
-    .class("flex min-w-0 flex-row items-center")
-    .children(
-      leadingDot(),
-      h.span
-        .class(
-          task.priority === "high"
-            ? "shrink-0 font-semibold text-foreground"
-            : "shrink-0"
-        )
-        .children(priorityLabel[task.priority])
-    );
-
-  const tagPart =
-    task.tag.trim() === ""
-      ? null
-      : h.span
-          .class("flex min-w-0 flex-row items-center")
-          .children(leadingDot(), h.span.class("min-w-0").children(task.tag));
-
-  const dueSpan = dueTrailing
-    ? null
-    : DueRowSpan(h, task.dueAt, timeZone, locale);
-
-  const duePart =
-    dueSpan === null
-      ? null
-      : h.span
-          .class("flex shrink-0 flex-row items-center")
-          .children(leadingDot(), dueSpan);
-
-  const supporting = [priorityPart, tagPart, duePart].filter(
-    (part) => part !== null
-  );
-
-  return [
-    h.button
-      .attr("type", "button")
-      .class(
-        "flex min-h-11 flex-row items-center gap-3 flex-1 min-w-0 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-      )
-      .on("click", TasksPageMessageSchema.ToggledTask({ id: task.id }))
-      .children(
-        h.span
-          .attr("data-done", String(task.done))
-          .class(
-            "flex items-center justify-center w-6 h-6 rounded-full border-2 text-xs font-bold border-input bg-transparent data-[done=true]:border-primary data-[done=true]:bg-primary data-[done=true]:text-primary-foreground"
-          )
-          .children(task.done ? "✓" : ""),
-        h.div.class("flex flex-col gap-1 flex-1 min-w-0 text-left").children(
-          h.p
-            .attr("data-done", String(task.done))
-            .class(
-              "text-sm font-semibold text-foreground text-left break-words data-[done=true]:text-muted-foreground data-[done=true]:line-through"
-            )
-            .children(task.title),
-          h.div.class("min-w-0 overflow-hidden").children(
-            h.div
-              .class(
-                "flex min-w-0 flex-row flex-wrap items-center gap-y-0.5 text-xs text-muted-foreground"
-              )
-              .style({ marginLeft: "-14px" })
-              .children(...supporting)
-          )
-        )
-      ),
-    dueTrailing
-      ? DueRowSpan(h, task.dueAt, timeZone, locale, { trailing: true })
-      : null,
-    h.button
-      .attr("type", "button")
-      .attr("aria-label", `Delete ${task.title}`)
-      .class(
-        "flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none -mr-3.5 md:size-8 md:-mr-2"
-      )
-      .on("click", TasksPageMessageSchema.DeletedTask({ id: task.id }))
-      .children(LucideIcon(h, X, "text-muted-foreground size-4 shrink-0")),
-  ];
-};
-
-const TaskList = (
-  h: Html.H<TasksPageMessage>,
-  {
-    dueTrailing,
-    itemSize,
-    locale,
-    renderAll,
-    rowPad,
-    tasks,
-    timeZone,
-    titleInset,
-  }: TaskListOptions
-) =>
-  VirtualList(h, {
-    props: {
-      initialCount: renderAll ? tasks.length : undefined,
-      itemSize,
-      keys: tasks.map((task) => task.id),
-      scrollContainer: "nearest",
-    },
-    view: (virtualList) =>
-      virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
-        virtualList.items.flatMap((index) => {
-          const task = tasks[index];
-
-          return task === undefined
-            ? []
-            : [
-                virtualList
-                  .item({
-                    element: h.div.key(task.id).class("flex min-w-0 flex-col"),
-                    index,
-                  })
-                  .children(
-                    index === 0
-                      ? undefined
-                      : h.div
-                          .attr("data-row-separator", "")
-                          .style({ marginLeft: `${titleInset}px` })
-                          .children(Separator(h)),
-                    h.div
-                      .attr("data-task-row", "")
-                      .class(`${groupedRowClass} ${rowPad}`)
-                      .children(
-                        ...TaskRowContent(
-                          h,
-                          task,
-                          locale,
-                          timeZone,
-                          dueTrailing
-                        )
-                      )
-                  ),
-              ];
-        })
-      ),
-  });
-
-const TaskStatus = (
-  h: Html.H<TasksPageMessage>,
-  {
-    failed,
-    loading,
-    message,
-  }: {
-    readonly failed: boolean;
-    readonly loading: boolean;
-    readonly message: string;
-  }
-) => {
-  if (loading) {
-    return h.p
-      .id("tasks-loading")
-      .class("px-5 py-6 text-center text-sm text-muted-foreground")
-      .children("Loading tasks...");
-  }
-
-  if (message === "") {
-    return null;
-  }
-
-  if (failed) {
-    return h.p
-      .id("task-error")
-      .attr("role", "alert")
-      .class("px-5 py-6 text-center text-sm text-red-500")
-      .children(
-        message,
-        h.button
-          .id("retry-tasks-btn")
-          .attr("type", "button")
-          .class("ml-3 font-semibold text-primary underline")
-          .on("click", TasksPageMessageSchema.ClickedSyncFeed())
-          .children("Retry")
-      );
-  }
-
-  return h.p
-    .id("task-error")
-    .attr("role", "alert")
-    .class("px-5 py-6 text-center text-sm text-red-500")
-    .children(message);
-};
 
 export const TasksPageNoDeps = Html.component({
   events: TasksPageEventsSchema,
@@ -491,10 +217,10 @@ export const TasksPageNoDeps = Html.component({
     draftDueDate: null,
     draftDueMonth: epochMonth,
     draftDueTime: null,
+    doneOpen: false,
     dueOpen: false,
-    insetBottom: 0,
-    insetTop: 0,
     keyboardHeight: 0,
+    quickTitle: "",
     tagQuery: "",
   }),
   subscriptions: () => [
@@ -504,19 +230,19 @@ export const TasksPageNoDeps = Html.component({
         visible: state.visible,
       })
     ),
-    watchInsets((state) =>
-      TasksPageMessageSchema.InsetsChanged({
-        bottom: state.bottom,
-        top: state.top,
-      })
-    ),
   ],
   update: {
     ClickedOpenAccount: ($) =>
       $.emit(TasksPageEventsSchema.ClickedOpenAccount()),
     ClickedOpenCharts: ($) => $.emit(TasksPageEventsSchema.ClickedOpenCharts()),
     ClickedOpenComposer: ($) =>
-      $.emit(TasksPageEventsSchema.ClickedOpenComposer()),
+      $.emit(
+        TasksPageEventsSchema.ClickedOpenComposer({
+          title: $.model.quickTitle.trim(),
+        })
+      ).evolve({ quickTitle: "" }),
+    ClickedToggleDone: ($) => $.evolve({ doneOpen: (open) => !open }),
+    ClickedUndo: ($) => $.emit(TasksPageEventsSchema.ClickedUndo()),
     ClickedSyncFeed: ($) =>
       $.run(RefreshTasksCommand.make()).emit(
         TasksPageEventsSchema.ClickedSyncFeed()
@@ -540,24 +266,18 @@ export const TasksPageNoDeps = Html.component({
         draftDueTime: null,
         dueOpen: false,
       }),
-    DeletedTask: ($, { id }) =>
-      $.run(
-        DeleteTaskCommand.make({ id }).pipe(
-          Command.match({
-            onFailure: () =>
-              TasksPageMessageSchema.FailedTask({
-                reason: "The task could not be deleted.",
-              }),
-            onSuccess: () => TasksPageMessageSchema.DeletedTaskSucceeded(),
-          })
-        )
-      ),
-    DeletedTaskSucceeded: ($) =>
-      $.emit(TasksPageEventsSchema.DeletedTaskSucceeded()),
+    DeletedTask: ($, { id, title }) =>
+      $.emit(TasksPageEventsSchema.DeletedTask({ id, title })),
+    FailedQuickAdd: ($, { title }) =>
+      $.emit(
+        TasksPageEventsSchema.FailedTask({
+          reason: "The task could not be created.",
+        })
+      ).evolve({
+        quickTitle: (current) => (current === "" ? title : current),
+      }),
     FailedTask: ($, { reason }) =>
       $.emit(TasksPageEventsSchema.FailedTask({ reason })),
-    InsetsChanged: ($, { bottom, top }) =>
-      $.evolve({ insetBottom: bottom, insetTop: top }),
     KeyboardChanged: ($, { height, visible }) =>
       $.evolve({ keyboardHeight: visible ? height : 0 }),
     PickedDraftTag: ($, { value }) =>
@@ -605,8 +325,6 @@ export const TasksPageNoDeps = Html.component({
     RequestedOpenTag: ($) => $.emit(TasksPageEventsSchema.RequestedOpenTag()),
     SelectedDraftPriority: ($, { priority }) =>
       $.emit(TasksPageEventsSchema.SelectedDraftPriority({ priority })),
-    SelectedFilter: ($, { filter }) =>
-      $.emit(TasksPageEventsSchema.SelectedFilter({ filter })),
     SubmittedComposer: ($) => {
       const title = $.props.draftTitle.trim();
 
@@ -633,10 +351,26 @@ export const TasksPageNoDeps = Html.component({
         )
       );
     },
-    ToggledCompactMode: ($, { checked }) =>
-      $.emit(TasksPageEventsSchema.ToggledCompactMode({ checked })),
-    ToggledHaptics: ($, { checked }) =>
-      $.emit(TasksPageEventsSchema.ToggledHaptics({ checked })),
+    SubmittedQuickAdd: ($) => {
+      const title = $.model.quickTitle.trim();
+
+      return title === ""
+        ? $.model
+        : $.evolve({ quickTitle: "" }).run(
+            CreateTaskCommand.make({
+              dueAt: null,
+              priority: "normal",
+              tag: defaultTag,
+              title,
+            }).pipe(
+              Command.match({
+                onFailure: () =>
+                  TasksPageMessageSchema.FailedQuickAdd({ title }),
+                onSuccess: () => TasksPageMessageSchema.CreatedTask(),
+              })
+            )
+          );
+    },
     ToggledTask: ($, { id }) =>
       $.run(
         ToggleTaskCommand.make({ id }).pipe(
@@ -656,56 +390,17 @@ export const TasksPageNoDeps = Html.component({
     UpdatedDueDraftDate: ($, { date }) => $.evolve({ draftDueDate: date }),
     UpdatedDueDraftMonth: ($, { month }) => $.evolve({ draftDueMonth: month }),
     UpdatedDueDraftTime: ($, { time }) => $.evolve({ draftDueTime: time }),
+    UpdatedQuickTitle: ($, { value }) => $.evolve({ quickTitle: value }),
     UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),
     UpdatedTask: ($) => $.emit(TasksPageEventsSchema.UpdatedTask()),
   },
   view: (h, model) => {
-    const tasks = AsyncResult.isSuccess(h.queries.tasks)
+    const allTasks = AsyncResult.isSuccess(h.queries.tasks)
       ? h.queries.tasks.value
       : [];
 
-    const total = tasks.length;
-    const completed = tasks.filter((t) => t.done).length;
-    const rate = total === 0 ? 0 : Math.round((completed / total) * 100);
-
-    const statCards = [
-      {
-        context: `${total - completed} open`,
-        id: "stat-total",
-        label: "Tasks",
-        labelFor: "Total tasks",
-        value: String(total),
-        valueClass: "text-foreground",
-      },
-      {
-        context: `of ${total}`,
-        id: "stat-done",
-        label: "Done",
-        labelFor: "Completed tasks",
-        value: String(completed),
-        valueClass: "text-brand",
-      },
-      {
-        context: "complete",
-        id: "stat-rate",
-        label: "Progress",
-        labelFor: undefined,
-        value: `${rate}%`,
-        valueClass: "text-foreground",
-      },
-    ];
-
-    const visibleTasks = tasks.filter((t) => {
-      if (h.props.filter === "active") {
-        return !t.done;
-      }
-
-      if (h.props.filter === "done") {
-        return t.done;
-      }
-
-      return true;
-    });
+    const hidden = new Set(h.props.hiddenTaskIds);
+    const tasks = allTasks.filter((task) => !hidden.has(task.id));
 
     const snapshot = AsyncResult.isSuccess(h.queries.snapshot)
       ? h.queries.snapshot.value
@@ -714,7 +409,6 @@ export const TasksPageNoDeps = Html.component({
     const {
       composerFormClass,
       composerFieldsClass,
-      dueTrailing,
       locale,
       phoneComposer,
       renderAllRows,
@@ -729,8 +423,9 @@ export const TasksPageNoDeps = Html.component({
       `${DateTime.formatIsoDateUtc(now)}T00:00:00Z`
     );
 
-    const syncing = AsyncResult.isWaiting(h.queries.snapshot);
-    const tasksLoading = AsyncResult.isWaiting(h.queries.tasks);
+    const tasksLoading =
+      !AsyncResult.isSuccess(h.queries.tasks) &&
+      AsyncResult.isWaiting(h.queries.tasks);
 
     const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
       ? h.queries.workspaces.value
@@ -748,23 +443,12 @@ export const TasksPageNoDeps = Html.component({
       message: tasksError,
     });
 
-    const rowPad = h.props.compactMode ? "py-2" : "py-3";
-
-    const priorityRows = priorities.map((priority) => {
-      const inPriority = tasks.filter((t) => t.priority === priority);
-      const open = inPriority.filter((t) => !t.done).length;
-
-      return {
-        done: inPriority.length - open,
-        open,
-        priority: priorityLabel[priority],
-      };
-    });
-
-    const tagItems = [...new Set(tasks.map((task) => task.tag))].map((tag) => ({
-      label: tag,
-      value: tag,
-    }));
+    const tagItems = [...new Set(allTasks.map((task) => task.tag))].map(
+      (tag) => ({
+        label: tag,
+        value: tag,
+      })
+    );
 
     const composerForm = h.form
       .class(composerFormClass)
@@ -772,57 +456,58 @@ export const TasksPageNoDeps = Html.component({
       .children(
         h.div.class(composerFieldsClass).children(
           phoneComposer
-            ? h.div.class("flex h-14 flex-row items-center gap-2").children(
-                h.button
-                  .id("back-composer-btn")
-                  .attr("type", "button")
-                  .class(
-                    "flex h-11 min-h-11 w-11 shrink-0 items-center justify-center text-foreground"
+            ? h.div
+                .class(
+                  "grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
+                )
+                .children(
+                  h.div.class("flex").children(
+                    BackButton(h, {
+                      id: "back-composer-btn",
+                      label: "Back",
+                      onClick: TasksPageMessageSchema.RequestedCloseComposer(),
+                    })
+                  ),
+                  h.h1
+                    .class("m-0 text-[17px] font-semibold text-foreground")
+                    .children("New task"),
+                  h.div.class("flex justify-end").children(
+                    h.button
+                      .id("submit-task-btn")
+                      .attr("type", "submit")
+                      .class(
+                        "flex min-h-11 items-center justify-center rounded-xl bg-primary px-3.5 text-sm font-semibold whitespace-nowrap text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
+                      )
+                      .disabled(h.props.draftTitle.trim().length === 0)
+                      .children("Create task")
                   )
-                  .on("click", TasksPageMessageSchema.RequestedCloseComposer())
-                  .attr("aria-label", "Back")
-                  .children(LucideIcon(h, ChevronLeft, "size-5 shrink-0")),
-                h.h2
-                  .class(
-                    "flex h-11 min-w-0 flex-1 items-center text-lg font-bold text-foreground"
-                  )
-                  .children("New Task"),
-                h.button
-                  .id("submit-task-btn")
-                  .attr("type", "submit")
-                  .class(
-                    "flex h-11 shrink-0 items-center justify-center px-2 text-sm font-semibold text-primary"
-                  )
-                  .disabled(h.props.draftTitle.trim().length === 0)
-                  .children("Create Task")
-              )
+                )
             : h.div
                 .class("flex flex-row items-center justify-between")
                 .children(
-                  h.h2
-                    .class("text-lg font-bold text-foreground")
-                    .children("New Task"),
+                  SectionTitle(h, "New task"),
                   h.button
                     .id("close-composer-btn")
                     .attr("type", "button")
+                    .attr("aria-label", "Close")
                     .class(
-                      "px-2 py-1 rounded-lg bg-secondary text-muted-foreground text-xs font-semibold"
+                      "-mr-2 flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"
                     )
                     .on(
                       "click",
                       TasksPageMessageSchema.RequestedCloseComposer()
                     )
-                    .children("Close")
+                    .children(LucideIcon(h, X, "size-5 shrink-0"))
                 ),
           h.div.class("flex flex-col gap-1.5").children(
             h.label
               .class(FIELD_LABEL_CLASS)
               .attr("for", "draft-title-input")
-              .children("Task Title"),
+              .children("Title"),
             h.input
               .id("draft-title-input")
               .attr("name", "title")
-              .attr("placeholder", "e.g. Ship Effect UI on iOS")
+              .attr("placeholder", "What needs doing?")
               .class(FIELD_CLASS)
               .value(h.props.draftTitle)
               .on("input", ({ value }) =>
@@ -832,10 +517,10 @@ export const TasksPageNoDeps = Html.component({
           PickerCombobox(h, {
             edgeToEdge: sheetEdgeToEdge,
             id: "draft-tag-combobox",
-            insetBottom: model.insetBottom,
+            insetBottom: h.props.insetBottom,
             items: tagItems,
             keyboardHeight: model.keyboardHeight,
-            label: "Category Tag",
+            label: "Tag",
             onCleared: () =>
               TasksPageMessageSchema.PickedDraftTag({ value: "" }),
             onInputValue: (value) =>
@@ -857,7 +542,7 @@ export const TasksPageNoDeps = Html.component({
           PickerSelect(h, {
             edgeToEdge: sheetEdgeToEdge,
             id: "draft-priority-select",
-            insetBottom: model.insetBottom,
+            insetBottom: h.props.insetBottom,
             items: priorities.map((priority) => ({
               label: priorityLabel[priority],
               value: priority,
@@ -883,7 +568,7 @@ export const TasksPageNoDeps = Html.component({
             draftTime: model.draftDueTime,
             edgeToEdge: sheetEdgeToEdge,
             id: "draft-due-date-picker",
-            insetBottom: model.insetBottom,
+            insetBottom: h.props.insetBottom,
             keyboardHeight: model.keyboardHeight,
             label: "Due date",
             locale,
@@ -928,9 +613,7 @@ export const TasksPageNoDeps = Html.component({
                 .children(
                   h.button
                     .attr("type", "button")
-                    .class(
-                      "px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground text-xs font-semibold"
-                    )
+                    .class(SECONDARY_BUTTON_CLASS)
                     .on(
                       "click",
                       TasksPageMessageSchema.RequestedCloseComposer()
@@ -940,9 +623,9 @@ export const TasksPageNoDeps = Html.component({
                     .id("submit-task-btn")
                     .attr("type", "submit")
                     .class(
-                      "px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
+                      "flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/40"
                     )
-                    .children("Create Task")
+                    .children("Create task")
                 ),
             ])
       );
@@ -975,342 +658,47 @@ export const TasksPageNoDeps = Html.component({
         .children(composerForm);
     }
 
+    const scrollView = () =>
+      ScrollView(h, {
+        insetBottom: h.props.insetBottom,
+        insetTop: h.props.insetTop,
+      });
+
     if (phoneComposer && h.props.composerOpen) {
-      return h.main
-        .class("w-full bg-background text-foreground")
-        .children(
-          h.div.class("mx-auto w-full max-w-2xl px-4").children(composerNode)
-        );
+      return scrollView().children(
+        h.main
+          .class("mx-auto w-full max-w-2xl bg-background px-4 text-foreground")
+          .children(composerNode)
+      );
     }
 
-    const dashboard = h.main
-      .class(
-        "flex flex-col gap-8 w-full max-w-7xl mx-auto p-4 pb-24 md:p-6 md:pb-24 lg:p-8 landscape:pb-6 bg-background text-foreground"
-      )
-      .children(
-        h.section
-          .class(
-            "ep-hero-banner flex flex-col gap-3 p-5 landscape:max-lg:p-4 rounded-2xl"
-          )
-          .children(
-            h.div
-              .class("flex flex-row items-center justify-between gap-3")
-              .children(
-                h.h1.class("text-2xl font-bold").children(APP_TITLE),
-                h.div
-                  .class("flex flex-row items-center gap-2")
-                  .children(
-                    h.button
-                      .id("open-account-btn")
-                      .attr("type", "button")
-                      .class(
-                        "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold"
-                      )
-                      .on("click", TasksPageMessageSchema.ClickedOpenAccount())
-                      .children("Account"),
-                    h.button
-                      .id("open-charts-btn")
-                      .attr("type", "button")
-                      .class(
-                        "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold"
-                      )
-                      .on("click", TasksPageMessageSchema.ClickedOpenCharts())
-                      .children("Charts")
-                  )
-              ),
-            h.p
-              .class("ep-hero-subtitle text-sm landscape:max-lg:hidden")
-              .children(
-                "One Effect UI component tree and shared Tailwind CSS, rendered natively with MasonKit on iOS/Android and BrowserHost on Web."
-              ),
-            workspaceHeader.show
-              ? h.p
-                  .id("current-workspace-name")
-                  .class("ep-hero-subtitle text-sm font-semibold")
-                  .children(workspaceHeader.name)
-              : h.span.class("hidden")
-          ),
-
-        h.section
-          .class("grid grid-cols-3 gap-4")
-          .children(
-            ...statCards.map((stat) =>
-              Card(h, { class: "min-w-0", size: "sm" }).children(
-                CardHeader(h).children(
-                  CardDescription(h).children(stat.label),
-                  h.p
-                    .id(stat.id)
-                    .attr("aria-label", stat.labelFor)
-                    .class(
-                      `m-0 text-2xl leading-tight font-bold tabular-nums ${stat.valueClass}`
-                    )
-                    .children(stat.value)
-                ),
-                CardFooter(h).children(
-                  h.p
-                    .class("text-xs text-muted-foreground")
-                    .children(stat.context)
-                )
-              )
-            )
-          ),
-
-        h.div
-          .class(
-            "grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-4 items-start min-w-0"
-          )
-          .children(
-            h.div.class("flex min-w-0 flex-col lg:col-span-2").children(
-              h.div.class("flex min-w-0 flex-col").children(
-                h.section
-                  .attr("data-list-header", "")
-                  .class(
-                    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto_auto]"
-                  )
-                  .children(
-                    h.div
-                      .class(
-                        "col-start-1 row-start-1 flex min-w-0 flex-row items-baseline gap-2 pl-5"
-                      )
-                      .children(
-                        h.h2
-                          .class("text-lg font-semibold text-foreground")
-                          .children("Tasks"),
-                        h.span
-                          .class("text-sm text-muted-foreground tabular-nums")
-                          .children(
-                            String(visibleTasks.length),
-                            h.span.class("sr-only").children(" shown")
-                          )
-                      ),
-                    SegmentedControl(h, {
-                      ariaLabel: "Filter tasks",
-                      class:
-                        "col-span-2 col-start-1 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1 md:w-64 md:shrink-0",
-                      id: "task-filters",
-                      onSelect: (value) =>
-                        TasksPageMessageSchema.SelectedFilter({
-                          filter: Schema.decodeUnknownSync(FilterSchema)(value),
-                        }),
-                      options: filterLabels.map(([key, label]) => ({
-                        id: `filter-${key}`,
-                        label,
-                        value: key,
-                      })),
-                      value: h.props.filter,
-                    }),
-                    h.button
-                      .id("new-task-btn")
-                      .attr("type", "button")
-                      .attr("aria-label", "New task")
-                      .class(
-                        "col-start-2 row-start-1 flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground md:col-start-3 md:h-9"
-                      )
-                      .on("click", TasksPageMessageSchema.ClickedOpenComposer())
-                      .children("+ New Task")
-                  ),
-                Card(h, { class: "mt-3 min-w-0 gap-0 py-0" }).children(
-                  CardContent(h, { class: "px-0 py-1.5" }).children(
-                    taskStatus ??
-                      (visibleTasks.length === 0
-                        ? h.p
-                            .class(
-                              "px-5 py-6 text-center text-sm text-muted-foreground"
-                            )
-                            .children(
-                              'No tasks in this view. Tap "+ New Task" to add one.'
-                            )
-                        : TaskList(h, {
-                            dueTrailing,
-                            itemSize: h.props.compactMode ? 61 : 69,
-                            locale,
-                            renderAll: renderAllRows,
-                            rowPad,
-                            tasks: visibleTasks,
-                            timeZone,
-                            titleInset: 56,
-                          }))
-                  )
-                )
-              )
-            ),
-            h.aside
-              .class(
-                "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1 min-w-0"
-              )
-              .children(
-                h.div.class("min-w-0 md:col-span-2 lg:col-span-1").children(
-                  Chart(h, {
-                    props: {
-                      categoryKey: "priority",
-                      config: {
-                        done: { label: "Completed", tone: "chart-2" },
-                        open: { label: "Open", tone: "chart-1" },
-                      },
-                      data: priorityRows,
-                      description: "Open and completed tasks by priority.",
-                      height: 192,
-                      id: "priority-chart",
-                      series: ["open", "done"],
-                      spec: ChartSpec.Bar({
-                        layout: "vertical",
-                        stacked: true,
-                      }),
-                      title: "Tasks by Priority",
-                    },
-                  })
-                ),
-
-                h.div
-                  .class("flex min-w-0 flex-col max-md:mt-4 lg:mt-4")
-                  .children(
-                    h.h2
-                      .class("ml-5 text-lg font-semibold text-foreground")
-                      .children("Settings"),
-                    Card(h, { class: "mt-3 min-w-0 gap-0 py-0" }).children(
-                      CardContent(h, { class: "px-0 py-1.5" }).children(
-                        h.div.class(`${groupedRowClass} py-3`).children(
-                          h.div
-                            .class("flex flex-col flex-1 min-w-0")
-                            .children(
-                              h.p
-                                .class("text-sm font-semibold text-foreground")
-                                .children("Native Haptics Layer"),
-                              h.p
-                                .class("text-xs text-muted-foreground")
-                                .children(
-                                  "Dispatches UIFeedbackGenerator on iOS & VibrationEffect on Android"
-                                )
-                            ),
-                          Switch(h, {
-                            onToggle: ({ checked }) =>
-                              TasksPageMessageSchema.ToggledHaptics({
-                                checked,
-                              }),
-                            props: {
-                              checked: h.props.hapticsEnabled,
-                              name: "haptics",
-                            },
-                            view: (parts) =>
-                              parts
-                                .root(
-                                  h.button
-                                    .id("switch-haptics")
-                                    .attr("aria-label", "Native Haptics Layer")
-                                    .class(
-                                      "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
-                                    )
-                                )
-                                .children(
-                                  h.div
-                                    .class(
-                                      "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
-                                    )
-                                    .children(
-                                      parts.thumb(
-                                        h.span.class(
-                                          "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
-                                        )
-                                      )
-                                    )
-                                ),
-                          })
-                        ),
-                        GroupedSeparator(h),
-                        h.div.class(`${groupedRowClass} py-3`).children(
-                          h.div
-                            .class("flex flex-col flex-1 min-w-0")
-                            .children(
-                              h.p
-                                .class("text-sm font-semibold text-foreground")
-                                .children("Compact Density"),
-                              h.p
-                                .class("text-xs text-muted-foreground")
-                                .children(
-                                  "Powered by effect/ui/kit headless Switch state"
-                                )
-                            ),
-                          Switch(h, {
-                            onToggle: ({ checked }) =>
-                              TasksPageMessageSchema.ToggledCompactMode({
-                                checked,
-                              }),
-                            props: {
-                              checked: h.props.compactMode,
-                              name: "compact",
-                            },
-                            view: (parts) =>
-                              parts
-                                .root(
-                                  h.button
-                                    .id("switch-compact")
-                                    .attr("aria-label", "Compact Density")
-                                    .class(
-                                      "group/switch inline-flex min-h-11 shrink-0 items-center justify-center transition-colors duration-150 data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:min-h-6"
-                                    )
-                                )
-                                .children(
-                                  h.div
-                                    .class(
-                                      "flex h-6 w-[42px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
-                                    )
-                                    .children(
-                                      parts.thumb(
-                                        h.span.class(
-                                          "bg-background rounded-full shadow-sm transition-[translate,background-color] duration-150 dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground size-4.5 data-[checked]:translate-x-4.5"
-                                        )
-                                      )
-                                    )
-                                ),
-                          })
-                        )
-                      )
-                    )
-                  ),
-
-                h.div.class("flex min-w-0 flex-col").children(
-                  Card(h, { class: "min-w-0 grow" }).children(
-                    CardHeader(h).children(
-                      CardTitle(h).children("Effect Query Runtime"),
-                      CardAction(h).children(
-                        h.button
-                          .id("sync-feed-btn")
-                          .attr("type", "button")
-                          .class(
-                            "px-3 py-1.5 max-md:py-3.5 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
-                          )
-                          .on("click", TasksPageMessageSchema.ClickedSyncFeed())
-                          .children(syncing ? "Syncing..." : "Refresh")
-                      )
-                    ),
-                    CardContent(h).children(
-                      snapshot
-                        ? h.div
-                            .class("flex flex-col gap-1")
-                            .children(
-                              h.p
-                                .id("telemetry-status")
-                                .class("text-sm font-semibold text-foreground")
-                                .children(snapshot.status),
-                              h.p
-                                .class("text-xs text-muted-foreground")
-                                .children(
-                                  `Host: ${snapshot.hostLabel} • Frame budget: ${snapshot.latencyMs}ms`
-                                )
-                            )
-                        : h.p
-                            .class("text-sm text-muted-foreground")
-                            .children("Querying Effect fiber runtime...")
-                    )
-                  )
-                )
-              )
-          ),
-
-        composerNode
-      );
-
-    return dashboard;
+    return h.div.class("relative h-full w-full").children(
+      scrollView().children(
+        HomeMain(h, {
+          compact: phoneComposer,
+          compactRows: h.props.compactMode,
+          doneOpen: model.doneOpen,
+          loaded: AsyncResult.isSuccess(h.queries.tasks),
+          locale,
+          now,
+          quickTitle: model.quickTitle,
+          renderAll: renderAllRows,
+          status: taskStatus,
+          tasks,
+          timeZone,
+          workspace: workspaceHeader.show ? workspaceHeader.name : "",
+        })
+      ),
+      UndoToast(h, {
+        bottom: h.props.insetBottom + 26,
+        compact: phoneComposer,
+        title: h.props.undoTitle,
+      }),
+      phoneComposer && tasks.length > 0
+        ? NewTaskFab(h, h.props.insetBottom + 24)
+        : null,
+      composerNode
+    );
   },
 });
 
@@ -1321,7 +709,6 @@ export const TasksPage = TasksPageNoDeps.pipe(
       FetchSnapshot.layer,
       CreateTaskCommand.layer,
       ToggleTaskCommand.layer,
-      DeleteTaskCommand.layer,
       RefreshTasksCommand.layer
     )
   )

@@ -40,11 +40,13 @@ export {
   PageTitle,
   PRIMARY_BUTTON_CLASS,
   ROUND_BUTTON_CLASS,
+  RowText,
   SECONDARY_BUTTON_CLASS,
+  ScrollView,
   SectionTitle,
 } from "./page.ts";
 
-export type { BackButtonOptions } from "./page.ts";
+export type { BackButtonOptions, ScrollViewOptions } from "./page.ts";
 
 export { roleLabel } from "./role-label.ts";
 

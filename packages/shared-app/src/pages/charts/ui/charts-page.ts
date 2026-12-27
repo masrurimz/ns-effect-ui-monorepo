@@ -2,7 +2,12 @@ import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { Chart, ChartSpec } from "../../../shared/ui/index.ts";
+import {
+  BackButton,
+  Chart,
+  ChartSpec,
+  PageTitle,
+} from "../../../shared/ui/index.ts";
 import type { ChartConfig } from "../../../shared/ui/index.ts";
 
 export const ChartsPagePropsSchema = Schema.Struct({});
@@ -185,29 +190,24 @@ export const ChartsPageNoDeps = Html.component({
   view: (h) =>
     h.main
       .class(
-        "flex flex-col gap-4 w-full max-w-7xl mx-auto p-4 pb-24 md:p-6 md:pb-24 lg:p-8 landscape:pb-6 bg-background text-foreground"
+        "flex flex-col gap-6 w-full max-w-6xl mx-auto p-4 pb-24 md:p-6 md:pb-24 lg:p-8 landscape:pb-6 bg-background text-foreground"
       )
       .children(
-        h.section
-          .class(
-            "ep-hero-banner flex flex-col gap-3 p-5 landscape:max-lg:p-4 rounded-2xl"
-          )
-          .children(
-            h.button
-              .id("back-to-tasks-btn")
-              .attr("type", "button")
-              .class(
-                "ep-hero-pill px-3 py-2 max-md:py-3 rounded-lg text-sm font-semibold self-start"
-              )
-              .on("click", ChartsPageMessageSchema.ClickedBack())
-              .children("Back to Tasks"),
-            h.h1.class("text-2xl font-bold").children("Charts"),
-            h.p
-              .class("ep-hero-subtitle text-sm landscape:max-lg:hidden")
-              .children(
-                "Every chart variant in the shared kit, on sample data."
-              )
-          ),
+        h.header.class("flex flex-col items-start gap-3").children(
+          BackButton(h, {
+            id: "back-to-tasks-btn",
+            label: "Back to tasks",
+            onClick: ChartsPageMessageSchema.ClickedBack(),
+          }),
+          h.div
+            .class("flex flex-col")
+            .children(
+              PageTitle(h, "Charts"),
+              h.p
+                .class("m-0 text-[13px] leading-5 text-muted-foreground")
+                .children("Every chart in the kit, on sample data.")
+            )
+        ),
         h.section
           .class(
             "grid grid-cols-1 gap-4 landscape:max-lg:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 items-start"

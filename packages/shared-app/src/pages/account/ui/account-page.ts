@@ -2,18 +2,27 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Switch as KitSwitch } from "effect/ui/kit";
 import { Check } from "lucide";
 
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
+import type { WorkspacesView } from "../../../shared/api/index.ts";
 import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
+import type { SessionUser } from "../../../shared/auth/index.ts";
+import { FetchSnapshot } from "../../../shared/device/index.ts";
 import {
-  APP_TITLE,
+  BackButton,
   Card,
-  CardContent,
   GroupedSeparator,
+  LINK_BUTTON_CLASS,
   LucideIcon,
-  groupedRowClass,
+  PAGE_CARD_CLASS,
+  PAGE_CLASS,
+  PageTitle,
   roleLabel,
+  RowText,
+  SECONDARY_BUTTON_CLASS,
+  SectionTitle,
 } from "../../../shared/ui/index.ts";
 import { ResendVerification } from "./resend-verification.ts";
 
@@ -28,6 +37,8 @@ export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
   RequestedTasks: {},
   SignedOut: {},
+  ToggledCompactMode: { checked: Schema.Boolean },
+  ToggledHaptics: { checked: Schema.Boolean },
 });
 
 export type AccountPageEvent = typeof AccountEventsSchema.Type;
@@ -41,22 +52,138 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
   ResendFailed: {},
   ResendSucceeded: {},
   SignOutSucceeded: {},
+  ToggledCompactMode: { checked: Schema.Boolean },
+  ToggledHaptics: { checked: Schema.Boolean },
   WorkspaceSwitched: {},
   WorkspaceSwitchFailed: {},
 });
 
 export type AccountPageMessage = typeof AccountMessageSchema.Type;
 
+const rowClass = "flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2";
+
+const rowButtonClass = `${rowClass} w-full text-left outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset`;
+
+const SettingRow = (
+  h: Html.H<AccountPageMessage>,
+  options: {
+    readonly checked: boolean;
+    readonly detail: string;
+    readonly id: string;
+    readonly onToggle: (checked: boolean) => AccountPageMessage;
+    readonly title: string;
+  }
+) =>
+  h.div.class(rowClass).children(
+    RowText(h, options.title, options.detail),
+    KitSwitch(h, {
+      onToggle: ({ checked }) => options.onToggle(checked),
+      props: { checked: options.checked, name: options.id },
+      view: (parts) =>
+        parts
+          .root(
+            h.button
+              .id(options.id)
+              .attr("aria-label", options.title)
+              .class(
+                "group/switch inline-flex min-h-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+              )
+          )
+          .children(
+            h.div
+              .class(
+                "flex h-7 w-[46px] items-center justify-start rounded-full bg-input p-[3px] transition-colors duration-150 group-data-[checked]/switch:bg-brand"
+              )
+              .children(
+                parts.thumb(
+                  h.span.class(
+                    "size-5.5 rounded-full bg-background shadow-sm transition-[translate,background-color] duration-150 data-[checked]:translate-x-4.5 data-[checked]:bg-brand-foreground dark:bg-foreground dark:data-[checked]:bg-brand-foreground"
+                  )
+                )
+              )
+          ),
+    })
+  );
+
+const ProfileCard = (
+  h: Html.H<AccountPageMessage>,
+  user: SessionUser | null,
+  failed: boolean
+) => {
+  const pending = failed ? "Could not load. Reload the page." : "Loading…";
+
+  return Card(h, { class: PAGE_CARD_CLASS }).children(
+    h.div
+      .class(rowClass)
+      .children(
+        user === null
+          ? RowText(h, pending, null)
+          : RowText(h, user.name, user.email)
+      ),
+    user === null || user.emailVerified ? null : GroupedSeparator(h),
+    user === null || user.emailVerified
+      ? null
+      : h.div
+          .class(rowClass)
+          .children(
+            RowText(h, "Email not verified", "Check your inbox for the link"),
+            h.button
+              .id("resend-verification-btn")
+              .attr("type", "button")
+              .class(SECONDARY_BUTTON_CLASS)
+              .on("click", AccountMessageSchema.ClickedResend())
+              .children("Resend")
+          )
+  );
+};
+
+const WorkspacesCard = (h: Html.H<AccountPageMessage>, view: WorkspacesView) =>
+  Card(h, { class: PAGE_CARD_CLASS }).children(
+    view.workspaces.flatMap((workspace, index) => {
+      const isCurrent = workspace.tenantId === view.currentTenantId;
+
+      const row = h.button
+        .id(`workspace-${workspace.tenantId}`)
+        .attr("type", "button")
+        .attr("aria-label", `Switch to ${workspace.name}`)
+        .class(rowButtonClass)
+        .on(
+          "click",
+          AccountMessageSchema.ClickedWorkspace({
+            tenantId: workspace.tenantId,
+          })
+        )
+        .children(
+          RowText(h, workspace.name, roleLabel(workspace.roleKey)),
+          isCurrent
+            ? LucideIcon(h, Check, "text-foreground size-5 shrink-0")
+            : null
+        );
+
+      return [
+        index === 0 ? null : GroupedSeparator(h),
+        isCurrent ? row.attr("aria-current", "true") : row,
+      ];
+    })
+  );
+
 export const AccountPageNoDeps = Html.component({
   events: AccountEventsSchema,
   message: AccountMessageSchema,
   model: AccountPageModelSchema,
   name: "AccountPage",
-  props: Schema.Struct({}),
+  props: Schema.Struct({
+    compactMode: Schema.Boolean,
+    hapticsEnabled: Schema.Boolean,
+  }),
   queries: {
     currentUser: {
       args: () => ({ cycle: 0 }),
       query: CurrentUserQuery,
+    },
+    snapshot: {
+      args: () => ({ cycle: 0 }),
+      query: FetchSnapshot,
     },
     workspaces: {
       args: () => ({ cycle: 0 }),
@@ -115,6 +242,10 @@ export const AccountPageNoDeps = Html.component({
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
     SignOutSucceeded: ($) => $.emit(AccountEventsSchema.SignedOut()),
+    ToggledCompactMode: ($, { checked }) =>
+      $.emit(AccountEventsSchema.ToggledCompactMode({ checked })),
+    ToggledHaptics: ($, { checked }) =>
+      $.emit(AccountEventsSchema.ToggledHaptics({ checked })),
     WorkspaceSwitched: ($) =>
       $.evolve({ error: "", notice: "Workspace switched." }),
     WorkspaceSwitchFailed: ($) =>
@@ -125,156 +256,90 @@ export const AccountPageNoDeps = Html.component({
       ? h.queries.currentUser.value
       : null;
 
-    const failed = AsyncResult.isFailure(h.queries.currentUser);
-
-    const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
+    const workspaces = AsyncResult.isSuccess(h.queries.workspaces)
       ? h.queries.workspaces.value
       : null;
 
-    const workspaces = workspacesView?.workspaces ?? [];
-    const currentTenantId = workspacesView?.currentTenantId ?? null;
+    const vibrates =
+      AsyncResult.isSuccess(h.queries.snapshot) &&
+      h.queries.snapshot.value.isNative;
 
-    let statusText = failed ? "Could not load. Reload the page." : "Loading…";
-
-    if (user !== null) {
-      statusText = user.emailVerified ? "Verified" : "Not verified";
-    }
-
-    return h.main
-      .class(
-        "grid grid-cols-1 items-start gap-4 w-full max-w-md mx-auto p-4 pb-24 md:pt-12 bg-background text-foreground"
-      )
-      .children(
-        h.section
-          .class("ep-hero-banner flex flex-col gap-3 p-5 rounded-2xl")
-          .children(
-            h.h1.class("text-2xl font-bold").children(APP_TITLE),
-            h.p.class("ep-hero-subtitle text-sm").children("Your account.")
-          ),
-        h.h2.class("ml-5 text-lg font-semibold").children("Account"),
-        Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-          CardContent(h, { class: "px-0 py-1.5" }).children(
-            h.div
-              .class(`${groupedRowClass} py-3`)
-              .children(
-                h.div
-                  .class("flex flex-col flex-1 min-w-0")
-                  .children(
-                    h.p.class("text-sm font-semibold").children("Email"),
-                    h.p
-                      .class("text-xs text-muted-foreground")
-                      .children(user?.email ?? "…")
-                  )
-              ),
-            GroupedSeparator(h),
-            h.div
-              .class(`${groupedRowClass} py-3`)
-              .children(
-                h.div
-                  .class("flex flex-col flex-1 min-w-0")
-                  .children(
-                    h.p.class("text-sm font-semibold").children("Email status"),
-                    h.p
-                      .class("text-xs text-muted-foreground")
-                      .children(statusText)
-                  ),
-                user !== null && !user.emailVerified
-                  ? h.button
-                      .id("resend-verification-btn")
-                      .attr("type", "button")
-                      .class(
-                        "min-h-11 px-3 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold"
-                      )
-                      .on("click", AccountMessageSchema.ClickedResend())
-                      .children("Resend")
-                  : h.span.class("hidden")
-              ),
-            GroupedSeparator(h),
-            h.button
-              .id("members-btn")
-              .attr("type", "button")
-              .class(
-                "flex w-full min-h-12 items-center px-5 text-left text-sm font-semibold"
-              )
-              .on("click", AccountMessageSchema.ClickedMembers())
-              .children("Members"),
-            GroupedSeparator(h),
-            h.button
-              .id("sign-out-btn")
-              .attr("type", "button")
-              .class(
-                "flex w-full min-h-12 items-center px-5 text-left text-sm font-semibold text-destructive"
-              )
-              .on("click", AccountMessageSchema.ClickedSignOut())
-              .children("Sign out")
-          )
+    return h.main.class(PAGE_CLASS).children(
+      h.header.class("flex flex-col items-start gap-3").children(
+        BackButton(h, {
+          id: "back-to-tasks-btn",
+          label: "Back to tasks",
+          onClick: AccountMessageSchema.ClickedTasks(),
+        }),
+        PageTitle(h, "Account")
+      ),
+      h.section
+        .class("flex flex-col gap-3")
+        .children(
+          SectionTitle(h, "Profile"),
+          ProfileCard(h, user, AsyncResult.isFailure(h.queries.currentUser)),
+          model.notice === ""
+            ? null
+            : h.p
+                .attr("role", "status")
+                .class("m-0 text-sm text-muted-foreground")
+                .children(model.notice)
         ),
-        workspaces.length >= 2
-          ? [
-              h.h2.class("ml-5 text-lg font-semibold").children("Workspaces"),
-              Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-                CardContent(h, { class: "px-0 py-1.5" }).children(
-                  workspaces.flatMap((workspace, index) => {
-                    const isCurrent = workspace.tenantId === currentTenantId;
-
-                    const row = h.button
-                      .id(`workspace-${workspace.tenantId}`)
-                      .attr("type", "button")
-                      .attr("aria-label", `Switch to ${workspace.name}`)
-                      .class("flex w-full min-h-12 items-center px-5 text-left")
-                      .on(
-                        "click",
-                        AccountMessageSchema.ClickedWorkspace({
-                          tenantId: workspace.tenantId,
-                        })
-                      )
-                      .children(
-                        h.span
-                          .class("flex flex-col flex-1 min-w-0")
-                          .children(
-                            h.span
-                              .class("text-sm font-semibold truncate")
-                              .children(workspace.name),
-                            h.span
-                              .class("text-xs text-muted-foreground")
-                              .children(roleLabel(workspace.roleKey))
-                          ),
-                        isCurrent
-                          ? LucideIcon(
-                              h,
-                              Check,
-                              "text-foreground size-4 shrink-0"
-                            )
-                          : h.span.class("size-4 shrink-0")
-                      );
-
-                    return [
-                      ...(index === 0 ? [] : [GroupedSeparator(h)]),
-                      isCurrent ? row.attr("aria-current", "true") : row,
-                    ];
-                  })
-                )
-              ),
-            ]
-          : h.span.class("hidden"),
-        model.error === ""
-          ? h.p.class("hidden")
-          : h.p
-              .attr("role", "alert")
-              .class("ml-5 text-sm text-destructive")
-              .children(model.error),
-        model.notice === ""
-          ? h.p.class("hidden")
-          : h.p
-              .attr("role", "status")
-              .class("ml-5 text-xs text-muted-foreground")
-              .children(model.notice),
+      h.section
+        .class("flex flex-col gap-3")
+        .children(
+          h.div
+            .class("flex min-h-11 flex-row items-center justify-between gap-3")
+            .children(
+              SectionTitle(h, "Workspaces"),
+              h.button
+                .id("members-btn")
+                .attr("type", "button")
+                .class(LINK_BUTTON_CLASS)
+                .on("click", AccountMessageSchema.ClickedMembers())
+                .children("Members")
+            ),
+          workspaces === null ? null : WorkspacesCard(h, workspaces),
+          model.error === ""
+            ? null
+            : h.p
+                .attr("role", "alert")
+                .class("m-0 text-sm text-destructive")
+                .children(model.error)
+        ),
+      h.section.class("flex flex-col gap-3").children(
+        SectionTitle(h, "Settings"),
+        Card(h, { class: PAGE_CARD_CLASS }).children(
+          vibrates
+            ? SettingRow(h, {
+                checked: h.props.hapticsEnabled,
+                detail: "Vibrate when you tap",
+                id: "switch-haptics",
+                onToggle: (checked) =>
+                  AccountMessageSchema.ToggledHaptics({ checked }),
+                title: "Haptics",
+              })
+            : null,
+          vibrates ? GroupedSeparator(h) : null,
+          SettingRow(h, {
+            checked: h.props.compactMode,
+            detail: "Show more tasks at once",
+            id: "switch-compact",
+            onToggle: (checked) =>
+              AccountMessageSchema.ToggledCompactMode({ checked }),
+            title: "Compact list",
+          })
+        )
+      ),
+      Card(h, { class: PAGE_CARD_CLASS }).children(
         h.button
+          .id("sign-out-btn")
           .attr("type", "button")
-          .class("min-h-11 text-xs text-primary underline")
-          .on("click", AccountMessageSchema.ClickedTasks())
-          .children("Back to tasks")
-      );
+          .class(`${rowButtonClass} text-[15px] font-semibold text-destructive`)
+          .on("click", AccountMessageSchema.ClickedSignOut())
+          .children("Sign out")
+      )
+    );
   },
 });
 

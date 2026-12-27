@@ -28,6 +28,7 @@ export interface AuthCredentials {
 export interface SessionUser {
   readonly email: string;
   readonly emailVerified: boolean;
+  readonly name: string;
 }
 
 export interface AuthClientService {
@@ -71,6 +72,7 @@ const SessionResponseSchema = Schema.Struct({
         Schema.Struct({
           email: Schema.String,
           emailVerified: Schema.Boolean,
+          name: Schema.String,
         })
       ),
     })
@@ -257,6 +259,7 @@ export class AuthClient extends Context.Service<
               : Option.some<SessionUser>({
                   email: session.user.email,
                   emailVerified: session.user.emailVerified,
+                  name: session.user.name,
                 });
           }
         ),
@@ -329,6 +332,7 @@ export class AuthClient extends Context.Service<
                   Option.some<SessionUser>({
                     email: "test@example.com",
                     emailVerified: true,
+                    name: "Test User",
                   }),
               });
             }

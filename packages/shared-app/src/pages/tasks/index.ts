@@ -6,11 +6,14 @@ export { RefreshTasksCommand } from "./ui/refresh-tasks.ts";
 
 export { ToggleTaskCommand } from "./ui/toggle-task.ts";
 
+export { UndoWindow } from "./ui/undo-window.ts";
+
 export { TasksPage, TasksPageNoDeps } from "./ui/tasks-page.ts";
 
 export type {
   TasksPageEvent,
-  TasksPageMessage,
   TasksPageModel,
   TasksPageProps,
 } from "./ui/tasks-page.ts";
+
+export type { TasksPageMessage } from "./ui/tasks-page-message.ts";

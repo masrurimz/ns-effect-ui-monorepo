@@ -101,14 +101,9 @@ export { RefreshTasksCommand } from "./pages/tasks/index.ts";
 
 export type { Snapshot } from "./shared/device/snapshot.ts";
 
-export {
-  FilterSchema,
-  initialTasks,
-  PrioritySchema,
-  TaskSchema,
-} from "@ns-effect-ui/domain";
+export { initialTasks, PrioritySchema, TaskSchema } from "@ns-effect-ui/domain";
 
-export type { Filter, Priority, Task } from "@ns-effect-ui/domain";
+export type { Priority, Task } from "@ns-effect-ui/domain";
 
 export { App, AppMessageSchema, AppModelSchema } from "./app/app.ts";
 

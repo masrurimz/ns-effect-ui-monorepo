@@ -46,3 +46,34 @@ export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
   h.h2.class("m-0 text-lg leading-6 font-semibold").children(title);
+
+export interface ScrollViewOptions {
+  readonly insetBottom: number;
+  readonly insetTop: number;
+}
+
+export const ScrollView = <Msg>(h: Html.H<Msg>, options: ScrollViewOptions) =>
+  h.div.class("h-full w-full overflow-y-auto bg-background").style({
+    paddingBottom: `${options.insetBottom}px`,
+    paddingTop: `${options.insetTop}px`,
+  });
+
+export const RowText = <Msg>(
+  h: Html.H<Msg>,
+  title: string,
+  detail: string | null
+) =>
+  h.div
+    .class("flex min-w-0 flex-1 flex-col text-left")
+    .children(
+      h.p
+        .class(
+          "m-0 truncate text-[15px] leading-snug font-semibold text-foreground"
+        )
+        .children(title),
+      detail === null
+        ? null
+        : h.p
+            .class("m-0 truncate text-[13px] leading-5 text-muted-foreground")
+            .children(detail)
+    );

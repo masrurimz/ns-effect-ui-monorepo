@@ -14,6 +14,8 @@ export type { AccessApiService } from "./access-client.ts";
 
 export { WorkspacesQuery } from "./workspaces-query.ts";
 
+export type { WorkspacesView } from "./workspaces-query.ts";
+
 export { MembersQuery } from "./members-query.ts";
 
 export { PendingInvitesQuery } from "./pending-invites-query.ts";

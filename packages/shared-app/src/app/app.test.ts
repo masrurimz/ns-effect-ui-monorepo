@@ -6,6 +6,7 @@ import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import { TestClock } from "effect/testing";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -57,6 +58,20 @@ const keyboard = makeTestKeyboard();
 
 const byId = (id: string) => Locator.attr("id", id);
 
+const dialogTitle = "Present <dialog> natively via showModal";
+
+const dialogTask = Locator.text(dialogTitle);
+
+const deleteDialogTask = Locator.attr("aria-label", `Delete ${dialogTitle}`);
+
+const serverHas = (title: string) =>
+  Effect.gen(function* listServerTasks() {
+    const client = yield* ApiClient;
+    const tasks = yield* client["tasks.list"]();
+
+    return tasks.some((task) => task.title === title);
+  });
+
 const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
   Effect.gen(function* runSignIn() {
     yield* play.fire(byId("email-input"), "input", {
@@ -81,7 +96,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
       fields: { email: "user@example.com", password: "password" },
     });
     yield* play.expect(byId("new-task-btn")).toExist();
-    yield* play.expect(Locator.text("5 shown")).toExist();
+    yield* play.expect(byId("task-summary")).toHaveText(/3 open$/u);
   });
 
 const makeAppTestLayer = (options?: {
@@ -280,7 +295,9 @@ const makeAppTestLayer = (options?: {
         workspaces: options?.workspaces ?? [],
       })
     ),
-    Layer.provide(ApiClient.layerTest(initialTasks, options?.workspaces ?? [])),
+    Layer.provideMerge(
+      ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
+    ),
     Layer.provide(AuthClient.layerTest()),
     Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
     Layer.provide(platform)
@@ -340,19 +357,17 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
 
         yield* signIn(play);
         yield* play
+          .expect(Locator.text("Present <dialog> natively via showModal"))
+          .toExist();
+        yield* play.expect(byId("task-summary")).toHaveText("3 open");
+
+        yield* play
+          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
+          .toBeAbsent();
+        yield* play.click(byId("toggle-done-btn"));
+        yield* play
           .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
           .toExist();
-        yield* play
-          .expect(byId("telemetry-status"))
-          .toHaveText("Native UI Thread Healthy");
-
-        yield* play.click(byId("filter-active"));
-        yield* play.expect(Locator.text("3 shown")).toExist();
-
-        yield* play.click(byId("switch-compact"));
-        yield* play
-          .expect(byId("switch-compact"))
-          .toHaveAttribute("aria-checked", "true");
 
         yield* play.click(byId("new-task-btn"));
         yield* play.fire(byId("draft-title-input"), "input", {
@@ -363,24 +378,15 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           value: "Verify on iPhone Simulator",
         });
         yield* play.fire(Locator.tag("form"), "submit", {
-          entries: [
-            ["title", "Verify on iPhone Simulator"],
-            ["tag", "Feature"],
-          ],
-          fields: { tag: "Feature", title: "Verify on iPhone Simulator" },
+          entries: [["title", "Verify on iPhone Simulator"]],
+          fields: { title: "Verify on iPhone Simulator" },
         });
 
         yield* play
           .expect(Locator.text("Verify on iPhone Simulator"))
           .toExist();
-        yield* play.expect(Locator.text("4 shown")).toExist();
-        assert.deepStrictEqual(hapticsLog, [
-          "success",
-          "tick",
-          "tick",
-          "tap",
-          "success",
-        ]);
+        yield* play.expect(byId("task-summary")).toHaveText("4 open");
+        assert.deepStrictEqual(hapticsLog, ["success", "tap", "success"]);
       })
     );
 
@@ -407,7 +413,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
 
           yield* signIn(play);
           yield* play.click(byId("new-task-btn"));
-          yield* play.expect(byId("submit-task-btn")).toHaveText("Create Task");
+          yield* play.expect(byId("submit-task-btn")).toHaveText("Create task");
           yield* play.expect(byId("composer-footer")).toBeAbsent();
           yield* play.click(byId("draft-tag-combobox"));
           yield* play
@@ -426,46 +432,119 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         })
     );
 
-    it.effect(
-      "silences Haptics when the effect/ui/kit Haptics Switch is turned off",
-      () =>
-        Effect.gen(function* test() {
-          hapticsLog.length = 0;
-          const play = yield* Play.make(App, Router.props(AppRoute));
+    it.effect("settings on the account page apply to the task list", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
 
-          yield* signIn(play);
-          hapticsLog.length = 0;
-          yield* play.click(byId("switch-haptics"));
-          yield* play
-            .expect(byId("switch-haptics"))
-            .toHaveAttribute("aria-checked", "false");
+        yield* signIn(play);
+        yield* play.click(byId("open-account-btn"));
+        yield* play.click(byId("switch-compact"));
+        yield* play
+          .expect(byId("switch-compact"))
+          .toHaveAttribute("aria-checked", "true");
 
-          yield* play.click(byId("filter-done"));
-          yield* play.expect(Locator.text("2 shown")).toExist();
+        hapticsLog.length = 0;
+        yield* play.click(byId("switch-haptics"));
+        yield* play
+          .expect(byId("switch-haptics"))
+          .toHaveAttribute("aria-checked", "false");
 
-          assert.deepStrictEqual(hapticsLog, []);
-        })
+        yield* play.click(byId("back-to-tasks-btn"));
+        yield* play.expect(Locator.className("py-1")).toHaveCount(3);
+        yield* play.click(byId("new-task-btn"));
+        yield* play.expect(byId("draft-title-input")).toExist();
+        assert.deepStrictEqual(hapticsLog, []);
+      })
     );
 
-    it.effect("toggles and deletes tasks from the list", () =>
+    it.effect("a finished task moves to the folded Done list", () =>
       Effect.gen(function* test() {
-        hapticsLog.length = 0;
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* signIn(play);
         yield* play.click(
           Locator.text("Trigger native Haptics through Effect Layers")
         );
-        yield* play.click(byId("filter-active"));
-        yield* play.expect(Locator.text("2 shown")).toExist();
-        yield* play.expect(byId("stat-done")).toHaveText("3");
-        yield* play.click(
-          Locator.attr(
-            "aria-label",
-            "Delete Present <dialog> natively via showModal"
-          )
-        );
-        yield* play.expect(Locator.text("1 shown")).toExist();
+        yield* play.expect(byId("task-summary")).toHaveText("2 open");
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toBeAbsent();
+        yield* play.click(byId("toggle-done-btn"));
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toExist();
+      })
+    );
+
+    it.effect("undo within six seconds keeps a deleted task", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(dialogTask).toBeAbsent();
+        yield* play.expect(byId("task-summary")).toHaveText("2 open");
+
+        yield* TestClock.adjust("5 seconds");
+        yield* play.click(byId("undo-delete-btn"));
+        yield* play.expect(dialogTask).toExist();
+
+        yield* TestClock.adjust("10 seconds");
+        yield* play.expect(dialogTask).toExist();
+        assert.isTrue(yield* serverHas(dialogTitle));
+      })
+    );
+
+    it.effect("a delete is final once the undo window ends", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* TestClock.adjust("5 seconds");
+        assert.isTrue(yield* serverHas(dialogTitle));
+
+        yield* TestClock.adjust("2 seconds");
+        yield* play.expect(byId("undo-delete-btn")).toBeAbsent();
+        yield* play.expect(dialogTask).toBeAbsent();
+        assert.isFalse(yield* serverHas(dialogTitle));
+      })
+    );
+
+    it.effect(
+      "a second delete finishes the first and can still be undone",
+      () =>
+        Effect.gen(function* test() {
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(deleteDialogTask);
+          yield* play.click(
+            Locator.attr(
+              "aria-label",
+              "Delete Trigger native Haptics through Effect Layers"
+            )
+          );
+          yield* play.click(byId("undo-delete-btn"));
+          yield* play
+            .expect(
+              Locator.text("Trigger native Haptics through Effect Layers")
+            )
+            .toExist();
+          yield* play.expect(dialogTask).toBeAbsent();
+          assert.isFalse(yield* serverHas(dialogTitle));
+        })
+    );
+
+    it.effect("leaving the task list finishes a pending delete", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.click(byId("open-account-btn"));
+        yield* play.expect(byId("sign-out-btn")).toExist();
+        assert.isFalse(yield* serverHas(dialogTitle));
       })
     );
   }
@@ -474,7 +553,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
 layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
   "Shared sample app task refresh",
   (it) => {
-    it.effect("Refresh refetches tasks after a failed load", () =>
+    it.effect("Retry refetches tasks after a failed load", () =>
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
 
@@ -499,17 +578,14 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
           ],
           fields: { email: "user@example.com", password: "password" },
         });
-        yield* play.expect(byId("new-task-btn")).toExist();
         yield* play
           .expect(byId("task-error"))
           .toHaveText(/Tasks could not be loaded\./u);
 
-        yield* play.click(byId("sync-feed-btn"));
+        yield* play.click(byId("retry-tasks-btn"));
 
-        yield* play
-          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
-          .toExist();
-        yield* play.expect(Locator.text("5 shown")).toExist();
+        yield* play.expect(dialogTask).toExist();
+        yield* play.expect(byId("task-summary")).toHaveText("3 open");
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );
