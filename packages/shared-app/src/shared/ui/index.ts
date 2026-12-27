@@ -32,6 +32,20 @@ export type {
 
 export { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
 
+export {
+  BackButton,
+  LINK_BUTTON_CLASS,
+  PAGE_CARD_CLASS,
+  PAGE_CLASS,
+  PageTitle,
+  PRIMARY_BUTTON_CLASS,
+  ROUND_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+  SectionTitle,
+} from "./page.ts";
+
+export type { BackButtonOptions } from "./page.ts";
+
 export { roleLabel } from "./role-label.ts";
 
 export {
