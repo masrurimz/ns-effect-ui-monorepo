@@ -159,10 +159,14 @@ export const approvals = pgTable(
     agentId: text("agent_id").notNull(),
     approverId: text("approver_id").references(() => user.id),
     consumedAt: timestamp("consumed_at"),
+    context: jsonb("context")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     delegationId: text("delegation_id").notNull(),
     digest: text("digest").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
+    hierarchy: text("hierarchy"),
     id: text("id").primaryKey(),
     resourceId: text("resource_id").notNull(),
     resourceType: text("resource_type").notNull(),

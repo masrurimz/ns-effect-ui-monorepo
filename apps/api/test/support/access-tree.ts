@@ -1,3 +1,4 @@
+import { expect } from "@effect/vitest";
 import { Access } from "@ns-effect-ui/contracts";
 import {
   AccessRepo,
@@ -18,7 +19,9 @@ import { eq, inArray, sql } from "drizzle-orm";
 import {
   ConfigProvider,
   DateTime,
+  Deferred,
   Effect,
+  Fiber,
   Layer,
   Predicate,
   Schema,
@@ -348,3 +351,37 @@ export const lockWaited = Effect.gen(function* waitForLockWaiter() {
 
   return "waited" as const;
 });
+
+export const duringChange = <A, E extends { readonly _tag: string }, R, X>(
+  change: (db: Database["Service"]) => Effect.Effect<X>,
+  attempt: Effect.Effect<A, E, R>
+) =>
+  Effect.gen(function* changeWhileWriting() {
+    const changed = yield* Deferred.make<boolean>();
+    const release = yield* Deferred.make<boolean>();
+
+    const changer = yield* Effect.forkChild(
+      inTenant((db) =>
+        change(db).pipe(
+          Effect.andThen(Deferred.succeed(changed, true)),
+          Effect.andThen(Deferred.await(release))
+        )
+      )
+    );
+
+    yield* Deferred.await(changed);
+
+    const attempted = yield* Effect.forkChild(Effect.exit(attempt));
+
+    const first = yield* Effect.raceFirst(
+      Fiber.join(attempted).pipe(Effect.as("returned" as const)),
+      lockWaited
+    );
+
+    yield* Deferred.succeed(release, true);
+    yield* Fiber.join(changer);
+
+    expect(first).toBe("waited");
+
+    return yield* yield* Fiber.join(attempted);
+  });

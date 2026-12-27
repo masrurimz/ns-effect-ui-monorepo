@@ -11,21 +11,20 @@ import {
   roleOverrides,
   seats,
 } from "@ns-effect-ui/db";
-import type { Database } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { and, eq } from "drizzle-orm";
-import { Clock, DateTime, Deferred, Effect, Fiber, Option } from "effect";
+import { Clock, DateTime, Effect, Option } from "effect";
 import { Digest } from "effect/crypto";
 
 import {
   asUser,
   auditRows,
   auditValues,
+  duringChange,
   expectPending,
   forbidden,
   inTenant,
   inTree,
-  lockWaited,
   markDone,
   refusal,
   seedTree,
@@ -213,40 +212,6 @@ const toggleOther = (approvalId?: string) =>
     )
   );
 
-const duringChange = <A, E extends { readonly _tag: string }, R, X>(
-  change: (db: Database["Service"]) => Effect.Effect<X>,
-  attempt: Effect.Effect<A, E, R>
-) =>
-  Effect.gen(function* changeWhileWriting() {
-    const changed = yield* Deferred.make<boolean>();
-    const release = yield* Deferred.make<boolean>();
-
-    const changer = yield* Effect.forkChild(
-      inTenant((db) =>
-        change(db).pipe(
-          Effect.andThen(Deferred.succeed(changed, true)),
-          Effect.andThen(Deferred.await(release))
-        )
-      )
-    );
-
-    yield* Deferred.await(changed);
-
-    const attempted = yield* Effect.forkChild(Effect.exit(attempt));
-
-    const first = yield* Effect.raceFirst(
-      Fiber.join(attempted).pipe(Effect.as("returned" as const)),
-      lockWaited
-    );
-
-    yield* Deferred.succeed(release, true);
-    yield* Fiber.join(changer);
-
-    expect(first).toBe("waited");
-
-    return yield* yield* Fiber.join(attempted);
-  });
-
 const approvalOf = (id: string) =>
   inTenant((db) =>
     db.select().from(approvals).where(eq(approvals.id, id))
@@ -273,6 +238,60 @@ const atInstant = <A, E, R>(millis: number, effect: Effect.Effect<A, E, R>) =>
       sleep: (duration) => live.sleep(duration),
     });
   });
+
+const seatInEast = (userId: string) =>
+  inTenant((db) =>
+    db
+      .insert(seats)
+      .values({
+        id: `seat-east-${userId}`,
+        orgId: "east",
+        roleKey: "member",
+        tenantId,
+        userId,
+        validFrom: since,
+      })
+      .returning({ id: seats.id })
+  );
+
+const seatDelegation = (anchors: readonly object[]) =>
+  inTenant((db) =>
+    db.insert(agentDelegations).values({
+      agentId,
+      allowedActions: ["org.seat.assign_member", "org.seat.remove"],
+      anchors,
+      delegatingUserId: "chair",
+      expiresAt: DateTime.toDateUtc(farFuture),
+      id: "delegation-seats",
+      tenantId,
+    })
+  );
+
+const assignSeat = (targetUserId: string, approvalId?: string) =>
+  asUser(agentId, (access) =>
+    access.write(
+      "org.seat.assign_member",
+      { id: "east", type: "Org" },
+      approvalId === undefined
+        ? { targetUserId }
+        : { approvalId, targetUserId },
+      undefined,
+      () => seatInEast(targetUserId)
+    )
+  );
+
+const removeSeat = (hierarchy: string, approvalId?: string) =>
+  asUser(agentId, (access) =>
+    access.write(
+      "org.seat.remove",
+      { hierarchy, id: "east", type: "Org" },
+      approvalId === undefined
+        ? { targetUserId: "eastmember" }
+        : { approvalId, targetUserId: "eastmember" },
+      undefined,
+      () => Effect.succeed("removed")
+    )
+  );
 
 layer(TestPostgres.layer, {
   excludeTestServices: true,
@@ -1115,6 +1134,110 @@ layer(TestPostgres.layer, {
         );
 
         expect(stored).toEqual([]);
+      })
+    )
+  );
+
+  it.effect("an agent seats a member once another manager approves", () =>
+    inTree(
+      Effect.gen(function* agentSeatsMember() {
+        yield* seedTree;
+        yield* addOfficer("inviter");
+        yield* seatDelegation([
+          { hierarchy: "ledger", path: "root.east" },
+          { hierarchy: "structure", path: "root.east" },
+        ]);
+
+        const { approvalId } = yield* expectPending(assignSeat("invitee"));
+
+        expect(yield* refusal(approve("eastmember", approvalId))).toEqual(
+          forbidden("approval:approver-denied")
+        );
+
+        yield* approve("inviter", approvalId);
+
+        expect(yield* refusal(assignSeat("westmember", approvalId))).toEqual(
+          forbidden("approval:invalid")
+        );
+        expect(yield* assignSeat("invitee", approvalId)).toEqual([
+          { id: "seat-east-invitee" },
+        ]);
+      })
+    )
+  );
+
+  it.effect("nobody approves an agent's request to seat themselves", () =>
+    inTree(
+      Effect.gen(function* approverIsTarget() {
+        yield* seedTree;
+        yield* addOfficer("inviter");
+        yield* seatDelegation([
+          { hierarchy: "ledger", path: "root.east" },
+          { hierarchy: "structure", path: "root.east" },
+        ]);
+
+        const { approvalId } = yield* expectPending(assignSeat("inviter"));
+
+        expect(yield* refusal(approve("inviter", approvalId))).toEqual(
+          forbidden("approval:approver-denied")
+        );
+      })
+    )
+  );
+
+  it.effect("an approval holds only in the hierarchy it was asked for", () =>
+    inTree(
+      Effect.gen(function* oneHierarchy() {
+        yield* seedTree;
+        yield* inTenant((db) =>
+          Effect.gen(function* splitHierarchies() {
+            yield* db
+              .insert(orgs)
+              .values({ id: "books", kindId: "team", name: "Books", tenantId });
+            yield* db.insert(orgPaths).values({
+              hierarchy: "ledger",
+              orgId: "books",
+              path: "root.books",
+              tenantId,
+            });
+            yield* db
+              .update(orgPaths)
+              .set({ path: "root.books.east" })
+              .where(
+                and(
+                  eq(orgPaths.orgId, "east"),
+                  eq(orgPaths.hierarchy, "ledger")
+                )
+              );
+            yield* db.insert(seats).values({
+              id: "seat-books-chair",
+              orgId: "books",
+              roleKey: "chair",
+              tenantId,
+              userId: "inviter",
+              validFrom: since,
+            });
+          })
+        );
+        yield* seatDelegation([
+          { hierarchy: "ledger", path: "root.books.east" },
+          { hierarchy: "structure", path: "root.east" },
+        ]);
+
+        const structure = yield* expectPending(removeSeat("structure"));
+
+        expect(
+          yield* refusal(approve("inviter", structure.approvalId))
+        ).toEqual(forbidden("approval:approver-denied"));
+
+        const ledger = yield* expectPending(removeSeat("ledger"));
+
+        yield* approve("inviter", ledger.approvalId);
+
+        expect(
+          yield* refusal(removeSeat("structure", ledger.approvalId))
+        ).toEqual(forbidden("approval:invalid"));
+        expect(yield* removeSeat("ledger", ledger.approvalId)).toBe("removed");
       })
     )
   );

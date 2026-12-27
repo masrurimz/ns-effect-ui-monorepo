@@ -28,6 +28,7 @@ export {
 
 export {
   and,
+  ConditionValueSchema,
   context,
   DeniedSchema,
   GrantsSchema,

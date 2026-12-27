@@ -18,6 +18,7 @@ import {
 import type { ApprovalRow } from "@ns-effect-ui/db";
 import {
   ApprovalPending,
+  ConditionValueSchema,
   DatabaseError,
   DeniedSchema,
   Forbidden,
@@ -50,6 +51,7 @@ import {
   Option,
   Predicate,
   Result,
+  Schema,
 } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 
@@ -193,6 +195,7 @@ const evaluate = (
 };
 
 interface DigestResource {
+  readonly hierarchy?: string | undefined;
   readonly id?: string | undefined;
   readonly ids?: readonly string[] | undefined;
   readonly type: string;
@@ -362,15 +365,24 @@ export const AccessLive = Layer.effect(
         const ids = approval.resourceId.split(",").filter((id) => id !== "");
 
         const resources = yield* repo.loadFacts(
-          ids.map((id) => ({ id, type: approval.resourceType }))
+          ids.map((id) => ({
+            hierarchy: approval.hierarchy ?? undefined,
+            id,
+            type: approval.resourceType,
+          }))
         );
 
         if (resources.length !== ids.length) {
           return false;
         }
 
+        const context = Option.getOrUndefined(
+          Schema.decodeUnknownOption(ConditionValueSchema)(approval.context)
+        );
+
         return resources.every(
-          (resource) => evaluate(approverGrants, actionName, resource).allowed
+          (resource) =>
+            evaluate(approverGrants, actionName, resource, context).allowed
         );
       }
     );
@@ -402,12 +414,14 @@ export const AccessLive = Layer.effect(
           return yield* approvalForbidden("approval:no-delegation");
         }
 
+        const context = stripApproval(input.context);
+
         const digest = yield* digestService.digestHex(
           Digest.sha256,
           new TextEncoder().encode(
             approvalDigestInput({
               action: input.action,
-              context: stripApproval(input.context),
+              context,
               delegationId: delegation.id,
               payloadJson: input.payloadJson,
               resource: input.resource,
@@ -427,9 +441,11 @@ export const AccessLive = Layer.effect(
           const row = yield* repo.createApproval({
             action: input.action,
             agentId: subject.id,
+            context,
             delegationId: delegation.id,
             digest,
             expiresAt,
+            hierarchy: input.resource.hierarchy,
             id,
             resourceId: input.resourceId,
             resourceType: input.resourceType,
@@ -1811,7 +1827,11 @@ export const AccessLive = Layer.effect(
                 approvalId,
                 context,
                 payloadJson: JSON.stringify(payload ?? null),
-                resource: { id: ref.id, type: ref.type },
+                resource: {
+                  hierarchy: ref.hierarchy,
+                  id: ref.id,
+                  type: ref.type,
+                },
                 resourceId: ref.id,
                 resourceType: ref.type,
               }).pipe(
