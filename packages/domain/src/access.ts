@@ -18,6 +18,7 @@ export const model = Access.model(
       "org.role.edit": { hierarchy: "ref", kind: "write", on: "Org" },
       "org.seat.assign_chair": {
         allHierarchies: true,
+        context: Schema.Struct({ targetUserId: UserId }),
         hierarchy: "ref",
         kind: "write",
         on: "Org",
@@ -31,6 +32,7 @@ export const model = Access.model(
       },
       "org.seat.assign_officer": {
         allHierarchies: true,
+        context: Schema.Struct({ targetUserId: UserId }),
         hierarchy: "ref",
         kind: "write",
         on: "Org",

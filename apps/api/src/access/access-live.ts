@@ -748,14 +748,9 @@ export const AccessLive = Layer.effect(
               action !== null &&
               facts.every(
                 (resource) =>
-                  evaluate(
-                    lockedGrants,
-                    action,
-                    resource,
-                    action === "org.seat.assign_member"
-                      ? { targetUserId: "pending-invite" }
-                      : undefined
-                  ).allowed
+                  evaluate(lockedGrants, action, resource, {
+                    targetUserId: "pending-invite",
+                  }).allowed
               )
             );
           });
@@ -859,10 +854,9 @@ export const AccessLive = Layer.effect(
                 yield* repo.loadUserIdByEmail(email)
               );
 
-              const context =
-                assignAction === "org.seat.assign_member"
-                  ? { targetUserId: existingUserId ?? "pending-invite" }
-                  : undefined;
+              const context = {
+                targetUserId: existingUserId ?? "pending-invite",
+              };
 
               const inviteDecision = evaluate(
                 lockedGrants,
@@ -1211,10 +1205,7 @@ export const AccessLive = Layer.effect(
               );
             }
 
-            const context =
-              assignAction === "org.seat.assign_member"
-                ? { targetUserId: "pending-invite" }
-                : undefined;
+            const context = { targetUserId: "pending-invite" };
 
             const assignDecision = evaluate(
               lockedGrants,

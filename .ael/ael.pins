@@ -99,7 +99,7 @@
     "invariant.invite_needs_current_authority": {
       "verifier_files": {
         "apps/api/test/access/invite-roles.oracle.test.ts": {
-          "content_hash": "385599ed821981b5bbb2756edb6fabf74716e9f72d8833b16b9898f38d4004cd"
+          "content_hash": "4367e63c0522ae35d7cdd4117554230d65522b191ebf95d9a28b588def5f38de"
         }
       },
       "verifier_symbols": {

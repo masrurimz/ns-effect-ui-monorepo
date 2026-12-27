@@ -216,10 +216,7 @@ export const InvitesLive = Layer.effect(
               });
             }
 
-            const context =
-              assignAction === "org.seat.assign_member"
-                ? { targetUserId: input.userId }
-                : undefined;
+            const context = { targetUserId: input.userId };
 
             for (const resource of orgFacts) {
               const inviteDecision = evaluate(
