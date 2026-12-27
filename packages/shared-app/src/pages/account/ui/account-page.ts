@@ -6,6 +6,8 @@ import { Html } from "effect/ui/html";
 import { Switch as KitSwitch } from "effect/ui/kit";
 import { Check } from "lucide";
 
+import { Card } from "#ui/card";
+
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
 import type { WorkspacesView } from "../../../shared/api/index.ts";
 import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
@@ -13,7 +15,6 @@ import type { SessionUser } from "../../../shared/auth/index.ts";
 import { FetchSnapshot } from "../../../shared/device/index.ts";
 import {
   BackButton,
-  Card,
   GroupedSeparator,
   LINK_BUTTON_CLASS,
   LucideIcon,

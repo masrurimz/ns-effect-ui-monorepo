@@ -1,10 +1,22 @@
+import { design } from "dahaleez-oxlint-config/design";
 import { defineConfig } from "oxlint";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
 import landmines from "ultracite/oxlint/landmines";
 
+import { kitContracts, kitOptionsIndex } from "./scripts/kit-contracts.ts";
+
 export default defineConfig({
-  extends: [core, antiSlop, landmines],
+  extends: [
+    core,
+    antiSlop,
+    landmines,
+    design({
+      components: kitContracts,
+      files: ["packages/shared-app/src/**"],
+      tokens: { theme: "apps/web/src/main.css" },
+    }),
+  ],
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
     "node_modules/**",
@@ -14,6 +26,8 @@ export default defineConfig({
     "apps/mobile/platforms/**",
     "**/App_Resources/**",
     "tools/oxlint/anti-slop/**",
+    "packages/shared-app/src/shared/ui/effectcn/**",
+    "packages/shared-app/src/shared/lib/cn.ts",
   ],
   jsPlugins: [
     "./scripts/oxlint-plugin-effect-tests.ts",
@@ -66,6 +80,7 @@ export default defineConfig({
       },
     },
   ],
+  settings: { effectOptionsIndex: kitOptionsIndex },
   rules: {
     "anti-slop-effect/no-manual-effect-error-tag": "error",
     "anti-slop-effect/no-manual-tag-comparison": "error",

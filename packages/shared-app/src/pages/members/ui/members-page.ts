@@ -7,6 +7,8 @@ import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Card, CardContent } from "#ui/card";
+
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   MembersQuery,
@@ -20,8 +22,6 @@ import {
 } from "../../../shared/device/index.ts";
 import {
   BackButton,
-  Card,
-  CardContent,
   FIELD_CLASS,
   FIELD_LABEL_CLASS,
   GroupedSeparator,

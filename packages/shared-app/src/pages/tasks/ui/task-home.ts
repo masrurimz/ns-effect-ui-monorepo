@@ -18,14 +18,15 @@ import {
   X,
 } from "lucide";
 
+import { Card } from "#ui/card";
+import { Separator } from "#ui/separator";
+
 import {
-  Card,
   LucideIcon,
   PAGE_CARD_CLASS,
   PageTitle,
   ROUND_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
-  Separator,
 } from "../../../shared/ui/index.ts";
 import { dueLabeller, groupTasks, taskSummary } from "./task-groups.ts";
 import type { DueGroup, DueLabel, GroupedTasks } from "./task-groups.ts";

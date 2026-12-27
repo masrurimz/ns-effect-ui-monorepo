@@ -13,7 +13,8 @@ const variants = {
 
 const sizes = {
   default: "gap-5 py-5",
-  sm: "gap-3.5 py-3.5"
+  sm: "gap-3.5 py-3.5",
+  list: "min-w-0 gap-0 rounded-2xl py-0"
 } as const
 
 export type CardVariant = keyof typeof variants

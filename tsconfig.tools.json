@@ -1,13 +1,22 @@
 {
   "extends": "./tsconfig.effect.json",
   "compilerOptions": {
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node", "bun"],
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "bun"
+    ],
     "plugins": [
       {
         "name": "@effect/language-service",
         "ignoreEffectWarningsInTscExitCode": false,
-        "namespaceImportPackages": ["effect"],
+        "namespaceImportPackages": [
+          "effect"
+        ],
         "allowedUnstableApis": [
           "effect/reactivity/AsyncResult",
           "effect/http",

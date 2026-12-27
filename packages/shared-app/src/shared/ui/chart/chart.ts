@@ -14,7 +14,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "../effectcn/index.ts";
+} from "#ui/card";
+
 import { ChartConfigSchema } from "./chart-config.ts";
 import { layoutChart, seriesColor } from "./chart-layout.ts";
 import { chartPalette } from "./chart-palette.ts";

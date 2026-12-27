@@ -6,8 +6,10 @@ import { LucideIcon } from "./lucide-icon.ts";
 const focusRing =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring/40";
 
-export const PAGE_CLASS =
-  "flex w-full max-w-md mx-auto min-w-0 flex-col gap-7 p-4 pb-24 md:pt-12 bg-background text-foreground";
+export const Page = <Msg>(h: Html.H<Msg>) =>
+  h.main.class(
+    "mx-auto flex w-full max-w-md min-w-0 flex-col gap-7 bg-background p-4 pb-24 text-foreground md:pt-12"
+  );
 
 export const PAGE_CARD_CLASS = "min-w-0 gap-0 rounded-2xl py-0";
 

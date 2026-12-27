@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#ui/*": "./src/shared/ui/effectcn/*.ts",
+    "#lib/*": "./src/shared/lib/*.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./app-theme.css": "./src/styles/app-theme.css",
     "./tailwind.css": "./src/styles/tailwind.css"
-  },
-  "imports": {
-    "#ui/*": "./src/shared/ui/effectcn/*.ts",
-    "#lib/*": "./src/shared/lib/*.ts"
   },
   "scripts": {
     "check": "tsc --noEmit"

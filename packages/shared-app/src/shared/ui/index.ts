@@ -10,8 +10,6 @@ export type {
   ChartTone,
 } from "./chart/index.ts";
 
-export * from "./effectcn/index.ts"; // oxlint-disable-line oxc/no-barrel-file -- the shared/ui slice public API re-exports the imported kit
-
 export {
   isCompact,
   PickerFieldTrigger,
@@ -36,7 +34,7 @@ export {
   BackButton,
   LINK_BUTTON_CLASS,
   PAGE_CARD_CLASS,
-  PAGE_CLASS,
+  Page,
   PageTitle,
   PRIMARY_BUTTON_CLASS,
   ROUND_BUTTON_CLASS,

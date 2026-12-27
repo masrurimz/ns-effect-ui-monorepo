@@ -16,7 +16,8 @@ import {
   ComboboxPopup,
   ComboboxPositioner,
   ComboboxTrigger,
-} from "./effectcn/index.ts";
+} from "#ui/combobox";
+
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
 import { popoverOptionRowClass, SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";

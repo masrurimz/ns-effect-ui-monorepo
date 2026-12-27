@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { Separator } from "./effectcn/index.ts";
+import { Separator } from "#ui/separator";
 
 export const groupedRowClass =
   "mx-1.5 flex min-w-0 flex-row items-center justify-between gap-3 rounded-[8px] px-[14px] hover:bg-accent/60 active:bg-accent";
