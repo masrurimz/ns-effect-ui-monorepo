@@ -27,11 +27,6 @@ import {
   Match,
   Ref,
 } from "effect";
-import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
-import * as Order from "effect/Order";
-import * as Rec from "effect/Record";
-import * as Str from "effect/String";
 import * as fc from "fast-check";
 
 import { roleOverrides, seats } from "../../src/access/schema.ts";
@@ -191,38 +186,35 @@ const buildTree = (history: TreeHistory): Tree => {
 
   const seatRows = [
     ...new Map(
-      Arr.map(
-        [
-          ...Arr.map(history.seats, (seat, index) => ({
-            id: `s${index}`,
-            node: pick(nodes, seat.node),
-            role: seat.role,
-            user: pick(users, seat.user),
-            window: seat.window,
-          })),
-          {
-            id: "bs0",
-            node: anchor,
-            role: "chair",
-            user: users[0],
-            window: "current" as const,
-          },
-          {
-            id: "bs1",
-            node: anchor,
-            role: "member",
-            user: users[1],
-            window: "current" as const,
-          },
-        ],
-        (seat) => [`${seat.user}|${seat.node.id}|${seat.role}`, seat]
-      )
+      [
+        ...history.seats.map((seat, index) => ({
+          id: `s${index}`,
+          node: pick(nodes, seat.node),
+          role: seat.role,
+          user: pick(users, seat.user),
+          window: seat.window,
+        })),
+        {
+          id: "bs0",
+          node: anchor,
+          role: "chair",
+          user: users[0],
+          window: "current" as const,
+        },
+        {
+          id: "bs1",
+          node: anchor,
+          role: "member",
+          user: users[1],
+          window: "current" as const,
+        },
+      ].map((seat) => [`${seat.user}|${seat.node.id}|${seat.role}`, seat])
     ).values(),
   ];
 
   const overrides = [
     ...new Map(
-      Arr.map(history.overrides, (override) => {
+      history.overrides.map((override) => {
         const node = pick(nodes, override.node);
 
         return [
@@ -234,7 +226,7 @@ const buildTree = (history: TreeHistory): Tree => {
   ];
 
   const taskRows = [
-    ...Arr.map(history.tasks, (task, index) => ({
+    ...history.tasks.map((task, index) => ({
       done: task.done,
       id: `t${index}`,
       node: pick(nodes, task.node),
@@ -258,9 +250,7 @@ const scopeRanks: Record<Scope, number> = {
 };
 
 const roleScope = (role: string, action: TaskAction): Scope => {
-  const row = Option.getOrUndefined(
-    Arr.findFirst(Rec.toEntries(roles), ([name]) => name === role)
-  )?.[1];
+  const row = Object.entries(roles).find(([name]) => name === role)?.[1];
 
   return row?.[action] ?? "none";
 };
@@ -282,7 +272,7 @@ const coversTask = (
 ): boolean => {
   const withinSubtree =
     task.node.path === seatNode.path ||
-    Str.startsWith(task.node.path, `${seatNode.path}.`);
+    task.node.path.startsWith(`${seatNode.path}.`);
 
   if (scope === "none") {
     return false;
@@ -303,11 +293,11 @@ const coversTask = (
 
   if (scope === "subtree") {
     return wrong === "prefixSubtree"
-      ? Str.startsWith(task.node.path, seatNode.path)
+      ? task.node.path.startsWith(seatNode.path)
       : withinSubtree;
   }
 
-  return Str.split(task.node.path, ".")[0] === Str.split(seatNode.path, ".")[0];
+  return task.node.path.split(".")[0] === seatNode.path.split(".")[0];
 };
 
 const overrideApplies = (
@@ -327,48 +317,43 @@ const expectedIds = (
   action: TaskAction,
   wrong?: WrongCover
 ): readonly string[] =>
-  Arr.sort(
-    Arr.map(
-      Arr.filter(tree.taskRows, (task) =>
-        Arr.some(
-          Arr.filter(
-            tree.seatRows,
-            (seat) =>
-              seat.user === userId &&
-              (wrong === "windowIgnored" || liveWindows.has(seat.window))
-          ),
-          (seat) => {
-            const scopes: Scope[] = [roleScope(seat.role, action)];
+  tree.taskRows
+    .filter((task) =>
+      tree.seatRows
+        .filter(
+          (seat) =>
+            seat.user === userId &&
+            (wrong === "windowIgnored" || liveWindows.has(seat.window))
+        )
+        .some((seat) => {
+          const scopes: Scope[] = [roleScope(seat.role, action)];
 
-            if (wrong !== "overrideIgnored") {
-              for (const override of tree.overrides) {
-                if (overrideApplies(override, seat, action)) {
-                  scopes.push(override.scope);
-                }
+          if (wrong !== "overrideIgnored") {
+            for (const override of tree.overrides) {
+              if (overrideApplies(override, seat, action)) {
+                scopes.push(override.scope);
               }
             }
-
-            return Arr.some(scopes, (scope) =>
-              coversTask(scope, seat.node, userId, task, wrong)
-            );
           }
-        )
-      ),
-      (task) => task.id
-    ),
-    Order.String
-  );
+
+          return scopes.some((scope) =>
+            coversTask(scope, seat.node, userId, task, wrong)
+          );
+        })
+    )
+    .map((task) => task.id)
+    .toSorted();
 
 type Visible = Record<string, Record<string, readonly string[]>>;
 
 const visibleFor = (
   answer: (userId: string, action: TaskAction) => readonly string[]
 ): Visible =>
-  Rec.fromEntries(
-    Arr.map(users, (userId) => [
+  Object.fromEntries(
+    users.map((userId) => [
       userId,
-      Rec.fromEntries(
-        Arr.map(actions, (action) => [action, answer(userId, action)])
+      Object.fromEntries(
+        actions.map((action) => [action, answer(userId, action)])
       ),
     ])
   );
@@ -378,9 +363,8 @@ const corrupted = (value: Visible): readonly Observation[] => [
 ];
 
 const treeStates = (tree: Tree): readonly string[] => {
-  const widens = Arr.some(tree.overrides, (override) =>
-    Arr.some(
-      tree.seatRows,
+  const widens = tree.overrides.some((override) =>
+    tree.seatRows.some(
       (seat) =>
         overrideApplies(override, seat, override.action) &&
         scopeRanks[override.scope] >
@@ -388,9 +372,8 @@ const treeStates = (tree: Tree): readonly string[] => {
     )
   );
 
-  const onChair = Arr.some(tree.overrides, (override) =>
-    Arr.some(
-      tree.seatRows,
+  const onChair = tree.overrides.some((override) =>
+    tree.seatRows.some(
       (seat) =>
         seat.role === "chair" &&
         override.role === "chair" &&
@@ -398,16 +381,14 @@ const treeStates = (tree: Tree): readonly string[] => {
     )
   );
 
-  const selfBesideOwnOrg = Arr.some(tree.seatRows, (seat) =>
-    Arr.some(
-      tree.seatRows,
+  const selfBesideOwnOrg = tree.seatRows.some((seat) =>
+    tree.seatRows.some(
       (other) =>
         seat.user === other.user &&
         seat.node.id === other.node.id &&
         liveWindows.has(seat.window) &&
         liveWindows.has(other.window) &&
-        Arr.some(
-          actions,
+        actions.some(
           (action) =>
             roleScope(seat.role, action) === "self" &&
             roleScope(other.role, action) === "own_org"
@@ -464,8 +445,7 @@ const physical = Effect.gen(function* nameNextHistory() {
 
   return {
     id,
-    path: (logical: string) =>
-      Arr.join(Arr.map(Str.split(logical, "."), id), "."),
+    path: (logical: string) => logical.split(".").map(id).join("."),
     tenantId: prefix,
   } satisfies Physical;
 });
@@ -476,7 +456,7 @@ const insertTree = (tree: Tree, names: Physical) =>
     const { id, path, tenantId } = names;
 
     yield* db.insert(user).values(
-      Arr.map(users, (userId) => ({
+      users.map((userId) => ({
         email: `${id(userId)}@example.com`,
         id: id(userId),
         name: userId,
@@ -490,7 +470,7 @@ const insertTree = (tree: Tree, names: Physical) =>
           .insert(orgKinds)
           .values([{ baseKind: "team", id: "team", tenantId }]);
         yield* db.insert(orgs).values(
-          Arr.map(tree.nodes, (node) => ({
+          tree.nodes.map((node) => ({
             id: id(node.id),
             kindId: "team",
             name: node.id,
@@ -498,7 +478,7 @@ const insertTree = (tree: Tree, names: Physical) =>
           }))
         );
         yield* db.insert(orgPaths).values(
-          Arr.map(tree.nodes, (node) => ({
+          tree.nodes.map((node) => ({
             hierarchy: "ledger",
             orgId: id(node.id),
             path: path(node.path),
@@ -506,7 +486,7 @@ const insertTree = (tree: Tree, names: Physical) =>
           }))
         );
         yield* db.insert(seats).values(
-          Arr.map(tree.seatRows, (seat) => ({
+          tree.seatRows.map((seat) => ({
             id: id(seat.id),
             orgId: id(seat.node.id),
             roleKey: seat.role,
@@ -518,7 +498,7 @@ const insertTree = (tree: Tree, names: Physical) =>
 
         if (tree.overrides.length > 0) {
           yield* db.insert(roleOverrides).values(
-            Arr.map(tree.overrides, (override) => ({
+            tree.overrides.map((override) => ({
               action: override.action,
               orgId: id(override.node.id),
               roleKey: override.role,
@@ -529,7 +509,7 @@ const insertTree = (tree: Tree, names: Physical) =>
         }
 
         yield* db.insert(tasks).values(
-          Arr.map(tree.taskRows, (task) => ({
+          tree.taskRows.map((task) => ({
             done: task.done,
             id: id(task.id),
             ledgerPath: path(task.node.path),
@@ -562,17 +542,14 @@ const listIds = (
           and(
             inArray(
               tasks.id,
-              Arr.map(tree.taskRows, (task) => names.id(task.id))
+              tree.taskRows.map((task) => names.id(task.id))
             ),
             scopeWhere(tasks, filter)
           )
         )
     );
 
-    return Arr.sort(
-      Arr.map(rows, (row) => Str.slice(row.id, names.tenantId.length)),
-      Order.String
-    );
+    return rows.map((row) => row.id.slice(names.tenantId.length)).toSorted();
   });
 
 const grantedVisible = (tree: Tree) =>
@@ -581,7 +558,7 @@ const grantedVisible = (tree: Tree) =>
 
     yield* insertTree(tree, names);
 
-    const domainSeats: readonly Seat[] = Arr.map(tree.seatRows, (seat) => ({
+    const domainSeats: readonly Seat[] = tree.seatRows.map((seat) => ({
       id: seatId(names.id(seat.id)),
       orgId: orgId(names.id(seat.node.id)),
       placements: [placement("ledger", names.path(seat.node.path))],
@@ -603,15 +580,12 @@ const grantedVisible = (tree: Tree) =>
       }[seat.window],
     }));
 
-    const overrides: readonly Override[] = Arr.map(
-      tree.overrides,
-      (override) => ({
-        action: override.action,
-        orgId: orgId(names.id(override.node.id)),
-        role: roleName(override.role),
-        scope: override.scope,
-      })
-    );
+    const overrides: readonly Override[] = tree.overrides.map((override) => ({
+      action: override.action,
+      orgId: orgId(names.id(override.node.id)),
+      role: roleName(override.role),
+      scope: override.scope,
+    }));
 
     const answers: Visible = {};
 
@@ -742,7 +716,7 @@ const resolveFilter = (history: FilterHistory): FilterPlan => {
 
   return {
     forbids: history.forbids,
-    grants: Arr.map(history.grants, (grant) => ({
+    grants: history.grants.map((grant) => ({
       node: pick(tree.nodes, grant.node),
       scope: grant.scope,
     })),
@@ -758,15 +732,15 @@ const holds = (
 ): boolean =>
   Match.value(condition).pipe(
     Match.discriminatorsExhaustive("kind")({
-      and: (node) => Arr.every(node.parts, (part) => holds(part, task, plan)),
+      and: (node) => node.parts.every((part) => holds(part, task, plan)),
       done: (node) => (task.done === node.value) === node.equal,
       not: (node) => !holds(node.part, task, plan),
-      or: (node) => Arr.some(node.parts, (part) => holds(part, task, plan)),
+      or: (node) => node.parts.some((part) => holds(part, task, plan)),
       org: (node) =>
         (task.node.id === pick(plan.tree.nodes, node.node).id) === node.equal,
       owner: (node) => (task.owner === pick(users, node.user)) === node.equal,
       ownerIn: (node) =>
-        Arr.some(node.users, (index) => task.owner === pick(users, index)),
+        node.users.some((index) => task.owner === pick(users, index)),
       self: (node) => (task.owner === plan.subject) === node.equal,
     })
   );
@@ -777,24 +751,18 @@ const filteredIds = (
   plan: FilterPlan,
   wrong?: WrongFilter
 ): readonly string[] =>
-  Arr.sort(
-    Arr.map(
-      Arr.filter(
-        plan.tree.taskRows,
-        (task) =>
-          (wrong === "grantsIgnored" ||
-            Arr.some(plan.grants, (grant) =>
-              coversTask(grant.scope, grant.node, plan.subject, task)
-            )) &&
-          (wrong === "forbidsIgnored" ||
-            !Arr.some(plan.forbids, (condition) =>
-              holds(condition, task, plan)
-            ))
-      ),
-      (task) => task.id
-    ),
-    Order.String
-  );
+  plan.tree.taskRows
+    .filter(
+      (task) =>
+        (wrong === "grantsIgnored" ||
+          plan.grants.some((grant) =>
+            coversTask(grant.scope, grant.node, plan.subject, task)
+          )) &&
+        (wrong === "forbidsIgnored" ||
+          !plan.forbids.some((condition) => holds(condition, task, plan)))
+    )
+    .map((task) => task.id)
+    .toSorted();
 
 const comparison = (
   field: string,
@@ -814,17 +782,13 @@ const productionCondition = (
     Match.discriminatorsExhaustive("kind")({
       and: (node) =>
         allOf(
-          ...Arr.map(node.parts, (part) =>
-            productionCondition(part, plan, names)
-          )
+          ...node.parts.map((part) => productionCondition(part, plan, names))
         ).condition,
       done: (node) => comparison("done", node.value, node.equal),
       not: (node) => not(productionCondition(node.part, plan, names)).condition,
       or: (node) =>
         anyOf(
-          ...Arr.map(node.parts, (part) =>
-            productionCondition(part, plan, names)
-          )
+          ...node.parts.map((part) => productionCondition(part, plan, names))
         ).condition,
       org: (node) =>
         comparison(
@@ -836,7 +800,7 @@ const productionCondition = (
         comparison("ownerId", names.id(pick(users, node.user)), node.equal),
       ownerIn: (node) =>
         resource("ownerId").in(
-          Arr.map(node.users, (index) => names.id(pick(users, index)))
+          node.users.map((index) => names.id(pick(users, index)))
         ).condition,
       self: (node) =>
         node.equal
@@ -853,12 +817,12 @@ const filtered = (plan: FilterPlan) =>
 
     return yield* listIds(plan.tree, names, {
       action: "task.read",
-      forbids: Arr.map(plan.forbids, (condition, index) => ({
+      forbids: plan.forbids.map((condition, index) => ({
         actions: ["task.read"],
         condition: productionCondition(condition, plan, names),
         name: `forbid-${index}`,
       })),
-      grants: Arr.map(plan.grants, (grant, index) => ({
+      grants: plan.grants.map((grant, index) => ({
         action: "task.read",
         anchor: {
           ...placement("ledger", names.path(grant.node.path)),
@@ -873,14 +837,13 @@ const filtered = (plan: FilterPlan) =>
   });
 
 const filterStates = (plan: FilterPlan): readonly string[] => [
-  ...(Arr.some(plan.grants, (grant) => grant.scope === "tree")
+  ...(plan.grants.some((grant) => grant.scope === "tree")
     ? ["tree-grant"]
     : []),
-  ...(Arr.some(plan.forbids, (condition) => condition.kind === "ownerIn")
+  ...(plan.forbids.some((condition) => condition.kind === "ownerIn")
     ? ["in-condition"]
     : []),
-  ...(Arr.some(
-    plan.forbids,
+  ...(plan.forbids.some(
     (condition) => condition.kind === "and" || condition.kind === "or"
   )
     ? ["compound-condition"]
@@ -909,12 +872,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         {
           corrupt: (_trace, tree) =>
             corrupted(
-              visibleFor(() =>
-                Arr.sort(
-                  Arr.map(tree.taskRows, (task) => task.id),
-                  Order.String
-                )
-              )
+              visibleFor(() => tree.taskRows.map((task) => task.id).toSorted())
             ),
           history: { fixed: "boundary witness" },
           law: "visible",
@@ -926,20 +884,19 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           law: "visible",
           name: "deny-all",
         },
-        ...Arr.map(
-          ["ownOrgAsSubtree", "prefixSubtree", "selfWithoutOwner"] as const,
-          (wrong) => ({
-            corrupt: (_trace: readonly Observation[], tree: Tree) =>
-              corrupted(
-                visibleFor((userId, action) =>
-                  expectedIds(tree, userId, action, wrong)
-                )
-              ),
-            history: { fixed: "boundary witness" },
-            law: "visible",
-            name: wrong,
-          })
-        ),
+        ...(
+          ["ownOrgAsSubtree", "prefixSubtree", "selfWithoutOwner"] as const
+        ).map((wrong) => ({
+          corrupt: (_trace: readonly Observation[], tree: Tree) =>
+            corrupted(
+              visibleFor((userId, action) =>
+                expectedIds(tree, userId, action, wrong)
+              )
+            ),
+          history: { fixed: "boundary witness" },
+          law: "visible",
+          name: wrong,
+        })),
         {
           corrupt: (_trace, tree) =>
             corrupted(

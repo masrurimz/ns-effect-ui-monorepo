@@ -21,8 +21,17 @@ import {
   userSubject,
 } from "@ns-effect-ui/domain";
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Order,
+  Schema,
+} from "effect";
 import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 
 import { user } from "../auth/schema.ts";
 import { currentTenantId, Database } from "../database.ts";
@@ -354,7 +363,7 @@ export interface AccessRepoService {
   readonly loadWorkspaces: (
     userId: string
   ) => Effect.Effect<readonly WorkspaceRow[], DatabaseError>;
-  readonly listTenantMembers: () => Effect.Effect<
+  readonly listTenantMembers: Effect.Effect<
     readonly TenantMemberSummary[],
     DatabaseError
   >;
@@ -391,7 +400,7 @@ export interface AccessRepoService {
     readonly tokenHash: string;
     readonly expiresAt: Date;
   }) => Effect.Effect<void, DatabaseError>;
-  readonly listPendingInvites: () => Effect.Effect<
+  readonly listPendingInvites: Effect.Effect<
     readonly PendingInviteRow[],
     DatabaseError
   >;
@@ -1305,8 +1314,11 @@ export class AccessRepo extends Context.Service<
           const workspaces: WorkspaceRow[] = [];
 
           for (const [tenantId, group] of byTenant) {
-            const sorted = [...group].toSorted(
-              (a, b) => roleRank(a.roleKey ?? "") - roleRank(b.roleKey ?? "")
+            const sorted = Arr.sort(
+              group,
+              Order.mapInput(Order.Number, (member: TenantMember) =>
+                roleRank(member.roleKey ?? "")
+              )
             );
 
             const [chosen] = sorted;
@@ -1345,49 +1357,51 @@ export class AccessRepo extends Context.Service<
             });
           }
 
-          return workspaces.toSorted((a, b) =>
-            a.tenantId.localeCompare(b.tenantId)
-          );
-        }
-      );
-
-      const listTenantMembers = Effect.fn("db.listTenantMembers")(
-        function* listTenantMembersEffect() {
-          const rows = yield* db
-            .select({
-              email: user.email,
-              name: user.name,
-              orgEndsAt: orgs.endsAt,
-              roleKey: seats.roleKey,
-              userId: seats.userId,
-              validFrom: seats.validFrom,
-              validTo: seats.validTo,
-            })
-            .from(seats)
-            .innerJoin(user, eq(seats.userId, user.id))
-            .innerJoin(
-              orgs,
-              and(eq(seats.tenantId, orgs.tenantId), eq(seats.orgId, orgs.id))
+          return Arr.sort(
+            workspaces,
+            Order.mapInput(
+              Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+              (workspace: WorkspaceRow) => workspace.tenantId
             )
-            .orderBy(asc(user.email))
-            .pipe(Effect.mapError(toDatabaseError));
-
-          const now = yield* DateTime.now;
-
-          return Arr.flatMap(rows, (row) =>
-            seatLive(seatWindow(row), now)
-              ? [
-                  {
-                    email: row.email,
-                    name: row.name,
-                    roleKey: row.roleKey,
-                    userId: row.userId,
-                  },
-                ]
-              : []
           );
         }
       );
+
+      const listTenantMembers = Effect.gen(function* listTenantMembersEffect() {
+        const rows = yield* db
+          .select({
+            email: user.email,
+            name: user.name,
+            orgEndsAt: orgs.endsAt,
+            roleKey: seats.roleKey,
+            userId: seats.userId,
+            validFrom: seats.validFrom,
+            validTo: seats.validTo,
+          })
+          .from(seats)
+          .innerJoin(user, eq(seats.userId, user.id))
+          .innerJoin(
+            orgs,
+            and(eq(seats.tenantId, orgs.tenantId), eq(seats.orgId, orgs.id))
+          )
+          .orderBy(asc(user.email))
+          .pipe(Effect.mapError(toDatabaseError));
+
+        const now = yield* DateTime.now;
+
+        return Arr.flatMap(rows, (row) =>
+          seatLive(seatWindow(row), now)
+            ? [
+                {
+                  email: row.email,
+                  name: row.name,
+                  roleKey: row.roleKey,
+                  userId: row.userId,
+                },
+              ]
+            : []
+        );
+      }).pipe(Effect.withSpan("db.listTenantMembers"));
 
       const loadUserIdByEmail = Effect.fn("db.loadUserIdByEmail")(
         function* loadUserIdByEmailEffect(email: string) {
@@ -1542,7 +1556,7 @@ export class AccessRepo extends Context.Service<
         }
       );
 
-      const listPendingInvites = Effect.fn("db.listPendingInvites")(
+      const listPendingInvites = Effect.gen(
         function* listPendingInvitesEffect() {
           const now = DateTime.toDateUtc(yield* DateTime.now);
 
@@ -1566,7 +1580,7 @@ export class AccessRepo extends Context.Service<
 
           return rows;
         }
-      );
+      ).pipe(Effect.withSpan("db.listPendingInvites"));
 
       const revokeInvite = Effect.fn("db.revokeInvite")(
         function* revokeInviteEffect(id: string) {
@@ -1695,8 +1709,8 @@ export class AccessRepo extends Context.Service<
       loadSeats: () => Effect.succeed(facts.seats ?? []),
       loadSubjects: () => Effect.succeed([]),
       insertInvite: () => Effect.void,
-      listPendingInvites: () => Effect.succeed([]),
-      listTenantMembers: () => Effect.succeed([]),
+      listPendingInvites: Effect.succeed([]),
+      listTenantMembers: Effect.succeed([]),
       loadOrgName: () => Effect.succeedNone,
       loadTenantMembers: () => Effect.succeed([]),
       countInvitesCreatedSince: () => Effect.succeed(0),

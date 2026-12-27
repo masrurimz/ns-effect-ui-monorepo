@@ -201,6 +201,25 @@
                 "schemaSync": "off"
               }
             }
+          },
+          {
+            "include": [
+              "**/test/access.test.ts",
+              "**/test/access/access-live.test.ts",
+              "**/test/access/invite-roles.oracle.test.ts",
+              "**/test/access/scope-equivalence.oracle.test.ts",
+              "**/test/access/unit-b.test.ts"
+            ],
+            "options": {
+              "diagnosticSeverity": {
+                "preferEffectArray": "off",
+                "preferEffectString": "off",
+                "preferEffectNumber": "off",
+                "preferEffectRecord": "off",
+                "schemaSync": "off",
+                "allOfMapToForEach": "off"
+              }
+            }
           }
         ]
       }

@@ -3,6 +3,7 @@ import { oracleBridge } from "@ns-effect-ui/db/testing/oracle-bridge";
 import { ConfigProvider, Context, Effect, Layer, Ref, Schema } from "effect";
 import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
@@ -126,7 +127,7 @@ export const addSeats = (
 export const openWorkspace = (specs: readonly SeatSpec[]) =>
   Effect.gen(function* seedWorkspace() {
     const db = yield* Database;
-    const sequence = yield* Ref.updateAndGet(yield* Workspaces, (n) => n + 1);
+    const sequence = yield* Ref.updateAndGet(yield* Workspaces, Num.increment);
     const tenantId = `w${sequence}w`;
 
     const workspace: Workspace = {

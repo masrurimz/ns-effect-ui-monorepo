@@ -3,6 +3,7 @@ import {
   Context,
   Effect,
   Layer,
+  Option,
   Predicate,
   Schedule,
   Schema,
@@ -50,7 +51,7 @@ export class LlmProvider extends Context.Service<
         let total = 0;
 
         for (const char of prompt) {
-          total += char.codePointAt(0) ?? 0;
+          total += Option.getOrElse(Str.codePointAt(char, 0), () => 0);
         }
 
         const id = `chatcmpl-sim-${total}`;

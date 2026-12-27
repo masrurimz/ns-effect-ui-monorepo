@@ -21,6 +21,7 @@ import {
   Fiber,
   Layer,
   Option,
+  Result,
   Schema,
 } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
@@ -37,11 +38,15 @@ import {
   TestApiLive,
   baseUrl,
   clearTestMails,
-  mailOutage,
+  setMailOutage,
   membersForUser,
   signUp,
   testMails,
 } from "../support/test-api.ts";
+
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 const inDatabase = <A, E, R>(
   databaseUrl: string,
@@ -358,9 +363,15 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             Effect.exit
           );
 
+          const mcpValueJson = Exit.isFailure(forgedMcp)
+            ? ""
+            : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+                forgedMcp.value
+              );
+
           const mcpText = Exit.isFailure(forgedMcp)
             ? Cause.pretty(forgedMcp.cause)
-            : JSON.stringify(forgedMcp.value);
+            : mcpValueJson;
 
           expect(mcpText).toContain("Tenant selection required");
         })
@@ -687,7 +698,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           );
 
           expect(
-            Arr.map(results, (r) => r.status).toSorted((x, y) => x - y)
+            Arr.sort(
+              Arr.map(results, (r) => r.status),
+              Order.Number
+            )
           ).toEqual([200, 422]);
 
           const seatRows = yield* inDatabase(
@@ -1254,7 +1268,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
             Effect.scoped
           );
 
-          expect(JSON.stringify(mcpCreated)).toContain("B task over MCP");
+          const mcpCreatedJson = yield* Schema.encodeEffect(
+            Schema.fromJsonString(Schema.Unknown)
+          )(mcpCreated);
+
+          expect(mcpCreatedJson).toContain("B task over MCP");
 
           const aListed = yield* aClient["tasks.list"]();
 
@@ -1356,7 +1374,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         const chair = yield* signUp("chair-mailfail@example.com");
         const tenantId = yield* tenantOf(databaseUrl, chair.userId);
         const email = "unreachable@example.com";
-        mailOutage.down = true;
+        setMailOutage(true);
 
         const refused = yield* bodyOf(
           yield* call(
@@ -1369,7 +1387,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         ).pipe(
           Effect.ensuring(
             Effect.sync(() => {
-              mailOutage.down = false;
+              setMailOutage(false);
             })
           )
         );
@@ -1417,11 +1435,15 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
         expect(
           Arr.sort(
-            Arr.map(
-              stored.audit,
-              (row) =>
-                `${row.action} ${row.decision} ${Str.includes(JSON.stringify(row.reasons), "invite:mail-failed") ? "withdrawn" : "created"}`
-            ),
+            Arr.map(stored.audit, (row) => {
+              const reasonsJson = encodeUnknownJson(row.reasons);
+
+              const reasonsText = Result.isSuccess(reasonsJson)
+                ? reasonsJson.success
+                : "";
+
+              return `${row.action} ${row.decision} ${Str.includes(reasonsText, "invite:mail-failed") ? "withdrawn" : "created"}`;
+            }),
             Order.String
           )
         ).toStrictEqual([
@@ -1468,7 +1490,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(
             Arr.map(
-              content.match(/https?:\/\/[^\s"<]+/gu) ?? [],
+              Option.getOrElse(
+                Str.match(content, /https?:\/\/[^\s"<]+/gu),
+                () => []
+              ),
               (link) => new URL(link).origin
             )
           ).toStrictEqual([baseUrl, baseUrl, baseUrl]);

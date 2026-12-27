@@ -1,4 +1,4 @@
-import { Array, DateTime, Hash, HashSet, Option, Record } from "effect";
+import { Array, DateTime, Hash, HashSet, Option, Record, Result } from "effect";
 import * as Schema from "effect/Schema";
 
 import type { AccessModel, ModelConfig, RoleTable } from "./model.ts";
@@ -120,22 +120,29 @@ export const seatLive = (
   return true;
 };
 
-const grantsVersion = (subject: Subject, grants: readonly Grant[]): string =>
-  String(
-    Hash.string(
-      JSON.stringify({
-        grants: Array.map(grants, (grant) => ({
-          action: grant.action,
-          hierarchy: grant.anchor.hierarchy,
-          path: grant.anchor.path,
-          scope: grant.scope,
-          seatId: grant.seatId,
-          source: grant.source,
-        })),
-        subject,
-      })
-    )
-  );
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
+const grantsVersion = (subject: Subject, grants: readonly Grant[]): string => {
+  const encoded = encodeUnknownJson({
+    grants: Array.map(grants, (grant) => ({
+      action: grant.action,
+      hierarchy: grant.anchor.hierarchy,
+      path: grant.anchor.path,
+      scope: grant.scope,
+      seatId: grant.seatId,
+      source: grant.source,
+    })),
+    subject,
+  });
+
+  if (Result.isFailure(encoded)) {
+    throw encoded.failure;
+  }
+
+  return String(Hash.string(encoded.success));
+};
 
 const actionResource = <C extends ModelConfig>(
   model: AccessModel<C>,

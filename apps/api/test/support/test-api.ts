@@ -32,6 +32,10 @@ export const clearTestMails = (): void => {
 
 export const mailOutage = { down: false };
 
+export const setMailOutage = (down: boolean): void => {
+  mailOutage.down = down;
+};
+
 const testMailer = Layer.succeed(
   Mailer,
   Mailer.of({
@@ -53,6 +57,10 @@ interface PinnableClock {
 }
 
 export const testClock: PinnableClock = { pinned: undefined };
+
+export const pinTestClock = (millis: number | undefined): void => {
+  testClock.pinned = millis;
+};
 
 const pinnableClock = Layer.effect(
   Clock.Clock,

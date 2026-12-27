@@ -18,7 +18,7 @@ import {
   workspaceBridge,
 } from "../support/oracle-workspace.ts";
 import type { Workspace } from "../support/oracle-workspace.ts";
-import { mailOutage, testClock } from "../support/test-api.ts";
+import { pinTestClock, setMailOutage, testClock } from "../support/test-api.ts";
 
 const people = ["invitee", "stranger"] as const;
 
@@ -494,7 +494,7 @@ const sendInvite = (
 ) =>
   Effect.gen(function* performInvite() {
     const { email } = (yield* Accounts)[to];
-    mailOutage.down = mail === "down";
+    setMailOutage(mail === "down");
 
     const created = yield* call({
       by: "chair",
@@ -505,7 +505,7 @@ const sendInvite = (
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          mailOutage.down = false;
+          setMailOutage(false);
         })
       )
     );
@@ -634,8 +634,8 @@ const expireInvite = (
   Effect.gen(function* moveExpiry() {
     const db = yield* Database;
 
-    if (exact) {
-      testClock.pinned ??= DateTime.toEpochMillis(yield* DateTime.now) + 60_000;
+    if (exact && testClock.pinned === undefined) {
+      pinTestClock(DateTime.toEpochMillis(yield* DateTime.now) + 60_000);
     }
 
     const now = yield* clockNow;
@@ -900,7 +900,7 @@ const play = (history: History) =>
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
-        testClock.pinned = undefined;
+        pinTestClock(undefined);
       })
     )
   );

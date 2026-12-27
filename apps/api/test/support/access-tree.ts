@@ -28,6 +28,8 @@ import {
 } from "effect";
 import * as Arr from "effect/Array";
 import { Digest, SecureRandom } from "effect/crypto";
+import * as Order from "effect/Order";
+import * as Str from "effect/String";
 
 import { AccessLive } from "../../src/access/access-live.ts";
 import { CurrentSubject } from "../../src/access/current-subject.ts";
@@ -271,15 +273,19 @@ export const auditRows = Effect.gen(function* readAuditRows() {
     Effect.gen(function* selectAudit() {
       const rows = yield* db.select().from(accessDecisions);
 
-      return Arr.map(rows, (row) => ({
-        action: row.action,
-        decision: row.decision,
-        reasons: row.reasons,
-        resourceId: row.resourceId,
-        resourceType: row.resourceType,
-        subjectId: row.subjectId,
-      })).toSorted((a, b) =>
-        (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
+      return Arr.sort(
+        Arr.map(rows, (row) => ({
+          action: row.action,
+          decision: row.decision,
+          reasons: row.reasons,
+          resourceId: row.resourceId,
+          resourceType: row.resourceType,
+          subjectId: row.subjectId,
+        })),
+        Order.mapInput(
+          Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+          (row: { readonly resourceId: string | null }) => row.resourceId ?? ""
+        )
       );
     })
   );
@@ -293,15 +299,19 @@ export const auditValues = Effect.gen(function* readAuditValues() {
     Effect.gen(function* selectAuditValues() {
       const rows = yield* db.select().from(accessDecisions);
 
-      return Arr.map(
-        Arr.filter(rows, (row) => row.decision === "allow"),
-        (row) => ({
-          after: row.after,
-          before: row.before,
-          resourceId: row.resourceId,
-        })
-      ).toSorted((a, b) =>
-        (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
+      return Arr.sort(
+        Arr.map(
+          Arr.filter(rows, (row) => row.decision === "allow"),
+          (row) => ({
+            after: row.after,
+            before: row.before,
+            resourceId: row.resourceId,
+          })
+        ),
+        Order.mapInput(
+          Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+          (row: { readonly resourceId: string | null }) => row.resourceId ?? ""
+        )
       );
     })
   );

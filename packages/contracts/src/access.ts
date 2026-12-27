@@ -206,10 +206,7 @@ export interface AccessService {
       readonly context?: ConditionValue;
     }[]
   ) => Effect.Effect<readonly Decision[], DatabaseError>;
-  readonly listMembers: () => Effect.Effect<
-    MembersView,
-    Forbidden | DatabaseError
-  >;
+  readonly listMembers: Effect.Effect<MembersView, Forbidden | DatabaseError>;
   readonly createInvite: (input: {
     readonly email: string;
     readonly roleKey: string;
@@ -217,7 +214,7 @@ export interface AccessService {
     PendingInvite,
     Forbidden | InviteRejected | InviteMailFailed | NotFound | DatabaseError
   >;
-  readonly listPendingInvites: () => Effect.Effect<
+  readonly listPendingInvites: Effect.Effect<
     readonly PendingInvite[],
     Forbidden | NotFound | DatabaseError
   >;
@@ -373,15 +370,14 @@ export class Access extends Context.Service<Access, AccessService>()(
             rules: ["no-grant"],
           })
         ),
-      listMembers: () =>
-        Effect.fail(
-          new Forbidden({
-            decisionId: "test",
-            message: "Forbidden",
-            rules: ["no-grant"],
-          })
-        ),
-      listPendingInvites: () => Effect.succeed([]),
+      listMembers: Effect.fail(
+        new Forbidden({
+          decisionId: "test",
+          message: "Forbidden",
+          rules: ["no-grant"],
+        })
+      ),
+      listPendingInvites: Effect.succeed([]),
       revokeInvite: () => Effect.succeed(false),
       approveApproval: () =>
         Effect.fail(

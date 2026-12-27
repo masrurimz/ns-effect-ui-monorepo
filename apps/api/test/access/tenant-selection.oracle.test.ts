@@ -24,6 +24,7 @@ import {
   Ref,
 } from "effect";
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
@@ -266,7 +267,7 @@ const atSeatInstant = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   );
 
 const names = Effect.gen(function* nameHistory() {
-  const sequence = yield* Ref.updateAndGet(yield* Histories, (n) => n + 1);
+  const sequence = yield* Ref.updateAndGet(yield* Histories, Num.increment);
   const prefix = `t${sequence}x`;
 
   return {
@@ -424,7 +425,7 @@ const everyWindow: Seating = { held: windows };
 const liveSeats = (history: Seating, live: ReadonlySet<Window>): string =>
   Arr.join(
     Arr.flatMap(history.held, (window, index) =>
-      live.has(window) ? [index] : []
+      live.has(window) ? [`${index}`] : []
     ),
     ","
   );
@@ -472,7 +473,7 @@ const observeSeating = (history: Seating) =>
         for (const workspace of workspaces) {
           const [held, listing] = yield* db.withTenant(
             workspace.tenantId,
-            Effect.all([repo.loadSeats(owner), repo.listTenantMembers()])
+            Effect.all([repo.loadSeats(owner), repo.listTenantMembers])
           );
 
           const compiled = model.compileGrants(
@@ -492,14 +493,20 @@ const observeSeating = (history: Seating) =>
         }
 
         const answers: Readonly<Record<Surface, string>> = {
-          grants: Arr.join(granted, ","),
-          "member-list": Arr.join(listed, ","),
+          grants: Arr.join(
+            Arr.map(granted, (index) => `${index}`),
+            ","
+          ),
+          "member-list": Arr.join(
+            Arr.map(listed, (index) => `${index}`),
+            ","
+          ),
           membership: Arr.join(
             Arr.map(
               Arr.filter(workspaces, (workspace) =>
                 Arr.some(members, (row) => row.tenantId === workspace.tenantId)
               ),
-              (workspace) => workspace.index
+              (workspace) => `${workspace.index}`
             ),
             ","
           ),

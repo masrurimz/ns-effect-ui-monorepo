@@ -218,7 +218,7 @@ const decideInternal = <C extends ModelConfig>(
       return deny(["missing_context"]);
     }
 
-    const decoded = Result.try(() => Schema.decodeSync(contextSchema)(context));
+    const decoded = Schema.decodeResult(contextSchema)(context);
 
     if (Result.isFailure(decoded)) {
       return deny(["missing_context"]);

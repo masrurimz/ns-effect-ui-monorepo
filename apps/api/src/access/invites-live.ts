@@ -73,17 +73,16 @@ export const InvitesLive = Layer.effect(
     const hashToken = (token: string) =>
       digestService.digestHex(Digest.sha256, new TextEncoder().encode(token));
 
-    const listWorkspaces = () =>
-      Effect.gen(function* listWorkspacesEffect() {
-        const user = yield* humanUser;
-        const rows = yield* repo.loadWorkspaces(user.id);
+    const listWorkspaces = Effect.gen(function* listWorkspacesEffect() {
+      const user = yield* humanUser;
+      const rows = yield* repo.loadWorkspaces(user.id);
 
-        return Arr.map(rows, (row) => ({
-          name: row.name,
-          roleKey: row.roleKey,
-          tenantId: row.tenantId,
-        }));
-      });
+      return Arr.map(rows, (row) => ({
+        name: row.name,
+        roleKey: row.roleKey,
+        tenantId: row.tenantId,
+      }));
+    });
 
     const previewInvite = (input: { readonly token: string }) =>
       Effect.gen(function* previewInviteEffect() {

@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { Database, verification } from "@ns-effect-ui/db";
 import { eq } from "drizzle-orm";
-import { ConfigProvider, DateTime, Effect } from "effect";
+import { ConfigProvider, DateTime, Effect, Schema } from "effect";
 import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as Option from "effect/Option";
@@ -204,7 +204,16 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         });
 
         expect(unknown.status).toBe(known.status);
-        expect(JSON.parse(unknown.text)).toEqual(JSON.parse(known.text));
+
+        const unknownBody = yield* Schema.decodeEffect(
+          Schema.fromJsonString(Schema.Unknown)
+        )(unknown.text);
+
+        const knownBody = yield* Schema.decodeEffect(
+          Schema.fromJsonString(Schema.Unknown)
+        )(known.text);
+
+        expect(unknownBody).toEqual(knownBody);
         expect(knownMails).toBe(1);
         expect(testMails).toEqual([]);
       })
@@ -273,7 +282,16 @@ layer(TestApiLiveFailingMail, {
 
       expect(known.status).toBe(200);
       expect(unknown.status).toBe(200);
-      expect(JSON.parse(unknown.text)).toEqual(JSON.parse(known.text));
+
+      const unknownBody = yield* Schema.decodeEffect(
+        Schema.fromJsonString(Schema.Unknown)
+      )(unknown.text);
+
+      const knownBody = yield* Schema.decodeEffect(
+        Schema.fromJsonString(Schema.Unknown)
+      )(known.text);
+
+      expect(unknownBody).toEqual(knownBody);
     })
   );
 });

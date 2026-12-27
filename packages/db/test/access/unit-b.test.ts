@@ -1,7 +1,6 @@
 import { expect, layer } from "@effect/vitest";
 import { sql } from "drizzle-orm";
 import { ConfigProvider, DateTime, Effect, Option, Layer } from "effect";
-import * as Arr from "effect/Array";
 
 import { AccessRepo } from "../../src/access/access-repo.ts";
 import {
@@ -188,14 +187,14 @@ layer(TestPostgres.layer, {
             db.select({ id: tasks.id }).from(tasks)
           );
 
-          expect(Arr.map(first, (row) => row.id)).toEqual(["task-1"]);
+          expect(first.map((row) => row.id)).toEqual(["task-1"]);
 
           const second = yield* db.withTenant(
             "other",
             db.select({ id: tasks.id }).from(tasks)
           );
 
-          expect(Arr.map(second, (row) => row.id)).toEqual(["task-other"]);
+          expect(second.map((row) => row.id)).toEqual(["task-other"]);
         }).pipe(
           Effect.provide(Database.layer),
           Effect.provideService(ConfigProvider.ConfigProvider, provider)

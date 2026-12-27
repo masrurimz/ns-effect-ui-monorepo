@@ -1,4 +1,4 @@
-import { Data, Match, Predicate } from "effect";
+import { Data, Match, Predicate, Result } from "effect";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 
@@ -237,6 +237,10 @@ export const not = (condition: ConditionInput): ConditionBuilder =>
     ConditionCase.not({ condition: toCondition(condition) })
   );
 
+const encodeUnknownJson = Schema.encodeUnknownResult(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
 const valuesEqual = (
   left: ConditionValue | readonly ConditionValue[],
   right: ConditionValue | readonly ConditionValue[]
@@ -257,7 +261,14 @@ const valuesEqual = (
   }
 
   if (isConditionRecord(left) && isConditionRecord(right)) {
-    return JSON.stringify(left) === JSON.stringify(right);
+    const leftJson = encodeUnknownJson(left);
+    const rightJson = encodeUnknownJson(right);
+
+    return (
+      Result.isSuccess(leftJson) &&
+      Result.isSuccess(rightJson) &&
+      leftJson.success === rightJson.success
+    );
   }
 
   return false;

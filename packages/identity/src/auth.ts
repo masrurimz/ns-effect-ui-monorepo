@@ -243,7 +243,11 @@ export const CurrentUserProviderLive = Layer.effect(
       if (authorization !== undefined) {
         const [scheme, token] = Str.split(authorization, " ");
 
-        if (scheme === "Bearer" && token?.startsWith("agt_") === true) {
+        if (
+          scheme === "Bearer" &&
+          token !== undefined &&
+          Str.startsWith("agt_")(token)
+        ) {
           const digest = yield* Effect.tryPromise({
             catch: (cause) => new AuthBackendError({ cause }),
             try: () =>
