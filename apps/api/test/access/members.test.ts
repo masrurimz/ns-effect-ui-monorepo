@@ -1,0 +1,301 @@
+import { expect, layer } from "@effect/vitest";
+import { accessDecisions, invites, seats } from "@ns-effect-ui/db";
+import { TestPostgres } from "@ns-effect-ui/db/testing";
+import { Effect } from "effect";
+
+import {
+  asUser,
+  forbidden,
+  inTenant,
+  inTree,
+  refusal,
+  seedTree,
+  since,
+  tenantId,
+} from "../support/access-tree.ts";
+
+const invite = (userId: string, roleKey = "member") =>
+  asUser(userId, (access) =>
+    access.createInvite({ email: "New@Example.com", roleKey })
+  );
+
+const revoke = (userId: string, id: string) =>
+  asUser(userId, (access) => access.revokeInvite({ id }));
+
+const view = (userId: string) =>
+  asUser(userId, (access) => access.listMembers());
+
+const listing = (userId: string) =>
+  asUser(userId, (access) => access.listPendingInvites());
+
+const denied = (resourceId: string, action = "org.invite") => ({
+  action,
+  after: null,
+  decision: "deny",
+  resourceId,
+  resourceType: "Org",
+});
+
+const storedInvites = inTenant((db) => db.select().from(invites));
+
+const decisions = inTenant((db) =>
+  db
+    .select({
+      action: accessDecisions.action,
+      after: accessDecisions.after,
+      decision: accessDecisions.decision,
+      resourceId: accessDecisions.resourceId,
+      resourceType: accessDecisions.resourceType,
+      subjectId: accessDecisions.subjectId,
+    })
+    .from(accessDecisions)
+    .orderBy(accessDecisions.action)
+);
+
+const seedOfficer = Effect.gen(function* seedWithOfficer() {
+  yield* seedTree;
+  yield* inTenant((db) =>
+    db.insert(seats).values({
+      id: "seat-officer",
+      orgId: "east",
+      roleKey: "officer",
+      tenantId,
+      userId: "inviter",
+      validFrom: since,
+    })
+  );
+});
+
+const recorded = (after: Readonly<Record<string, string>>) =>
+  ["org.invite", "org.seat.assign_member"].map((action) => ({
+    action,
+    after,
+    decision: "allow",
+    resourceId: "east",
+    resourceType: "Org",
+    subjectId: "inviter",
+  }));
+
+layer(TestPostgres.layer, {
+  excludeTestServices: true,
+  timeout: "120 seconds",
+})("members and invites on Postgres", (it) => {
+  it.effect("the member list says what each role may hand out", () =>
+    inTree(
+      Effect.gen(function* membersByRole() {
+        yield* seedOfficer;
+
+        const chair = yield* view("chair");
+
+        expect(chair).toMatchObject({
+          assignableRoles: ["chair", "officer", "member"],
+          canInvite: true,
+          myRoleKey: "chair",
+        });
+
+        expect(
+          chair.members.toSorted((a, b) => a.userId.localeCompare(b.userId))
+        ).toEqual(
+          [
+            ["chair", "chair"],
+            ["eastmember", "member"],
+            ["inviter", "officer"],
+            ["westmember", "member"],
+          ].map(([id, roleKey]) => ({
+            email: `${id}@example.com`,
+            name: id,
+            roleKey,
+            userId: id,
+          }))
+        );
+
+        expect(yield* view("inviter")).toMatchObject({
+          assignableRoles: ["member"],
+          canInvite: true,
+          myRoleKey: "officer",
+        });
+
+        expect(yield* view("eastmember")).toMatchObject({
+          assignableRoles: [],
+          canInvite: false,
+          myRoleKey: "member",
+        });
+
+        expect(yield* view("invitee")).toMatchObject({
+          canInvite: false,
+          myRoleKey: "",
+        });
+      })
+    )
+  );
+
+  it.effect("sending and revoking an invite are recorded with the invite", () =>
+    inTree(
+      Effect.gen(function* recordedInvite() {
+        yield* seedOfficer;
+        yield* invite("inviter");
+
+        const [stored] = yield* storedInvites;
+        const id = stored?.id ?? "";
+
+        expect(yield* decisions).toEqual(
+          recorded({
+            email: "new@example.com",
+            inviteId: id,
+            roleKey: "member",
+          })
+        );
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect(yield* revoke("inviter", id)).toBe(true);
+        expect(yield* decisions).toEqual(recorded({ inviteId: id }));
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect(yield* revoke("inviter", id)).toBe(false);
+        expect(yield* decisions).toEqual([]);
+      })
+    )
+  );
+
+  it.effect("a caller without the right neither sends, lists nor revokes", () =>
+    inTree(
+      Effect.gen(function* refusedInvites() {
+        yield* seedOfficer;
+        yield* invite("inviter");
+
+        const [stored] = yield* storedInvites;
+        const id = stored?.id ?? "";
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect((yield* refusal(invite("eastmember"))).tag).toBe("Forbidden");
+        expect((yield* refusal(listing("eastmember"))).tag).toBe("Forbidden");
+        expect((yield* refusal(revoke("eastmember", id))).tag).toBe(
+          "Forbidden"
+        );
+
+        expect(yield* decisions).toEqual(
+          Array.from({ length: 3 }, () => ({
+            ...denied("east"),
+            subjectId: "eastmember",
+          }))
+        );
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect(yield* refusal(invite("invitee"))).toEqual(
+          forbidden("org:no-seat")
+        );
+        expect(yield* refusal(listing("invitee"))).toEqual(
+          forbidden("org:no-seat")
+        );
+
+        expect(yield* decisions).toEqual(
+          Array.from({ length: 2 }, () => ({
+            ...denied(tenantId),
+            subjectId: "invitee",
+          }))
+        );
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect((yield* refusal(invite("inviter", "chair"))).tag).toBe(
+          "Forbidden"
+        );
+
+        expect(yield* decisions).toEqual([
+          { ...denied("east", "org.seat.assign_chair"), subjectId: "inviter" },
+        ]);
+
+        const after = yield* storedInvites;
+
+        expect(after).toHaveLength(1);
+        expect(after[0]?.revokedAt).toBeNull();
+      })
+    )
+  );
+
+  it.effect("an officer's refused revoke of a chair invite is recorded", () =>
+    inTree(
+      Effect.gen(function* refusedRevoke() {
+        yield* seedTree;
+        yield* inTenant((db) =>
+          db.insert(seats).values({
+            id: "seat-root-officer",
+            orgId: "root",
+            roleKey: "officer",
+            tenantId,
+            userId: "inviter",
+            validFrom: since,
+          })
+        );
+        yield* invite("chair", "chair");
+
+        const [stored] = yield* storedInvites;
+
+        yield* inTenant((db) => db.delete(accessDecisions));
+
+        expect((yield* refusal(revoke("inviter", stored?.id ?? ""))).tag).toBe(
+          "Forbidden"
+        );
+        expect(yield* decisions).toEqual([
+          { ...denied("root", "org.seat.assign_chair"), subjectId: "inviter" },
+        ]);
+      })
+    )
+  );
+
+  it.effect("an unknown role or invite is refused", () =>
+    inTree(
+      Effect.gen(function* unknownInputs() {
+        yield* seedOfficer;
+
+        expect((yield* refusal(invite("chair", "owner"))).tag).toBe(
+          "InviteRejected"
+        );
+        expect((yield* refusal(revoke("chair", "invite-gone"))).tag).toBe(
+          "NotFound"
+        );
+        expect(yield* storedInvites).toEqual([]);
+      })
+    )
+  );
+
+  it.effect(
+    "an invite is withdrawn when the server has no public address",
+    () =>
+      inTree(
+        Effect.gen(function* noAddress() {
+          yield* seedOfficer;
+
+          expect((yield* refusal(invite("chair"))).tag).toBe(
+            "InviteMailFailed"
+          );
+
+          const [stored] = yield* storedInvites;
+
+          expect(stored?.revokedAt).not.toBeNull();
+
+          const withdrawal = (yield* decisions).filter(
+            (row) =>
+              JSON.stringify(row.after) ===
+              JSON.stringify({ inviteId: stored?.id })
+          );
+
+          expect(withdrawal).toEqual(
+            ["org.invite", "org.seat.assign_member"].map((action) => ({
+              action,
+              after: { inviteId: stored?.id },
+              decision: "allow",
+              resourceId: "root",
+              resourceType: "Org",
+              subjectId: "chair",
+            }))
+          );
+        }),
+        null
+      )
+  );
+});

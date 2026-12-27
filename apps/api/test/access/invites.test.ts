@@ -793,7 +793,9 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
               yield* db
                 .update(user)
-                .set({ name: 'Evil <a href="https://x.test">Link</a>\nName' })
+                .set({
+                  name: 'Evil <a href="https://x.test">Link</a>\nName',
+                })
                 .where(eq(user.id, a.userId));
             })
           );
@@ -836,7 +838,9 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
               );
               yield* db
                 .update(user)
-                .set({ name: 'Evil <a href="https://x.test">Link</a>\nName' })
+                .set({
+                  name: 'Evil <a href="https://x.test">Link</a>\u0007\u007F\nName',
+                })
                 .where(eq(user.id, a.userId));
             })
           );
@@ -1587,6 +1591,93 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(refused.status).toBe(422);
           expect(refused.text).toContain("invite-not-allowed");
+        })
+    );
+
+    it.effect(
+      "accept waits for a seat being given to the same user in another org, then refuses a second one",
+      () =>
+        Effect.gen(function* inviteeSeated() {
+          clearTestMails();
+          const { databaseUrl } = yield* TestApi;
+          const chair = yield* signUp("chair-seating@example.com");
+          const guest = yield* signUp("guest-seating@example.com");
+          const tenantId = yield* tenantOf(databaseUrl, chair.userId);
+          const rootOrg = yield* orgOf(databaseUrl, chair.userId);
+
+          const created = yield* call(
+            chair.token,
+            "post",
+            "/api/access/invites",
+            { email: "guest-seating@example.com", roleKey: "member" },
+            tenantId
+          );
+
+          expect(created.status).toBe(200);
+
+          const accepting = yield* inDatabase(
+            databaseUrl,
+            Effect.gen(function* giveSeat() {
+              const db = yield* Database;
+
+              yield* db.withTenant(
+                tenantId,
+                Effect.gen(function* addSecondOrg() {
+                  yield* db.insert(orgs).values({
+                    id: "orgseating",
+                    kindId: "team",
+                    name: "Seating",
+                    tenantId,
+                  });
+
+                  yield* db.insert(orgPaths).values(
+                    ["ledger", "structure"].map((hierarchy) => ({
+                      hierarchy,
+                      orgId: "orgseating",
+                      path: `${rootOrg}.orgseating`,
+                      tenantId,
+                    }))
+                  );
+                })
+              );
+
+              return yield* db.withTenant(
+                tenantId,
+                Effect.gen(function* holdSeat() {
+                  yield* db.insert(seats).values({
+                    id: "seat-guest-seating",
+                    orgId: "orgseating",
+                    roleKey: "officer",
+                    tenantId,
+                    userId: guest.userId,
+                  });
+
+                  const fiber = yield* Effect.forkDetach(
+                    accept(guest.token, "guest-seating@example.com")
+                  );
+
+                  const early = yield* Fiber.join(fiber).pipe(
+                    Effect.timeoutOption("1 second")
+                  );
+
+                  expect(Option.isNone(early)).toBe(true);
+
+                  return fiber;
+                })
+              );
+            })
+          );
+
+          const refused = yield* Fiber.join(accepting);
+
+          expect(refused.status).toBe(422);
+          expect(refused.text).toContain("already-member");
+
+          const members = yield* membersForUser(databaseUrl, guest.userId);
+
+          expect(
+            members.filter((member) => member.tenantId === tenantId)
+          ).toHaveLength(1);
         })
     );
   }
