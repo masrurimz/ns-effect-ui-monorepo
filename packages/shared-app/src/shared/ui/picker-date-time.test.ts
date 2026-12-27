@@ -7,6 +7,7 @@ import {
   draftDateFromText,
   draftTimeFromText,
   dueDraftForValue,
+  dueShortcuts,
   formatDueAt,
 } from "./picker-date-time.ts";
 
@@ -173,6 +174,46 @@ describe("dueDraftForValue", () => {
         epochOf(instant)
       );
     }
+  });
+});
+
+describe("dueShortcuts", () => {
+  it("uses the Jakarta day after the UTC day boundary", () => {
+    const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "Asia/Jakarta");
+
+    expect(shortcuts.map((shortcut) => shortcut.label)).toEqual([
+      "Today",
+      "Tomorrow",
+      "Next week",
+    ]);
+    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+      epochOf(utc("2026-12-26T00:00:00Z")),
+      epochOf(utc("2026-12-27T00:00:00Z")),
+      epochOf(utc("2027-01-02T00:00:00Z")),
+    ]);
+  });
+
+  it("uses the New York day before the UTC day boundary", () => {
+    const shortcuts = dueShortcuts(
+      utc("2026-12-26T02:00:00Z"),
+      "America/New_York"
+    );
+
+    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+      epochOf(utc("2026-12-25T00:00:00Z")),
+      epochOf(utc("2026-12-26T00:00:00Z")),
+      epochOf(utc("2027-01-01T00:00:00Z")),
+    ]);
+  });
+
+  it("keeps the UTC day in UTC", () => {
+    const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "UTC");
+
+    expect(shortcuts.map((shortcut) => epochOf(shortcut.date))).toEqual([
+      epochOf(utc("2026-12-25T00:00:00Z")),
+      epochOf(utc("2026-12-26T00:00:00Z")),
+      epochOf(utc("2027-01-01T00:00:00Z")),
+    ]);
   });
 });
 

@@ -56,7 +56,6 @@ export {
   GroupedSeparator,
   popoverOptionRowClass,
   SheetOptionRow,
-  sheetCardClass,
 } from "./grouped-row.ts";
 
 export type { SheetOptionRowOptions } from "./grouped-row.ts";

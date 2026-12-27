@@ -2,7 +2,6 @@ import { DateTime } from "effect";
 import type { Html } from "effect/ui/html";
 import {
   Calendar,
-  DateField,
   DatePicker,
   TimeField,
   TimeOfDay,
@@ -16,24 +15,17 @@ import {
   CalendarNext,
   CalendarPrevious,
   CalendarRoot,
-  DateFieldInput,
   DatePickerControl,
   DatePickerInput,
   DatePickerPopup,
   DatePickerTrigger,
   TimeFieldInput,
 } from "./effectcn/index.ts";
-import type {
-  CalendarParts,
-  DateFieldParts,
-  DatePickerParts,
-  TimeFieldParts,
-} from "./effectcn/index.ts";
+import type { CalendarParts, TimeFieldParts } from "./effectcn/index.ts";
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
-import { sheetCardClass } from "./grouped-row.ts";
 import {
   PickerFieldTrigger,
-  SheetCloseButton,
+  SheetConfirmButton,
   SheetDialog,
   SheetHeader,
 } from "./picker-surface.ts";
@@ -124,6 +116,27 @@ export const dueDraftForValue = (
     month: date,
     time: wallTimeOfDay(source),
   };
+};
+
+export interface DueShortcut {
+  readonly date: DateTime.Utc;
+  readonly label: string;
+}
+
+const addWallDays = (date: DateTime.Utc, days: number): DateTime.Utc =>
+  DateTime.makeUnsafe(date.epochMilliseconds + days * 86_400_000);
+
+export const dueShortcuts = (
+  now: DateTime.Utc,
+  timeZone: string
+): readonly DueShortcut[] => {
+  const today = wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone));
+
+  return [
+    { date: today, label: "Today" },
+    { date: addWallDays(today, 1), label: "Tomorrow" },
+    { date: addWallDays(today, 7), label: "Next week" },
+  ];
 };
 
 export const commitDueDraft = (
@@ -219,14 +232,13 @@ export interface PickerDateTimeOptions<Msg> {
   readonly open: boolean;
   readonly surface: PickerSurfaceKind;
   readonly timeZone: string;
-  readonly today: DateTime.Utc;
   readonly value: DateTime.Utc | null;
 }
 
 const tallDayClass =
-  "inline-grid h-11 min-h-11 w-10 place-items-center rounded-sm p-0 text-[13px] text-foreground tabular-nums " +
+  "inline-grid h-11 min-h-11 w-11 max-w-full place-items-center rounded-full p-0 text-[13px] text-foreground tabular-nums " +
   "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
-  "not-data-[selected]:data-[today]:bg-accent data-[today]:font-semibold " +
+  "not-data-[selected]:data-[today]:font-semibold not-data-[selected]:data-[today]:ring-1 not-data-[selected]:data-[today]:ring-inset not-data-[selected]:data-[today]:ring-foreground " +
   "not-data-[selected]:data-[outside-month]:text-muted-foreground not-data-[selected]:data-[outside-month]:opacity-55 " +
   "data-[selected]:bg-brand data-[selected]:text-brand-foreground data-[selected]:hover:bg-brand " +
   "data-[unavailable]:cursor-not-allowed data-[unavailable]:text-muted-foreground data-[unavailable]:line-through " +
@@ -240,7 +252,42 @@ export const PickerDateTime = <Msg>(
 ) => {
   const tall = options.surface === "sheet";
 
-  const navClass = tall ? "size-11 h-11 w-11" : undefined;
+  const now = DateTime.nowUnsafe();
+
+  const today = wallDateUtc(DateTime.setZoneNamedUnsafe(now, options.timeZone));
+
+  const navClass = tall
+    ? "size-11 rounded-full border-0 bg-transparent hover:bg-accent [&_svg]:size-5"
+    : "size-9 rounded-full border-0 bg-transparent hover:bg-accent [&_svg]:size-4";
+
+  const shortcutsRow = h.div.class("flex flex-row flex-wrap gap-2").children(
+    dueShortcuts(now, options.timeZone).map((shortcut) => {
+      const selected =
+        options.draftDate !== null &&
+        options.draftDate.epochMilliseconds === shortcut.date.epochMilliseconds;
+
+      return h.button
+        .attr("type", "button")
+        .attr("aria-pressed", selected ? "true" : "false")
+        .class(
+          `flex ${tall ? "h-11 px-4 text-sm" : "h-9 px-3 text-[13px]"} items-center justify-center rounded-full bg-secondary font-semibold text-foreground transition-colors duration-150 hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50`
+        )
+        .on("click", options.onDraftDate(shortcut.date))
+        .children(shortcut.label);
+    })
+  );
+
+  const removeDateRow =
+    options.value === null
+      ? null
+      : h.button
+          .attr("type", "button")
+          .attr("aria-label", `${options.label} Clear`)
+          .class(
+            "flex h-12 w-full items-center rounded-[14px] px-4 text-left text-base text-destructive transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          )
+          .on("click", options.onCommit(null))
+          .children(`Remove ${options.label.toLowerCase()}`);
 
   const footer = h.div
     .class("mt-1 flex flex-row items-center justify-end gap-2")
@@ -286,83 +333,90 @@ export const PickerDateTime = <Msg>(
 
   const calendarFor = (parts: CalendarParts) =>
     CalendarRoot(h, parts, {
-      class: tall ? "w-full" : undefined,
+      class: "w-full",
       variant: "ghost",
     }).children(
-      h.div
-        .class("flex min-h-7 items-center gap-1")
-        .children(
-          CalendarPrevious(h, parts, { class: navClass }),
-          CalendarHeading(h, parts),
-          CalendarNext(h, parts, { class: navClass })
-        ),
+      h.div.class("flex min-h-9 items-center gap-1 pl-2").children(
+        CalendarHeading(h, parts, {
+          class: "flex-none text-left text-sm font-semibold",
+        }),
+        h.div
+          .class("ml-auto flex flex-row items-center")
+          .children(
+            CalendarPrevious(h, parts, { class: navClass }),
+            CalendarNext(h, parts, { class: navClass })
+          )
+      ),
       CalendarGrid(h, parts, {
-        class: tall ? "mx-auto" : undefined,
+        class: "mx-auto",
         dayClass: tall ? tallDayClass : undefined,
       })
     );
 
   const timeRow = (timeParts: TimeFieldParts) =>
-    h.div.class("flex flex-col gap-1.5").children(
-      h.label.class(FIELD_LABEL_CLASS).children("Due time"),
-      TimeFieldInput(h, timeParts, {
-        class: FIELD_CLASS,
-      })
-        .attr("aria-label", "Due time")
-        .on("input", ({ value }) => {
-          const time = draftTimeFromText(value);
+    tall
+      ? h.div
+          .class(
+            "flex min-h-[52px] flex-row items-center justify-between gap-3 px-4"
+          )
+          .children(
+            h.span.class("text-base text-foreground").children("Time"),
+            TimeFieldInput(h, timeParts, {
+              class:
+                "h-11 w-28 rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            })
+              .attr("aria-label", "Due time")
+              .on("input", ({ value }) => {
+                const time = draftTimeFromText(value);
 
-          return time === null ? undefined : options.onDraftTime(time);
-        })
-    );
+                return time === null ? undefined : options.onDraftTime(time);
+              })
+          )
+      : h.div.class("flex flex-col gap-1.5").children(
+          h.label.class(FIELD_LABEL_CLASS).children("Due time"),
+          TimeFieldInput(h, timeParts, {
+            class: FIELD_CLASS,
+          })
+            .attr("aria-label", "Due time")
+            .on("input", ({ value }) => {
+              const time = draftTimeFromText(value);
 
-  const dateRow = (dateParts: DateFieldParts | DatePickerParts) =>
-    h.div.class("flex flex-col gap-1.5").children(
-      DateFieldInput(h, dateParts, {
-        class: FIELD_CLASS,
-      })
-        .attr("aria-label", `${options.label} text`)
-        .on("input", ({ value }) => {
-          const date = draftDateFromText(value);
+              return time === null ? undefined : options.onDraftTime(time);
+            })
+        );
 
-          return date === null ? undefined : options.onDraftDate(date);
-        })
-    );
+  const panel = (calendarParts: CalendarParts, timeParts: TimeFieldParts) => {
+    if (tall) {
+      return h.div
+        .class("flex flex-col gap-4")
+        .children(
+          shortcutsRow,
+          calendarFor(calendarParts),
+          timeRow(timeParts),
+          ...(removeDateRow === null ? [] : [removeDateRow])
+        );
+    }
 
-  const panel = (
-    calendarParts: CalendarParts,
-    timeParts: TimeFieldParts,
-    dateParts: DateFieldParts | DatePickerParts | undefined
-  ) => {
-    const body = [
-      ...(dateParts === undefined ? [] : [dateRow(dateParts)]),
-      calendarFor(calendarParts),
-      timeRow(timeParts),
-    ];
-
-    return h.div.class("flex flex-col gap-3").children(
-      ...(tall
-        ? [
-            h.div
-              .attr("data-sheet-card", "")
-              .class(`${sheetCardClass} gap-3 p-3`)
-              .children(...body),
-          ]
-        : body),
-      footer
-    );
+    return h.div
+      .class("flex flex-col gap-4")
+      .children(
+        shortcutsRow,
+        calendarFor(calendarParts),
+        timeRow(timeParts),
+        footer
+      );
   };
 
-  const withTimeField = (
-    calendarParts: CalendarParts,
-    dateParts?: DateFieldParts | DatePickerParts
-  ) =>
+  const withTimeField = (calendarParts: CalendarParts) =>
     TimeField(h, {
       onEmit: {
         Committed: ({ time }) => options.onDraftTime(time),
       },
-      props: { locale: options.locale, value: options.draftTime },
-      view: (timeParts) => panel(calendarParts, timeParts, dateParts),
+      props: {
+        locale: options.locale,
+        value: tall ? (options.draftTime ?? defaultDueTime) : options.draftTime,
+      },
+      view: (timeParts) => panel(calendarParts, timeParts),
     });
 
   const triggerText =
@@ -397,7 +451,7 @@ export const PickerDateTime = <Msg>(
         month: options.draftMonth,
         open: options.open,
         sideOffset: 6,
-        today: options.today,
+        today,
         topLayer: true,
         value: options.draftDate,
       },
@@ -431,25 +485,18 @@ export const PickerDateTime = <Msg>(
     });
   }
 
-  const nestedPanel = DateField(h, {
+  const nestedPanel = Calendar(h, {
     onEmit: {
-      Committed: ({ date }) => options.onDraftDate(date),
+      Picked: ({ date }) => options.onDraftDate(date),
+      RequestedMonth: ({ month }) => options.onDraftMonth(month),
     },
-    props: { locale: options.locale, value: options.draftDate },
-    view: (dateParts) =>
-      Calendar(h, {
-        onEmit: {
-          Picked: ({ date }) => options.onDraftDate(date),
-          RequestedMonth: ({ month }) => options.onDraftMonth(month),
-        },
-        props: {
-          locale: options.locale,
-          month: options.draftMonth,
-          today: options.today,
-          value: options.draftDate,
-        },
-        view: (calendarParts) => withTimeField(calendarParts, dateParts),
-      }),
+    props: {
+      locale: options.locale,
+      month: options.draftMonth,
+      today,
+      value: options.draftDate,
+    },
+    view: (calendarParts) => withTimeField(calendarParts),
   });
 
   const sheet = SheetDialog(h, {
@@ -457,12 +504,23 @@ export const PickerDateTime = <Msg>(
     insetBottom: options.insetBottom,
     keyboardHeight: options.keyboardHeight,
     onCancel: options.onOpenChange(false),
+    onSwipeClose: options.onOpenChange(false),
     open: options.open,
   }).children(
     h.div.class("mx-auto w-full max-w-[640px]").children(
       SheetHeader(h, {
         label: options.label,
-        trailing: SheetCloseButton(h, options.onOpenChange(false)),
+        onClose: options.onOpenChange(false),
+        trailing: SheetConfirmButton(h, {
+          label: `${options.label} Done`,
+          onClick: options.onCommit(
+            commitDueDraft(
+              options.draftDate,
+              options.draftTime,
+              options.timeZone
+            )
+          ),
+        }),
       }),
       nestedPanel
     )

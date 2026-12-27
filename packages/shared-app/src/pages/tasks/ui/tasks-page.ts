@@ -387,7 +387,11 @@ export const TasksPageNoDeps = Html.component({
       $.emit(TasksPageEventsSchema.UpdatedDraftTag({ value })),
     UpdatedDraftTitle: ($, { value }) =>
       $.emit(TasksPageEventsSchema.UpdatedDraftTitle({ value })),
-    UpdatedDueDraftDate: ($, { date }) => $.evolve({ draftDueDate: date }),
+    UpdatedDueDraftDate: ($, { date }) =>
+      $.evolve({
+        draftDueDate: date,
+        draftDueMonth: date ?? $.model.draftDueMonth,
+      }),
     UpdatedDueDraftMonth: ($, { month }) => $.evolve({ draftDueMonth: month }),
     UpdatedDueDraftTime: ($, { time }) => $.evolve({ draftDueTime: time }),
     UpdatedQuickTitle: ($, { value }) => $.evolve({ quickTitle: value }),
@@ -418,10 +422,6 @@ export const TasksPageNoDeps = Html.component({
     } = presentationForSnapshot(snapshot);
 
     const now = DateTime.nowUnsafe();
-
-    const today = DateTime.makeUnsafe(
-      `${DateTime.formatIsoDateUtc(now)}T00:00:00Z`
-    );
 
     const tasksLoading =
       !AsyncResult.isSuccess(h.queries.tasks) &&
@@ -596,7 +596,6 @@ export const TasksPageNoDeps = Html.component({
             open: model.dueOpen,
             surface,
             timeZone,
-            today,
             value: model.draftDueAt,
           })
         ),
