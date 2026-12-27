@@ -5,6 +5,7 @@ import type { Accordion, AccordionItem } from "effect/ui/kit";
 import { cn } from "./cn.ts";
 
 type AccordionParts = Component.Headless.Parts<typeof Accordion>;
+
 type AccordionItemParts = Component.Headless.Parts<typeof AccordionItem>;
 
 const variants = {

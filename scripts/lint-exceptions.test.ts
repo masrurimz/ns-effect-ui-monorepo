@@ -17,9 +17,9 @@ it("every rule exception states its reason after --", () => {
   const silent = [...ownedFiles.scanSync(root)]
     .filter((file) => !skipped.test(file))
     .flatMap((file) =>
-      [...readFileSync(`${root}${file}`, "utf-8").matchAll(suppression)]
-        .filter(([text]) => !/ -- \S/u.test(text))
-        .map(([text]) => `${file}: ${text}`)
+      [
+        ...readFileSync(`${root}${file}`, "utf-8").matchAll(suppression),
+      ].flatMap(([text]) => (/ -- \S/u.test(text) ? [] : [`${file}: ${text}`]))
     );
 
   expect(silent).toEqual([]);

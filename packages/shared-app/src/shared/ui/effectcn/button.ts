@@ -32,6 +32,7 @@ const sizes = {
 } as const;
 
 export type ButtonVariant = keyof typeof variants;
+
 export type ButtonSize = keyof typeof sizes;
 
 export const buttonVariants = (

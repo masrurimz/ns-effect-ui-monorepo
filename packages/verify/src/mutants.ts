@@ -26,7 +26,7 @@ if (source === undefined || tests.length === 0) {
 }
 
 const ReachSchema = Schema.fromJsonString(
-  Schema.Struct({ file: Schema.String, reached: Schema.Array(Schema.Number) })
+  Schema.Struct({ file: Schema.String, reached: Schema.Array(Schema.Finite) })
 );
 
 const runTests = async (

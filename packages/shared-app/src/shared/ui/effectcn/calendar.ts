@@ -64,6 +64,7 @@ export const CalendarHeading = <Msg>(
   } = {}
 ) => {
   const month = options.month ?? calendar.months[0];
+
   return month
     .heading(
       h.div.class(
@@ -119,6 +120,7 @@ export const CalendarGrid = <Msg>(
   } = {}
 ) => {
   const month = options.month ?? calendar.months[0];
+
   return month.grid(h.table.class(cn("block w-full", options.class))).children(
     h.thead
       .class("block")

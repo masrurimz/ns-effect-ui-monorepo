@@ -14,6 +14,7 @@ const variants = {
 } as const;
 
 export type ProgressSize = keyof typeof sizes;
+
 export type ProgressVariant = keyof typeof variants;
 
 interface ClassOption {

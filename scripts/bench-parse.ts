@@ -74,7 +74,7 @@ const decodeMarked = <A>(
     return Option.none();
   }
 
-  return Schema.decodeUnknownOption(Schema.fromJsonString(schema))(
+  return Schema.decodeOption(Schema.fromJsonString(schema))(
     line.slice(jsonStart, jsonEnd + 1)
   );
 };

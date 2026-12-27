@@ -16,6 +16,7 @@ const sizes = {
 } as const;
 
 export type EmptyVariant = keyof typeof variants;
+
 export type EmptySize = keyof typeof sizes;
 
 interface ClassOption {

@@ -33,8 +33,11 @@ const statuses = {
 } as const;
 
 export type AvatarSize = keyof typeof sizes;
+
 export type AvatarCorner = keyof typeof corners;
+
 export type AvatarVariant = keyof typeof variants;
+
 export type AvatarStatusValue = keyof typeof statuses;
 
 interface ClassOption {

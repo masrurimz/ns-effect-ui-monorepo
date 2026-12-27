@@ -33,6 +33,7 @@ export const Stepper = <Msg>(
   } = {}
 ) => {
   const orientation = options.orientation ?? "horizontal";
+
   return h.ol
     .class(
       cn(

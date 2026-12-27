@@ -240,7 +240,7 @@ export const createAndroidDriver = async ({
 
       const logs = await client.observability.logs({ action: "start" });
 
-      const decoded = Schema.decodeUnknownExit(LogPath)(logs);
+      const decoded = Schema.decodeExit(LogPath)(logs);
 
       if (Exit.isSuccess(decoded)) {
         logPath = decoded.value.path;

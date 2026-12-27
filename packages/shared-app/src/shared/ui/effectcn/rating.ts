@@ -98,6 +98,7 @@ export const RatingDisplay = <Msg>(
   }
 ) => {
   const max = options.max ?? 5;
+
   return h.span
     .class(
       cn(
@@ -110,6 +111,7 @@ export const RatingDisplay = <Msg>(
     .children(
       Array.from({ length: max }, (_, index) => {
         const share = Math.min(1, Math.max(0, options.value - index));
+
         return h.span
           .class("relative inline-grid text-muted-foreground/25")
           .children(

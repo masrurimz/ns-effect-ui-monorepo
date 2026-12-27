@@ -796,9 +796,9 @@ const readSnapshot = async (): Promise<Snapshot | undefined> => {
 
   const text = await Bun.file(snapshotPath).text();
 
-  const decoded = Schema.decodeExit(
-    Schema.fromJsonString(SnapshotSchema)
-  )(text);
+  const decoded = Schema.decodeExit(Schema.fromJsonString(SnapshotSchema))(
+    text
+  );
 
   if (Exit.isFailure(decoded)) {
     throw new Error("scripts/effectcn-snapshot.json: unexpected snapshot");
@@ -1051,6 +1051,10 @@ try {
   } catch {
     console.log("effectcn import: first lint pass applied fixes");
   }
+
+  await runStep(lintBin, ["--fix", "--quiet", effectcnTarget]).catch(() => {
+    console.log("effectcn import: second lint pass applied fixes");
+  });
 
   await runStep(lintBin, ["--fix", effectcnTarget]);
 

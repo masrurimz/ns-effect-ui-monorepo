@@ -27,6 +27,7 @@ export const ToastViewport = <Msg>(
   options: ClassOption & { readonly position?: ToastPosition | undefined } = {}
 ) => {
   const position = options.position ?? "bottom-right";
+
   return toastProvider.viewport(
     h.div
       .class(
@@ -215,7 +216,9 @@ export const ToastIcon = <Msg>(
       )
       .attr("aria-hidden", "true");
   }
+
   const icon = iconFor(toast.type);
+
   return icon === undefined
     ? undefined
     : h

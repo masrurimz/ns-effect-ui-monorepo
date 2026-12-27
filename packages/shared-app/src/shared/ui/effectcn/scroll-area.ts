@@ -18,6 +18,7 @@ const visibilities = {
 } as const;
 
 export type ScrollAreaFade = keyof typeof fades;
+
 export type ScrollAreaScrollbarVisibility = keyof typeof visibilities;
 
 interface ClassOption {

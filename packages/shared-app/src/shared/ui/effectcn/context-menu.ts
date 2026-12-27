@@ -38,13 +38,23 @@ export const ContextMenuSubTrigger = <Msg>(
 ) => MenuSubTrigger(h, contextMenu, submenu, options);
 
 export { MenuPositioner as ContextMenuPositioner } from "./menu.ts";
+
 export { MenuPopup as ContextMenuPopup } from "./menu.ts";
+
 export { MenuItem as ContextMenuItem } from "./menu.ts";
+
 export { MenuLinkItem as ContextMenuLinkItem } from "./menu.ts";
+
 export { MenuCheckboxItem as ContextMenuCheckboxItem } from "./menu.ts";
+
 export { MenuRadioGroup as ContextMenuRadioGroup } from "./menu.ts";
+
 export { MenuRadioItem as ContextMenuRadioItem } from "./menu.ts";
+
 export { MenuGroup as ContextMenuGroup } from "./menu.ts";
+
 export { MenuLabel as ContextMenuLabel } from "./menu.ts";
+
 export { MenuSeparator as ContextMenuSeparator } from "./menu.ts";
+
 export { MenuShortcut as ContextMenuShortcut } from "./menu.ts";

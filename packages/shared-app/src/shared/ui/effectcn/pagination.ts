@@ -26,6 +26,7 @@ const variants = {
 } as const;
 
 export type PaginationSize = keyof typeof sizes;
+
 export type PaginationVariant = keyof typeof variants;
 
 type ItemOptions = ClassOption & {

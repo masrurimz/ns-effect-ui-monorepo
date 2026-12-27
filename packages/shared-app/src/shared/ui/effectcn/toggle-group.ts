@@ -7,6 +7,7 @@ import { cn } from "./cn.ts";
 type ToggleGroupParts = Component.Headless.Parts<typeof ToggleGroup>;
 
 export type ToggleGroupVariant = "default" | "outline";
+
 export type ToggleGroupSize = "default" | "sm" | "lg";
 
 export const ToggleGroupRoot = <Msg>(

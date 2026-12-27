@@ -10,6 +10,7 @@ const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
 const levels = { low: "low", medium: "medium", high: "high" } as const;
 
 export type MeterSize = keyof typeof sizes;
+
 export type MeterLevel = keyof typeof levels;
 
 interface ClassOption {

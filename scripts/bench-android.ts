@@ -66,7 +66,10 @@ interface Options {
   readonly serial: string | undefined;
 }
 
-class BenchError extends Schema.TaggedError<BenchError>()("BenchError", {
+class BenchError extends Schema.TaggedError<
+  BenchError,
+  { readonly brand: unique symbol }
+>()("BenchError", {
   message: Schema.String,
 }) {}
 
@@ -110,7 +113,7 @@ const adb: (
   const { exitCode, output } = yield* Effect.scoped(run);
 
   if (!allowFailure && exitCode !== 0) {
-    yield* new BenchError({
+    return yield* new BenchError({
       message: `adb ${args.join(" ")} failed: ${output.trim() || "no output"}`,
     });
   }
@@ -231,10 +234,12 @@ const ensureAppInstalled: (
       output.includes("No such") ||
       !output.includes(PACKAGE_NAME)
     ) {
-      yield* new BenchError({
+      return yield* new BenchError({
         message: `Android app ${PACKAGE_NAME} is not installed. Build an APK in CI and run: bun scripts/bench-android.ts --apk <apk>`,
       });
     }
+
+    return yield* Effect.void;
   });
 
 const runOnce: (
@@ -266,7 +271,7 @@ const runOnce: (
   ]);
 
   if (startOutput.includes("Error:")) {
-    yield* new BenchError({
+    return yield* new BenchError({
       message: `am start failed for ${mode}: ${startOutput.trim()}`,
     });
   }
@@ -280,11 +285,13 @@ const runOnce: (
     PACKAGE_NAME,
   ]);
 
-  return [
+  const measured: BenchResult[] = [
     { metric: "M1", run, unit: "ms", value: parseStartTime(startOutput) },
     ...results.map((result) => ({ ...result, run })),
     { metric: "M5", run, unit: "MB", value: parsePssMb(meminfo) },
-  ].map((result) => ({ ...result, mode }));
+  ];
+
+  return measured.map((result) => ({ ...result, mode }));
 });
 
 const bench = Command.make(
@@ -352,7 +359,7 @@ const bench = Command.make(
     const missing = MetricSchema.literals.filter((metric) => !summary[metric]);
 
     if (missing.length > 0) {
-      yield* new BenchError({
+      return yield* new BenchError({
         message: `Bench did not collect all metrics. Missing: ${missing.join(", ")}`,
       });
     }
@@ -364,6 +371,8 @@ const bench = Command.make(
       `${JSON.stringify(summary, null, 2)}\n`
     );
     yield* Console.log(`Wrote ${active.out}`);
+
+    return yield* Effect.void;
   })
 ).pipe(
   Command.withDescription(

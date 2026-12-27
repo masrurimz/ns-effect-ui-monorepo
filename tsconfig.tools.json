@@ -23,7 +23,8 @@
           "@effect/platform-bun",
           "@effect/platform-node",
           "effect/ai",
-          "effect/encoding"
+          "effect/encoding",
+          "effect/cli"
         ],
         "allowedExperimentalApis": [
           "effect/ui",
