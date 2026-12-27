@@ -50,7 +50,7 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 - `Bun.redis`, `Bun.s3` and the HTTP/2 server stay unused. The template has no cache or object store, and a reverse proxy ends TLS, as `docs/deploy.md` says.
 - `node:` imports stay in scripts where Bun has no shorter equivalent. Bun implements them, so they do not need Node.
 - Oracle tests use `@tanstack/oracles` with `fast-check` and run inside `bun run test`. The library is pre-1.0, so its version is exact. The gap check is `bun run mutants`, which reuses the library's mutant generator and counts a mutant as caught when any test fails. The library's own `oracle-gaps` command needs Node and counts only oracle files. The gap check stays out of CI, because a full run over `access-live.ts` takes most of an hour.
-- `tla-ts` (npm `tla`) checks every formal model and needs no Java. `delegation.tla.ts` imports the real `compileGrants`, so no hand-written model can drift from it. `AgentWrite.tla` and `Reorg.tla` describe Postgres locks, which `tla-ts` cannot import. It is a research preview, so its version is pinned exactly. It finds packages through Node's `module.registerHooks`, which Bun 1.5.0 lacks, so `patches/tla@0.0.24.patch` uses `Bun.resolveSync` instead.
+- `tla-ts` (npm `tla`) checks every formal model and needs no Java. `delegation.tla.ts` imports the real `compileGrants`, so no hand-written model can drift from it. `AgentWrite.tla` and `Reorg.tla` describe Postgres locks, which `tla-ts` cannot import. It is a research preview, so its version is pinned exactly. It finds packages through Node's `module.registerHooks`, which Bun 1.5.0 lacks, so `patches/tla@0.0.25.patch` uses `Bun.resolveSync` instead.
 
 ## Revisit triggers
 

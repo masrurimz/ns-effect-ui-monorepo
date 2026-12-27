@@ -256,7 +256,7 @@
         "@types/node": "catalog:",
         "agent-device": "0.22.11",
         "playwright-core": "1.66.1",
-        "tla": "0.0.24",
+        "tla": "0.0.25",
       },
     },
   },
@@ -267,7 +267,7 @@
   "patchedDependencies": {
     "nativescript@9.2.1": "patches/nativescript@9.2.1.patch",
     "effect@4.2.2": "patches/effect@4.2.2.patch",
-    "tla@0.0.24": "patches/tla@0.0.24.patch",
+    "tla@0.0.25": "patches/tla@0.0.25.patch",
   },
   "catalog": {
     "@effect/platform-bun": "4.2.2",
@@ -1867,7 +1867,7 @@
 
     "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
 
-    "tla": ["tla@0.0.24", "", { "dependencies": { "@typescript/typescript6": "6.0.2" }, "bin": { "tla": "dist/cli.js" } }, "sha512-s02uOpbVp5R1N9en4KEKn+vpHTewPT5D1Ik/lwcE/l7OZkUYPYjw5Y4h+zY4bjoKi8QlYiGaV7EtmV3nblLx9A=="],
+    "tla": ["tla@0.0.25", "", { "dependencies": { "@typescript/typescript6": "6.0.2" }, "bin": { "tla": "dist/cli.js" } }, "sha512-4pRktdn5lJVjZ7phokLK6HGDwRgG6ZLIC9vDEMYgeDuf0U67zyNzXT4mC4WEMsdOdEZaMeroBlZdyAulZh8bpg=="],
 
     "to-regex-range": ["to-regex-range@5.0.1", "", { "dependencies": { "is-number": "^7.0.0" } }, "sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ=="],
 
