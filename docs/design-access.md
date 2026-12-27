@@ -321,7 +321,7 @@ flowchart TD
 | `role_overrides` | `tenant_id`, `org_id`, `role_key`, `action`, `scope` | Applies only to seats in that org. |
 | Module capability tables | `tenant_id`, `org_id`, `valid_from`, `valid_to`, module columns | Accounting owns `ledger_owner`, for example. The core does not read these tables. |
 | `agent_delegations` | `tenant_id`, agent and delegating user ids, allowed actions, hierarchy anchors, expiry, revocation | A delegation is bounded by the human's current grants. |
-| `approvals` | `tenant_id`, id, agent, `delegation_id`, approver, action, resource, digest, expiry, status | An approval binds one exact write and delegation and is consumed atomically. |
+| `approvals` | `tenant_id`, id, agent, `delegation_id`, approver, action, resource, `hierarchy`, `context`, digest, expiry, status | An approval binds one exact write and delegation and is consumed atomically. The approver is judged with the stored hierarchy and context. |
 | `access_decisions` | `tenant_id`, `id`, `at`, `actor_id`, `subject_id`, `act_chain`, `approval_id`, `action`, `resource_type`, `resource_id`, `decision`, `reasons`, `before`, `after` | The last two fields are JSONB snapshots. The app role cannot update or delete audit rows. |
 | Resource tables | `tenant_id`, owner and typed hierarchy path columns | A resource has at most one placement in each declared hierarchy. |
 

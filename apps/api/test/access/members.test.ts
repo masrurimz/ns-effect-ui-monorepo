@@ -1,10 +1,12 @@
 import { expect, layer } from "@effect/vitest";
 import { accessDecisions, invites, seats } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
-import { Effect } from "effect";
+import { eq } from "drizzle-orm";
+import { DateTime, Effect } from "effect";
 
 import {
   asUser,
+  duringChange,
   forbidden,
   inTenant,
   inTree,
@@ -35,6 +37,8 @@ const denied = (resourceId: string, action = "org.invite") => ({
   resourceId,
   resourceType: "Org",
 });
+
+const seatEnd = DateTime.toDateUtc(DateTime.makeUnsafe("2020-01-02T00:00:00Z"));
 
 const storedInvites = inTenant((db) => db.select().from(invites));
 
@@ -297,5 +301,36 @@ layer(TestPostgres.layer, {
         }),
         null
       )
+  );
+
+  it.effect("an invite waits for the invitee's seat to end, then is sent", () =>
+    inTree(
+      Effect.gen(function* inviteeLeaving() {
+        yield* seedTree;
+
+        const inviteWest = asUser("chair", (access) =>
+          access.createInvite({
+            email: "westmember@example.com",
+            roleKey: "member",
+          })
+        );
+
+        expect((yield* refusal(inviteWest)).tag).toBe("InviteRejected");
+
+        yield* duringChange(
+          (db) =>
+            db
+              .update(seats)
+              .set({ validTo: seatEnd })
+              .where(eq(seats.id, "seat-west"))
+              .pipe(Effect.orDie),
+          inviteWest
+        );
+
+        expect((yield* storedInvites).map(({ email }) => email)).toEqual([
+          "westmember@example.com",
+        ]);
+      })
+    )
   );
 });

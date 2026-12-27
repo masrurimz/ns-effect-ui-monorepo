@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0e0576a9-1d2a-485c-ac53-fdc2aa0eb098",
+  "prevIds": ["d9a9bd19-d621-49e9-a163-954b73164520"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "approvals", "context"],
+      "writes": [
+        "s|col|public.approvals.context",
+        "n|col|public.approvals.context",
+        "e|col|public.approvals.context"
+      ],
+      "reads": ["n|tbl|public.approvals", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "approvals", "hierarchy"],
+      "writes": [
+        "s|col|public.approvals.hierarchy",
+        "n|col|public.approvals.hierarchy",
+        "e|col|public.approvals.hierarchy"
+      ],
+      "reads": ["n|tbl|public.approvals", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "approvals",
+        "name": "context",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "approvals",
+        "name": "hierarchy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

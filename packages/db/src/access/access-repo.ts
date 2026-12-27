@@ -291,7 +291,9 @@ export interface AccessRepoService {
     readonly action: string;
     readonly resourceType: string;
     readonly resourceId: string;
+    readonly context: object;
     readonly digest: string;
+    readonly hierarchy: string | undefined;
     readonly expiresAt: Date;
   }) => Effect.Effect<ApprovalRow, DatabaseError>;
   readonly loadApproval: (
@@ -1023,7 +1025,9 @@ export class AccessRepo extends Context.Service<
           readonly action: string;
           readonly resourceType: string;
           readonly resourceId: string;
+          readonly context: object;
           readonly digest: string;
+          readonly hierarchy: string | undefined;
           readonly expiresAt: Date;
         }) {
           const [row] = yield* db
@@ -1032,8 +1036,10 @@ export class AccessRepo extends Context.Service<
               action: input.action,
               agentId: input.agentId,
               delegationId: input.delegationId,
+              context: input.context,
               digest: input.digest,
               expiresAt: input.expiresAt,
+              hierarchy: input.hierarchy,
               id: input.id,
               resourceId: input.resourceId,
               resourceType: input.resourceType,
