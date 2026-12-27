@@ -16,7 +16,7 @@ The product ships on the web first. Native phones come later. Desktop apps are f
 ## Layout
 
 - `packages/shared-app/` holds the shared Effect UI app. It has no host code.
-- `packages/shared-app/src` follows Feature-Sliced Design: `app/` (root component, styles), `pages/<route>/` (one slice per screen), `features/<use-case>/` (only once two pages reuse an action), `shared/{api,auth,device,ui}/` (no product rules). Imports go down only (`app → pages → features → shared`), slices import other slices only through their `index.ts`, pages never import pages, and only `app/` imports `pages/`. A folder in `pages/` or `features/` without `index.ts` is a navigation group and holds only slices. `scripts/slices.test.ts` enforces this.
+- `packages/shared-app/src` follows Feature-Sliced Design: `app/` (root component, styles), `pages/<route>/` (one slice per screen), `features/<use-case>/` (only once two pages reuse an action), `shared/{api,auth,device,ui}/` (no product rules). Imports go down only (`app → pages → features → shared`), slices import other slices only through their `index.ts`, pages never import pages, and only `app/` imports `pages/`. A folder in `pages/` or `features/` without `index.ts` is a navigation group and holds only slices. Steiger, the official FSD linter, enforces the imports as part of `bun run lint`. `scripts/slices.test.ts` enforces the folders.
 - Server packages put each feature in its own folder: `domain/src/<feature>/`, `contracts/src/<feature>/`, `db/src/<feature>/`, `apps/api/src/<feature>/`. Cross-feature code stays at the package root.
 - `packages/db/src/reorgs/` (dated edges, change events, `list_due_reorg_tenants`) and `packages/db/src/capabilities/` (`org_capabilities`) are opt-in. Delete those two folders and their migrations to drop dated reorg history and module capability tables. Agents, delegations, and approvals stay core in `packages/db/src/access/`.
 - File names are kebab-case everywhere, enforced by `unicorn/filename-case`. Exported symbols keep PascalCase (`tasks-page.ts` exports `TasksPage`).
@@ -25,7 +25,7 @@ The product ships on the web first. Native phones come later. Desktop apps are f
 - `packages/domain` holds the app model, role table, and forbids. It depends on `packages/access` for internal package dependencies.
 - `packages/identity` provides Better Auth. `apps/api` serves the API over HTTP.
 - `packages/ui-nativescript/` and `packages/ui-nativescript-desktop/` are vendored upstream code. See their `VENDORED.md`. Never edit them. Never import them outside the apps that need them.
-- `scripts/` holds the oxlint plugins, the dependency rule test, and the Android bench. `tools/oxlint/anti-slop/` holds vendored lint rules. See `PROVENANCE.md`.
+- `scripts/` holds two small oxlint plugins, the repo rule tests, and the Android bench. `tools/oxlint/anti-slop/` holds five vendored Effect lint rules that no package ships. See `PROVENANCE.md`.
 
 ## Dependency rule
 
@@ -49,7 +49,9 @@ The product ships on the web first. Native phones come later. Desktop apps are f
 
 ## Fence
 
-- Lint runs `oxlint` with the `ultracite` core config, the local plugins in `scripts/`, and the anti-slop rules in `tools/oxlint/anti-slop/`. Format runs `bun fmt`, which reads `oxfmt.config.ts`. Types run TypeScript 7 `tsc --noEmit` in each workspace `check` script. `postinstall` patches `tsc` with `@effect/tsgo`, so Effect diagnostics fail the same command.
-- Kept rules: no comments in code, no manual Effect runtime in tests, anti-slop pattern rules, and the Effect language-service diagnostics in `tsconfig.effect.json`. Repo projects extend it. Vendored packages extend `tsconfig.base.json` only.
-- Skipped rules: `xstate-effect` (this repo has no XState), `jsdoc/require-param-description` and `jsdoc/require-returns-description` (this repo does not use JSDoc), `unicorn/throw-new-error` (the repo throws typed errors and `Error` literals), `typescript/promise-function-async` (it contradicts the Effect `asyncFunction` diagnostic for `Effect.tryPromise` thunks).
-- The gate must report zero violations. A disable directive needs a `-- reason` and a line in the PR report.
+- Use official presets first. Write a rule of our own only when no maintained package catches the mistake, and prove a new rule on a planted mistake.
+- Lint runs `oxlint` with the Ultracite `core`, `anti-slop` and `landmines` presets, plus the local rules in `scripts/` and `tools/oxlint/anti-slop/effect/`. It then runs Steiger on the shared app. Format runs `bun fmt`, which reads `oxfmt.config.ts`. Types run TypeScript 7 `tsc --noEmit` in each workspace `check` script. `postinstall` patches `tsc` with `@effect/tsgo`, so Effect diagnostics fail the same command.
+- Types extend `@tsconfig/strictest` and every rule in the official Effect `strict` and `effect-native` presets through `tsconfig.effect.json`. `scripts/effect-presets.test.ts` fails when an upgrade adds a rule we do not enforce. `scripts/` and `packages/verify` are plain Bun tools, so `tsconfig.tools.json` gives them `strict` only. Vendored packages extend `tsconfig.base.json` only.
+- Imported kit files in `shared/ui/effectcn/` skip the `effect-native` rules, so they stay close to upstream.
+- Skipped rules: `jsdoc/require-param-description` and `jsdoc/require-returns-description` (this repo does not use JSDoc), `unicorn/throw-new-error` (the repo throws typed errors and `Error` literals), `typescript/promise-function-async` (it contradicts the Effect `asyncFunction` diagnostic for `Effect.tryPromise` thunks), `unicorn/no-array-method-this-argument` (it reads `Arr.map(list, fn)` as a native `map` with a `thisArg`), `anti-slop/no-shape-in-symbol-names` (Canvas APIs use the word), `landmines/no-explicit-return-types` (exported APIs here state their Effect types), `landmines/colocated-tests` (database tests live in each package's `test/`), and `noPropertyAccessFromIndexSignature` (it fires inside vendored source that apps compile).
+- The gate must report zero violations. A disable directive needs a `-- reason`, which `scripts/lint-exceptions.test.ts` checks, and a line in the PR report. An unused directive is an error.

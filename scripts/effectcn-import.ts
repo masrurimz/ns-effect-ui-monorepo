@@ -135,7 +135,7 @@ const digest = (value: string): string =>
 
 const decodeJson = async <A>(
   url: string,
-  schema: Schema.Schema<A>
+  schema: Schema.Decoder<A>
 ): Promise<A> => {
   const response = await fetch(url);
 
@@ -796,7 +796,7 @@ const readSnapshot = async (): Promise<Snapshot | undefined> => {
 
   const text = await Bun.file(snapshotPath).text();
 
-  const decoded = Schema.decodeUnknownExit(
+  const decoded = Schema.decodeExit(
     Schema.fromJsonString(SnapshotSchema)
   )(text);
 
@@ -920,7 +920,7 @@ try {
     readonly [key: string]: string | CssBlock;
   }
 
-  const CssBlockSchema: Schema.Schema<CssBlock> = Schema.suspend(() =>
+  const CssBlockSchema: Schema.Codec<CssBlock> = Schema.suspend(() =>
     Schema.Record(Schema.String, Schema.Union([Schema.String, CssBlockSchema]))
   );
 
