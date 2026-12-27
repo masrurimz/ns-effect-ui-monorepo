@@ -145,7 +145,6 @@ export const trackVirtualList = (
     const schedule = () => {
       if (!scheduled) {
         scheduled = true;
-        // oxlint-disable-next-line eslint/no-use-before-define -- schedule only runs after sync is assigned
         queueMicrotask(sync);
       }
     };

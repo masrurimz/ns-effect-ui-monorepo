@@ -313,6 +313,10 @@ const withoutOwnFootprint = (
     let skipping = false;
 
     for (const line of lines) {
+      if (line === "      - template") {
+        continue;
+      }
+
       if (/^ {2}template:$/u.test(line)) {
         skipping = true;
         continue;
