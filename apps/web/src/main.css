@@ -1,6 +1,5 @@
-@import "tailwindcss";
-@import "@ns-effect-ui/shared/tokens.css";
-@import "./effectcn-base.css";
+@import "@ns-effect-ui/shared/app-theme.css";
+@import "@ns-effect-ui/shared/tailwind.css";
 
 @source '../../../packages/shared-app/src';
 @source '.';

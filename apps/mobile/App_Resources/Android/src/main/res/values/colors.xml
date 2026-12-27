@@ -7,7 +7,7 @@
     <!-- Native Android control accent (Switch, SeekBar, ProgressBar) -->
     <color name="ns_accent">#18181B</color>
 
-    <!-- Window & splash background matching packages/shared-app/src/app/styles/tokens.css -->
+    <!-- Window & splash background matching packages/shared-app/src/styles/app-theme.css -->
     <color name="ns_background">#FFFFFF</color>
 
     <!-- Material 3 roles aligned with crisp monochrome Zinc tokens -->

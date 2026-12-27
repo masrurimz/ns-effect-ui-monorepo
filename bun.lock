@@ -193,6 +193,9 @@
         "lucide": "^1.96.0",
         "tailwind-merge": "^3.7.3",
       },
+      "devDependencies": {
+        "tailwindcss": "catalog:",
+      },
     },
     "packages/ui-nativescript": {
       "name": "@effect/ui-nativescript",
