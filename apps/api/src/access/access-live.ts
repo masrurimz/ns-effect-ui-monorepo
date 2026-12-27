@@ -1281,16 +1281,17 @@ export const AccessLive = Layer.effect(
         const decision = evaluate(lockedGrants, "delegation.create", resource);
 
         if (!decision.allowed) {
-          yield* recordAudits([
-            denial(
-              "delegation.create",
-              subjectUserId(subject),
-              { id: orgId, type: "Org" },
-              decision.reasons
-            ),
-          ]);
-
-          return yield* denyError(lockedGrants, resource, decision);
+          return yield* refuseWithAudit(
+            [
+              denial(
+                "delegation.create",
+                subjectUserId(subject),
+                { id: orgId, type: "Org" },
+                decision.reasons
+              ),
+            ],
+            yield* Effect.flip(denyError(lockedGrants, resource, decision))
+          );
         }
 
         yield* recordAudits([
@@ -1313,7 +1314,7 @@ export const AccessLive = Layer.effect(
         Effect.gen(function* createAgentEffect() {
           const ownerUserId = yield* humanSubjectId();
 
-          yield* checkAnchor(tenantId, "ref");
+          yield* checkAnchor(tenantId, "ledger");
 
           const id = yield* random
             .uuidV4()
@@ -1334,7 +1335,7 @@ export const AccessLive = Layer.effect(
             tenantId: row.tenantId,
           };
         })
-      );
+      ).pipe(onRowsRefused);
 
     const revokeAgent = (id: string) =>
       withTenant(
@@ -1537,7 +1538,7 @@ export const AccessLive = Layer.effect(
             revokedAt: row.revokedAt,
           };
         })
-      );
+      ).pipe(onRowsRefused);
 
     const revokeDelegation = (id: string) =>
       withTenant(
@@ -1579,7 +1580,7 @@ export const AccessLive = Layer.effect(
             tenantId,
           });
         })
-      );
+      ).pipe(onRowsRefused);
 
     const service: Access["Service"] = {
       createInvite,

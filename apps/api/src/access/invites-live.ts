@@ -191,14 +191,9 @@ export const InvitesLive = Layer.effect(
               true
             );
 
-            const inviterOverrides = yield* repo.loadOverrides(
-              inviterSeats,
-              true
-            );
-
             const inviterGrants = model.compileGrants(
               inviterSeats,
-              inviterOverrides,
+              [],
               now,
               userSubject(lockedInvite.invitedBy)
             ) satisfies Grants;

@@ -88,6 +88,23 @@ export const coverage: readonly Entry[] = [
   },
   {
     check: {
+      files: [
+        "apps/api/test/access/agents.test.ts",
+        "apps/api/test/access/members.test.ts",
+      ],
+      kind: "test",
+    },
+    covers: [
+      "apps/api/src/access/access-live.ts",
+      "packages/db/src/access/access-repo.ts",
+    ],
+    id: "agents-and-approvals",
+    rule: "An approval covers one agent, one delegation and one exact request, expires, and needs an approver who may do the action; only owners manage agents, credentials and delegations.",
+    sawFail:
+      "Before the fix, agent creation checked a hierarchy no org has, so the workspace chair was refused. A gap check removed the approval expiry, payload and approver checks one at a time, and every earlier test still passed.",
+  },
+  {
+    check: {
       files: ["apps/api/test/access/tenant-selection.oracle.test.ts"],
       kind: "oracle",
     },

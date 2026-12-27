@@ -31,6 +31,7 @@ import type {
   NoContextAction,
   Placement,
   ResourceValue,
+  Scope,
   ScopeForAction,
   Seat,
   WriteAction,
@@ -445,6 +446,60 @@ describe("compileGrants", () => {
 
     expect(overrides).toHaveLength(1);
     expect(overrides[0]?.scope).toBe("subtree");
+  });
+
+  it("an override grants an open action but never a locked or tree-wide one", () => {
+    const { grants } = model.compileGrants(
+      [seat("s1", "member", "a")],
+      (
+        [
+          ["org.invite", "own_org"],
+          ["org.seat.assign_member", "own_org"],
+          ["org.read", "tree"],
+          ["org.seat.assign_officer", "own_org"],
+        ] as const
+      ).map(([action, scope]) => ({
+        action,
+        orgId: orgId("a"),
+        role: roleName("member"),
+        scope,
+      })),
+      now
+    );
+
+    expect(
+      grants
+        .filter((grant) => grant.source === "override")
+        .map((grant) => [grant.action, grant.scope])
+    ).toEqual([["org.seat.assign_officer", "own_org"]]);
+  });
+
+  it("an override stops at the chair's own scope, or at nothing", () => {
+    const narrow = Access.model(model.config, () => ({
+      forbids: [],
+      roles: {
+        chair: { "task.read": "own_org", "task.toggle": "own_org" },
+        member: { "task.toggle": "self" },
+      },
+    }));
+
+    const overridden = (
+      action: "task.delete" | "task.read" | "task.toggle",
+      scope: Scope
+    ) =>
+      narrow
+        .compileGrants(
+          [seat("s1", "member", "a")],
+          [{ action, orgId: orgId("a"), role: roleName("member"), scope }],
+          now
+        )
+        .grants.filter((grant) => grant.source === "override")
+        .map((grant) => grant.scope);
+
+    expect(overridden("task.toggle", "own_org")).toEqual(["own_org"]);
+    expect(overridden("task.read", "self")).toEqual(["self"]);
+    expect(overridden("task.toggle", "subtree")).toEqual([]);
+    expect(overridden("task.delete", "self")).toEqual([]);
   });
 
   it("unknown roles and actions grant nothing and are reported", () => {
