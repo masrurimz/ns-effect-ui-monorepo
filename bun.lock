@@ -70,7 +70,7 @@
         "@nativescript-community/ui-canvas": "4.7.1",
         "@nativescript/core": "~9.2.2",
         "@ns-effect-ui/shared": "workspace:*",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "1.0.0-rc.13",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -197,7 +197,7 @@
         "@nativescript/core": "~9.2.2",
         "@nativescript/tailwind": "4.3.0",
         "@tailwindcss/postcss": "^4.3.5",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "1.0.0-rc.13",
         "@types/node": "^26.6.12",
         "effect": "^4.2.2",
         "postcss": "^8.5.35",
@@ -208,7 +208,7 @@
         "@nativescript/core": "^9.1.0",
         "@nativescript/tailwind": "^4.3.0",
         "@tailwindcss/postcss": "^4.0.0",
-        "@triniwiz/nativescript-masonkit": "1.0.0-rc.11",
+        "@triniwiz/nativescript-masonkit": "1.0.0-rc.13",
         "effect": "^4.2.2",
         "postcss": "^8.4.0",
         "postcss-nesting": "^13.0.2",
@@ -907,7 +907,7 @@
 
     "@tokenizer/token": ["@tokenizer/token@0.3.0", "", {}, "sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A=="],
 
-    "@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-rc.11", "", { "dependencies": { "@nativescript/font-manager": "^1.0.25" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-YjvcxHNxkYje9IQINlJi2QwgIokLWqAE5MsZU++VliO34K3RaJLN1XYg/vwPYlZv0CUEwf+A3a/CNLOF6oD+FQ=="],
+    "@triniwiz/nativescript-masonkit": ["@triniwiz/nativescript-masonkit@1.0.0-rc.13", "", { "dependencies": { "@nativescript/font-manager": "^1.0.25" }, "peerDependencies": { "@angular/core": ">=19.0.0", "@nativescript-community/react": ">=19.0.0", "@nativescript-community/svelte-native": ">=1.0.0", "@nativescript/angular": ">=19.0.0", "nativescript-vue": "^3.0.0" }, "optionalPeers": ["@angular/core", "@nativescript-community/react", "@nativescript-community/svelte-native", "@nativescript/angular", "nativescript-vue"] }, "sha512-j1tqFFc9780zjH9Wyi8lmpaNPc9aAz2MmWkrZPdPrXhu5UoaAioqRzxMpVBfxSvDcMb11u2FqIgyB5zXEfuLrg=="],
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
 

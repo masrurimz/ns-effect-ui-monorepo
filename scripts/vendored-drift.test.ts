@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, it } from "@effect/vitest";
@@ -5,8 +7,11 @@ import { expect, it } from "@effect/vitest";
 import {
   classify,
   describe,
+  describeWatched,
+  needsReview,
   parseVendored,
   readVendored,
+  watched,
 } from "./vendored-drift.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -54,4 +59,25 @@ it("tells a moved branch, a deleted branch and a published package apart", () =>
     kind: "published",
     version: "1.0.0",
   });
+});
+
+it("asks for a review on a new minor or a missing package, not on a patch", () => {
+  const entry = {
+    changes: "https://github.com/o/r/commits/main/x",
+    notes: "docs/x.md",
+    packageName: "@scope/x",
+    reviewed: "4.2",
+  };
+
+  expect(needsReview(entry, "4.2.9")).toBe(false);
+  expect(needsReview(entry, "4.3.0")).toBe(true);
+  expect(needsReview(entry, "5.2.0")).toBe(true);
+  expect(needsReview(entry, undefined)).toBe(true);
+  expect(describeWatched(entry, "4.3.0")).toContain(entry.changes);
+});
+
+it("keeps the notes of every watched package in the repo", () => {
+  for (const entry of watched) {
+    expect(existsSync(path.join(root, entry.notes))).toBe(true);
+  }
 });
