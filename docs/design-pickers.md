@@ -46,5 +46,4 @@ The desktop popover keeps its behaviour: anchored kit popup, typed date input in
 
 ## Open questions
 
-- Wire `onShortcut` at the composer so a shortcut that crosses into another month also moves the calendar month. Until then a shortcut sets the draft date and the calendar month follows on the next manual navigation.
 - Whether desktop hosts should use the popover surface with tap-only navigation or the sheet.

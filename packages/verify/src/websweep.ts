@@ -915,7 +915,9 @@ const runCoarseCell = async (
 
     await page.getByLabel("Email").fill("websweep@example.com");
 
-    await page.getByLabel("Password").fill("verify-password-123");
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("verify-password-123");
 
     await page.getByLabel("Sign in", { exact: true }).click({ force: true });
 
@@ -1168,7 +1170,9 @@ try {
 
   await page.getByLabel("Email").fill("websweep@example.com");
 
-  await page.getByLabel("Password").fill("verify-password-123");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("verify-password-123");
 
   await page
     .getByText("Create account", { exact: true })

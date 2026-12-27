@@ -1,5 +1,5 @@
 import type { Task } from "@ns-effect-ui/domain";
-import { DateTime } from "effect";
+import { Array as Arr, DateTime, Order } from "effect";
 
 export type DueGroupKey = "none" | "overdue" | "today" | "upcoming";
 
@@ -74,10 +74,10 @@ export const groupTasks = (
         : [
             {
               key,
-              tasks: members.toSorted(
-                (left, right) =>
-                  (left.dueAt?.epochMilliseconds ?? 0) -
-                  (right.dueAt?.epochMilliseconds ?? 0)
+              tasks: Arr.sortWith(
+                members,
+                (task) => task.dueAt?.epochMilliseconds ?? 0,
+                Order.Number
               ),
               title,
             },
