@@ -26,6 +26,18 @@ export type BenchMetric = "M2" | "M2k" | "M2v" | "M3" | "M4" | "M6" | "M7";
 
 export type BenchModeInput = string | null | undefined;
 
+const BenchResultSchema = Schema.Struct({
+  metric: Schema.Literals(["M2", "M2k", "M2v", "M3", "M4", "M6", "M7"]),
+  run: Schema.Finite,
+  unit: Schema.Literals(["count", "ms"]),
+  value: Schema.Finite,
+});
+
+const BenchCheckSchema = Schema.Struct({
+  name: Schema.String,
+  ok: Schema.Boolean,
+});
+
 export const parseBenchMode = (value: BenchModeInput): BenchMode | null =>
   Option.getOrNull(Schema.decodeUnknownOption(BenchModeSchema)(value));
 
@@ -34,7 +46,16 @@ export const benchResultLine = (
   value: number,
   run: number,
   unit: "count" | "ms"
-): string => `BENCH_RESULT ${JSON.stringify({ metric, run, unit, value })}`;
+): string =>
+  `BENCH_RESULT ${Option.getOrElse(
+    Schema.encodeOption(Schema.fromJsonString(BenchResultSchema))({
+      metric,
+      run,
+      unit,
+      value,
+    }),
+    () => ""
+  )}`;
 
 const emitBenchResult = (
   metric: BenchMetric,
@@ -72,7 +93,9 @@ const makeBenchComponent = (mode: BenchMode) =>
   Html.component({
     message: BenchMessageSchema,
     model: BenchModelSchema,
-    name: `Bench${Str.toUpperCase(mode.charAt(0))}${Str.slice(mode, 1)}`,
+    name: `Bench${Str.toUpperCase(
+      Option.getOrElse(Str.charAt(mode, 0), () => "")
+    )}${Str.slice(mode, 1)}`,
   }).make({
     init: () => ({
       list: NativeScriptList.init({
@@ -166,7 +189,15 @@ const startUpdateSamples = (root: BenchRoot): Effect.Effect<void> => {
 };
 
 const logCheck = (name: string, ok: boolean): Effect.Effect<void> =>
-  Effect.log(`BENCH_CHECK ${JSON.stringify({ name, ok })}`);
+  Effect.log(
+    `BENCH_CHECK ${Option.getOrElse(
+      Schema.encodeOption(Schema.fromJsonString(BenchCheckSchema))({
+        name,
+        ok,
+      }),
+      () => ""
+    )}`
+  );
 
 const logCount = (metric: "M6" | "M7", value: number): Effect.Effect<void> =>
   Effect.log(benchResultLine(metric, value, 1, "count"));

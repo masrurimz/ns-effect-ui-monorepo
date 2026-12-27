@@ -181,7 +181,13 @@ const replayRecorder = (
 
     createFont: (font) => token<Font>(`font:${font}`),
 
-    createMatrix: (values) => token<Matrix>(`matrix:${Arr.join(values, ",")}`),
+    createMatrix: (values) =>
+      token<Matrix>(
+        `matrix:${Arr.join(
+          Arr.map(values, (value) => `${value}`),
+          ","
+        )}`
+      ),
     createPaint: () => {
       const paint = createFakePaint();
 

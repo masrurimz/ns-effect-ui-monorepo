@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
@@ -110,7 +111,11 @@ const PickerComboboxSheet = <Msg>(
 
   const optionRows = Arr.map(visible, (item) => {
     const selected = item.value === options.value;
-    const at = Str.toLowerCase(item.label).indexOf(query);
+
+    const at = Option.getOrElse(
+      Str.indexOf(Str.toLowerCase(item.label), query),
+      () => 0
+    );
 
     return SheetOptionRow(h, {
       ariaLabel: `${options.label} ${item.label}`,

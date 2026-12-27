@@ -6,6 +6,7 @@ import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
 import type * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -280,7 +281,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* fetchTasks() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {
@@ -328,7 +329,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* runInvite() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {
@@ -357,7 +358,7 @@ const makeAppTestLayer = (options?: {
               Effect.gen(function* runRevoke() {
                 const attempt = yield* Ref.updateAndGet(
                   attempts,
-                  (count) => count + 1
+                  Num.increment
                 );
 
                 if (attempt === 1) {

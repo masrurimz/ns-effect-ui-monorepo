@@ -21,9 +21,9 @@ export class CurrentUserQuery extends Query.Service<CurrentUserQuery>()(
       const authClient = yield* AuthClient;
 
       return () =>
-        authClient
-          .getSessionUser()
-          .pipe(Effect.map((user) => Option.getOrNull(user)));
+        authClient.getSessionUser.pipe(
+          Effect.map((user) => Option.getOrNull(user))
+        );
     })
   );
 }

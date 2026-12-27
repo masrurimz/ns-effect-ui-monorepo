@@ -38,7 +38,7 @@ export interface SessionUser {
 
 export interface AuthClientService {
   readonly baseUrl: string;
-  readonly getSessionUser: () => Effect.Effect<
+  readonly getSessionUser: Effect.Effect<
     Option.Option<SessionUser>,
     AuthFailure
   >;
@@ -53,7 +53,7 @@ export interface AuthClientService {
     email: string
   ) => Effect.Effect<void, AuthFailure>;
   readonly signIn: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
-  readonly signOut: () => Effect.Effect<void>;
+  readonly signOut: Effect.Effect<void>;
   readonly signUp: (
     input: SignUpCredentials
   ) => Effect.Effect<void, AuthFailure>;
@@ -222,54 +222,49 @@ export class AuthClient extends Context.Service<
 
       return AuthClient.of({
         baseUrl,
-        getSessionUser: Effect.fn("shared/AuthClient.getSessionUser")(
-          function* getSessionUser() {
-            const bearer = yield* bearerToken();
+        getSessionUser: Effect.gen(function* getSessionUser() {
+          const bearer = yield* bearerToken();
 
-            if (bearer === undefined) {
-              return Option.none<SessionUser>();
-            }
+          if (bearer === undefined) {
+            return Option.none<SessionUser>();
+          }
 
-            const response = yield* httpClient
-              .execute(
-                HttpClientRequest.get(`${baseUrl}/api/auth/get-session`).pipe(
-                  HttpClientRequest.setHeader(
-                    "authorization",
-                    `Bearer ${bearer}`
-                  )
-                )
+          const response = yield* httpClient
+            .execute(
+              HttpClientRequest.get(`${baseUrl}/api/auth/get-session`).pipe(
+                HttpClientRequest.setHeader("authorization", `Bearer ${bearer}`)
               )
-              .pipe(
-                Effect.mapError(
-                  (error) =>
-                    new AuthFailure({
-                      cause: error,
-                      reason: toAuthFailureReason(error),
-                    })
-                )
-              );
-
-            const { body: session } = yield* HttpClientResponse.schemaJson(
-              SessionResponseSchema
-            )(response).pipe(
+            )
+            .pipe(
               Effect.mapError(
                 (error) =>
                   new AuthFailure({
                     cause: error,
-                    reason: DecodeFailedReasonSchema.make({ cause: error }),
+                    reason: toAuthFailureReason(error),
                   })
               )
             );
 
-            return session?.user === null || session === null
-              ? Option.none<SessionUser>()
-              : Option.some<SessionUser>({
-                  email: session.user.email,
-                  emailVerified: session.user.emailVerified,
-                  name: session.user.name,
-                });
-          }
-        ),
+          const { body: session } = yield* HttpClientResponse.schemaJson(
+            SessionResponseSchema
+          )(response).pipe(
+            Effect.mapError(
+              (error) =>
+                new AuthFailure({
+                  cause: error,
+                  reason: DecodeFailedReasonSchema.make({ cause: error }),
+                })
+            )
+          );
+
+          return session?.user === null || session === null
+            ? Option.none<SessionUser>()
+            : Option.some<SessionUser>({
+                email: session.user.email,
+                emailVerified: session.user.emailVerified,
+                name: session.user.name,
+              });
+        }).pipe(Effect.withSpan("shared/AuthClient.getSessionUser")),
         requestPasswordReset: (email) =>
           call("/request-password-reset", { email }),
         resetPassword: (input) =>
@@ -283,7 +278,7 @@ export class AuthClient extends Context.Service<
             email: input.email,
             password: Redacted.value(input.password),
           }),
-        signOut: Effect.fn("shared/AuthClient.signOut")(function* signOut() {
+        signOut: Effect.gen(function* signOut() {
           const bearer = yield* bearerToken();
 
           yield* call("/sign-out", {}, bearer).pipe(
@@ -295,7 +290,7 @@ export class AuthClient extends Context.Service<
               })
             )
           );
-        }),
+        }).pipe(Effect.withSpan("shared/AuthClient.signOut")),
         signUp: (input) =>
           authenticate("/sign-up/email", {
             email: input.email,
@@ -338,30 +333,27 @@ export class AuthClient extends Context.Service<
 
         return AuthClient.of({
           baseUrl: "test://api",
-          getSessionUser: Effect.fn("testGetSessionUser")(
-            function* getSessionUser() {
-              const token = yield* tokenStore.get;
+          getSessionUser: Effect.gen(function* getSessionUser() {
+            const token = yield* tokenStore.get;
 
-              return Option.match(token, {
-                onNone: () => Option.none<SessionUser>(),
-                onSome: () =>
-                  Option.some<SessionUser>({
-                    email,
-                    emailVerified: true,
-                    name: "Test User",
-                  }),
-              });
-            }
-          ),
+            return Option.match(token, {
+              onNone: () => Option.none<SessionUser>(),
+              onSome: () =>
+                Option.some<SessionUser>({
+                  email,
+                  emailVerified: true,
+                  name: "Test User",
+                }),
+            });
+          }).pipe(Effect.withSpan("testGetSessionUser")),
           requestPasswordReset: () => Effect.void,
           resetPassword: () => Effect.void,
           sendVerificationEmail: () => Effect.void,
           signIn: authenticate,
-          signOut: () =>
-            Effect.gen(function* clearTestStored() {
-              yield* tokenStore.set(Option.none());
-              yield* tokenStore.setTenant(Option.none());
-            }),
+          signOut: Effect.gen(function* clearTestStored() {
+            yield* tokenStore.set(Option.none());
+            yield* tokenStore.setTenant(Option.none());
+          }),
           signUp: authenticate,
           verifyEmail: () => Effect.void,
         });

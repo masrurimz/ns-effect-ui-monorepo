@@ -3,8 +3,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import * as Virtualizer from "effect/ui/Virtualizer";
 
 type Runner = Exclude<
@@ -89,7 +91,8 @@ export const trackVirtualList = (
         viewport["data-virtual-list-viewport"] === args.id ||
         overflow === "auto" ||
         overflow === "scroll" ||
-        viewport.cssType?.toLowerCase() === "scroll"
+        (viewport.cssType !== undefined &&
+          Str.toLowerCase(viewport.cssType) === "scroll")
       ) {
         break;
       }
@@ -320,16 +323,19 @@ export const trackVirtualList = (
 
       const item = anchorAt();
 
-      const reported = JSON.stringify([
-        item,
-        atEnd,
-        atStart,
-        viewHeight,
-        total,
-        overflowing,
-        current,
-        scrolling,
-      ]);
+      const reported = Option.getOrElse(
+        Schema.encodeOption(Schema.fromJsonString(Schema.Unknown))([
+          item,
+          atEnd,
+          atStart,
+          viewHeight,
+          total,
+          overflowing,
+          current,
+          scrolling,
+        ]),
+        () => ""
+      );
 
       if (scrolled === null && reported === lastReport) {
         return;
@@ -583,7 +589,10 @@ export const trackVirtualList = (
       measureRendered(rendered);
 
       const renderedKeys = Arr.join(
-        Arr.map(rendered, (node) => node["data-key"] ?? node["data-index"]),
+        Arr.map(
+          rendered,
+          (node) => node["data-key"] ?? node["data-index"] ?? ""
+        ),
         "|"
       );
 

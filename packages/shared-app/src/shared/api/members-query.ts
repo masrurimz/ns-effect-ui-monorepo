@@ -16,7 +16,7 @@ export class MembersQuery extends Query.Service<MembersQuery>()("app/Members", {
     Effect.gen(function* buildMembers() {
       const client = yield* AccessClient;
 
-      return () => client.listMembers();
+      return () => client.listMembers;
     })
   );
 }

@@ -12,6 +12,7 @@ import {
   TokenStore,
 } from "@ns-effect-ui/shared";
 import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
@@ -22,7 +23,13 @@ import { Router, RouterStack } from "effect/ui";
 const clientSupport = Layer.mergeAll(
   TokenStore.layerMemory,
   FetchHttpClient.layer,
-  Layer.succeed(ApiBaseUrl, process.env.API_BASE_URL ?? "http://127.0.0.1:3000")
+  Layer.effect(
+    ApiBaseUrl,
+    Config.String("API_BASE_URL").pipe(
+      Config.withDefault("http://127.0.0.1:3000"),
+      Effect.orDie
+    )
+  )
 );
 
 const apiClientLayer = ApiClient.layer.pipe(Layer.provideMerge(clientSupport));

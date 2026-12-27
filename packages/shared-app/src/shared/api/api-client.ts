@@ -225,7 +225,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           workspaces.length === 0
             ? undefined
             : {
-                listWorkspaces: () => Effect.succeed(workspaces),
+                listWorkspaces: Effect.succeed(workspaces),
               };
 
         const state = yield* Ref.make({
@@ -348,9 +348,9 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
               return yield* effect;
             }
 
-            const available = yield* accessClient
-              .listWorkspaces()
-              .pipe(Effect.orElseSucceed(() => [] as const));
+            const available = yield* accessClient.listWorkspaces.pipe(
+              Effect.orElseSucceed(() => [] as const)
+            );
 
             if (available.length === 0) {
               return yield* effect;
@@ -377,7 +377,7 @@ export class ApiClient extends Context.Service<ApiClient, TasksRpcClient>()(
           tokenStore,
           accessClient === undefined
             ? Effect.succeed([] as const)
-            : accessClient.listWorkspaces()
+            : accessClient.listWorkspaces
         );
 
         const guardedClient: TasksRpcClient = {

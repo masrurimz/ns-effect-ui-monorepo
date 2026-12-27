@@ -1,6 +1,8 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
@@ -427,7 +429,7 @@ const ProgressCard = (
         )
         .children(
           h.span.children(priorityLabel[priority]),
-          bar(open.length === 0 ? 0 : count / open.length),
+          bar(Num.divide(count, open.length).pipe(Option.getOrElse(() => 0))),
           h.span
             .class("text-right font-semibold tabular-nums")
             .children(String(count))

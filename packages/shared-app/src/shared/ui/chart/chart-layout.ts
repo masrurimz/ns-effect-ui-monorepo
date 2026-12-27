@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Predicate from "effect/Predicate";
 import { Canvas } from "effect/ui/html";
 
@@ -596,7 +597,7 @@ const layoutBar = (input: ChartLayoutInput, spec: BarSpec): ChartLayout =>
     : layoutBarHorizontal(input, spec);
 
 const clamp = (value: number, low: number, high: number): number =>
-  Math.min(high, Math.max(low, value));
+  Num.clamp(value, { maximum: high, minimum: low });
 
 const curveSegments = (
   points: readonly Point[],
@@ -1125,7 +1126,7 @@ const layoutPie = (
 
   const values = categoricalValues(input);
 
-  const total = Arr.reduce(values, 0, (sum, value) => sum + value);
+  const total = Num.sumAll(values);
 
   const marks: CanvasDrawItem[] = [];
 
@@ -1262,8 +1263,10 @@ const layoutRadial = (input: ChartLayoutInput): ChartLayout => {
 
       for (const ring of ringList) {
         if (
-          distance >= ring.radiusInner &&
-          distance <= ring.radiusOuter &&
+          Num.between(distance, {
+            maximum: ring.radiusOuter,
+            minimum: ring.radiusInner,
+          }) &&
           angleOffset <= ring.sweep
         ) {
           return ring.index;
@@ -1424,7 +1427,7 @@ const layoutRadar = (
   for (const [seriesIndex, key] of input.series.entries()) {
     const color = seriesColor(input.config, input.palette, key);
 
-    const points = Arr.map(input.data, (row, index) => {
+    const points = Arr.map(input.data, (_, index) => {
       const value = matrix[index]?.[seriesIndex] ?? 0;
 
       const radius = maxValue > 0 ? (value / maxValue) * radiusMax : 0;

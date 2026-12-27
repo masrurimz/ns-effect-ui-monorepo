@@ -33,7 +33,9 @@ const ExitEnvelopeSchema = Schema.TaggedStruct("Exit", {
 
 const unauthorizedFetch: FetchFn = (input, init) =>
   new Request(input, init).text().then((bodyText) => {
-    const parsed: unknown = JSON.parse(bodyText);
+    const parsed: unknown = Option.getOrUndefined(
+      Schema.decodeOption(Schema.fromJsonString(Schema.Unknown))(bodyText)
+    );
 
     const requestId = Schema.decodeUnknownOption(RpcRequestSchema)(parsed).pipe(
       Option.map((request) => request.id),
@@ -51,7 +53,9 @@ const unauthorizedFetch: FetchFn = (input, init) =>
       requestId,
     });
 
-    const body = Schema.encodeSync(ExitEnvelopeSchema)(envelope);
+    const body = Schema.encodeOption(ExitEnvelopeSchema)(envelope).pipe(
+      Option.getOrElse(() => ({}))
+    );
 
     return Response.json(body);
   });
@@ -126,9 +130,10 @@ it.effect(
 
       expect(result._tag).toBe("Failure");
 
-      if (Predicate.isTagged("Failure")(result)) {
-        expect(Predicate.isTagged("Unauthorized")(result.failure)).toBe(true);
-      }
+      expect(
+        Predicate.isTagged("Failure")(result) &&
+          Predicate.isTagged("Unauthorized")(result.failure)
+      ).toBe(true);
 
       expect(Option.isNone(yield* tokenStore.get)).toBe(true);
       expect(yield* SessionQuery.get({ cycle: 0 })).toBe(false);
@@ -146,9 +151,10 @@ it.effect("keeps the token when the API fails for another reason", () =>
 
     expect(result._tag).toBe("Failure");
 
-    if (Predicate.isTagged("Failure")(result)) {
-      expect(Predicate.isTagged("RpcClientError")(result.failure)).toBe(true);
-    }
+    expect(
+      Predicate.isTagged("Failure")(result) &&
+        Predicate.isTagged("RpcClientError")(result.failure)
+    ).toBe(true);
 
     expect(Option.isSome(yield* tokenStore.get)).toBe(true);
     expect(yield* SessionQuery.get({ cycle: 0 })).toBe(true);

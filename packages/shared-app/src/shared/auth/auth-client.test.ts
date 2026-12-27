@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as Redacted from "effect/Redacted";
 
@@ -49,12 +49,21 @@ it.effect("sends the trimmed name on sign-up and no name on sign-in", () => {
     });
 
     expect(bodies).toHaveLength(2);
-    expect(JSON.parse(bodies[0] ?? "")).toMatchObject({
+
+    const firstBody: unknown = yield* Schema.decodeEffect(
+      Schema.fromJsonString(Schema.Unknown)
+    )(bodies[0] ?? "");
+
+    const secondBody: unknown = yield* Schema.decodeEffect(
+      Schema.fromJsonString(Schema.Unknown)
+    )(bodies[1] ?? "");
+
+    expect(firstBody).toMatchObject({
       email: "dewi@example.com",
       name: "Dewi Lestari",
       password: "password-123",
     });
-    expect(JSON.parse(bodies[1] ?? "")).not.toHaveProperty("name");
+    expect(secondBody).not.toHaveProperty("name");
   }).pipe(Effect.provide(layer));
 });
 
@@ -64,7 +73,7 @@ it.effect("clears the token and stored workspace on sign out", () =>
     const tokenStore = yield* TokenStore;
 
     yield* tokenStore.set(Option.some(Redacted.make("test-token")));
-    yield* authClient.signOut();
+    yield* authClient.signOut;
 
     expect(Option.isNone(yield* tokenStore.get)).toBe(true);
     expect(Option.isNone(yield* tokenStore.getTenant)).toBe(true);

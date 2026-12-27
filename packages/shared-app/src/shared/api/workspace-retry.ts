@@ -58,7 +58,7 @@ export const fetchWorkspaces = (
       Effect.flatMap((response) => response.text),
       Effect.flatMap((text) =>
         Effect.fromOption(
-          Schema.decodeUnknownOption(
+          Schema.decodeOption(
             Schema.fromJsonString(Schema.Array(WorkspaceSummarySchema))
           )(text)
         )
@@ -72,11 +72,9 @@ export const withTenantRetry = <A, E, R>(
   ensure: Effect.Effect<void>
 ): Effect.Effect<A, E, R> =>
   effect.pipe(
-    Effect.catchCause((cause) => {
-      if (Predicate.isTagged("TenantSelectionRequired")(Cause.squash(cause))) {
-        return ensure.pipe(Effect.flatMap(() => effect));
-      }
-
-      return Effect.failCause(cause);
-    })
+    Effect.catchCauseIf(
+      (cause) =>
+        Predicate.isTagged("TenantSelectionRequired")(Cause.squash(cause)),
+      () => ensure.pipe(Effect.flatMap(() => effect))
+    )
   );

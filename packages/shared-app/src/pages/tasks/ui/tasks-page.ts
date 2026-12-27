@@ -560,7 +560,10 @@ export const TasksPageNoDeps = Html.component({
                 : TasksPageMessageSchema.RequestedClosePriority(),
             onPicked: (value) =>
               TasksPageMessageSchema.SelectedDraftPriority({
-                priority: Schema.decodeUnknownSync(PrioritySchema)(value),
+                priority: Option.getOrElse(
+                  Schema.decodeUnknownOption(PrioritySchema)(value),
+                  () => h.props.draftPriority
+                ),
               }),
             open: h.props.priorityOpen,
             placeholder: "Select priority",

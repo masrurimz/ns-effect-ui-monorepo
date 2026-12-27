@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import type { Canvas } from "effect/ui/html";
@@ -129,13 +130,25 @@ const boundsOf = (item: Canvas.Rect | Canvas.Path): ItemBox => {
 
   const ys = Arr.map(points, (point) => point.y);
 
-  const x = Math.min(...xs);
+  const x = Arr.isReadonlyArrayNonEmpty(xs)
+    ? Arr.min(xs, Num.Order)
+    : Number.POSITIVE_INFINITY;
 
-  const y = Math.min(...ys);
+  const y = Arr.isReadonlyArrayNonEmpty(ys)
+    ? Arr.min(ys, Num.Order)
+    : Number.POSITIVE_INFINITY;
+
+  const maxX = Arr.isReadonlyArrayNonEmpty(xs)
+    ? Arr.max(xs, Num.Order)
+    : Number.NEGATIVE_INFINITY;
+
+  const maxY = Arr.isReadonlyArrayNonEmpty(ys)
+    ? Arr.max(ys, Num.Order)
+    : Number.NEGATIVE_INFINITY;
 
   return {
-    height: Math.max(...ys) - y,
-    width: Math.max(...xs) - x,
+    height: maxY - y,
+    width: maxX - x,
     x,
     y,
   };
@@ -180,9 +193,13 @@ const outerPointsOf = (
 ): readonly Point[] => {
   const points = pointsOf(item);
 
-  const radiusMax = Math.max(
-    ...Arr.map(points, (point) => Math.hypot(point.x - cx, point.y - cy))
+  const distances = Arr.map(points, (point) =>
+    Math.hypot(point.x - cx, point.y - cy)
   );
+
+  const radiusMax = Arr.isReadonlyArrayNonEmpty(distances)
+    ? Arr.max(distances, Num.Order)
+    : Number.NEGATIVE_INFINITY;
 
   return Arr.filter(
     points,
@@ -324,15 +341,17 @@ describe("layoutChart line and area", () => {
 
     expect(line).toBeDefined();
 
-    if (line === undefined) {
-      return;
-    }
+    const commands = line?.commands ?? [];
 
     let current: Point | undefined;
 
     let segments = 0;
 
-    for (const command of line.commands) {
+    let samples = 0;
+
+    const outOfRange: number[] = [];
+
+    for (const command of commands) {
       if (Predicate.isTagged("MoveTo")(command)) {
         current = { x: command.x, y: command.y };
       } else if (
@@ -358,8 +377,11 @@ describe("layoutChart line and area", () => {
             3 * u * t * t * command.cp2y +
             t * t * t * to.y;
 
-          expect(y).toBeGreaterThanOrEqual(low - 1e-9);
-          expect(y).toBeLessThanOrEqual(high + 1e-9);
+          samples += 1;
+
+          if (!Num.between(y, { maximum: high + 1e-9, minimum: low - 1e-9 })) {
+            outOfRange.push(y);
+          }
         }
 
         segments += 1;
@@ -368,6 +390,8 @@ describe("layoutChart line and area", () => {
     }
 
     expect(segments).toBe(3);
+    expect(samples).toBe(63);
+    expect(outOfRange).toEqual([]);
   });
 
   it("stacks areas to the cumulative totals", () => {

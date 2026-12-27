@@ -7,6 +7,8 @@ import type {
   Style,
 } from "@nativescript-community/ui-canvas";
 import type { Font } from "@nativescript/core";
+import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 export type CanvasLineCap = "butt" | "round" | "square";
@@ -258,7 +260,9 @@ const parseAlphaValue = (value: string): number => {
     ? Number(Str.slice(trimmed, 0, -1)) / 100
     : Number(trimmed);
 
-  return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 1;
+  return Number.isFinite(parsed)
+    ? Num.clamp(parsed, { maximum: 1, minimum: 0 })
+    : 1;
 };
 
 const colorAlpha = (style: string): number => {
@@ -270,7 +274,10 @@ const colorAlpha = (style: string): number => {
     const hex = Str.slice(style, 1);
 
     if (hex.length === 4) {
-      const alpha = Number.parseInt(hex.charAt(3), 16);
+      const alpha = Number.parseInt(
+        Option.getOrElse(Str.charAt(hex, 3), () => ""),
+        16
+      );
 
       return Number.isFinite(alpha) ? (alpha * 17) / 255 : 1;
     }
@@ -284,15 +291,15 @@ const colorAlpha = (style: string): number => {
     return 1;
   }
 
-  const slashIndex = style.lastIndexOf("/");
+  const slashIndex = Option.getOrUndefined(Str.lastIndexOf(style, "/"));
 
-  if (slashIndex !== -1) {
+  if (slashIndex !== undefined) {
     return parseAlphaValue(Str.slice(style, slashIndex + 1));
   }
 
-  const commaIndex = style.lastIndexOf(",");
+  const commaIndex = Option.getOrUndefined(Str.lastIndexOf(style, ","));
 
-  return commaIndex === -1
+  return commaIndex === undefined
     ? 1
     : parseAlphaValue(Str.slice(style, commaIndex + 1));
 };
@@ -365,7 +372,9 @@ const createNativePaint = (
   paint.setColor(style);
   paint.setAlpha(
     Math.round(
-      colorAlpha(style) * Math.min(1, Math.max(0, state.globalAlpha)) * 255
+      colorAlpha(style) *
+        Num.clamp(state.globalAlpha, { maximum: 1, minimum: 0 }) *
+        255
     )
   );
   paint.setStrokeWidth(state.lineWidth);
@@ -415,7 +424,7 @@ export class ChartCanvasRecorder {
   }
 
   set globalAlpha(value: number) {
-    this.state.globalAlpha = Math.min(1, Math.max(0, value));
+    this.state.globalAlpha = Num.clamp(value, { maximum: 1, minimum: 0 });
   }
 
   // oxlint-disable-next-line eslint/accessor-pairs -- Canvas.paint assigns this property and never reads it back

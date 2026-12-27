@@ -5,9 +5,9 @@ import { describe, it } from "@effect/vitest";
 import type { View as NSView } from "@nativescript/core";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -15,101 +15,9 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import * as Virtualizer from "effect/ui/Virtualizer";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 
 import { withVirtualListMounts } from "./virtual-list-mounts.ts";
-
-// oxlint-disable-next-line anti-slop/no-module-mocking -- MasonHost needs native module stand-ins under Node
-vi.mock("@nativescript/core", () => ({
-  Application: {
-    getRootView: () => null,
-    off: vi.fn(),
-    on: vi.fn(),
-    orientationChangedEvent: "orientationChanged",
-    resumeEvent: "resume",
-    run: vi.fn(),
-    suspendEvent: "suspend",
-    systemAppearance: () => "light",
-    systemAppearanceChangedEvent: "systemAppearanceChanged",
-  },
-  CSSType: () => (cls: new () => object) => cls,
-  Frame: vi.fn(),
-  Page: vi.fn(),
-  Screen: { mainScreen: { heightDIPs: 844, widthDIPs: 390 } },
-}));
-
-// oxlint-disable-next-line anti-slop/no-module-mocking -- MasonKit has no Node build
-vi.mock("@triniwiz/nativescript-masonkit", () => {
-  class StubView {
-    readonly stub = true;
-  }
-
-  const names = [
-    "A",
-    "Abbr",
-    "Address",
-    "Article",
-    "Aside",
-    "B",
-    "Bdi",
-    "Bdo",
-    "Blockquote",
-    "Br",
-    "Cite",
-    "Code",
-    "Dd",
-    "Del",
-    "Details",
-    "Dfn",
-    "Div",
-    "Dl",
-    "Dt",
-    "Em",
-    "Fieldset",
-    "Figcaption",
-    "Figure",
-    "Footer",
-    "Form",
-    "Header",
-    "Hgroup",
-    "Hr",
-    "I",
-    "Img",
-    "Input",
-    "Ins",
-    "Legend",
-    "Link",
-    "Main",
-    "Mark",
-    "Nav",
-    "Ol",
-    "Output",
-    "P",
-    "Picture",
-    "Pre",
-    "Q",
-    "S",
-    "Samp",
-    "Scroll",
-    "Section",
-    "Small",
-    "Span",
-    "Strong",
-    "Sub",
-    "Summary",
-    "Sup",
-    "TextArea",
-    "Time",
-    "U",
-    "Ul",
-    "Var",
-  ];
-
-  return Rec.fromEntries([
-    ["View", Object.assign(StubView, { preflight: false })],
-    ...Arr.map(names, (name) => [name, StubView] as const),
-  ]);
-});
 
 type MountRunner = Exclude<
   NonNullable<MasonHost.MakeHostOptions["runsMounts"]>,
@@ -177,10 +85,9 @@ const styleNum = (view: Fake, ...keys: string[]): number | undefined => {
     }
 
     if (Predicate.isString(value)) {
-      // oxlint-disable-next-line unicorn/prefer-number-coercion -- px strings keep their suffix here
-      const parsed = Number.parseFloat(value);
+      const parsed = Option.getOrUndefined(Num.parse(value));
 
-      if (!Number.isNaN(parsed)) {
+      if (parsed !== undefined) {
         return parsed;
       }
     }
@@ -291,7 +198,7 @@ const setScroll = (view: Fake, top: number) => {
 
   const maxTop = Math.max(0, scrollHeightOf(view) - heightOf(view));
 
-  state.top = Math.min(Math.max(top, 0), maxTop);
+  state.top = Num.clamp(top, { maximum: maxTop, minimum: 0 });
 
   view.emit("scroll", { left: state.left, top: state.top });
 
@@ -570,9 +477,17 @@ describe("VirtualList on MasonHost", () => {
 
         expect(after.length).toBeLessThan(60);
 
-        expect(Math.min(...after)).toBeGreaterThanOrEqual(480);
+        expect(
+          Arr.isReadonlyArrayNonEmpty(after)
+            ? Arr.min(after, Num.Order)
+            : Number.POSITIVE_INFINITY
+        ).toBeGreaterThanOrEqual(480);
 
-        expect(Math.max(...after)).toBeLessThan(560);
+        expect(
+          Arr.isReadonlyArrayNonEmpty(after)
+            ? Arr.max(after, Num.Order)
+            : Number.NEGATIVE_INFINITY
+        ).toBeLessThan(560);
 
         for (let index = 500; index < 510; index += 1) {
           expect(after).toContain(index);

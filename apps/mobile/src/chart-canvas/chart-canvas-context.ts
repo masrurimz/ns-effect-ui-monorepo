@@ -37,9 +37,12 @@ const createNativeFont = (font: string): Font => {
   const size = sizeText === undefined ? 10 : Number(sizeText);
   const familyMatch = /px\s+(?<family>[^,]+)/u.exec(font);
 
+  const familyText = familyMatch?.groups?.family;
+
   const family =
-    Str.replaceAll(familyMatch?.groups?.family?.trim(), '"', "") ??
-    "sans-serif";
+    familyText === undefined
+      ? "sans-serif"
+      : Str.replaceAll(Str.trim(familyText), '"', "");
 
   let nativeFont = new Font(family === "" ? "sans-serif" : family, size);
 

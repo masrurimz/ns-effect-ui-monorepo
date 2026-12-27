@@ -91,15 +91,15 @@ export interface AccessApiService {
     readonly email: string;
     readonly roleKey: InviteRole;
   }) => Effect.Effect<typeof PendingInviteSchema.Type, AccessApiFailure>;
-  readonly listMembers: () => Effect.Effect<
+  readonly listMembers: Effect.Effect<
     typeof MembersViewSchema.Type,
     AccessApiFailure
   >;
-  readonly listPendingInvites: () => Effect.Effect<
+  readonly listPendingInvites: Effect.Effect<
     readonly (typeof PendingInviteSchema.Type)[],
     AccessApiFailure
   >;
-  readonly listWorkspaces: () => Effect.Effect<
+  readonly listWorkspaces: Effect.Effect<
     readonly (typeof WorkspaceSummarySchema.Type)[],
     AccessApiFailure
   >;
@@ -265,9 +265,9 @@ export class AccessClient extends Context.Service<
               },
             })
           ),
-        listMembers: () => invoke(() => api.access.members()),
-        listPendingInvites: () => invoke(() => api.access.listInvites()),
-        listWorkspaces: () => invoke(() => api.access.workspaces()),
+        listMembers: invoke(() => api.access.members()),
+        listPendingInvites: invoke(() => api.access.listInvites()),
+        listWorkspaces: invoke(() => api.access.workspaces()),
         previewInvite: (token) =>
           invoke(() =>
             api["invite-preview"].previewInvite({ query: { token } })
@@ -307,7 +307,7 @@ export class AccessClient extends Context.Service<
             id: "test-invite",
             roleKey: input.roleKey,
           }),
-        listMembers: () =>
+        listMembers:
           initial.membersError === undefined
             ? Effect.succeed(
                 initial.members ?? {
@@ -318,11 +318,11 @@ export class AccessClient extends Context.Service<
                 }
               )
             : Effect.fail(initial.membersError),
-        listPendingInvites: () =>
+        listPendingInvites:
           initial.pendingError === undefined
             ? Effect.succeed(initial.pendingInvites ?? [])
             : Effect.fail(initial.pendingError),
-        listWorkspaces: () => Effect.succeed(initial.workspaces ?? []),
+        listWorkspaces: Effect.succeed(initial.workspaces ?? []),
         previewInvite: () =>
           Effect.succeed({
             email: "invitee@example.com",

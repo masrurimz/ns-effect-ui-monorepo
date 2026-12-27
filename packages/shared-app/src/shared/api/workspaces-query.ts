@@ -32,7 +32,7 @@ export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
 
       return () =>
         Effect.gen(function* loadWorkspaces() {
-          const workspaces = yield* client.listWorkspaces();
+          const workspaces = yield* client.listWorkspaces;
           const stored = yield* tokenStore.getTenant;
 
           return {
