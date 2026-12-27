@@ -23,7 +23,7 @@
   { "do": "reload" },
   { "do": "click", "label": "Done, 1" },
   { "do": "click", "label": "Delete Verify the web journey" },
-  { "do": "expect", "text": "Nothing to do yet" },
+  { "do": "expect", "text": "Verify the web journey", "gone": true },
   { "do": "expect", "text": "Undo", "gone": true },
   { "do": "shot", "name": "03-deleted" },
   {
@@ -32,5 +32,6 @@
     "equals": "0"
   },
   { "do": "reload" },
-  { "do": "expect", "text": "Nothing to do yet" }
+  { "do": "expect", "label": "New task details" },
+  { "do": "expect", "label": "Done, 1", "gone": true }
 ]

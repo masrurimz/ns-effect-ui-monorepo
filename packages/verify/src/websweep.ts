@@ -477,7 +477,7 @@ const assertSavedTagRows = async (
   where: string
 ): Promise<void> => {
   const tagResults = await Promise.all(
-    ["Feature", "SweepTag"].map(async (tag) => {
+    ["General", "SweepTag"].map(async (tag) => {
       const visible = await page
         .getByLabel(`Tag ${tag}`, { exact: true })
         .waitFor({ state: "visible", timeout: 3000 })

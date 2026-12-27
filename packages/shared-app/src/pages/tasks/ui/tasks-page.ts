@@ -457,9 +457,7 @@ export const TasksPageNoDeps = Html.component({
         h.div.class(composerFieldsClass).children(
           phoneComposer
             ? h.div
-                .class(
-                  "grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
-                )
+                .class("grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2")
                 .children(
                   h.div.class("flex").children(
                     BackButton(h, {
