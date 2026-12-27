@@ -129,7 +129,7 @@ export const SignInPageNoDeps = Html.component({
   view(h, model) {
     return h.main.class(PAGE_CLASS).children(
       AuthMark(h, "brand"),
-      h.div.class("flex flex-col gap-3").children(
+      h.div.class("flex flex-col gap-5").children(
         PageTitle(h, "Sign in"),
         h.form
           .class("flex flex-col gap-5")

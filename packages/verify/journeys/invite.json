@@ -113,5 +113,7 @@
   { "do": "shot", "name": "04-invite-revoked" },
   { "do": "goto", "path": "/invite?token=invalid-token" },
   { "do": "expect", "text": "This invite is not valid." },
-  { "do": "shot", "name": "05-invite-invalid" }
+  { "do": "shot", "name": "05-invite-invalid" },
+  { "do": "click", "text": "Go to sign in" },
+  { "do": "expect", "label": "Email" }
 ]

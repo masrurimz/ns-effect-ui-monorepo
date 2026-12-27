@@ -22,8 +22,6 @@ import {
   authFailureErrors,
 } from "../../../shared/auth/index.ts";
 import {
-  Card,
-  CardContent,
   LINK_BUTTON_CLASS,
   PAGE_CLASS,
   PageTitle,
@@ -129,6 +127,8 @@ const statusMessage = (status: string) => {
   return "This invite is not valid.";
 };
 
+const checkingInvite = "Checking your invite…";
+
 const inviteBodyText = (input: {
   readonly preview: InvitePreview | null;
   readonly previewErrorCode: string | null;
@@ -153,13 +153,8 @@ const inviteBodyText = (input: {
     return "This invite is not valid.";
   }
 
-  return "Loading…";
+  return checkingInvite;
 };
-
-const InviteStatusCard = (h: Html.H<InvitePageMessage>, bodyText: string) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h).children(h.p.class("text-base").children(bodyText))
-  );
 
 const InviteHeader = (
   h: Html.H<InvitePageMessage>,
@@ -167,7 +162,8 @@ const InviteHeader = (
   bodyText: string
 ) => {
   if (preview?.status === "pending") {
-    const role = roleLabel(preview.roleKey);
+    const role = roleLabel(preview.roleKey).toLowerCase();
+    const article = /^[aeiou]/u.test(role) ? "an" : "a";
 
     return h.div
       .class("flex flex-col gap-2")
@@ -176,7 +172,7 @@ const InviteHeader = (
         h.p
           .class("text-base text-muted-foreground")
           .children(
-            `You're invited as a ${role.toLowerCase()}. This invite is for `,
+            `You're invited as ${article} ${role}. This invite is for `,
             h.b.class("font-semibold text-foreground").children(preview.email),
             "."
           )
@@ -185,7 +181,14 @@ const InviteHeader = (
 
   return h.div
     .class("flex flex-col gap-2")
-    .children(PageTitle(h, "Workspace invite"), InviteStatusCard(h, bodyText));
+    .children(
+      PageTitle(h, "Workspace invite"),
+      h.p
+        .id("invite-status")
+        .attr("role", "status")
+        .class("text-base text-muted-foreground")
+        .children(bodyText)
+    );
 };
 
 const authSubmitLabel = (model: InvitePageModel) => {
@@ -275,6 +278,20 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
                 .children("Sign in to join")
             )
     );
+
+const InviteExit = (
+  h: Html.H<InvitePageMessage>,
+  settled: boolean,
+  signedIn: boolean
+) =>
+  signedIn || settled
+    ? h.button
+        .id("invite-tasks-btn")
+        .attr("type", "button")
+        .class(settled ? PRIMARY_BUTTON_CLASS : LINK_BUTTON_CLASS)
+        .on("click", InviteMessageSchema.ClickedTasks())
+        .children(signedIn ? "Back to tasks" : "Go to sign in")
+    : h.span.class("hidden");
 
 export const InvitePageNoDeps = Html.component({
   events: InviteEventsSchema,
@@ -461,8 +478,10 @@ export const InvitePageNoDeps = Html.component({
       token: h.props.token,
     });
 
+    const settled = !pending && bodyText !== checkingInvite;
+
     return h.main.class(PAGE_CLASS).children(
-      AuthMark(h, pending ? "brand" : "warn"),
+      AuthMark(h, settled ? "warn" : "brand"),
       h.div.class("flex flex-col gap-5").children(
         InviteHeader(h, pending ? preview : null, bodyText),
         sections.showAuth && preview !== null
@@ -502,14 +521,7 @@ export const InvitePageNoDeps = Html.component({
               .class("text-sm text-destructive")
               .children(model.acceptError)
           : h.span.class("hidden"),
-        signedIn
-          ? h.button
-              .id("invite-tasks-btn")
-              .attr("type", "button")
-              .class(LINK_BUTTON_CLASS)
-              .on("click", InviteMessageSchema.ClickedTasks())
-              .children("Back to tasks")
-          : h.span.class("hidden")
+        InviteExit(h, settled, signedIn)
       )
     );
   },
