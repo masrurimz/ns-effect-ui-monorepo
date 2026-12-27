@@ -33,7 +33,7 @@ import {
   ScrollView,
   SectionTitle,
   TextField,
-} from "../../../shared/ui/index.ts";
+} from "../../../shared/ui/blocks/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import {

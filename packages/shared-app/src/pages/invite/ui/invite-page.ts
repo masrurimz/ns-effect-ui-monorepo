@@ -24,7 +24,7 @@ import {
   SignOut,
   authFailureErrors,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle, roleLabel } from "../../../shared/ui/index.ts";
+import { Page, PageTitle, roleLabel } from "../../../shared/ui/blocks/index.ts";
 import { AcceptInvite } from "./accept-invite.ts";
 import { InvitePreviewQuery } from "./invite-preview-query.ts";
 

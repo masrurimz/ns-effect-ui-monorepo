@@ -6,7 +6,7 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
 const kitDirectory = fileURLToPath(
-  new URL("../packages/shared-app/src/shared/ui/effectcn/", import.meta.url)
+  new URL("../packages/shared-app/src/shared/ui/", import.meta.url)
 );
 
 const component =
@@ -25,8 +25,10 @@ interface KitComponent {
 }
 
 export const kitComponents: readonly KitComponent[] = Arr.flatMap(
-  Arr.filter(readdirSync(kitDirectory), Str.endsWith(".ts")),
-  (file) => {
+  Arr.filter(readdirSync(kitDirectory), (file: string) =>
+    Str.endsWith(file, ".ts")
+  ),
+  (file: string) => {
     const source = readFileSync(path.join(kitDirectory, file), "utf-8");
 
     return Arr.flatMap([...source.matchAll(component)], ({ groups }) =>

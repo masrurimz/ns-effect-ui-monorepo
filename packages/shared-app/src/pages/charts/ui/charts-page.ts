@@ -8,8 +8,8 @@ import {
   Chart,
   ChartSpec,
   PageTitle,
-} from "../../../shared/ui/index.ts";
-import type { ChartConfig } from "../../../shared/ui/index.ts";
+} from "../../../shared/ui/blocks/index.ts";
+import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
 
 export const ChartsPagePropsSchema = Schema.Struct({});
 

@@ -22,7 +22,7 @@ import {
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import { SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
-import { APP_TITLE, ScrollView } from "../shared/ui/index.ts";
+import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);

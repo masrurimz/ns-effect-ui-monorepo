@@ -1,10 +1,10 @@
 # Pickers: Select, Combobox, DateTime
 
-Status: implemented. `PickerSelect`, `PickerCombobox` and `PickerDateTime` in `shared/ui/` each render a field trigger plus one of two surfaces. The task composer uses all three, and the members page uses the select for the invite role.
+Status: implemented. `PickerSelect`, `PickerCombobox` and `PickerDateTime` in `shared/ui/blocks/` each render a field trigger plus one of two surfaces. The task composer uses all three, and the members page uses the select for the invite role.
 
 ## Surface rule
 
-`pickerSurface({ host, width, pointer })` in `shared/ui/picker-surface.ts` returns one of two surfaces:
+`pickerSurface({ host, width, pointer })` in `shared/ui/blocks/picker-surface.ts` returns one of two surfaces:
 
 | Surface | When | Rendering |
 | --- | --- | --- |

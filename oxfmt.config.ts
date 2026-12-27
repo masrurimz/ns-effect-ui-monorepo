@@ -11,7 +11,7 @@ export default {
     "**/App_Resources/**",
     "tools/oxlint/anti-slop/**",
     ".agents/skills/**",
-    "packages/shared-app/src/shared/ui/effectcn/**",
+    "packages/shared-app/src/shared/ui/*.ts",
     "packages/shared-app/src/shared/lib/cn.ts",
     "packages/shared-app/src/styles/{tailwind,themes,tokens}.css",
   ],

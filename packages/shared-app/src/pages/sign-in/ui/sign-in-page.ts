@@ -15,7 +15,7 @@ import {
   Authenticate,
   authFailureErrors,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/index.ts";
+import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 
 export const SignInPagePropsSchema = Schema.Struct({});
 

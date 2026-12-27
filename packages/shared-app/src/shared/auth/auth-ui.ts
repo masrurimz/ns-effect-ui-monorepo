@@ -9,8 +9,8 @@ import { Button } from "#ui/button";
 import { FieldDescription, FieldError, FieldLabel, FieldRoot } from "#ui/field";
 import { Input, InputGroup } from "#ui/input";
 
-import { TextField } from "../ui/form-field.ts";
-import { LucideIcon } from "../ui/lucide-icon.ts";
+import { TextField } from "../ui/blocks/form-field.ts";
+import { LucideIcon } from "../ui/blocks/lucide-icon.ts";
 import type { AuthFailureReason } from "./auth-failure.ts";
 import { MIN_PASSWORD_LENGTH } from "./password.ts";
 

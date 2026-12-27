@@ -3,7 +3,7 @@ import type { Html } from "effect/ui/html"
 import type { Autocomplete } from "effect/ui/kit"
 import { ChevronDown, Search, X } from "lucide"
 import { cn } from "#lib/cn"
-import { LucideIcon } from "../lucide-icon.ts"
+import { LucideIcon } from "./blocks/lucide-icon.ts"
 
 /** What the `view` closure of the kit's `Autocomplete` receives. */
 export type AutocompleteParts = Component.Headless.Parts<typeof Autocomplete>

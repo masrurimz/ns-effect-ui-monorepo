@@ -240,7 +240,7 @@ const withoutDesktopLines = (
 };
 
 const applyTitle = (path: string, text: string, title: string): string => {
-  if (path === "packages/shared-app/src/shared/ui/app-title.ts") {
+  if (path === "packages/shared-app/src/shared/ui/blocks/app-title.ts") {
     return text.replace(/APP_TITLE = "[^"]*"/u, () => `APP_TITLE = "${title}"`);
   }
 

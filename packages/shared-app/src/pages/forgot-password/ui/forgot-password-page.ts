@@ -11,7 +11,11 @@ import {
   AuthMark,
   AuthTextField,
 } from "../../../shared/auth/index.ts";
-import { BackButton, Page, PageTitle } from "../../../shared/ui/index.ts";
+import {
+  BackButton,
+  Page,
+  PageTitle,
+} from "../../../shared/ui/blocks/index.ts";
 import { RequestPasswordReset } from "./request-password-reset.ts";
 
 const RESEND_SECONDS = 60;

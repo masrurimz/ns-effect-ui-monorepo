@@ -1,16 +1,11 @@
 {
-  "extends": [
-    "@tsconfig/strictest/tsconfig.json",
-    "./tsconfig.base.json"
-  ],
+  "extends": ["@tsconfig/strictest/tsconfig.json", "./tsconfig.base.json"],
   "compilerOptions": {
     "plugins": [
       {
         "name": "@effect/language-service",
         "ignoreEffectWarningsInTscExitCode": false,
-        "namespaceImportPackages": [
-          "effect"
-        ],
+        "namespaceImportPackages": ["effect"],
         "allowedUnstableApis": [
           "effect/reactivity/AsyncResult",
           "effect/http",
@@ -173,10 +168,7 @@
         },
         "overrides": [
           {
-            "include": [
-              "**/shared/ui/effectcn/*.ts",
-              "**/shared/lib/cn.ts"
-            ],
+            "include": ["**/shared/ui/*.ts", "**/shared/lib/cn.ts"],
             "options": {
               "diagnosticSeverity": {
                 "asyncFunction": "off",

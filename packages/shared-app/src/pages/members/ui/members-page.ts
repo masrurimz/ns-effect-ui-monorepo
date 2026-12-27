@@ -32,8 +32,8 @@ import {
   RowText,
   SectionTitle,
   TextField,
-} from "../../../shared/ui/index.ts";
-import type { PickerSurfaceKind } from "../../../shared/ui/index.ts";
+} from "../../../shared/ui/blocks/index.ts";
+import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
 import { InviteMember } from "./invite-member.ts";
 import { RevokeInvite } from "./revoke-invite.ts";
 

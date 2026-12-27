@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#ui/*": "./src/shared/ui/effectcn/*.ts",
+    "#ui/*": "./src/shared/ui/*.ts",
     "#lib/*": "./src/shared/lib/*.ts"
   },
   "exports": {

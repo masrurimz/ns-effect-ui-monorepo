@@ -4,7 +4,7 @@ import type { Calendar } from "effect/ui/kit"
 import { DateTime } from "effect"
 import { ChevronLeft, ChevronRight } from "lucide"
 import { cn } from "#lib/cn"
-import { LucideIcon } from "../lucide-icon.ts"
+import { LucideIcon } from "./blocks/lucide-icon.ts"
 
 /** What the kit's `Calendar` passes to its `view` closure. A `DatePicker`'s or `RangeCalendar`'s parts fit too. */
 export type CalendarParts = Pick<

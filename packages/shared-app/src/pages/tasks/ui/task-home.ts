@@ -24,7 +24,7 @@ import { Card } from "#ui/card";
 import { Input, InputGroup, InputIcon } from "#ui/input";
 import { Separator } from "#ui/separator";
 
-import { LucideIcon, PageTitle } from "../../../shared/ui/index.ts";
+import { LucideIcon, PageTitle } from "../../../shared/ui/blocks/index.ts";
 import { dueLabeller, groupTasks, taskSummary } from "./task-groups.ts";
 import type { DueGroup, DueLabel, GroupedTasks } from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";

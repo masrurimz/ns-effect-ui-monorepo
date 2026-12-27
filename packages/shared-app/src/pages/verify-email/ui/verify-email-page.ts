@@ -6,7 +6,7 @@ import { Html } from "effect/ui/html";
 import { Button } from "#ui/button";
 
 import { AuthMark } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/index.ts";
+import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 import { VerifyEmailQuery } from "./verify-email-query.ts";
 
 export const VerifyEmailPagePropsSchema = Schema.Struct({

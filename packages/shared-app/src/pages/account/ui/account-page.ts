@@ -23,7 +23,7 @@ import {
   roleLabel,
   RowText,
   SectionTitle,
-} from "../../../shared/ui/index.ts";
+} from "../../../shared/ui/blocks/index.ts";
 import { ResendVerification } from "./resend-verification.ts";
 
 export const AccountPageModelSchema = Schema.Struct({

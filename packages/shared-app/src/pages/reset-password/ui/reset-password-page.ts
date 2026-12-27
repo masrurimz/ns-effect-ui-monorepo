@@ -13,7 +13,7 @@ import {
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/index.ts";
+import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 import { ResetPassword } from "./reset-password.ts";
 
 export const ResetPasswordPagePropsSchema = Schema.Struct({

@@ -38,7 +38,7 @@ export default defineConfig({
     "apps/mobile/platforms/**",
     "**/App_Resources/**",
     "tools/oxlint/anti-slop/**",
-    "packages/shared-app/src/shared/ui/effectcn/**",
+    "packages/shared-app/src/shared/ui/*.ts",
     "packages/shared-app/src/shared/lib/cn.ts",
   ],
   jsPlugins: [
@@ -59,10 +59,6 @@ export default defineConfig({
     typeAware: true,
   },
   overrides: [
-    {
-      files: ["packages/shared-app/src/shared/ui/effectcn/progress.ts"],
-      rules: { "anti-slop/require-readable-spacing": "off" },
-    },
     {
       files: [
         "**/*.{test,spec,test-d,spec-d}.{mts,cts,mjs,cjs}",
