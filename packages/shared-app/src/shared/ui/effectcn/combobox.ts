@@ -1,7 +1,9 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { Combobox } from "effect/ui/kit"
+import { ChevronDown, ChevronsUpDown, Search, X } from "lucide"
 import { cn } from "#lib/cn"
+import { LucideIcon } from "../lucide-icon.ts"
 
 /** What the `view` closure of the kit's `Combobox` receives. */
 export type ComboboxParts = Component.Headless.Parts<typeof Combobox>
@@ -9,19 +11,6 @@ export type ComboboxParts = Component.Headless.Parts<typeof Combobox>
 interface ClassOption {
   readonly class?: string | undefined
 }
-
-const icon = <Msg>(h: Html.H<Msg>, path: string) =>
-  h.el("svg")
-    .attrs({
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "2",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-      "aria-hidden": "true"
-    })
-    .children(h.el("path").attr("d", path))
 
 const iconButton =
   "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 " +
@@ -58,13 +47,13 @@ export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
 /** The button that clears the text and the value. `undefined` while there is nothing to clear. */
 export const ComboboxClear = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.clear({ element: h.button.class(cn(iconButton, options.class)) })?.children(
-    icon(h, "M18 6L6 18M6 6l12 12")
+    LucideIcon(h, X)
   )
 
 /** The chevron button at the end of the input group. */
 export const ComboboxTrigger = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.trigger(h.button.class(cn(iconButton, options.class))).children(
-    combobox.icon(h.span.class("grid place-items-center")).children(icon(h, "M6 9l6 6 6-6"))
+    combobox.icon(h.span.class("grid place-items-center")).children(LucideIcon(h, ChevronDown))
   )
 
 /** With `inputInPopup`: the button that is the combobox. It shows the selected label and a chevron. */
@@ -80,7 +69,7 @@ export const ComboboxButton = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opt
   ).children(
     combobox.value(h.span.class("min-w-0 truncate data-[placeholder]:text-muted-foreground")),
     combobox.icon(h.span.class("grid shrink-0 place-items-center text-muted-foreground")).children(
-      icon(h, "M7 15l5 5 5-5M7 9l5-5 5 5")
+      LucideIcon(h, ChevronsUpDown)
     )
   )
 
@@ -122,7 +111,7 @@ export const ComboboxChipRemove = <Msg>(
         options.class
       )),
     value: options.value
-  }).children(icon(h, "M18 6L6 18M6 6l12 12"))
+  }).children(LucideIcon(h, X))
 
 /** The element the kit places, in the top layer. Put `ComboboxPopup` inside. */
 export const ComboboxPositioner = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
@@ -150,7 +139,7 @@ export const ComboboxSearchInput = <Msg>(
 ) =>
   h.div.class(cn("flex shrink-0 items-center border-b pl-3 text-muted-foreground [&_svg]:size-3.5", options.class))
     .children(
-      icon(h, "M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z"),
+      LucideIcon(h, Search),
       combobox.input(
         h.input
           .attrs({ placeholder: options.placeholder, "aria-label": options.placeholder })

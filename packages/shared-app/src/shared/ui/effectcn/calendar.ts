@@ -2,7 +2,9 @@ import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { Calendar } from "effect/ui/kit"
 import { DateTime } from "effect"
+import { ChevronLeft, ChevronRight } from "lucide"
 import { cn } from "#lib/cn"
+import { LucideIcon } from "../lucide-icon.ts"
 
 /** What the kit's `Calendar` passes to its `view` closure. A `DatePicker`'s or `RangeCalendar`'s parts fit too. */
 export type CalendarParts = Pick<
@@ -22,7 +24,7 @@ const navClass = "inline-grid size-7 shrink-0 place-items-center rounded-sm bord
   "text-foreground transition-colors duration-150 hover:bg-accent data-[disabled]:cursor-not-allowed " +
   "data-[disabled]:opacity-40 data-[disabled]:hover:bg-background [&_svg]:size-3.5 rtl:[&_svg]:rotate-180"
 
-const cellClass = "p-0 text-center"
+const cellClass = "flex items-center justify-center p-0"
 
 const dayClass = "inline-grid size-8 place-items-center rounded-sm p-0 text-[13px] text-foreground tabular-nums " +
   "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
@@ -33,11 +35,6 @@ const dayClass = "inline-grid size-8 place-items-center rounded-sm p-0 text-[13p
   "data-[unavailable]:hover:bg-transparent " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:text-muted-foreground data-[disabled]:opacity-35! " +
   "data-[disabled]:hover:bg-transparent"
-
-const Chevron = <Msg>(h: Html.H<Msg>, d: string) =>
-  h.el("svg")
-    .attrs({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "aria-hidden": "true" })
-    .children(h.el("path").attr("d", d))
 
 /** The element around the header and the grid. `variant: "ghost"` drops the card, for a calendar inside one. */
 export const CalendarRoot = <Msg>(
@@ -74,13 +71,13 @@ export const CalendarPrevious = <Msg>(
   h: Html.H<Msg>,
   calendar: CalendarParts,
   options: { readonly class?: string | undefined } = {}
-) => calendar.previous(h.button.class(cn(navClass, options.class))).children(Chevron(h, "M15 6l-6 6 6 6"))
+) => calendar.previous(h.button.class(cn(navClass, options.class))).children(LucideIcon(h, ChevronLeft))
 
 export const CalendarNext = <Msg>(
   h: Html.H<Msg>,
   calendar: CalendarParts,
   options: { readonly class?: string | undefined } = {}
-) => calendar.next(h.button.class(cn(navClass, options.class))).children(Chevron(h, "M9 6l6 6-6 6"))
+) => calendar.next(h.button.class(cn(navClass, options.class))).children(LucideIcon(h, ChevronRight))
 
 /** The usual header: previous, the title, next. Compose the three parts yourself for another layout. */
 export const CalendarHeader = <Msg>(
@@ -96,7 +93,6 @@ export const CalendarHeader = <Msg>(
 
 /**
  * The whole table: the weekday row and a button for every day.
- * `unavailable` strikes a day through: it stays focusable but can't be picked.
  * `month` picks one of `calendar.months`, the first by default.
  */
 export const CalendarGrid = <Msg>(
@@ -104,7 +100,6 @@ export const CalendarGrid = <Msg>(
   calendar: CalendarParts,
   options: {
     readonly month?: CalendarMonth | undefined
-    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined
     readonly class?: string | undefined
     /** Replace the look of every cell or day, as `#ui/range-calendar` does. */
     readonly cellClass?: string | undefined
@@ -112,26 +107,25 @@ export const CalendarGrid = <Msg>(
   } = {}
 ) => {
   const month = options.month ?? calendar.months[0]
-  return month.grid(h.table.class(cn("border-separate border-spacing-x-0 border-spacing-y-0.5", options.class))).children(
-    h.thead(
-      h.tr(
+  return month.grid(h.table.class(cn("block w-full", options.class))).children(
+    h.thead.class("block").attr("role", "rowgroup").children(
+      h.tr.class("grid grid-cols-7").attr("role", "row").children(
         ...calendar.weekdays.map((weekday, index) =>
           calendar.weekday({
-            element: h.th.class("h-6 w-8 p-0 text-xs font-normal text-muted-foreground"),
+            element: h.th.attr("role", "columnheader").class("h-6 p-0 text-center text-xs font-normal text-muted-foreground"),
             index
           }).children(weekday.short)
         )
       )
     ),
-    h.tbody(
+    h.tbody.class("block").attr("role", "rowgroup").children(
       ...month.weeks.map((week) =>
-        h.tr(
+        h.tr.class("grid grid-cols-7").attr("role", "row").children(
           ...week.map((date) =>
             month.cell({ element: h.td.class(options.cellClass ?? cellClass), date }).children(
               month.day({
                 element: h.button.class(options.dayClass ?? dayClass),
                 date,
-                unavailable: options.unavailable?.(date)
               }).children(String(DateTime.getPartUtc(date, "day")))
             )
           )

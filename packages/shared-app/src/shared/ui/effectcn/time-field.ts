@@ -16,7 +16,9 @@ const base = "h-8.5 w-32 min-w-0 rounded-md border border-input bg-background px
 const sizes = {
   default: "",
   sm: "h-7 w-26 rounded-sm px-2 text-xs",
-  lg: "h-10 w-38 px-3.5 text-sm"
+  lg: "h-10 w-38 px-3.5 text-sm",
+  touch: "h-12 w-full rounded-xl bg-card px-4 text-base shadow-none",
+  pill: "h-11 w-full rounded-full border-transparent bg-secondary px-3 text-center text-sm font-semibold shadow-none"
 } as const
 
 export type TimeFieldSize = keyof typeof sizes

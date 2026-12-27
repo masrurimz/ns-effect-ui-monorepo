@@ -16,7 +16,8 @@ const base =
 const sizes = {
   default: "",
   sm: "h-7 rounded-sm px-2.5 text-xs",
-  lg: "h-10 px-3.5 text-sm"
+  lg: "h-10 px-3.5 text-sm",
+  touch: "h-12 rounded-xl bg-card px-4 text-base shadow-none"
 } as const
 
 export type InputSize = keyof typeof sizes

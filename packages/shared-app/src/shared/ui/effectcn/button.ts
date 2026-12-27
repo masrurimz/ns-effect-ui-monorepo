@@ -16,7 +16,9 @@ const variants = {
   ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
   brand: "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85",
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",
-  link: "h-auto px-0 text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current"
+  link: "h-auto px-0 text-foreground underline underline-offset-4",
+  surface: "bg-card text-foreground hover:bg-accent",
+  row: "w-full justify-start gap-3 rounded-none text-left font-normal whitespace-normal hover:bg-accent/60 active:translate-y-0 focus-visible:-outline-offset-2"
 } as const
 
 const sizes = {
@@ -24,7 +26,11 @@ const sizes = {
   sm: "h-7 rounded-sm px-2.5 text-xs",
   lg: "h-10 px-5 text-sm",
   icon: "w-8.5 px-0",
-  "icon-sm": "h-7 w-7 rounded-sm px-0"
+  "icon-sm": "h-7 w-7 rounded-sm px-0",
+  touch: "h-11 rounded-xl px-4 text-sm font-semibold [&_svg]:size-4",
+  "touch-lg": "h-12 rounded-xl px-5 text-base font-semibold [&_svg]:size-5",
+  "touch-icon": "h-11 w-11 rounded-full px-0 [&_svg]:size-5",
+  "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5"
 } as const
 
 export type ButtonVariant = keyof typeof variants

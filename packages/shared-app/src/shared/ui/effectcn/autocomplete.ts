@@ -1,7 +1,9 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { Autocomplete } from "effect/ui/kit"
+import { ChevronDown, Search, X } from "lucide"
 import { cn } from "#lib/cn"
+import { LucideIcon } from "../lucide-icon.ts"
 
 /** What the `view` closure of the kit's `Autocomplete` receives. */
 export type AutocompleteParts = Component.Headless.Parts<typeof Autocomplete>
@@ -9,19 +11,6 @@ export type AutocompleteParts = Component.Headless.Parts<typeof Autocomplete>
 interface ClassOption {
   readonly class?: string | undefined
 }
-
-const icon = <Msg>(h: Html.H<Msg>, path: string) =>
-  h.el("svg")
-    .attrs({
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "2",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-      "aria-hidden": "true"
-    })
-    .children(h.el("path").attr("d", path))
 
 const iconButton =
   "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 " +
@@ -59,7 +48,7 @@ export const AutocompleteInputGroup = <Msg>(
 export const AutocompleteSearchIcon = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span.attrs({ "aria-hidden": "true", "data-slot": "autocomplete-search-icon" }).class(
     cn("ml-3 grid shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5", options.class)
-  ).children(icon(h, "M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z"))
+  ).children(LucideIcon(h, Search))
 
 /** The text input. Chain `.attr("placeholder", ...)` and an `aria-label` when there is no label. */
 export const AutocompleteInput = <Msg>(h: Html.H<Msg>, autocomplete: AutocompleteParts, options: ClassOption = {}) =>
@@ -75,13 +64,13 @@ export const AutocompleteInput = <Msg>(h: Html.H<Msg>, autocomplete: Autocomplet
 /** The button that clears the text. `undefined` while the input is empty. */
 export const AutocompleteClear = <Msg>(h: Html.H<Msg>, autocomplete: AutocompleteParts, options: ClassOption = {}) =>
   autocomplete.clear({ element: h.button.class(cn(iconButton, options.class)) })?.children(
-    icon(h, "M18 6L6 18M6 6l12 12")
+    LucideIcon(h, X)
   )
 
 /** A chevron button that shows every suggestion. Give it an `aria-label`. */
 export const AutocompleteTrigger = <Msg>(h: Html.H<Msg>, autocomplete: AutocompleteParts, options: ClassOption = {}) =>
   autocomplete.trigger(h.button.class(cn(iconButton, options.class))).children(
-    autocomplete.icon(h.span.class("grid place-items-center")).children(icon(h, "M6 9l6 6 6-6"))
+    autocomplete.icon(h.span.class("grid place-items-center")).children(LucideIcon(h, ChevronDown))
   )
 
 /** The element the kit places, in the top layer. Put `AutocompletePopup` inside. */

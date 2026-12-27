@@ -1,7 +1,6 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { DatePicker } from "effect/ui/kit"
-import type { DateTime } from "effect"
 import { cn } from "#lib/cn"
 import { CalendarGrid, CalendarHeader, CalendarRoot } from "#ui/calendar"
 import { DateFieldInput, type DateFieldSize } from "#ui/date-field"
@@ -80,11 +79,10 @@ export const DatePickerCalendar = <Msg>(
   h: Html.H<Msg>,
   datePicker: DatePickerParts,
   options: {
-    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined
     readonly class?: string | undefined
   } = {}
 ) =>
   CalendarRoot(h, datePicker, { variant: "ghost", class: options.class }).children(
     CalendarHeader(h, datePicker),
-    CalendarGrid(h, datePicker, { unavailable: options.unavailable })
+    CalendarGrid(h, datePicker)
   )

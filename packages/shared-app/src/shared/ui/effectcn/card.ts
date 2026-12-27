@@ -6,9 +6,9 @@ interface ClassOption {
 }
 
 const variants = {
-  default: "border bg-card shadow-sm",
+  default: "bg-card",
   outline: "border bg-transparent",
-  muted: "border border-transparent bg-muted"
+  muted: "bg-muted"
 } as const
 
 const sizes = {
@@ -51,7 +51,7 @@ export const CardHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   ))
 
 export const CardTitle = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.h3.class(cn("m-0 text-[15px] leading-snug font-semibold tracking-tight", options.class))
+  h.h2.class(cn("m-0 text-[15px] leading-snug font-semibold tracking-tight", options.class))
 
 export const CardDescription = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.p.class(cn("m-0 text-[13px] leading-normal text-muted-foreground", options.class))

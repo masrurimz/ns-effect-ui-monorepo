@@ -1,7 +1,6 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { RangeCalendar } from "effect/ui/kit"
-import type { DateTime } from "effect"
 import { CalendarGrid, CalendarHeader, CalendarRoot } from "#ui/calendar"
 
 /** What the kit's `RangeCalendar` passes to its `view` closure. */
@@ -9,7 +8,7 @@ export type RangeCalendarParts = Component.Headless.Parts<typeof RangeCalendar>
 
 // The cell paints the band of the range, so it has no gaps between days and
 // rounds off at each end of a week. The day keeps its own corners.
-const cellClass = "p-0 text-center has-data-[in-range]:bg-brand-wash first:rounded-s-sm last:rounded-e-sm " +
+const cellClass = "flex items-center justify-center p-0 text-center has-data-[in-range]:bg-brand-wash first:rounded-s-sm last:rounded-e-sm " +
   "has-data-[range-start]:rounded-s-sm has-data-[range-end]:rounded-e-sm"
 
 const dayClass = "inline-grid size-8 place-items-center rounded-sm p-0 text-[13px] text-foreground tabular-nums " +
@@ -45,7 +44,6 @@ export const RangeCalendarGrid = <Msg>(
   h: Html.H<Msg>,
   rangeCalendar: RangeCalendarParts,
   options: {
-    readonly unavailable?: ((date: DateTime.Utc) => boolean) | undefined
     readonly class?: string | undefined
   } = {}
 ) => CalendarGrid(h, rangeCalendar, { ...options, cellClass, dayClass })
