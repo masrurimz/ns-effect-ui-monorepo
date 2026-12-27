@@ -357,22 +357,22 @@ export const PickerDateTime = <Msg>(
     tall
       ? h.div
           .class(
-            "flex min-h-[52px] flex-row items-center justify-between gap-3 px-4"
+            "grid w-full grid-cols-[minmax(0,1fr)_112px] items-center px-4"
           )
           .children(
-            h.span.class("text-base text-foreground").children("Time"),
-            h.div.class("grid w-28 shrink-0 items-center").children(
-              TimeFieldInput(h, timeParts, {
-                class:
-                  "h-11 w-full min-w-0 rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              })
-                .attr("aria-label", "Due time")
-                .on("input", ({ value }) => {
-                  const time = draftTimeFromText(value);
+            h.span
+              .class("col-start-1 row-start-1 text-base text-foreground")
+              .children("Time"),
+            TimeFieldInput(h, timeParts, {
+              class:
+                "col-start-2 row-start-1 h-11 w-full min-w-0 rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            })
+              .attr("aria-label", "Due time")
+              .on("input", ({ value }) => {
+                const time = draftTimeFromText(value);
 
-                  return time === null ? undefined : options.onDraftTime(time);
-                })
-            )
+                return time === null ? undefined : options.onDraftTime(time);
+              })
           )
       : h.div.class("flex flex-col gap-1.5").children(
           h.label.class(FIELD_LABEL_CLASS).children("Due time"),
