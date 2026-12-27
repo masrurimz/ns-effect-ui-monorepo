@@ -247,7 +247,6 @@ export const Chart = Html.component({
                             : ChartMessageSchema.Selected({ index });
                         },
                         pixelRatio: "auto",
-                        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
                         shapes: layout.shapes,
                         width,
                       })

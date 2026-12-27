@@ -322,7 +322,6 @@ describe("ChartCanvasRecorder", () => {
     paintScene(grouped, [
       Canvas.Group({
         opacity: 0.5,
-        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
         shapes: [
           Canvas.Rect({
             fill: "rgba(0,144,255,0.35)",

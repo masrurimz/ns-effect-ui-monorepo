@@ -1,21 +1,6 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node", "bun"],
-    "lib": ["ES2024", "DOM", "DOM.Iterable"]
-  },
+  "extends": "../tsconfig.tools.json",
   "include": [
-    "bench-android.ts",
-    "bench-parse.ts",
-    "ci-gate.test.ts",
-    "init.ts",
-    "init.test.ts",
-    "replace-sample.test.ts",
-    "tenant-rls.test.ts",
-    "deps.test.ts",
-    "effectcn-import.ts",
-    "effectcn-import.test.ts",
-    "vendored-drift.ts",
-    "vendored-drift.test.ts"
+    "*.ts"
   ]
 }

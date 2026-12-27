@@ -12,7 +12,6 @@ const one = chartPalette("light").series["chart-1"];
 
 const two = chartPalette("light").series["chart-2"];
 
-// oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this type Shape
 type CanvasDrawItem = Canvas.Shape;
 
 interface Point {

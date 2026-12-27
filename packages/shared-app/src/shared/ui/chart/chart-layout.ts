@@ -7,7 +7,6 @@ import type { ChartPalette } from "./chart-palette.ts";
 import { bandScale, linearScale, niceTicks } from "./chart-scale.ts";
 import type { ChartRow, ChartSpec } from "./chart-spec.ts";
 
-// oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
 type CanvasDrawItem = Canvas.Shape;
 
 type PathCommand = Canvas.PathCommand;
@@ -28,7 +27,6 @@ export interface ChartLayout {
   readonly hasData: boolean;
   readonly hit: (x: number, y: number) => number | null;
   readonly plotLeft: number;
-  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
   readonly shapes: readonly CanvasDrawItem[];
 }
 
@@ -156,7 +154,6 @@ const emptyLayout = (plotLeft = 0): ChartLayout => ({
   hasData: false,
   hit: () => null,
   plotLeft,
-  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
   shapes: [],
 });
 
@@ -484,7 +481,6 @@ const layoutBarVertical = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -589,7 +585,6 @@ const layoutBarHorizontal = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -870,7 +865,6 @@ const layoutLine = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1012,7 +1006,6 @@ const layoutArea = (
     hasData: true,
     hit: (x, y) => rectHit(hits, x, y),
     plotLeft: plot.left,
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1196,7 +1189,6 @@ const layoutPie = (
       return null;
     },
     plotLeft: Math.max(0, cx - radiusOuter),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1280,7 +1272,6 @@ const layoutRadial = (input: ChartLayoutInput): ChartLayout => {
       return null;
     },
     plotLeft: Math.max(0, cx - radiusMax),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };
@@ -1535,7 +1526,6 @@ const layoutRadar = (
       return Math.round(offset / step) % count;
     },
     plotLeft: Math.max(0, cx - radiusMax - radarLabelGap),
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: marks,
   };
 };

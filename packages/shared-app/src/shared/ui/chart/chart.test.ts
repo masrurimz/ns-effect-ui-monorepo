@@ -43,7 +43,6 @@ const paintArgs = (selectedIndex: number | null) =>
     height: 192,
     listen: ["pointerdown"],
     pixelRatio: "auto",
-    // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- upstream Canvas contract names this field shapes
     shapes: layoutChart({
       categoryKey: "day",
       config,
