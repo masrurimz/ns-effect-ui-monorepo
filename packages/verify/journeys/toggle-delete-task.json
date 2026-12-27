@@ -1,9 +1,8 @@
 [
   { "do": "goto", "path": "/" },
-  { "do": "click", "text": "Sign in" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
-  { "do": "click", "text": "Continue" },
+  { "do": "click", "label": "Sign in" },
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "click", "text": "Verify the web journey" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },

@@ -303,6 +303,7 @@ export const coverage: readonly Entry[] = [
       "packages/shared-app/src/pages/verify-email/**",
       "packages/shared-app/src/pages/account/**",
       "packages/shared-app/src/pages/sign-in/**",
+      "packages/shared-app/src/pages/sign-up/**",
       "packages/shared-app/src/shared/auth/**",
       "packages/verify/src/stack.ts",
       "packages/verify/src/drive.ts",

@@ -5,6 +5,7 @@ import { Forbidden, initialTasks } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 import { Router, RouterStack } from "effect/ui";
@@ -41,6 +42,7 @@ import {
   SessionQuery,
   SignOut,
   TokenStore,
+  UnauthorizedReasonSchema,
 } from "../shared/auth/index.ts";
 import {
   FetchSnapshot,
@@ -72,6 +74,19 @@ const serverHas = (title: string) =>
     return tasks.some((task) => task.title === title);
   });
 
+const fireInput = (
+  play: Play.Play<AppModel, AppMessage, never>,
+  id: string,
+  value: string
+) =>
+  play.fire(byId(id), "input", {
+    checked: false,
+    composing: false,
+    files: [],
+    inputType: "insertText",
+    value,
+  });
+
 const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
   Effect.gen(function* runSignIn() {
     yield* play.fire(byId("email-input"), "input", {
@@ -99,12 +114,106 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
     yield* play.expect(byId("task-summary")).toHaveText(/3 open$/u);
   });
 
+const authenticateLayer = (options?: {
+  readonly failAuthentication?: boolean;
+  readonly signUpNames?: string[];
+}) => {
+  if (options?.failAuthentication === true) {
+    return Authenticate.toLayer(() =>
+      Effect.fail(
+        new AuthFailure({
+          cause: "unauthorized",
+          reason: UnauthorizedReasonSchema.make({
+            message:
+              "That email and password don't match. Try again or reset your password.",
+          }),
+        })
+      )
+    );
+  }
+
+  if (options?.signUpNames !== undefined) {
+    const names = options.signUpNames;
+
+    return Authenticate.toLayer(
+      Effect.gen(function* build() {
+        const authClient = yield* AuthClient;
+
+        return (args: {
+          readonly email: string;
+          readonly mode: "sign-in" | "sign-up";
+          readonly name: string;
+          readonly password: Redacted.Redacted;
+        }) =>
+          Effect.sync(() => {
+            names.push(args.name);
+          }).pipe(
+            Effect.andThen(
+              args.mode === "sign-in"
+                ? authClient.signIn({
+                    email: args.email,
+                    password: args.password,
+                  })
+                : authClient.signUp({
+                    email: args.email,
+                    name: args.name,
+                    password: args.password,
+                  })
+            )
+          );
+      })
+    );
+  }
+
+  return Authenticate.layer;
+};
+
+const membersQueryLayer = (options?: {
+  readonly delayMembersMs?: number;
+  readonly members?: {
+    readonly assignableRoles: readonly string[];
+    readonly canInvite: boolean;
+    readonly members: readonly {
+      readonly email: string;
+      readonly name: string;
+      readonly roleKey: string;
+      readonly userId: string;
+    }[];
+    readonly myRoleKey: string;
+  };
+}) => {
+  if (options?.delayMembersMs === undefined) {
+    return MembersQuery.layer;
+  }
+
+  const delayMs = options.delayMembersMs;
+
+  const view = options.members ?? {
+    assignableRoles: ["member"],
+    canInvite: true,
+    members: [],
+    myRoleKey: "chair",
+  };
+
+  return MembersQuery.toLayer(
+    Effect.succeed(() =>
+      Effect.gen(function* loadDelayedMembers() {
+        yield* Effect.sleep(`${delayMs} millis`);
+
+        return view;
+      })
+    )
+  );
+};
+
 const makeAppTestLayer = (options?: {
   readonly delayMembersMs?: number;
+  readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
   readonly failFirstRevoke?: boolean;
   readonly failFirstTasksFetch?: boolean;
   readonly failPasswordReset?: boolean;
+  readonly initialUrl?: string;
   readonly members?: {
     readonly assignableRoles: readonly string[];
     readonly canInvite: boolean;
@@ -125,6 +234,8 @@ const makeAppTestLayer = (options?: {
     readonly roleKey: string;
   }[];
   readonly staleTenantId?: string;
+  readonly signUpNames?: string[];
+  readonly testUserEmail?: string;
   readonly workspaces?: readonly {
     readonly tenantId: string;
     readonly name: string;
@@ -184,7 +295,7 @@ const makeAppTestLayer = (options?: {
           })
         )
       : TasksQuery.layer,
-    Authenticate.layer,
+    authenticateLayer(options),
     options?.failPasswordReset === true
       ? RequestPasswordReset.toLayer(() =>
           Effect.fail(
@@ -201,26 +312,7 @@ const makeAppTestLayer = (options?: {
     VerifyEmailQuery.layer,
     InvitePreviewQuery.layer,
     WorkspacesQuery.layer,
-    options?.delayMembersMs === undefined
-      ? MembersQuery.layer
-      : MembersQuery.toLayer(
-          Effect.succeed(() => {
-            const delayMs = options.delayMembersMs ?? 400;
-
-            const view = options.members ?? {
-              assignableRoles: ["member"],
-              canInvite: true,
-              members: [],
-              myRoleKey: "chair",
-            };
-
-            return Effect.gen(function* loadDelayedMembers() {
-              yield* Effect.sleep(`${delayMs} millis`);
-
-              return view;
-            });
-          })
-        ),
+    membersQueryLayer(options),
     PendingInvitesQuery.layer,
     SwitchWorkspace.layer,
     options?.failFirstInvite === true
@@ -298,7 +390,7 @@ const makeAppTestLayer = (options?: {
     Layer.provideMerge(
       ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
     ),
-    Layer.provide(AuthClient.layerTest()),
+    Layer.provide(AuthClient.layerTest(options?.testUserEmail)),
     Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
     Layer.provide(platform)
   );
@@ -307,7 +399,7 @@ const makeAppTestLayer = (options?: {
     TestHost.layer(),
     platform,
     domain,
-    RouterStack.layer({ routes: AppRoute })
+    RouterStack.layer({ routes: AppRoute, url: options?.initialUrl })
   );
 };
 
@@ -321,7 +413,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
 
         yield* play.expect(byId("email-input")).toExist();
         yield* play.expect(byId("password-input")).toExist();
-        yield* play.expect(byId("submit-auth-btn")).toHaveText("Continue");
+        yield* play.expect(byId("submit-auth-btn")).toHaveText("Sign in");
       })
     );
     it.effect("opens the charts gallery and returns to tasks", () =>
@@ -602,6 +694,7 @@ layer(makeAppTestLayer({ failPasswordReset: true }))(
           const play = yield* Play.make(App, Router.props(AppRoute));
 
           yield* play.click(Locator.text("Forgot password?"));
+          yield* fireInput(play, "forgot-email-input", "user@example.com");
           yield* play.fire(Locator.tag("form"), "submit", {
             entries: [["email", "user@example.com"]],
             fields: { email: "user@example.com" },
@@ -615,6 +708,192 @@ layer(makeAppTestLayer({ failPasswordReset: true }))(
     );
   }
 );
+
+const recordedSignUpNames: string[] = [];
+
+layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
+  buildPerTest: true,
+})("Shared sample app sign-up", (it) => {
+  it.effect("sends the typed trimmed name and lands on tasks", () =>
+    Effect.gen(function* test() {
+      recordedSignUpNames.length = 0;
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* play.click(Locator.text("Create an account"));
+      yield* play.expect(byId("name-input")).toExist();
+      yield* fireInput(play, "name-input", "  Dewi Lestari  ");
+      yield* fireInput(play, "email-input", "dewi@example.com");
+      yield* fireInput(play, "password-input", "password-123");
+      yield* play.fire(Locator.tag("form"), "submit", {
+        entries: [
+          ["name", "Dewi Lestari"],
+          ["email", "dewi@example.com"],
+          ["password", "password-123"],
+        ],
+        fields: {
+          email: "dewi@example.com",
+          name: "Dewi Lestari",
+          password: "password-123",
+        },
+      });
+      yield* play.expect(byId("new-task-btn")).toExist();
+      yield* play.expect(byId("name-input")).toBeAbsent();
+      assert.deepStrictEqual(recordedSignUpNames, ["Dewi Lestari"]);
+    })
+  );
+
+  it.effect("refuses an empty name under the name field", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* play.click(Locator.text("Create an account"));
+      yield* fireInput(play, "email-input", "dewi@example.com");
+      yield* fireInput(play, "password-input", "password-123");
+      yield* play.fire(Locator.tag("form"), "submit", {
+        entries: [
+          ["email", "dewi@example.com"],
+          ["password", "password-123"],
+        ],
+        fields: { email: "dewi@example.com", password: "password-123" },
+      });
+      yield* play.expect(Locator.text("Enter your name.")).toExist();
+      yield* play
+        .expect(byId("name-input"))
+        .toHaveAttribute("aria-invalid", "true");
+      yield* play
+        .expect(byId("name-input"))
+        .toHaveAttribute("aria-describedby", "name-input-error");
+      yield* play.expect(byId("name-input-error")).toExist();
+      yield* play.expect(byId("submit-auth-btn")).toExist();
+    })
+  );
+
+  it.effect("switches between sign-in and sign-up routes", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* play.click(Locator.text("Create an account"));
+      yield* play.expect(byId("name-input")).toExist();
+      yield* play.click(Locator.text("Sign in"));
+      yield* play.expect(byId("email-input")).toExist();
+      yield* play.expect(byId("name-input")).toBeAbsent();
+    })
+  );
+
+  it.effect("shows and hides the password", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* fireInput(play, "password-input", "password-123");
+      yield* play
+        .expect(byId("password-input"))
+        .toHaveAttribute("type", "password");
+      yield* play.click(Locator.attr("aria-label", "Show password"));
+      yield* play
+        .expect(byId("password-input"))
+        .toHaveAttribute("type", "text");
+      yield* play
+        .expect(byId("password-input-toggle"))
+        .toHaveAttribute("aria-pressed", "true");
+      yield* play.click(Locator.attr("aria-label", "Hide password"));
+      yield* play
+        .expect(byId("password-input"))
+        .toHaveAttribute("type", "password");
+    })
+  );
+});
+
+layer(makeAppTestLayer({ failAuthentication: true }))(
+  "Shared sample app authentication failure",
+  (it) => {
+    it.effect("puts a wrong-password error under the password field only", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* fireInput(play, "email-input", "user@example.com");
+        yield* fireInput(play, "password-input", "wrong-password-123");
+        yield* play.fire(Locator.tag("form"), "submit", {
+          entries: [
+            ["email", "user@example.com"],
+            ["password", "wrong-password-123"],
+          ],
+          fields: {
+            email: "user@example.com",
+            password: "wrong-password-123",
+          },
+        });
+        yield* play
+          .expect(
+            Locator.text(
+              "That email and password don't match. Try again or reset your password."
+            )
+          )
+          .toExist();
+        yield* play
+          .expect(byId("password-input"))
+          .toHaveAttribute("aria-invalid", "true");
+        yield* play
+          .expect(byId("password-input"))
+          .toHaveAttribute("aria-describedby", "password-input-error");
+        yield* play.expect(byId("password-input-error")).toExist();
+        yield* play
+          .expect(byId("email-input"))
+          .toHaveAttribute("aria-invalid", "false");
+      })
+    );
+
+    it.effect("puts empty-field errors under their fields", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* play.fire(Locator.tag("form"), "submit", {
+          entries: [
+            ["email", ""],
+            ["password", ""],
+          ],
+          fields: { email: "", password: "" },
+        });
+        yield* play.expect(byId("email-input-error")).toExist();
+        yield* play.expect(byId("password-input-error")).toExist();
+        yield* play
+          .expect(byId("email-input"))
+          .toHaveAttribute("aria-describedby", "email-input-error");
+      })
+    );
+  }
+);
+
+layer(
+  makeAppTestLayer({
+    initialUrl: "/invite?token=test-token",
+    testUserEmail: "invitee@example.com",
+  }),
+  { buildPerTest: true }
+)("Shared sample app invite token", (it) => {
+  it.effect("keeps the invite token across sign-in and sign-up switches", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* play.expect(byId("invite-auth-btn")).toExist();
+      yield* play.click(byId("invite-mode-btn"));
+      yield* play.expect(byId("invite-email-input")).toExist();
+      yield* play.click(byId("invite-mode-btn"));
+      yield* play.expect(byId("invite-name-input")).toExist();
+      yield* fireInput(play, "invite-name-input", "Invitee");
+      yield* fireInput(play, "invite-password-input", "invitee-password-123");
+      yield* play.fire(Locator.tag("form"), "submit", {
+        entries: [
+          ["name", "Invitee"],
+          ["password", "invitee-password-123"],
+        ],
+        fields: { name: "Invitee", password: "invitee-password-123" },
+      });
+      yield* play.expect(byId("accept-invite-btn")).toExist();
+      yield* play.click(byId("accept-invite-btn"));
+      yield* play.expect(byId("new-task-btn")).toExist();
+    })
+  );
+});
 
 layer(
   makeAppTestLayer({

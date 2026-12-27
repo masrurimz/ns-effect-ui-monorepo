@@ -1,10 +1,11 @@
 [
   { "do": "goto", "path": "/" },
-  { "do": "click", "text": "Sign up" },
+  { "do": "click", "text": "Create an account" },
+  { "do": "fill", "label": "Name", "value": "Verify User" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
   { "do": "shot", "name": "01-sign-up-filled" },
-  { "do": "click", "text": "Continue" },
+  { "do": "click", "text": "Create account" },
   { "do": "expect", "label": "New task details" },
   { "do": "expect", "text": "Nothing to do yet" },
   { "do": "shot", "name": "02-empty-tasks" },
