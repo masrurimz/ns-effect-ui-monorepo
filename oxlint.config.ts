@@ -14,6 +14,18 @@ export default defineConfig({
     design({
       components: kitContracts,
       files: ["packages/shared-app/src/**"],
+      styles: {
+        allowDynamicProperties: [
+          "backgroundColor",
+          "bottom",
+          "height",
+          "marginBottom",
+          "marginLeft",
+          "paddingBottom",
+          "paddingTop",
+          "width",
+        ],
+      },
       tokens: { theme: "apps/web/src/main.css" },
     }),
   ],
