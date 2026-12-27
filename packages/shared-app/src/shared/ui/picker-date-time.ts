@@ -238,7 +238,7 @@ export interface PickerDateTimeOptions<Msg> {
 const tallDayClass =
   "inline-grid h-11 min-h-11 w-11 max-w-full place-items-center rounded-full p-0 text-[13px] text-foreground tabular-nums " +
   "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
-  "not-data-[selected]:data-[today]:font-semibold not-data-[selected]:data-[today]:ring-1 not-data-[selected]:data-[today]:ring-inset not-data-[selected]:data-[today]:ring-foreground " +
+  "not-data-[selected]:data-[today]:font-semibold not-data-[selected]:data-[today]:border not-data-[selected]:data-[today]:border-foreground " +
   "not-data-[selected]:data-[outside-month]:text-muted-foreground not-data-[selected]:data-[outside-month]:opacity-55 " +
   "data-[selected]:bg-brand data-[selected]:text-brand-foreground data-[selected]:hover:bg-brand " +
   "data-[unavailable]:cursor-not-allowed data-[unavailable]:text-muted-foreground data-[unavailable]:line-through " +
@@ -361,16 +361,18 @@ export const PickerDateTime = <Msg>(
           )
           .children(
             h.span.class("text-base text-foreground").children("Time"),
-            TimeFieldInput(h, timeParts, {
-              class:
-                "h-11 w-28 rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            })
-              .attr("aria-label", "Due time")
-              .on("input", ({ value }) => {
-                const time = draftTimeFromText(value);
-
-                return time === null ? undefined : options.onDraftTime(time);
+            h.div.class("h-11 w-28 shrink-0").children(
+              TimeFieldInput(h, timeParts, {
+                class:
+                  "h-full w-full rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
               })
+                .attr("aria-label", "Due time")
+                .on("input", ({ value }) => {
+                  const time = draftTimeFromText(value);
+
+                  return time === null ? undefined : options.onDraftTime(time);
+                })
+            )
           )
       : h.div.class("flex flex-col gap-1.5").children(
           h.label.class(FIELD_LABEL_CLASS).children("Due time"),

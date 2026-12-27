@@ -218,7 +218,7 @@ export const AuthPasswordField = <Msg>(
         )
         .attr("aria-pressed", options.showPassword ? "true" : "false")
         .class(
-          "absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+          "absolute top-1 right-1 flex size-10 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
         )
         .on("click", options.onToggleVisibility)
         .children(

@@ -165,6 +165,17 @@ const TaskRow = (
 const RowSeparator = (h: Html.H<TasksPageMessage>, inset: string) =>
   h.div.attr("data-row-separator", "").class(inset).children(Separator(h));
 
+const taskItem = (
+  h: Html.H<TasksPageMessage>,
+  task: Task,
+  index: number,
+  overdue: boolean,
+  options: TaskListOptions
+) => [
+  index === 0 ? null : RowSeparator(h, "ml-13"),
+  TaskRow(h, task, overdue, options),
+];
+
 const TaskList = (
   h: Html.H<TasksPageMessage>,
   key: string,
@@ -172,35 +183,45 @@ const TaskList = (
   overdue: boolean,
   options: TaskListOptions
 ) =>
-  VirtualList(h, {
-    key,
-    props: {
-      initialCount: options.renderAll ? tasks.length : undefined,
-      itemSize: options.itemSize,
-      keys: tasks.map((task) => task.id),
-      scrollContainer: "nearest",
-    },
-    view: (virtualList) =>
-      virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
-        virtualList.items.flatMap((index) => {
-          const task = tasks[index];
+  options.renderAll
+    ? h.div
+        .key(`${key}-all`)
+        .class("flex min-w-0 flex-col")
+        .children(
+          tasks.map((task, index) =>
+            h.div
+              .key(task.id)
+              .class("flex min-w-0 flex-col")
+              .children(...taskItem(h, task, index, overdue, options))
+          )
+        )
+    : VirtualList(h, {
+        key,
+        props: {
+          itemSize: options.itemSize,
+          keys: tasks.map((task) => task.id),
+          scrollContainer: "nearest",
+        },
+        view: (virtualList) =>
+          virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
+            virtualList.items.flatMap((index) => {
+              const task = tasks[index];
 
-          return task === undefined
-            ? []
-            : [
-                virtualList
-                  .item({
-                    element: h.div.key(task.id).class("flex min-w-0 flex-col"),
-                    index,
-                  })
-                  .children(
-                    index === 0 ? null : RowSeparator(h, "ml-13"),
-                    TaskRow(h, task, overdue, options)
-                  ),
-              ];
-        })
-      ),
-  });
+              return task === undefined
+                ? []
+                : [
+                    virtualList
+                      .item({
+                        element: h.div
+                          .key(task.id)
+                          .class("flex min-w-0 flex-col"),
+                        index,
+                      })
+                      .children(...taskItem(h, task, index, overdue, options)),
+                  ];
+            })
+          ),
+      });
 
 const DueGroupSection = (
   h: Html.H<TasksPageMessage>,
