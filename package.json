@@ -32,6 +32,7 @@
     "check": "bun run lint && bun run fmt && bun run typecheck && bun run check:formal && bun run test",
     "check:formal": "bun packages/verify/src/formal.ts",
     "proof": "bun packages/verify/src/proof.ts",
+    "mutants": "bun packages/verify/src/mutants.ts",
     "test": "bun --bun vitest run --maxWorkers=2",
     "test:db": "bun --bun vitest run --maxWorkers=2 packages/db/test",
     "test:watch": "bun --bun vitest --maxWorkers=2",

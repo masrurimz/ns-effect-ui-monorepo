@@ -117,17 +117,23 @@ A failing run prints its replay command (`ORACLE_SEED`, `ORACLE_PATH`, `ORACLE_P
 
 ### Gap check
 
-The gap check mutates the code that `owns` names and reports each mutant that no law rejects. Run it when you write or change an oracle. It is not part of `bun run check`. It allows each mutant 10 seconds, so give it one running Postgres server instead of one container per mutant. It is the one tool that needs Node, because it reads `async_hooks` events. The command below fetches Node for that run only.
+`bun run mutants` breaks one source file in small ways, one at a time, and runs the tests that reach each break. Run it when you write or change an oracle, or change access rules. It is not part of `bun run check`. Name the source file first, then the test files that should notice.
 
 ```sh
-docker run -d --rm --name oracle-pg --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=500
-export TEST_POSTGRES_CONTAINER=oracle-pg
-bun run test packages/db/test/access/scope-equivalence.oracle.test.ts
-mise exec node@24 -- node node_modules/@tanstack/oracles/oracle-gaps/index.mjs --package . --source packages/access/src/grants.ts --contexts 2 --no-store
-docker rm -f oracle-pg
+bun run mutants packages/access/src/grants.ts packages/access/test
 ```
 
-The first test run prepares the template database on the shared server. `--source` picks the files to mutate. A full run over every owned file takes more than an hour. For each gap, add a law, or show that no caller can see the difference.
+Tests that use Postgres go faster on one shared server. Run the tests once first, so the template database exists.
+
+```sh
+docker run -d --rm --name mutants-pg --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=500
+export TEST_POSTGRES_CONTAINER=mutants-pg
+bun run test apps/api/test/access
+bun run mutants apps/api/src/access/invites-live.ts apps/api/test/access --jobs 4
+docker rm -f mutants-pg
+```
+
+`--lines 10-40` limits the breaks to those lines, and `--only 3,7` reruns single breaks by number. `survived` means every test passed with the break in place. `unreached` means no test runs that code. For each one, add a test, or show that no caller can see the difference.
 
 An oracle checks one history at a time. Orders between transactions belong to formal models.
 
