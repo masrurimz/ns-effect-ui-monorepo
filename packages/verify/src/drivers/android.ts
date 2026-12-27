@@ -285,18 +285,27 @@ export const createAndroidDriver = async ({
         return parts.join("");
       };
 
+      const ownTextOf = (node: SnapshotNode): string =>
+        normalizeSpace(node.label ?? node.value ?? node.identifier ?? "");
+
+      const exact =
+        target.label === undefined
+          ? nodes.filter((node) => ownTextOf(node) === normalizeSpace(name))
+          : [];
+
+      if (exact.length > 0) {
+        return exact;
+      }
+
       return nodes.filter((node) => {
         if (target.label === undefined) {
-          const own = normalizeSpace(
-            node.label ?? node.value ?? node.identifier ?? ""
-          );
+          const own = ownTextOf(node);
 
           const hidden = normalizeSpace(hiddenTextOf(node));
 
           const wanted = normalizeSpace(name);
 
           return (
-            own === wanted ||
             own.endsWith(`·${wanted}`) ||
             own.endsWith(` ${wanted}`) ||
             normalizeSpace(`${hidden}${own}`) === wanted ||

@@ -17,7 +17,7 @@ export const SECONDARY_BUTTON_CLASS = `flex min-h-11 items-center justify-center
 
 export const ROUND_BUTTON_CLASS = `flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-foreground transition-colors duration-150 hover:bg-accent ${focusRing}`;
 
-export const LINK_BUTTON_CLASS = `min-h-11 rounded-md text-sm font-semibold text-foreground underline underline-offset-4 ${focusRing}`;
+export const LINK_BUTTON_CLASS = `flex items-center justify-center min-h-11 rounded-md text-sm font-semibold text-foreground underline underline-offset-4 ${focusRing}`;
 
 export interface BackButtonOptions<Msg> {
   readonly id?: string | undefined;

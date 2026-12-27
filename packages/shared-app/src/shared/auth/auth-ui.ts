@@ -192,7 +192,7 @@ export const AuthPasswordField = <Msg>(
           : h.button
               .attr("type", "button")
               .class(
-                "-my-2.5 min-h-11 rounded-md px-1 text-sm font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+                "flex items-center justify-center -my-2.5 min-h-11 rounded-md px-1 text-sm font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
               )
               .on("click", options.onLabelAside)
               .children(options.labelAsideText)

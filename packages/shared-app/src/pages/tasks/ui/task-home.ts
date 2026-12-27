@@ -456,7 +456,7 @@ export const UndoToast = (
                 .id("undo-delete-btn")
                 .attr("type", "button")
                 .class(
-                  "min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-background underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+                  "flex items-center justify-center min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-background underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
                 )
                 .on("click", TasksPageMessageSchema.ClickedUndo())
                 .children("Undo")
