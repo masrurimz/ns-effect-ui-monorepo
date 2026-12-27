@@ -57,14 +57,12 @@ export const describeWatched = (
 };
 
 const field = (text: string, label: string): string | undefined =>
-  new RegExp(`^- ${label}: (?<value>\\S+)\\s*$`, "mu").exec(text)?.groups?.[
-    "value"
-  ];
+  new RegExp(`^- ${label}: (?<value>\\S+)\\s*$`, "mu").exec(text)?.groups
+    ?.value;
 
 export const parseVendored = (dir: string, text: string): VendoredSource => {
-  const packageName = /^# Vendored: (?<name>\S+)\s*$/mu.exec(text)?.groups?.[
-    "name"
-  ];
+  const packageName = /^# Vendored: (?<name>\S+)\s*$/mu.exec(text)?.groups
+    ?.name;
 
   const repo = field(text, "Source repo");
   const branch = field(text, "Branch");

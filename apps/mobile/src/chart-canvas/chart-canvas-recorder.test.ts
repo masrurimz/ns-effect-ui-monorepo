@@ -230,14 +230,17 @@ describe("ChartCanvasRecorder", () => {
     recorder.fillRect(0, 0, 379, 240);
 
     const { calls } = replayRecorder(recorder, 379, 240);
+
     const clipIndex = Option.getOrElse(
       Arr.findFirstIndex(calls, (call) => call.method === "clipRect"),
       () => -1
     );
+
     const drawIndex = Option.getOrElse(
       Arr.findFirstIndex(calls, (call) => call.method === "drawRect"),
       () => -1
     );
+
     expect(calls[clipIndex]?.args).toEqual([0, 0, 379, 240]);
     expect(clipIndex).toBeGreaterThanOrEqual(0);
     expect(clipIndex).toBeLessThan(drawIndex);
@@ -285,6 +288,7 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
+
     const rectCalls = Arr.filter(
       result.calls,
       (call) => call.method === "drawRect"
@@ -385,6 +389,7 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
+
     const rectCalls = Arr.filter(
       result.calls,
       (call) => call.method === "drawRect"
@@ -422,6 +427,7 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
+
     const pathCalls = Arr.filter(
       result.calls,
       (call) => call.method === "drawPath"
@@ -465,6 +471,7 @@ describe("ChartCanvasRecorder", () => {
     ]);
 
     const result = replayRecorder(recorder);
+
     const textCalls = Arr.filter(
       result.calls,
       (call) => call.method === "drawText"

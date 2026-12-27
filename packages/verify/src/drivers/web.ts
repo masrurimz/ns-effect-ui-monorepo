@@ -27,7 +27,7 @@ export const createWebDriver = async ({
 }: RunPorts): Promise<Driver> => {
   const base = `http://127.0.0.1:${webPort}`;
 
-  const executablePath = process.env["VERIFY_BROWSER"];
+  const executablePath = process.env.VERIFY_BROWSER;
 
   if (executablePath === undefined && !existsSync(chromium.executablePath())) {
     fail(
@@ -42,8 +42,8 @@ export const createWebDriver = async ({
   const page = await browser.newPage({
     timezoneId: "Asia/Jakarta",
     viewport: {
-      height: Number(process.env["VERIFY_HEIGHT"] ?? 900),
-      width: Number(process.env["VERIFY_WIDTH"] ?? 1280),
+      height: Number(process.env.VERIFY_HEIGHT ?? 900),
+      width: Number(process.env.VERIFY_WIDTH ?? 1280),
     },
   });
 

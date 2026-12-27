@@ -1162,7 +1162,7 @@ describe("hierarchies and kinds", () => {
     ],
     ([parent, child]) => {
       const allowed =
-        model.hierarchies["ledger"]?.[child]?.includes(parent) ?? false;
+        model.hierarchies.ledger?.[child]?.includes(parent) ?? false;
 
       expect(model.validKindEdge("ledger", parent, child)).toBe(allowed);
     }

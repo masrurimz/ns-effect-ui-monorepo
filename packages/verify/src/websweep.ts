@@ -306,7 +306,7 @@ const dialogFlashesOnLoad = async (page: Page): Promise<boolean> => {
   await page.addInitScript(() => {
     new MutationObserver(() => {
       if (document.querySelector("#task-composer-dialog") !== null) {
-        document.documentElement.dataset["dialogSeen"] = "true";
+        document.documentElement.dataset.dialogSeen = "true";
       }
     }).observe(document, { childList: true, subtree: true });
   });
@@ -316,7 +316,7 @@ const dialogFlashesOnLoad = async (page: Page): Promise<boolean> => {
   await page.locator("#task-composer").waitFor();
 
   return await page.evaluate(
-    () => document.documentElement.dataset["dialogSeen"] === "true"
+    () => document.documentElement.dataset.dialogSeen === "true"
   );
 };
 
@@ -1145,7 +1145,7 @@ const state = stateExit.value;
 
 const base = `http://127.0.0.1:${state.webPort}`;
 
-const executablePath = process.env["VERIFY_BROWSER"];
+const executablePath = process.env.VERIFY_BROWSER;
 
 const browser = await chromium.launch(
   executablePath === undefined ? {} : { executablePath }

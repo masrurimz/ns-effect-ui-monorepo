@@ -28,10 +28,10 @@ const tenantTablesOf = (sql: string): string[] => {
   for (const match of sql.matchAll(
     /CREATE TABLE\s+"?(?<table>[a-z][a-z0-9_]*)"?\s*\((?<body>[\s\S]*?)\n\);/gu
   )) {
-    const body = match.groups?.["body"] ?? "";
+    const body = match.groups?.body ?? "";
 
     if (/"tenant_id"\s/u.test(body)) {
-      tables.push(match.groups?.["table"] ?? "");
+      tables.push(match.groups?.table ?? "");
     }
   }
 

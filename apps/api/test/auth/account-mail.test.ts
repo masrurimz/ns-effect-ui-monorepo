@@ -75,7 +75,7 @@ const tokenFromMail = (needle: string): string => {
 
   expect(match, `no token in mail for ${needle}`).not.toBeNull();
 
-  return decodeURIComponent(match?.groups?.["token"] ?? "");
+  return decodeURIComponent(match?.groups?.token ?? "");
 };
 
 layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(

@@ -187,9 +187,9 @@ describe("no-self-seat forbid", () => {
 
 describe("role table", () => {
   it("normalizes every action for every role", () => {
-    expect(roles["member"]?.["org.create"]).toBe("none");
-    expect(roles["member"]?.["task.toggle"]).toBe("self");
-    expect(roles["chair"]?.["task.delete"]).toBe("subtree");
+    expect(roles.member?.["org.create"]).toBe("none");
+    expect(roles.member?.["task.toggle"]).toBe("self");
+    expect(roles.chair?.["task.delete"]).toBe("subtree");
   });
 });
 

@@ -106,7 +106,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
 
         expect(decision.decision).toBe(true);
 
-        const reasons = decision.context?.["reasons"];
+        const reasons = decision.context?.reasons;
 
         if (!Arr.isArray(reasons)) {
           return yield* Effect.die("decision carried no reasons");

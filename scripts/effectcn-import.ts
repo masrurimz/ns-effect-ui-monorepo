@@ -862,11 +862,11 @@ const exportNames = (content: string) => {
   const values = [
     ...content.matchAll(/^export (?:const|function|class) (?<name>\w+)/gmu),
     ...content.matchAll(/^export \{ \w+ as (?<name>\w+) \}/gmu),
-  ].map((match) => match.groups?.["name"] ?? "");
+  ].map((match) => match.groups?.name ?? "");
 
   const types = [
     ...content.matchAll(/^export (?:type|interface) (?<name>\w+)/gmu),
-  ].map((match) => match.groups?.["name"] ?? "");
+  ].map((match) => match.groups?.name ?? "");
 
   return {
     types: [...new Set(types)].toSorted(),

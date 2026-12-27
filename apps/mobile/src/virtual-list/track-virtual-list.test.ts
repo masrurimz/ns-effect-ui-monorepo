@@ -204,7 +204,7 @@ const marginTop = (view: Fake) =>
 const isItem = (view: Fake) => view["data-virtual-list-item"] !== undefined;
 
 const isScroller = (view: Fake) => {
-  const overflow = styleOf(view)["overflowY"] ?? styleOf(view)["overflowX"];
+  const overflow = styleOf(view).overflowY ?? styleOf(view).overflowX;
 
   return (
     overflow === "auto" || overflow === "scroll" || view.cssType === "scroll"

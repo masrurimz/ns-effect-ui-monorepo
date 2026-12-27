@@ -48,7 +48,7 @@ export const decodeArgs = (argv: readonly string[]): InitInput => {
     const flag = argv[index] ?? "";
 
     if (flag === "--drop-desktop") {
-      values["dropDesktop"] = true;
+      values.dropDesktop = true;
       continue;
     }
 
@@ -76,10 +76,10 @@ export const decodeArgs = (argv: readonly string[]): InitInput => {
   }
 
   return Schema.decodeUnknownSync(InitArgsSchema)({
-    name: values["name"] ?? "",
-    title: values["title"] ?? "",
-    appId: values["appId"] ?? "",
-    dropDesktop: values["dropDesktop"] ?? false,
+    name: values.name ?? "",
+    title: values.title ?? "",
+    appId: values.appId ?? "",
+    dropDesktop: values.dropDesktop ?? false,
   });
 };
 

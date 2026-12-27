@@ -1,5 +1,4 @@
 import { DateTime } from "effect";
-import * as Arr from "effect/Array";
 import type { Component } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { Calendar } from "effect/ui/kit";
@@ -131,7 +130,7 @@ export const CalendarGrid = <Msg>(
           .class("grid grid-cols-7")
           .attr("role", "row")
           .children(
-            ...Arr.map(calendar.weekdays, (weekday, index) =>
+            ...calendar.weekdays.map((weekday, index) =>
               calendar
                 .weekday({
                   element: h.th
@@ -149,12 +148,12 @@ export const CalendarGrid = <Msg>(
       .class("block")
       .attr("role", "rowgroup")
       .children(
-        ...Arr.map(month.weeks, (week) =>
+        ...month.weeks.map((week) =>
           h.tr
             .class("grid grid-cols-7")
             .attr("role", "row")
             .children(
-              ...Arr.map(week, (date) =>
+              ...week.map((date) =>
                 month
                   .cell({
                     element: h.td.class(options.cellClass ?? cellClass),

@@ -33,12 +33,12 @@ const buttCap = capStatics.BUTT ?? capStatics.BUT ?? Cap.BUTT;
 
 const createNativeFont = (font: string): Font => {
   const sizeMatch = /(?<size>\d+(?:\.\d+)?)px/u.exec(font);
-  const sizeText = sizeMatch?.groups?.["size"];
+  const sizeText = sizeMatch?.groups?.size;
   const size = sizeText === undefined ? 10 : Number(sizeText);
   const familyMatch = /px\s+(?<family>[^,]+)/u.exec(font);
 
   const family =
-    Str.replaceAll(familyMatch?.groups?.["family"]?.trim(), '"', "") ??
+    Str.replaceAll(familyMatch?.groups?.family?.trim(), '"', "") ??
     "sans-serif";
 
   let nativeFont = new Font(family === "" ? "sans-serif" : family, size);

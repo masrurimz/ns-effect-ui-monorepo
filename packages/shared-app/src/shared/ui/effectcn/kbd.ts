@@ -1,4 +1,3 @@
-import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
 
 import { cn } from "./cn.ts";
@@ -41,5 +40,5 @@ export const KbdGroup = <Msg>(
   h.span
     .class(cn("inline-flex items-center gap-1", options.class))
     .children(
-      ...Arr.map(keys, (key) => Kbd(h, { size: options.size }).children(key))
+      ...keys.map((key) => Kbd(h, { size: options.size }).children(key))
     );

@@ -7,7 +7,6 @@ import { cn } from "./cn.ts";
 type MeterParts = Component.Headless.Parts<typeof Meter>;
 
 const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
-
 const levels = { low: "low", medium: "medium", high: "high" } as const;
 
 export type MeterSize = keyof typeof sizes;

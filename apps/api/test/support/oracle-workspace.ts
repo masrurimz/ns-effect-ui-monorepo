@@ -234,9 +234,8 @@ export const inviteToken = (email: string): string => {
     Arr.findLast(testMails, (entry) => entry.to === email)
   );
 
-  const token = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "")?.groups?.[
-    "token"
-  ];
+  const token = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "")?.groups
+    ?.token;
 
   if (token === undefined) {
     throw new Error(`no invite mail for ${email}`);

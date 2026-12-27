@@ -129,9 +129,9 @@ const mailToken = (email: string) =>
 
     const match = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "");
 
-    expect(match?.groups?.["token"]).toBeDefined();
+    expect(match?.groups?.token).toBeDefined();
 
-    return match?.groups?.["token"] ?? "";
+    return match?.groups?.token ?? "";
   });
 
 const accept = (token: string, email: string) =>
@@ -328,6 +328,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const forgedMcp = yield* Effect.gen(function* mcpForged() {
             const mcpClient = yield* McpClient.McpClient;
             const tools = yield* mcpClient.listTools();
+
             const list = Option.getOrUndefined(
               Arr.findFirst(tools, (tool) => tool.name === "tasks.list")
             );
@@ -1220,6 +1221,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const mcpCreated = yield* Effect.gen(function* mcpCreate() {
             const mcpClient = yield* McpClient.McpClient;
             const tools = yield* mcpClient.listTools();
+
             const create = Option.getOrUndefined(
               Arr.findFirst(tools, (tool) => tool.name === "tasks.create")
             );
@@ -1461,6 +1463,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const mail = Option.getOrUndefined(
             Arr.findFirst(testMails, (entry) => entry.to === email)
           );
+
           const content = `${mail?.text} ${mail?.html}`;
 
           expect(

@@ -569,7 +569,7 @@ describe("layoutChart radar", () => {
       );
 
       expect(Arr.map(marks, (mark) => mark.content)).toEqual(
-        Arr.map(skillData, (row) => String(row["day"]))
+        Arr.map(skillData, (row) => String(row.day))
       );
 
       for (const mark of marks) {
@@ -639,7 +639,7 @@ describe("layoutChart category labels", () => {
     );
 
     expect(Arr.map(marks, (mark) => mark.content)).toEqual(
-      Arr.map(monthData, (row) => String(row["day"]))
+      Arr.map(monthData, (row) => String(row.day))
     );
     expect(overlaps(marks)).toBe(false);
   });

@@ -192,7 +192,7 @@ export const createAndroidDriver = async ({
     .map((line) => line.split(/\s+/u)[0] ?? "");
 
   const serial =
-    process.env["VERIFY_ANDROID_SERIAL"] ??
+    process.env.VERIFY_ANDROID_SERIAL ??
     (devices.length === 1 ? devices[0] : undefined);
 
   if (serial === undefined) {
@@ -216,7 +216,7 @@ export const createAndroidDriver = async ({
 
   await installer.apps.reinstall({
     app,
-    appPath: process.env["VERIFY_APK"] ?? apk,
+    appPath: process.env.VERIFY_APK ?? apk,
     platform: "android",
     serial,
   });
@@ -629,9 +629,9 @@ export const createAndroidDriver = async ({
           const { groups } = match;
 
           pixels.push({
-            row: Number(groups?.["row"]),
-            value: Number(groups?.["value"]),
-            x: Number(groups?.["x"]),
+            row: Number(groups?.row),
+            value: Number(groups?.value),
+            x: Number(groups?.x),
           });
         }
 

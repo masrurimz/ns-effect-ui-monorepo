@@ -19,7 +19,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { Router, RouterStack } from "effect/ui";
 
-const apiBaseUrl = process.env["API_BASE_URL"] ?? "http://127.0.0.1:3000";
+const apiBaseUrl = process.env.API_BASE_URL ?? "http://127.0.0.1:3000";
 
 const apiOrigin = new URL(apiBaseUrl).origin;
 

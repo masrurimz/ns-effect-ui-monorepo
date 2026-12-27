@@ -1335,6 +1335,7 @@ export class AccessRepo extends Context.Service<
             const root = Option.getOrUndefined(
               Arr.findFirst(orgNames, (org) => org.id === tenantId)
             );
+
             const name = own?.name ?? root?.name ?? chosen?.orgId ?? tenantId;
 
             workspaces.push({

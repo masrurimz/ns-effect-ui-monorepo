@@ -22,10 +22,7 @@ import { Router, RouterStack } from "effect/ui";
 const clientSupport = Layer.mergeAll(
   TokenStore.layerMemory,
   FetchHttpClient.layer,
-  Layer.succeed(
-    ApiBaseUrl,
-    process.env["API_BASE_URL"] ?? "http://127.0.0.1:3000"
-  )
+  Layer.succeed(ApiBaseUrl, process.env.API_BASE_URL ?? "http://127.0.0.1:3000")
 );
 
 const apiClientLayer = ApiClient.layer.pipe(Layer.provideMerge(clientSupport));

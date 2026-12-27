@@ -129,11 +129,11 @@ export const median = (values: readonly number[]): number => {
 export const parseStartTime = (text: string): number => {
   const match = /^TotalTime:\s*(?<time>\d+)\s*$/mu.exec(text);
 
-  if (match?.groups?.["time"] === undefined) {
+  if (match?.groups?.time === undefined) {
     throw new Error("am start did not report TotalTime");
   }
 
-  return Number(match.groups["time"]);
+  return Number(match.groups.time);
 };
 
 export const parsePssMb = (text: string): number => {
@@ -141,11 +141,11 @@ export const parsePssMb = (text: string): number => {
     /^\s*TOTAL PSS:\s*(?<pss>\d+)\b/mu.exec(text) ??
     /^\s*TOTAL\s+(?<pss>\d+)\s+/mu.exec(text);
 
-  if (match?.groups?.["pss"] === undefined) {
+  if (match?.groups?.pss === undefined) {
     throw new Error("dumpsys meminfo did not report total PSS");
   }
 
-  return Number(match.groups["pss"]) / 1024;
+  return Number(match.groups.pss) / 1024;
 };
 
 export interface ModeResult extends BenchResult {

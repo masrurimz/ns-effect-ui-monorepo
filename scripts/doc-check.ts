@@ -14,8 +14,8 @@ export const fail = (message: string): never => {
 };
 
 export const baseEnv = {
-  HOME: process.env["HOME"] ?? "",
-  PATH: process.env["PATH"] ?? "",
+  HOME: process.env.HOME ?? "",
+  PATH: process.env.PATH ?? "",
 } satisfies Env;
 
 export const readCommands = async (

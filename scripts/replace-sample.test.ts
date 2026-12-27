@@ -13,7 +13,7 @@ const pathsOf = (text: string): string[] => {
   const paths: string[] = [];
 
   for (const span of spans) {
-    const value = span.groups?.["span"] ?? "";
+    const value = span.groups?.span ?? "";
 
     if (
       /^(?:packages|apps|scripts|docs)\//u.test(value) &&

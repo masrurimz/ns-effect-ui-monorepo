@@ -6,7 +6,7 @@ import { mergeConfig } from "vitest/config";
 import base from "../../../../vitest.config.ts";
 import { instrumentSource, root } from "./instrument.ts";
 
-const source = process.env["MUTANTS_SOURCE"] ?? "";
+const source = process.env.MUTANTS_SOURCE ?? "";
 
 export default mergeConfig(base, {
   plugins: [

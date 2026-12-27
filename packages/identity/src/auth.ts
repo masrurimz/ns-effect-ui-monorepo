@@ -237,8 +237,8 @@ export const CurrentUserProviderLive = Layer.effect(
       headers: Record<string, string>
     ) {
       const requestHeaders = new Headers(Rec.toEntries(headers));
-      const authorization =
-        headers["authorization"] ?? headers["Authorization"];
+
+      const authorization = headers.authorization ?? headers.Authorization;
 
       if (authorization !== undefined) {
         const [scheme, token] = Str.split(authorization, " ");

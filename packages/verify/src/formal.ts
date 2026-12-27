@@ -106,13 +106,11 @@ const check = async (file: string, flags: readonly string[]) => {
 
   const skipped = /tla-ts calls no .*|tla-ts checks \d+ of .*/u.exec(text);
 
-  const violated = /Invariant (?<rule>\w+) is violated/u.exec(text)?.groups?.[
-    "rule"
-  ];
+  const violated = /Invariant (?<rule>\w+) is violated/u.exec(text)?.groups
+    ?.rule;
 
-  const distinct = /(?<count>\d+) distinct states found/u.exec(text)?.groups?.[
-    "count"
-  ];
+  const distinct = /(?<count>\d+) distinct states found/u.exec(text)?.groups
+    ?.count;
 
   let status = `error: ${text}`;
 

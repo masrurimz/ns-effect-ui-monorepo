@@ -64,11 +64,11 @@ export const draftTimeFromText = (text: string): TimeOfDayType | null => {
     return null;
   }
 
-  const hour = Number(match.groups["hour"]);
+  const hour = Number(match.groups.hour);
 
-  const minute = Number(match.groups["minute"]);
+  const minute = Number(match.groups.minute);
 
-  const second = Number(match.groups["second"] ?? 0);
+  const second = Number(match.groups.second ?? 0);
 
   return hour > 23 || minute > 59 || second > 59
     ? null
@@ -87,12 +87,12 @@ export const draftDateFromText = (text: string): DateTime.Utc | null => {
   }
 
   const parsed = DateTime.makeUnsafe(
-    `${match.groups["year"]}-${match.groups["month"]}-${match.groups["day"]}T00:00:00Z`
+    `${match.groups.year}-${match.groups.month}-${match.groups.day}T00:00:00Z`
   );
 
-  return DateTime.getPartUtc(parsed, "year") === Number(match.groups["year"]) &&
-    DateTime.getPartUtc(parsed, "month") === Number(match.groups["month"]) &&
-    DateTime.getPartUtc(parsed, "day") === Number(match.groups["day"])
+  return DateTime.getPartUtc(parsed, "year") === Number(match.groups.year) &&
+    DateTime.getPartUtc(parsed, "month") === Number(match.groups.month) &&
+    DateTime.getPartUtc(parsed, "day") === Number(match.groups.day)
     ? parsed
     : null;
 };

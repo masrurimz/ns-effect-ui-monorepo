@@ -42,7 +42,7 @@ const isPlatform = (value: string): value is keyof typeof drivers =>
 
 const [journeyFile = "", runArg, platformArg] = process.argv.slice(2);
 
-const run = runArg ?? process.env["VERIFY_RUN"] ?? "local";
+const run = runArg ?? process.env.VERIFY_RUN ?? "local";
 
 const platform = platformArg ?? "web";
 
