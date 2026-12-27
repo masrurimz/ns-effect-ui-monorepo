@@ -15,6 +15,15 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 | `test` | Installs with `bun install --frozen-lockfile`, then runs `bun run test`. | None |
 | `journeys` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof --journeys --run ci` with the runner's Chrome and Docker. It starts an isolated web, API and Postgres stack and drives every browser journey. | `journeys`, the `artifacts/verify/ci/` folder with `report.md`, screenshots and step logs |
 | `web` | Installs with `bun install --frozen-lockfile`, then runs `bun run build:web`. | None |
+| `gate` | Fails unless every other job passed. It is the one check that `main` requires. `scripts/ci-gate.test.ts` fails when a new job is missing from its `needs` list. | None |
+
+## Protect main
+
+`.github/rulesets/main.json` holds the rules for the default branch. It requires a pull request, a green `gate` and a branch that is up to date with `main`. It blocks force pushes and deletion, and nobody can bypass it. GitHub does not read the file by itself. Import it once for each new repo:
+
+```sh
+gh api --method POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/main.json
+```
 
 ## Native builds
 

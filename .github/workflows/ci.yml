@@ -123,3 +123,23 @@ jobs:
           name: compiled
           path: artifacts/verify/ci-compiled/
           if-no-files-found: error
+
+  gate:
+    if: always()
+    needs:
+      - lint
+      - types
+      - ael
+      - formal
+      - test
+      - journeys
+      - quickstart
+      - image
+      - web
+      - template
+      - compiled
+    runs-on: ubuntu-latest
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - run: jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"

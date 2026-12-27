@@ -24,7 +24,6 @@ interface CapStatics {
 }
 
 // SAFETY: ui-canvas declares Android Cap names for both platforms, while iOS names the butt value BUT.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the iOS Cap enum has no BUTT member in the shared declarations
 const capStatics = Cap as CapStatics;
 
 // SAFETY: ui-canvas bridges the Java Paint.Cap enum, whose constants are created by the Java enum constructor on the native side and typed as the Java base class here.
@@ -65,7 +64,6 @@ const nativeFactories: NativeFactories = {
   createMatrix: (values) => {
     const matrix = new Matrix();
 
-    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- arrayToNativeArray returns the native Java array, see SAFETY above nativeFactories
     matrix.setValues(arrayToNativeArray([...values], false, false));
 
     return matrix;

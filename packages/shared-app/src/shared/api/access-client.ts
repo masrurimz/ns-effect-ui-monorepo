@@ -230,7 +230,6 @@ export class AccessClient extends Context.Service<
         make: () => Effect.Effect<A, E>
       ): Effect.Effect<A, AccessApiFailure> =>
         withTenantRetry(make(), retryEnsure).pipe(
-          // oxlint-disable-next-line promise/prefer-await-to-callbacks -- an Effect catch handler is not a promise callback
           Effect.catchCause((cause) => {
             const failure = Cause.findErrorOption(cause);
 

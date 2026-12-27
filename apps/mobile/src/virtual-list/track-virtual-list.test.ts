@@ -309,7 +309,6 @@ const makeFake = (tag: string): Fake => {
 
   const removeChild = view.removeChild.bind(view);
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the host insertion API passes untyped children
   view.insertBefore = (child, ref) => {
     insertBefore(child, ref);
 
@@ -318,7 +317,6 @@ const makeFake = (tag: string): Fake => {
     }
   };
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the host insertion API passes untyped children
   view.addChild = (child) => {
     addChild(child);
 
@@ -327,7 +325,6 @@ const makeFake = (tag: string): Fake => {
     }
   };
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the host insertion API passes untyped children
   view.removeChild = (child) => {
     removeChild(child);
 
@@ -522,7 +519,7 @@ const mountScreen = (root: Fake, variable: boolean) => {
           const candidate: unknown = makeFake(tag);
 
           // SAFETY: fake views stand in for Mason views at the host boundary
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-widen-then-assert, anti-slop/no-known-value-widening -- test fake views at the host boundary
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake views at the host boundary
           return candidate as NSView;
         },
         runsMounts: withVirtualListMounts(() => Effect.void),
