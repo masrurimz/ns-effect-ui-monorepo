@@ -24,7 +24,7 @@ import {
   Separator,
 } from "../../../shared/ui/index.ts";
 import { dueLabeller, groupTasks, taskSummary } from "./task-groups.ts";
-import type { DueGroup, DueLabel } from "./task-groups.ts";
+import type { DueGroup, DueLabel, GroupedTasks } from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 
@@ -165,109 +165,47 @@ const TaskRow = (
 const RowSeparator = (h: Html.H<TasksPageMessage>, inset: string) =>
   h.div.attr("data-row-separator", "").class(inset).children(Separator(h));
 
-const taskItem = (
-  h: Html.H<TasksPageMessage>,
-  task: Task,
-  index: number,
-  overdue: boolean,
-  options: TaskListOptions
-) => [
-  index === 0 ? null : RowSeparator(h, "ml-13"),
-  TaskRow(h, task, overdue, options),
-];
+const firstPaintRows = 20;
 
-const TaskList = (
-  h: Html.H<TasksPageMessage>,
-  key: string,
-  tasks: readonly Task[],
-  overdue: boolean,
-  options: TaskListOptions
-) =>
-  options.renderAll
-    ? h.div
-        .key(`${key}-all`)
-        .class("flex min-w-0 flex-col")
-        .children(
-          tasks.map((task, index) =>
-            h.div
-              .key(task.id)
-              .class("flex min-w-0 flex-col")
-              .children(...taskItem(h, task, index, overdue, options))
-          )
-        )
-    : VirtualList(h, {
-        key,
-        props: {
-          itemSize: options.itemSize,
-          keys: tasks.map((task) => task.id),
-          scrollContainer: "nearest",
-        },
-        view: (virtualList) =>
-          virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
-            virtualList.items.flatMap((index) => {
-              const task = tasks[index];
+interface HomeRow {
+  readonly key: string;
+  readonly view: () => ReturnType<typeof TaskRow>;
+}
 
-              return task === undefined
-                ? []
-                : [
-                    virtualList
-                      .item({
-                        element: h.div
-                          .key(task.id)
-                          .class("flex min-w-0 flex-col"),
-                        index,
-                      })
-                      .children(...taskItem(h, task, index, overdue, options)),
-                  ];
-            })
-          ),
-      });
+const cardRowClass = (first: boolean, last: boolean): string =>
+  `flex min-w-0 flex-col bg-card text-foreground${first ? " rounded-t-2xl" : ""}${last ? " rounded-b-2xl" : ""}`;
 
-const DueGroupSection = (
-  h: Html.H<TasksPageMessage>,
-  group: DueGroup,
-  options: TaskListOptions
-) => {
+const groupHeader = (h: Html.H<TasksPageMessage>, group: DueGroup) => {
   const overdue = group.key === "overdue";
   const tone = overdue ? "text-destructive" : "text-foreground";
 
-  return h.section
-    .key(group.key)
-    .attr("data-due-group", group.key)
-    .class("flex min-w-0 flex-col gap-2.5")
+  return h.div
+    .class("flex flex-row items-baseline gap-2 pb-2.5")
     .children(
-      h.div
-        .class("flex flex-row items-baseline gap-2")
-        .children(
-          h.h2
-            .class(`m-0 text-base leading-6 font-semibold ${tone}`)
-            .children(group.title),
-          h.span
-            .class(
-              `text-[13px] tabular-nums ${overdue ? tone : "text-muted-foreground"}`
-            )
-            .children(String(group.tasks.length))
-        ),
-      Card(h, { class: PAGE_CARD_CLASS }).children(
-        TaskList(h, group.key, group.tasks, overdue, options)
-      )
+      h.h2
+        .class(`m-0 text-base leading-6 font-semibold ${tone}`)
+        .children(group.title),
+      h.span
+        .class(
+          `text-[13px] tabular-nums ${overdue ? tone : "text-muted-foreground"}`
+        )
+        .children(String(group.tasks.length))
     );
 };
 
-const DoneSection = (
+const doneToggle = (
   h: Html.H<TasksPageMessage>,
-  tasks: readonly Task[],
-  open: boolean,
-  options: TaskListOptions
+  count: number,
+  open: boolean
 ) =>
-  Card(h, { class: PAGE_CARD_CLASS }).children(
+  h.div.class(cardRowClass(true, !open)).children(
     h.button
       .id("toggle-done-btn")
       .attr("type", "button")
       .attr("aria-expanded", open ? "true" : "false")
-      .attr("aria-label", `Done, ${tasks.length}`)
+      .attr("aria-label", `Done, ${count}`)
       .class(
-        "flex min-h-13 w-full flex-row items-center gap-3 px-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
+        "flex min-h-13 w-full flex-row items-center gap-3 rounded-2xl px-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
       )
       .on("click", TasksPageMessageSchema.ClickedToggleDone())
       .children(
@@ -276,16 +214,107 @@ const DoneSection = (
           .children("Done"),
         h.span
           .class("text-[13px] text-muted-foreground tabular-nums")
-          .children(String(tasks.length)),
+          .children(String(count)),
         LucideIcon(
           h,
           open ? ChevronUp : ChevronDown,
           "size-4 shrink-0 text-muted-foreground"
         )
-      ),
-    open ? RowSeparator(h, "ml-4") : null,
-    open ? TaskList(h, "done", tasks, false, options) : null
+      )
   );
+
+const spaced = (
+  h: Html.H<TasksPageMessage>,
+  first: boolean,
+  row: ReturnType<typeof groupHeader>
+) => h.div.class(first ? "min-w-0" : "min-w-0 pt-6").children(row);
+
+const homeRows = (
+  h: Html.H<TasksPageMessage>,
+  grouped: GroupedTasks,
+  doneOpen: boolean,
+  options: TaskListOptions
+): readonly HomeRow[] => {
+  const taskRows = (
+    tasks: readonly Task[],
+    overdue: boolean,
+    underHeader: boolean
+  ): readonly HomeRow[] =>
+    tasks.map((task, index) => ({
+      key: task.id,
+      view: () => {
+        const separator =
+          index === 0 && underHeader ? RowSeparator(h, "ml-4") : null;
+
+        return h.div
+          .class(
+            cardRowClass(
+              index === 0 && !underHeader,
+              index === tasks.length - 1
+            )
+          )
+          .children(
+            index === 0 ? separator : RowSeparator(h, "ml-13"),
+            TaskRow(h, task, overdue, options)
+          );
+      },
+    }));
+
+  const open = grouped.groups.flatMap((group, position) => [
+    {
+      key: `group-${group.key}`,
+      view: () => spaced(h, position === 0, groupHeader(h, group)),
+    },
+    ...taskRows(group.tasks, group.key === "overdue", false),
+  ]);
+
+  return grouped.done.length === 0
+    ? open
+    : [
+        ...open,
+        {
+          key: "group-done",
+          view: () =>
+            spaced(
+              h,
+              grouped.groups.length === 0,
+              doneToggle(h, grouped.done.length, doneOpen)
+            ),
+        },
+        ...(doneOpen ? taskRows(grouped.done, false, true) : []),
+      ];
+};
+
+const TaskList = (
+  h: Html.H<TasksPageMessage>,
+  rows: readonly HomeRow[],
+  options: TaskListOptions
+) =>
+  VirtualList(h, {
+    props: {
+      initialCount: options.renderAll ? rows.length : firstPaintRows,
+      itemSize: options.itemSize,
+      keys: rows.map((row) => row.key),
+      scrollContainer: "nearest",
+    },
+    view: (virtualList) =>
+      virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
+        virtualList.items.flatMap((index) => {
+          const row = rows[index];
+
+          return row === undefined
+            ? []
+            : [
+                virtualList
+                  .item({
+                    element: h.div.key(row.key).class("flex min-w-0 flex-col"),
+                    index,
+                  })
+                  .children(row.view()),
+              ];
+        })
+      ),
+  });
 
 const QuickAdd = (h: Html.H<TasksPageMessage>, title: string) =>
   h.form
@@ -597,10 +626,13 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
       options.loaded && status === null && tasks.length === 0
         ? EmptyHome(h, compact)
         : null,
-      ...grouped.groups.map((group) => DueGroupSection(h, group, listOptions)),
-      grouped.done.length === 0
+      tasks.length === 0
         ? null
-        : DoneSection(h, grouped.done, options.doneOpen, listOptions)
+        : TaskList(
+            h,
+            homeRows(h, grouped, options.doneOpen, listOptions),
+            listOptions
+          )
     );
 
   const content = compact

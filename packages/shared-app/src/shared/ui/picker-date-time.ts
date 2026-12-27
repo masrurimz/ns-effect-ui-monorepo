@@ -361,10 +361,10 @@ export const PickerDateTime = <Msg>(
           )
           .children(
             h.span.class("text-base text-foreground").children("Time"),
-            h.div.class("h-11 w-28 shrink-0").children(
+            h.div.class("grid w-28 shrink-0 items-center").children(
               TimeFieldInput(h, timeParts, {
                 class:
-                  "h-full w-full rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                  "h-11 w-full min-w-0 rounded-full border-0 bg-secondary px-3 text-center text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
               })
                 .attr("aria-label", "Due time")
                 .on("input", ({ value }) => {

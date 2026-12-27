@@ -179,6 +179,9 @@ const buttonAndTextRects = (
   return { box, textRect: textNode.rect };
 };
 
+const ownTextOf = (node: SnapshotNode): string =>
+  normalizeSpace(node.label ?? node.value ?? node.identifier ?? "");
+
 export const createAndroidDriver = async ({
   apiPort,
 }: RunPorts): Promise<Driver> => {
@@ -284,9 +287,6 @@ export const createAndroidDriver = async ({
 
         return parts.join("");
       };
-
-      const ownTextOf = (node: SnapshotNode): string =>
-        normalizeSpace(node.label ?? node.value ?? node.identifier ?? "");
 
       const exact =
         target.label === undefined
