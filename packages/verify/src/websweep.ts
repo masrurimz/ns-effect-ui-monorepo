@@ -916,7 +916,7 @@ const runCoarseCell = async (
 
     await page.getByLabel("Password").fill("verify-password-123");
 
-    await page.getByText("Continue", { exact: true }).click({ force: true });
+    await page.getByLabel("Sign in", { exact: true }).click({ force: true });
 
     await requireSurface(
       page.locator("#new-task-btn"),
@@ -1160,13 +1160,19 @@ page.on("pageerror", (error) => {
 try {
   await page.goto(base);
 
-  await page.getByText("Sign up", { exact: true }).click({ force: true });
+  await page
+    .getByText("Create an account", { exact: true })
+    .click({ force: true });
+
+  await page.getByLabel("Name").fill("Websweep User");
 
   await page.getByLabel("Email").fill("websweep@example.com");
 
   await page.getByLabel("Password").fill("verify-password-123");
 
-  await page.getByText("Continue", { exact: true }).click({ force: true });
+  await page
+    .getByText("Create account", { exact: true })
+    .click({ force: true });
 
   await requireSurface(
     page.locator("#new-task-btn"),

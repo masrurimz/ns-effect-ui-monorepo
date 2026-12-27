@@ -1,5 +1,4 @@
 import * as Layer from "effect/Layer";
-import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Redacted from "effect/Redacted";
@@ -9,19 +8,26 @@ import { Html } from "effect/ui/html";
 
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
+  AuthFailureReasonSchema,
+  AuthFieldError,
+  AuthMark,
+  AuthPasswordField,
+  AuthTextField,
   Authenticate,
   CurrentUserQuery,
+  MIN_PASSWORD_LENGTH,
+  PASSWORD_TOO_SHORT,
   SessionQuery,
   SignOut,
+  authFailureErrors,
 } from "../../../shared/auth/index.ts";
 import {
-  APP_TITLE,
   Card,
   CardContent,
-  FIELD_CLASS,
-  FIELD_LABEL_CLASS,
-  GroupedSeparator,
-  groupedRowClass,
+  LINK_BUTTON_CLASS,
+  PAGE_CLASS,
+  PageTitle,
+  PRIMARY_BUTTON_CLASS,
   roleLabel,
 } from "../../../shared/ui/index.ts";
 import { AcceptInvite } from "./accept-invite.ts";
@@ -34,12 +40,17 @@ export const InvitePagePropsSchema = Schema.Struct({
 export type InvitePageProps = typeof InvitePagePropsSchema.Type;
 
 export const InvitePageModelSchema = Schema.Struct({
+  acceptError: Schema.String,
   busy: Schema.Boolean,
   email: Schema.String,
-  error: Schema.String,
+  emailError: Schema.String,
+  formError: Schema.String,
   mode: Schema.Literals(["sign-in", "sign-up"]),
-  notice: Schema.String,
+  name: Schema.String,
+  nameError: Schema.String,
   password: Schema.String,
+  passwordError: Schema.String,
+  showPassword: Schema.Boolean,
 });
 
 export type InvitePageModel = typeof InvitePageModelSchema.Type;
@@ -54,9 +65,10 @@ export type InvitePageEvent = typeof InviteEventsSchema.Type;
 export const InviteMessageSchema = UiSchema.TaggedEnum({
   AcceptFailed: { message: Schema.String },
   AcceptSucceeded: {},
-  AuthFailed: { message: Schema.String },
   AuthSucceeded: {},
+  AuthenticateFailed: { reason: AuthFailureReasonSchema },
   ChangedEmail: { value: Schema.String },
+  ChangedName: { value: Schema.String },
   ChangedPassword: { value: Schema.String },
   ClickedAccept: {},
   ClickedMode: {},
@@ -64,6 +76,7 @@ export const InviteMessageSchema = UiSchema.TaggedEnum({
   ClickedTasks: {},
   SignedOut: {},
   SubmittedAuth: {},
+  ToggledPasswordVisibility: {},
 });
 
 export type InvitePageMessage = typeof InviteMessageSchema.Type;
@@ -143,135 +156,125 @@ const inviteBodyText = (input: {
   return "Loading…";
 };
 
-const InvitePreviewCard = (
+const InviteStatusCard = (h: Html.H<InvitePageMessage>, bodyText: string) =>
+  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
+    CardContent(h).children(h.p.class("text-base").children(bodyText))
+  );
+
+const InviteHeader = (
   h: Html.H<InvitePageMessage>,
   preview: InvitePreview | null,
   bodyText: string
-) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h, { class: "px-0 py-1.5" }).children(
-      preview?.status === "pending"
-        ? [
-            h.div
-              .class(`${groupedRowClass} min-h-12 py-3`)
-              .children(
-                h.div
-                  .class("flex flex-col flex-1 min-w-0")
-                  .children(
-                    h.p
-                      .class("text-sm font-semibold truncate")
-                      .children(preview.workspaceName),
-                    h.p
-                      .class("text-xs text-muted-foreground")
-                      .children(
-                        `You were invited as ${roleLabel(preview.roleKey)}.`
-                      )
-                  )
-              ),
-            GroupedSeparator(h),
-            h.div
-              .class(`${groupedRowClass} min-h-12 py-3`)
-              .children(
-                h.div
-                  .class("flex flex-col flex-1 min-w-0")
-                  .children(
-                    h.p
-                      .class("text-sm font-semibold")
-                      .children("Invited email"),
-                    h.p
-                      .class("text-xs text-muted-foreground truncate")
-                      .children(preview.email)
-                  )
-              ),
-          ]
-        : h.div
-            .class(`${groupedRowClass} min-h-12 py-3`)
-            .children(h.p.class("text-sm").children(bodyText))
-    )
-  );
+) => {
+  if (preview?.status === "pending") {
+    const role = roleLabel(preview.roleKey);
+
+    return h.div
+      .class("flex flex-col gap-2")
+      .children(
+        PageTitle(h, `Join ${preview.workspaceName}`),
+        h.p
+          .class("text-base text-muted-foreground")
+          .children(
+            `You're invited as a ${role.toLowerCase()}. This invite is for `,
+            h.b.class("font-semibold text-foreground").children(preview.email),
+            "."
+          )
+      );
+  }
+
+  return h.div
+    .class("flex flex-col gap-2")
+    .children(PageTitle(h, "Workspace invite"), InviteStatusCard(h, bodyText));
+};
 
 const authSubmitLabel = (model: InvitePageModel) => {
   if (model.busy) {
-    return "Working…";
+    return model.mode === "sign-in" ? "Signing in…" : "Creating account…";
   }
 
-  return model.mode === "sign-in" ? "Sign in" : "Create account";
+  return model.mode === "sign-in"
+    ? "Sign in and join"
+    : "Create account and join";
 };
 
 const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h, { class: "px-0 py-1.5" }).children(
-      h.form
-        .class("flex flex-col gap-4 px-5 py-4")
-        .on("submit", InviteMessageSchema.SubmittedAuth())
-        .children(
-          h.div.class("flex flex-col gap-1.5").children(
-            h.label
-              .attr("for", "invite-email-input")
-              .class(FIELD_LABEL_CLASS)
-              .children("Email"),
-            h.input
-              .id("invite-email-input")
-              .attr("aria-label", "Email")
-              .attr("name", "email")
-              .attr("type", "email")
-              .attr("inputmode", "email")
-              .attr("autocapitalize", "off")
-              .attr("autocomplete", "email")
-              .class(FIELD_CLASS)
-              .value(model.email)
-              .on("input", ({ value }) =>
-                InviteMessageSchema.ChangedEmail({ value })
-              )
-          ),
-          h.div.class("flex flex-col gap-1.5").children(
-            h.label
-              .attr("for", "invite-password-input")
-              .class(FIELD_LABEL_CLASS)
-              .children("Password"),
-            h.input
-              .id("invite-password-input")
-              .attr("aria-label", "Password")
-              .attr("name", "password")
-              .attr("type", "password")
-              .attr(
-                "autocomplete",
-                model.mode === "sign-in" ? "current-password" : "new-password"
-              )
-              .class(FIELD_CLASS)
-              .value(model.password)
-              .on("input", ({ value }) =>
-                InviteMessageSchema.ChangedPassword({ value })
-              )
-          ),
-          model.error === ""
-            ? h.p.class("hidden")
-            : h.p
-                .id("invite-auth-error")
-                .attr("role", "alert")
-                .class("text-sm text-destructive")
-                .children(model.error),
-          h.button
-            .id("invite-auth-btn")
-            .attr("type", "submit")
-            .disabled(model.busy)
-            .class(
-              "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
-            )
-            .children(authSubmitLabel(model)),
-          h.button
-            .id("invite-mode-btn")
-            .attr("type", "button")
-            .class("min-h-11 text-sm text-primary underline")
-            .on("click", InviteMessageSchema.ClickedMode())
+  h.form
+    .class("flex flex-col gap-5")
+    .on("submit", InviteMessageSchema.SubmittedAuth())
+    .children(
+      model.mode === "sign-up"
+        ? AuthTextField(h, {
+            autocomplete: "name",
+            error: model.nameError,
+            id: "invite-name-input",
+            inputType: "text",
+            label: "Name",
+            name: "name",
+            onInput: (value) => InviteMessageSchema.ChangedName({ value }),
+            placeholder: "Your name",
+            value: model.name,
+          })
+        : AuthTextField(h, {
+            autocomplete: "email",
+            error: model.emailError,
+            id: "invite-email-input",
+            inputType: "email",
+            label: "Email",
+            name: "email",
+            onInput: (value) => InviteMessageSchema.ChangedEmail({ value }),
+            placeholder: "you@example.com",
+            value: model.email,
+          }),
+      AuthPasswordField(h, {
+        autocomplete:
+          model.mode === "sign-in" ? "current-password" : "new-password",
+        error: model.passwordError,
+        id: "invite-password-input",
+        label: "Password",
+        name: "password",
+        onInput: (value) => InviteMessageSchema.ChangedPassword({ value }),
+        onToggleVisibility: InviteMessageSchema.ToggledPasswordVisibility(),
+        placeholder:
+          model.mode === "sign-in" ? "Your password" : "Choose a password",
+        showLengthHint: model.mode === "sign-up",
+        showPassword: model.showPassword,
+        value: model.password,
+      }),
+      model.formError === ""
+        ? null
+        : AuthFieldError(h, "invite-form-error", model.formError),
+      h.button
+        .id("invite-auth-btn")
+        .attr("type", "submit")
+        .attr("aria-busy", model.busy ? "true" : "false")
+        .disabled(model.busy)
+        .class(PRIMARY_BUTTON_CLASS)
+        .children(authSubmitLabel(model)),
+      model.mode === "sign-in"
+        ? h.p
+            .class("text-center text-sm text-muted-foreground")
             .children(
-              model.mode === "sign-in"
-                ? "Create an account instead"
-                : "Sign in instead"
+              "New here? ",
+              h.button
+                .id("invite-mode-btn")
+                .attr("type", "button")
+                .class(LINK_BUTTON_CLASS)
+                .on("click", InviteMessageSchema.ClickedMode())
+                .children("Create an account to join")
             )
-        )
-    )
-  );
+        : h.p
+            .class("text-center text-sm text-muted-foreground")
+            .children(
+              "Have an account? ",
+              h.button
+                .id("invite-mode-btn")
+                .attr("type", "button")
+                .class(LINK_BUTTON_CLASS)
+                .on("click", InviteMessageSchema.ClickedMode())
+                .children("Sign in to join")
+            )
+    );
 
 export const InvitePageNoDeps = Html.component({
   events: InviteEventsSchema,
@@ -295,20 +298,33 @@ export const InvitePageNoDeps = Html.component({
   },
 }).make({
   init: () => ({
+    acceptError: "",
     busy: false,
     email: "",
-    error: "",
-    mode: "sign-in" as const,
-    notice: "",
+    emailError: "",
+    formError: "",
+    mode: "sign-up" as const,
+    name: "",
+    nameError: "",
     password: "",
+    passwordError: "",
+    showPassword: false,
   }),
   update: {
-    AcceptFailed: ($, { message }) => $.evolve({ busy: false, error: message }),
+    AcceptFailed: ($, { message }) =>
+      $.evolve({ acceptError: message, busy: false }),
     AcceptSucceeded: ($) => $.emit(InviteEventsSchema.Accepted()),
-    AuthFailed: ($, { message }) => $.evolve({ busy: false, error: message }),
-    AuthSucceeded: ($) => $.evolve({ busy: false, error: "", password: "" }),
-    ChangedEmail: ($, { value }) => $.evolve({ email: value }),
-    ChangedPassword: ($, { value }) => $.evolve({ password: value }),
+    AuthenticateFailed: ($, { reason }) => {
+      const errors = authFailureErrors(reason);
+
+      return $.evolve({ busy: false, ...errors });
+    },
+    AuthSucceeded: ($) =>
+      $.evolve({ busy: false, formError: "", password: "", passwordError: "" }),
+    ChangedEmail: ($, { value }) => $.evolve({ email: value, emailError: "" }),
+    ChangedName: ($, { value }) => $.evolve({ name: value, nameError: "" }),
+    ChangedPassword: ($, { value }) =>
+      $.evolve({ formError: "", password: value, passwordError: "" }),
     ClickedAccept: ($) => {
       const { token } = $.props;
 
@@ -316,7 +332,7 @@ export const InvitePageNoDeps = Html.component({
         return $.model;
       }
 
-      return $.evolve({ busy: true, error: "", notice: "" }).run(
+      return $.evolve({ acceptError: "", busy: true }).run(
         AcceptInvite.make({ token }).pipe(
           Command.match({
             onFailure: (error: AccessApiFailure) =>
@@ -328,8 +344,11 @@ export const InvitePageNoDeps = Html.component({
     },
     ClickedMode: ($) =>
       $.evolve({
-        error: "",
+        emailError: "",
+        formError: "",
         mode: $.model.mode === "sign-in" ? "sign-up" : "sign-in",
+        nameError: "",
+        passwordError: "",
       }),
     ClickedSignOut: ($) =>
       $.run(
@@ -341,42 +360,80 @@ export const InvitePageNoDeps = Html.component({
         )
       ),
     ClickedTasks: ($) => $.emit(InviteEventsSchema.RequestedTasks()),
-    SignedOut: ($) => $.evolve({ busy: false, error: "", notice: "" }),
+    SignedOut: ($) =>
+      $.evolve({
+        acceptError: "",
+        busy: false,
+        emailError: "",
+        formError: "",
+        nameError: "",
+        passwordError: "",
+      }),
     SubmittedAuth: ($) => {
       if ($.model.busy) {
         return $.model;
       }
 
-      return $.evolve({ busy: true, error: "", notice: "" }).run(
+      const name = $.model.name.trim();
+
+      const email = $.model.email.trim();
+
+      const nameError =
+        $.model.mode === "sign-up" && name === "" ? "Enter your name." : "";
+
+      const emailError =
+        $.model.mode === "sign-in" && email === "" ? "Enter your email." : "";
+
+      let passwordError = "";
+
+      if ($.model.mode === "sign-up") {
+        passwordError =
+          $.model.password.length < MIN_PASSWORD_LENGTH
+            ? PASSWORD_TOO_SHORT
+            : "";
+      } else if ($.model.password === "") {
+        passwordError = "Enter your password.";
+      }
+
+      if (nameError !== "" || emailError !== "" || passwordError !== "") {
+        return $.evolve({
+          emailError,
+          formError: "",
+          nameError,
+          passwordError,
+        });
+      }
+
+      const preview = successOr($.queries.preview, null);
+
+      const signUpEmail =
+        $.model.mode === "sign-up" ? (preview?.email ?? email) : email;
+
+      return $.evolve({
+        busy: true,
+        emailError: "",
+        formError: "",
+        nameError: "",
+        passwordError: "",
+      }).run(
         Authenticate.make({
-          email: $.model.email,
+          email: signUpEmail,
           mode: $.model.mode,
+          name,
           password: Redacted.make($.model.password),
         }).pipe(
           Command.match({
             onFailure: (error) =>
-              InviteMessageSchema.AuthFailed({
-                message: Match.value(error.reason).pipe(
-                  Match.tag(
-                    "Network",
-                    () => "Cannot reach the server. Check your connection."
-                  ),
-                  Match.tag("RateLimited", (reason) => reason.message),
-                  Match.tag("Rejected", (reason) => reason.message),
-                  Match.tag("Unauthorized", (reason) => reason.message),
-                  Match.tag("Forbidden", () => "Could not sign in. Try again."),
-                  Match.tag(
-                    "DecodeFailed",
-                    () => "Could not sign in. Try again."
-                  ),
-                  Match.exhaustive
-                ),
+              InviteMessageSchema.AuthenticateFailed({
+                reason: error.reason,
               }),
             onSuccess: () => InviteMessageSchema.AuthSucceeded(),
           })
         )
       );
     },
+    ToggledPasswordVisibility: ($) =>
+      $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
     const previewResult = h.queries.preview;
@@ -404,35 +461,26 @@ export const InvitePageNoDeps = Html.component({
       token: h.props.token,
     });
 
-    return h.main
-      .class(
-        "grid grid-cols-1 items-start gap-4 w-full max-w-md mx-auto p-4 pb-24 md:pt-12 bg-background text-foreground"
-      )
-      .children(
-        h.section
-          .class("ep-hero-banner flex flex-col gap-3 p-5 rounded-2xl")
-          .children(
-            h.h1.class("text-2xl font-bold").children(APP_TITLE),
-            h.p.class("ep-hero-subtitle text-sm").children("Your invitation.")
-          ),
-        h.h2.class("ml-5 text-lg font-semibold").children("Workspace invite"),
-        InvitePreviewCard(h, preview, bodyText),
-        sections.showAuth ? InviteAuthCard(h, model) : h.span.class("hidden"),
+    return h.main.class(PAGE_CLASS).children(
+      AuthMark(h, pending ? "brand" : "warn"),
+      h.div.class("flex flex-col gap-5").children(
+        InviteHeader(h, pending ? preview : null, bodyText),
+        sections.showAuth && preview !== null
+          ? InviteAuthCard(h, model)
+          : h.span.class("hidden"),
         sections.showMismatch
           ? [
               h.p
                 .id("invite-mismatch")
                 .attr("role", "alert")
-                .class("ml-5 text-sm text-destructive")
+                .class("text-sm text-destructive")
                 .children(
                   `This invite is for ${preview?.email ?? ""}. You are signed in as ${currentEmail}.`
                 ),
               h.button
                 .id("invite-sign-out-btn")
                 .attr("type", "button")
-                .class(
-                  "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
-                )
+                .class(PRIMARY_BUTTON_CLASS)
                 .on("click", InviteMessageSchema.ClickedSignOut())
                 .children("Sign out"),
             ]
@@ -441,29 +489,29 @@ export const InvitePageNoDeps = Html.component({
           ? h.button
               .id("accept-invite-btn")
               .attr("type", "button")
+              .attr("aria-busy", model.busy ? "true" : "false")
               .disabled(model.busy)
-              .class(
-                "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
-              )
+              .class(PRIMARY_BUTTON_CLASS)
               .on("click", InviteMessageSchema.ClickedAccept())
               .children(model.busy ? "Accepting…" : "Accept invite")
           : h.span.class("hidden"),
-        model.error !== "" && pending && signedIn
+        model.acceptError !== "" && pending && signedIn
           ? h.p
               .id("invite-accept-error")
               .attr("role", "alert")
-              .class("ml-5 text-sm text-destructive")
-              .children(model.error)
+              .class("text-sm text-destructive")
+              .children(model.acceptError)
           : h.span.class("hidden"),
         signedIn
           ? h.button
               .id("invite-tasks-btn")
               .attr("type", "button")
-              .class("min-h-11 text-sm text-primary underline")
+              .class(LINK_BUTTON_CLASS)
               .on("click", InviteMessageSchema.ClickedTasks())
               .children("Back to tasks")
           : h.span.class("hidden")
-      );
+      )
+    );
   },
 });
 

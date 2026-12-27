@@ -3,7 +3,12 @@ import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { APP_TITLE, Card, CardContent } from "../../../shared/ui/index.ts";
+import { AuthMark } from "../../../shared/auth/index.ts";
+import {
+  PAGE_CLASS,
+  PageTitle,
+  PRIMARY_BUTTON_CLASS,
+} from "../../../shared/ui/index.ts";
 import { VerifyEmailQuery } from "./verify-email-query.ts";
 
 export const VerifyEmailPagePropsSchema = Schema.Struct({
@@ -49,57 +54,54 @@ export const VerifyEmailPageNoDeps = Html.component({
     const result = h.queries.verification;
     const tokenMissing = h.props.token === null || h.props.token === "";
 
-    let status = h.p
-      .attr("role", "status")
-      .class("text-sm text-muted-foreground")
-      .children("Verifying your email…");
+    let mark: "brand" | "mail" | "warn" = "mail";
+    let title = "Verifying your email";
+    let body = "";
+    let statusRole: "status" | "alert" = "status";
 
     if (tokenMissing) {
-      status = h.p
-        .attr("role", "alert")
-        .class("text-sm text-red-500")
-        .children("This link is missing its verification token.");
+      mark = "warn";
+      title = "This link no longer works";
+      body = "This link is missing its verification token.";
+      statusRole = "alert";
     } else if (AsyncResult.isSuccess(result)) {
-      status = h.p
-        .attr("role", "status")
-        .class("text-sm")
-        .children("Your email is verified.");
+      mark = "brand";
+      title = "Email verified";
+      body = "Your email is verified.";
     } else if (AsyncResult.isFailure(result)) {
-      status = h.p
-        .attr("role", "alert")
-        .class("text-sm text-red-500")
-        .children("This verification link has expired or is invalid.");
+      mark = "warn";
+      title = "This link no longer works";
+      body = "It has expired or was already used.";
+      statusRole = "alert";
     }
 
     return h.main
-      .class(
-        "grid grid-cols-1 items-start gap-4 w-full max-w-md mx-auto p-4 pb-24 md:pt-12 bg-background text-foreground"
-      )
+      .class(PAGE_CLASS)
       .children(
-        h.section
-          .class("ep-hero-banner flex flex-col gap-3 p-5 rounded-2xl")
+        AuthMark(h, mark),
+        h.div
+          .class("flex flex-col gap-5")
           .children(
-            h.h1.class("text-2xl font-bold").children(APP_TITLE),
-            h.p
-              .class("ep-hero-subtitle text-sm")
-              .children("Email verification.")
-          ),
-        Card(h, { class: "min-w-0" }).children(
-          CardContent(h).children(
             h.div
-              .class("flex flex-col gap-4")
+              .class("flex flex-col gap-2")
               .children(
-                status,
-                h.button
-                  .attr("type", "button")
-                  .class(
-                    "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
-                  )
-                  .on("click", VerifyEmailMessageSchema.ClickedSignIn())
-                  .children("Continue to sign in")
-              )
+                PageTitle(h, title),
+                body === ""
+                  ? h.p
+                      .attr("role", statusRole)
+                      .class("text-base text-muted-foreground")
+                      .children("Verifying your email…")
+                  : h.p
+                      .attr("role", statusRole)
+                      .class("text-base text-muted-foreground")
+                      .children(body)
+              ),
+            h.button
+              .attr("type", "button")
+              .class(PRIMARY_BUTTON_CLASS)
+              .on("click", VerifyEmailMessageSchema.ClickedSignIn())
+              .children("Continue to sign in")
           )
-        )
       );
   },
 });

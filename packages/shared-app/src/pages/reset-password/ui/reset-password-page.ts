@@ -6,15 +6,16 @@ import { Html } from "effect/ui/html";
 
 import {
   AuthFailureReasonSchema,
+  AuthMark,
+  AuthPasswordField,
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
 import {
-  APP_TITLE,
-  Card,
-  CardContent,
-  FIELD_CLASS,
-  FIELD_LABEL_CLASS,
+  LINK_BUTTON_CLASS,
+  PAGE_CLASS,
+  PageTitle,
+  PRIMARY_BUTTON_CLASS,
 } from "../../../shared/ui/index.ts";
 import { ResetPassword } from "./reset-password.ts";
 
@@ -25,9 +26,11 @@ export const ResetPasswordPagePropsSchema = Schema.Struct({
 export type ResetPasswordPageProps = typeof ResetPasswordPagePropsSchema.Type;
 
 export const ResetPasswordPageModelSchema = Schema.Struct({
+  busy: Schema.Boolean,
   error: Schema.String,
   linkDead: Schema.Boolean,
   password: Schema.Redacted(Schema.String),
+  showPassword: Schema.Boolean,
 });
 
 export type ResetPasswordPageModel = typeof ResetPasswordPageModelSchema.Type;
@@ -35,16 +38,19 @@ export type ResetPasswordPageModel = typeof ResetPasswordPageModelSchema.Type;
 export const ResetPasswordEventsSchema = UiSchema.TaggedEnum({
   PasswordReset: {},
   RequestedForgotPassword: {},
+  RequestedSignIn: {},
 });
 
 export type ResetPasswordPageEvent = typeof ResetPasswordEventsSchema.Type;
 
 export const ResetPasswordMessageSchema = UiSchema.TaggedEnum({
   ClickedForgot: {},
+  ClickedSignIn: {},
   ClickedSubmit: {},
   PasswordUpdated: { value: Schema.Redacted(Schema.String) },
   ResetFailed: { reason: AuthFailureReasonSchema },
   ResetSucceeded: {},
+  TogglePasswordVisibility: {},
 });
 
 export type ResetPasswordPageMessage = typeof ResetPasswordMessageSchema.Type;
@@ -56,22 +62,37 @@ export const ResetPasswordPageNoDeps = Html.component({
   name: "ResetPasswordPage",
   props: ResetPasswordPagePropsSchema,
 }).make({
-  init: () => ({ error: "", linkDead: false, password: Redacted.make("") }),
+  init: () => ({
+    busy: false,
+    error: "",
+    linkDead: false,
+    password: Redacted.make(""),
+    showPassword: false,
+  }),
   update: {
     ClickedForgot: ($) =>
       $.emit(ResetPasswordEventsSchema.RequestedForgotPassword()),
+    ClickedSignIn: ($) => $.emit(ResetPasswordEventsSchema.RequestedSignIn()),
     ClickedSubmit: ($) => {
-      const { token } = $.props;
-
-      if (token === null) {
+      if ($.model.busy) {
         return $.model;
       }
 
-      if (Redacted.value($.model.password).length < MIN_PASSWORD_LENGTH) {
-        return $.evolve({ error: PASSWORD_TOO_SHORT, linkDead: false });
+      const { token } = $.props;
+
+      if (token === null || token === "") {
+        return $.evolve({ error: "", linkDead: true });
       }
 
-      return $.run(
+      if (Redacted.value($.model.password).length < MIN_PASSWORD_LENGTH) {
+        return $.evolve({
+          busy: false,
+          error: PASSWORD_TOO_SHORT,
+          linkDead: false,
+        });
+      }
+
+      return $.evolve({ busy: true, error: "" }).run(
         ResetPassword.make({ newPassword: $.model.password, token }).pipe(
           Command.match({
             onFailure: ({ reason }) =>
@@ -81,113 +102,98 @@ export const ResetPasswordPageNoDeps = Html.component({
         )
       );
     },
-    PasswordUpdated: ($, { value }) => $.evolve({ password: value }),
+    PasswordUpdated: ($, { value }) => $.evolve({ error: "", password: value }),
     ResetFailed: ($, { reason }) =>
       Predicate.isTagged("Rejected")(reason)
-        ? $.evolve({
-            error: "This link has expired or was already used.",
-            linkDead: true,
-          })
+        ? $.evolve({ busy: false, error: "", linkDead: true })
         : $.evolve({
+            busy: false,
             error: "Could not set the password. Try again.",
             linkDead: false,
           }),
     ResetSucceeded: ($) => $.emit(ResetPasswordEventsSchema.PasswordReset()),
+    TogglePasswordVisibility: ($) =>
+      $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
     const { token } = h.props;
 
-    return h.main
-      .class(
-        "grid grid-cols-1 items-start gap-4 w-full max-w-md mx-auto p-4 pb-24 md:pt-12 bg-background text-foreground"
-      )
-      .children(
-        h.section
-          .class("ep-hero-banner flex flex-col gap-3 p-5 rounded-2xl")
+    if (token === null || token === "" || model.linkDead) {
+      return h.main
+        .class(PAGE_CLASS)
+        .children(
+          AuthMark(h, "warn"),
+          h.div
+            .class("flex flex-col gap-5")
+            .children(
+              h.div
+                .class("flex flex-col gap-2")
+                .children(
+                  PageTitle(h, "This link no longer works"),
+                  h.p
+                    .class("text-base text-muted-foreground")
+                    .children(
+                      token === null || token === ""
+                        ? "This link is missing its reset token. We can send a new one."
+                        : "It has expired or was already used. We can send a new one."
+                    )
+                ),
+              h.button
+                .attr("type", "button")
+                .class(PRIMARY_BUTTON_CLASS)
+                .on("click", ResetPasswordMessageSchema.ClickedForgot())
+                .children("Send a new link"),
+              h.button
+                .attr("type", "button")
+                .class(LINK_BUTTON_CLASS)
+                .on("click", ResetPasswordMessageSchema.ClickedSignIn())
+                .children("Back to sign in")
+            )
+        );
+    }
+
+    return h.main.class(PAGE_CLASS).children(
+      AuthMark(h, "brand"),
+      h.div.class("flex flex-col gap-5").children(
+        h.div
+          .class("flex flex-col gap-2")
           .children(
-            h.h1.class("text-2xl font-bold").children(APP_TITLE),
+            PageTitle(h, "Choose a new password"),
             h.p
-              .class("ep-hero-subtitle text-sm")
-              .children("Set a new password.")
+              .class("text-base text-muted-foreground")
+              .children("You'll be signed out on your other devices.")
           ),
-        Card(h, { class: "min-w-0" }).children(
-          CardContent(h).children(
-            token === null || token === ""
-              ? h.div
-                  .class("flex flex-col gap-4")
-                  .children(
-                    h.p
-                      .attr("role", "alert")
-                      .class("text-sm text-red-500")
-                      .children("This link is missing its reset token."),
-                    h.button
-                      .attr("type", "button")
-                      .class(
-                        "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
-                      )
-                      .on("click", ResetPasswordMessageSchema.ClickedForgot())
-                      .children("Request a new link")
-                  )
-              : h.form
-                  .class("flex flex-col gap-4")
-                  .on("submit", ResetPasswordMessageSchema.ClickedSubmit())
-                  .children(
-                    h.div.class("flex flex-col gap-1.5").children(
-                      h.label
-                        .attr("for", "reset-password-input")
-                        .class(FIELD_LABEL_CLASS)
-                        .children("New password"),
-                      h.input
-                        .id("reset-password-input")
-                        .attr("aria-label", "New password")
-                        .attr("name", "password")
-                        .attr("type", "password")
-                        .attr("autocomplete", "new-password")
-                        .attr("placeholder", "New password")
-                        .class(FIELD_CLASS)
-                        .value(Redacted.value(model.password))
-                        .on("input", ({ value }) =>
-                          ResetPasswordMessageSchema.PasswordUpdated({
-                            value: Redacted.make(value),
-                          })
-                        )
-                    ),
-                    model.error === ""
-                      ? h.p
-                          .class("text-xs text-muted-foreground")
-                          .children(PASSWORD_TOO_SHORT)
-                      : h.div
-                          .class("flex flex-col gap-2")
-                          .children(
-                            h.p
-                              .id("reset-error")
-                              .attr("role", "alert")
-                              .class("text-xs text-red-500")
-                              .children(model.error),
-                            model.linkDead
-                              ? h.button
-                                  .attr("type", "button")
-                                  .class(
-                                    "min-h-11 text-xs text-primary underline"
-                                  )
-                                  .on(
-                                    "click",
-                                    ResetPasswordMessageSchema.ClickedForgot()
-                                  )
-                                  .children("Request a new link")
-                              : null
-                          ),
-                    h.button
-                      .id("submit-reset-btn")
-                      .attr("type", "submit")
-                      .class(
-                        "min-h-11 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
-                      )
-                      .children("Set new password")
-                  )
+        h.form
+          .class("flex flex-col gap-5")
+          .on("submit", ResetPasswordMessageSchema.ClickedSubmit())
+          .children(
+            AuthPasswordField(h, {
+              autocomplete: "new-password",
+              error: model.error,
+              id: "reset-password-input",
+              label: "New password",
+              name: "password",
+              onInput: (value) =>
+                ResetPasswordMessageSchema.PasswordUpdated({
+                  value: Redacted.make(value),
+                }),
+              onToggleVisibility:
+                ResetPasswordMessageSchema.TogglePasswordVisibility(),
+              placeholder: "New password",
+              showLengthHint: true,
+              showPassword: model.showPassword,
+              value: Redacted.value(model.password),
+            }),
+            h.button
+              .id("submit-reset-btn")
+              .attr("type", "submit")
+              .attr("aria-busy", model.busy ? "true" : "false")
+              .disabled(model.busy)
+              .class(PRIMARY_BUTTON_CLASS)
+              .children(model.busy ? "Saving…" : "Save password")
           )
-        )
-      );
+      )
+    );
   },
 });
 

@@ -14,6 +14,8 @@ export const AppRoute = Route.union({
   ResetPassword: Route.make("/reset-password", {
     search: { token: Schema.optional(Schema.String) },
   }),
+  SignIn: Route.make("/sign-in"),
+  SignUp: Route.make("/sign-up"),
   Tasks: Route.make("/"),
   VerifyEmail: Route.make("/verify-email", {
     search: { token: Schema.optional(Schema.String) },

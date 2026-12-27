@@ -59,6 +59,7 @@ export { AuthClient } from "./shared/auth/auth-client.ts";
 export type {
   AuthClientService,
   AuthCredentials,
+  SignUpCredentials,
 } from "./shared/auth/auth-client.ts";
 
 export {
@@ -72,9 +73,7 @@ export { decodeStoredToken, TokenStore } from "./shared/auth/token-store.ts";
 
 export type { TokenStoreService } from "./shared/auth/token-store.ts";
 
-export { AuthModeSchema, Authenticate } from "./shared/auth/index.ts";
-
-export type { AuthMode } from "./shared/auth/index.ts";
+export { Authenticate } from "./shared/auth/index.ts";
 
 export { SessionQuery } from "./shared/auth/index.ts";
 

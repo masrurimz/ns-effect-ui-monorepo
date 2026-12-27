@@ -2,7 +2,7 @@
   { "do": "goto", "path": "/" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
-  { "do": "click", "text": "Continue" },
+  { "do": "click", "label": "Sign in" },
   { "do": "expect", "text": "+ New Task" },
   { "do": "expect", "text": "Syncing", "gone": true },
   { "do": "expectThumbInside", "label": "Native Haptics Layer" },

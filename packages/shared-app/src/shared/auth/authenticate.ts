@@ -8,16 +8,13 @@ import { AuthFailure } from "./auth-failure.ts";
 import { CurrentUserQuery } from "./current-user-query.ts";
 import { SessionQuery } from "./session.ts";
 
-export const AuthModeSchema = Schema.Literals(["sign-in", "sign-up"]);
-
-export type AuthMode = typeof AuthModeSchema.Type;
-
 export class Authenticate extends Command.Service<Authenticate>()(
   "app/Authenticate",
   {
     args: {
       email: Schema.String,
-      mode: AuthModeSchema,
+      mode: Schema.Literals(["sign-in", "sign-up"]),
+      name: Schema.String,
       password: Schema.Redacted(Schema.String),
     },
     error: AuthFailure,
@@ -28,10 +25,10 @@ export class Authenticate extends Command.Service<Authenticate>()(
     Effect.gen(function* build() {
       const authClient = yield* AuthClient;
 
-      return ({ email, mode, password }) =>
+      return ({ email, mode, name, password }) =>
         mode === "sign-in"
           ? authClient.signIn({ email, password })
-          : authClient.signUp({ email, password });
+          : authClient.signUp({ email, name, password });
     })
   );
 }
