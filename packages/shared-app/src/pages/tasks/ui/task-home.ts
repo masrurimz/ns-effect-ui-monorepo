@@ -44,17 +44,32 @@ interface TaskListOptions {
   readonly rowPad: string;
 }
 
-const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
+const TaskMeta = (
+  h: Html.H<TasksPageMessage>,
+  task: Task,
+  due: DueLabel | null,
+  overdue: boolean
+) => {
   const tag = task.tag.trim();
   const showPriority = task.priority !== "normal";
 
-  if (!showPriority && tag === "") {
+  if (due === null && !showPriority && tag === "") {
     return null;
   }
 
   return h.p
     .class("m-0 truncate text-[13px] leading-5 text-muted-foreground")
     .children(
+      due === null
+        ? null
+        : h.span
+            .attr("data-overdue", String(overdue && !task.done))
+            .class("tabular-nums data-[overdue=true]:text-destructive")
+            .children(
+              h.span.class("sr-only").children("Due "),
+              due.day === null ? due.time : `${due.day}, ${due.time}`
+            ),
+      due !== null && (showPriority || tag !== "") ? " · " : null,
       showPriority
         ? h.span
             .class(
@@ -89,8 +104,13 @@ const TaskRow = (
   task: Task,
   overdue: boolean,
   { compact, dueLabel, rowPad }: TaskListOptions
-) =>
-  h.div
+) => {
+  const due =
+    task.dueAt === null || task.dueAt === undefined
+      ? null
+      : dueLabel(task.dueAt);
+
+  return h.div
     .attr("data-task-row", "")
     .class(`group/row flex min-w-0 flex-row items-center gap-3 px-4 ${rowPad}`)
     .children(
@@ -119,12 +139,10 @@ const TaskRow = (
                   "m-0 text-[15px] leading-snug font-semibold break-words text-foreground data-[done=true]:font-normal data-[done=true]:text-muted-foreground data-[done=true]:line-through"
                 )
                 .children(task.title),
-              TaskMeta(h, task)
+              TaskMeta(h, task, compact ? due : null, overdue)
             )
         ),
-      task.dueAt === null || task.dueAt === undefined
-        ? null
-        : TaskDue(h, task, dueLabel(task.dueAt), overdue),
+      compact || due === null ? null : TaskDue(h, task, due, overdue),
       h.button
         .attr("type", "button")
         .attr("aria-label", `Delete ${task.title}`)
@@ -142,6 +160,7 @@ const TaskRow = (
         )
         .children(LucideIcon(h, X, "size-4 shrink-0"))
     );
+};
 
 const RowSeparator = (h: Html.H<TasksPageMessage>, inset: string) =>
   h.div.attr("data-row-separator", "").class(inset).children(Separator(h));
