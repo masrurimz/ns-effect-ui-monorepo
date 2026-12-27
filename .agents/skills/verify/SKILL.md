@@ -180,7 +180,7 @@ Writing a harness:
 - A top-level `let` is state. An exported function that changes state is an action. An exported function that returns a boolean is an invariant.
 - Call the code under test from actions only. `effect` fills caches on first use, so an invariant that calls it changes the program's state and `tla-ts` rejects the run. The same caches make `Delegation` count 28 states where the clock and revocation alone make 14.
 - A run that skips an export fails in `formal.ts`, because the states behind that export were never visited.
-- `tla-ts` runs on Bun through `patches/tla@0.0.24.patch`. A harness run takes about 10 seconds and 1 GB. More than one worker multiplies the memory.
+- `tla-ts` runs on Bun through `patches/tla@0.0.25.patch`. A harness run takes about 10 seconds and 1 GB. More than one worker multiplies the memory.
 
 ```sh
 bun run check:formal
