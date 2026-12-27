@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 
 import { ForbidSchema } from "./condition.ts";
@@ -51,9 +52,11 @@ const coversGrant = (outer: Grant, inner: Grant): boolean => {
 };
 
 const dropCoveredGrants = (grants: readonly Grant[]): readonly Grant[] =>
-  grants.filter(
+  Arr.filter(
+    grants,
     (grant, index) =>
-      !grants.some(
+      !Arr.some(
+        grants,
         (other, otherIndex) =>
           otherIndex !== index &&
           coversGrant(other, grant) &&
@@ -69,11 +72,16 @@ export const filterGrants = <C extends ModelConfig, A extends ActionName<C>>(
   action: A,
   ids?: readonly string[]
 ): ScopeFilter<C, A> => {
-  const matching = grants.grants.filter((grant) => grant.action === action);
+  const matching = Arr.filter(
+    grants.grants,
+    (grant) => grant.action === action
+  );
 
   const filter: ScopeFilter<C, A> = {
     action,
-    forbids: model.forbids.filter((forbid) => forbid.actions.includes(action)),
+    forbids: Arr.filter(model.forbids, (forbid) =>
+      forbid.actions.includes(action)
+    ),
     grants: dropCoveredGrants(matching),
     subjectId: subjectUserId(grants.subject),
   };

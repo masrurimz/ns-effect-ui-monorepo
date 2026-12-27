@@ -1,4 +1,7 @@
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import {
   Calendar,
@@ -39,7 +42,7 @@ export interface DueDraft {
 
 const defaultDueTime: TimeOfDayType = TimeOfDay.make("09:00");
 
-const pad2 = (value: number): string => String(value).padStart(2, "0");
+const pad2 = (value: number): string => Str.padStart(String(value), 2, "0");
 
 const wallDateUtc = (zoned: DateTime.Zoned): DateTime.Utc =>
   DateTime.makeUnsafe(
@@ -54,18 +57,18 @@ const wallTimeOfDay = (zoned: DateTime.Zoned): TimeOfDayType =>
 export const draftTimeFromText = (text: string): TimeOfDayType | null => {
   const match =
     /^(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2}))?$/u.exec(
-      text.trim()
+      Str.trim(text)
     );
 
   if (match?.groups === undefined) {
     return null;
   }
 
-  const hour = Number(match.groups.hour);
+  const hour = Number(match.groups["hour"]);
 
-  const minute = Number(match.groups.minute);
+  const minute = Number(match.groups["minute"]);
 
-  const second = Number(match.groups.second ?? 0);
+  const second = Number(match.groups["second"] ?? 0);
 
   return hour > 23 || minute > 59 || second > 59
     ? null
@@ -76,7 +79,7 @@ export const draftTimeFromText = (text: string): TimeOfDayType | null => {
 
 export const draftDateFromText = (text: string): DateTime.Utc | null => {
   const match = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u.exec(
-    text.trim()
+    Str.trim(text)
   );
 
   if (match?.groups === undefined) {
@@ -84,12 +87,12 @@ export const draftDateFromText = (text: string): DateTime.Utc | null => {
   }
 
   const parsed = DateTime.makeUnsafe(
-    `${match.groups.year}-${match.groups.month}-${match.groups.day}T00:00:00Z`
+    `${match.groups["year"]}-${match.groups["month"]}-${match.groups["day"]}T00:00:00Z`
   );
 
-  return DateTime.getPartUtc(parsed, "year") === Number(match.groups.year) &&
-    DateTime.getPartUtc(parsed, "month") === Number(match.groups.month) &&
-    DateTime.getPartUtc(parsed, "day") === Number(match.groups.day)
+  return DateTime.getPartUtc(parsed, "year") === Number(match.groups["year"]) &&
+    DateTime.getPartUtc(parsed, "month") === Number(match.groups["month"]) &&
+    DateTime.getPartUtc(parsed, "day") === Number(match.groups["day"])
     ? parsed
     : null;
 };
@@ -160,9 +163,15 @@ export const commitDueDraft = (
 };
 
 const yearInZone = (date: Date, timeZone: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, { timeZone, year: "numeric" })
-    .formatToParts(date)
-    .find((part) => part.type === "year")?.value ?? "";
+  Option.getOrUndefined(
+    Arr.findFirst(
+      new Intl.DateTimeFormat(locale, {
+        timeZone,
+        year: "numeric",
+      }).formatToParts(date),
+      (part) => part.type === "year"
+    )
+  )?.value ?? "";
 
 export const formatDueAt = (
   value: DateTime.Utc,
@@ -261,7 +270,7 @@ export const PickerDateTime = <Msg>(
     : "size-9 rounded-full border-0 bg-transparent hover:bg-accent [&_svg]:size-4";
 
   const shortcutsRow = h.div.class("flex flex-row flex-wrap gap-2").children(
-    dueShortcuts(now, options.timeZone).map((shortcut) => {
+    Arr.map(dueShortcuts(now, options.timeZone), (shortcut) => {
       const selected =
         options.draftDate !== null &&
         options.draftDate.epochMilliseconds === shortcut.date.epochMilliseconds;
@@ -287,7 +296,7 @@ export const PickerDateTime = <Msg>(
             "flex h-12 w-full items-center rounded-[14px] px-4 text-left text-base text-destructive transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           )
           .on("click", options.onCommit(null))
-          .children(`Remove ${options.label.toLowerCase()}`);
+          .children(`Remove ${Str.toLowerCase(options.label)}`);
 
   const footer = h.div
     .class("mt-1 flex flex-row items-center justify-end gap-2")

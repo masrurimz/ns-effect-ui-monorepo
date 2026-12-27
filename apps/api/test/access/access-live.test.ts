@@ -27,7 +27,10 @@ import {
   Predicate,
   Schema,
 } from "effect";
+import * as Arr from "effect/Array";
 import { Digest, SecureRandom } from "effect/crypto";
+import * as Order from "effect/Order";
+import * as Str from "effect/String";
 
 import { InvitesLive } from "../../src/access/invites-live.ts";
 import {
@@ -73,7 +76,7 @@ const acceptInviteAs = (userId: string) =>
   asInvites(userId, (svc) =>
     svc.acceptInvite({
       email: "invitee@example.com",
-      tokenHash: "c".repeat(64),
+      tokenHash: Str.repeat("c", 64),
       userId,
     })
   );
@@ -98,16 +101,18 @@ const auditActorRows = Effect.gen(function* readAuditActorRows() {
     Effect.gen(function* selectActorRows() {
       const rows = yield* db.select().from(accessDecisions);
 
-      return rows
-        .filter(
+      return Arr.map(
+        Arr.filter(
+          rows,
           (row) => row.action === "task.toggle" && row.decision === "allow"
-        )
-        .map((row) => ({
+        ),
+        (row) => ({
           actChain: row.actChain,
           actorId: row.actorId,
           approvalId: row.approvalId,
           subjectId: row.subjectId,
-        }));
+        })
+      );
     })
   );
 });
@@ -124,7 +129,10 @@ const visibleTaskIds = (filter: ScopeFilter) =>
           .from(tasks)
           .where(scopeWhere(tasks, filter));
 
-        return rows.map((row) => row.id).toSorted();
+        return Arr.sort(
+          Arr.map(rows, (row) => row.id),
+          Order.String
+        );
       })
     );
   });
@@ -306,10 +314,12 @@ layer(TestPostgres.layer, {
             )
           );
 
-          expect(changed.map((change) => change.id).toSorted()).toEqual([
-            "task-east-mine",
-            "task-west",
-          ]);
+          expect(
+            Arr.sort(
+              Arr.map(changed, (change) => change.id),
+              Order.String
+            )
+          ).toEqual(["task-east-mine", "task-west"]);
 
           expect(yield* taskDone("task-east-mine")).toBe(true);
 
@@ -337,7 +347,7 @@ layer(TestPostgres.layer, {
           const values = yield* auditValues;
 
           const decoded = yield* Effect.all(
-            values.map((value) =>
+            Arr.map(values, (value) =>
               Effect.gen(function* decode() {
                 const before = yield* Schema.decodeUnknownEffect(TaskResource)(
                   value.before
@@ -821,7 +831,7 @@ layer(TestPostgres.layer, {
             roleKey: "member",
             targetOrgId: "east",
             tenantId,
-            tokenHash: "a".repeat(64),
+            tokenHash: Str.repeat("a", 64),
           })
         );
 
@@ -829,7 +839,7 @@ layer(TestPostgres.layer, {
           asInvites("chair", (svc) =>
             svc.acceptInvite({
               email: "chair@example.com",
-              tokenHash: "a".repeat(64),
+              tokenHash: Str.repeat("a", 64),
               userId: "chair",
             })
           )
@@ -871,7 +881,7 @@ layer(TestPostgres.layer, {
             roleKey: "member",
             targetOrgId: "west",
             tenantId,
-            tokenHash: "b".repeat(64),
+            tokenHash: Str.repeat("b", 64),
           })
         );
 
@@ -879,7 +889,7 @@ layer(TestPostgres.layer, {
           asInvites("invitee", (svc) =>
             svc.acceptInvite({
               email: "invitee@example.com",
-              tokenHash: "b".repeat(64),
+              tokenHash: Str.repeat("b", 64),
               userId: "invitee",
             })
           )
@@ -932,7 +942,7 @@ layer(TestPostgres.layer, {
               roleKey: "member",
               targetOrgId: "east",
               tenantId,
-              tokenHash: "c".repeat(64),
+              tokenHash: Str.repeat("c", 64),
             });
           })
         );
@@ -945,7 +955,7 @@ layer(TestPostgres.layer, {
           { concurrency: 2 }
         );
 
-        const lefts = results.filter((result) => result.failed);
+        const lefts = Arr.filter(results, (result) => result.failed);
 
         expect(lefts).toHaveLength(1);
 
@@ -992,7 +1002,7 @@ layer(TestPostgres.layer, {
             roleKey: "member",
             targetOrgId: "east",
             tenantId,
-            tokenHash: "c".repeat(64),
+            tokenHash: Str.repeat("c", 64),
           })
         );
 

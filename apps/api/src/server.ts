@@ -44,6 +44,7 @@ import {
 import { HttpApiBuilder } from "effect/http-api";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 import { RpcSerialization, RpcServer } from "effect/rpc";
+import * as Str from "effect/String";
 
 import {
   acceptInviteHandler,
@@ -603,13 +604,13 @@ const isStandaloneExecutable =
   typeof Bun !== "undefined" && Bun.isStandaloneExecutable;
 
 const cacheControlFor = (pathname: string): string | undefined => {
-  if (pathname.startsWith("/assets/")) {
+  if (Str.startsWith(pathname, "/assets/")) {
     return "public, max-age=31536000, immutable";
   }
 
-  const lastSegment = pathname.split("/").at(-1) ?? "";
+  const lastSegment = Str.split(pathname, "/").at(-1) ?? "";
 
-  return lastSegment.includes(".") ? undefined : "no-cache";
+  return Str.includes(lastSegment, ".") ? undefined : "no-cache";
 };
 
 const webStaticLive = isStandaloneExecutable
@@ -626,13 +627,13 @@ const webStaticLive = isStandaloneExecutable
 
         const handler = HttpServerRequest.HttpServerRequest.use((request) =>
           Effect.gen(function* serveWeb() {
-            const pathname = request.url.split("?")[0] ?? request.url;
+            const pathname = Str.split(request.url, "?")[0] ?? request.url;
 
             if (
               pathname === "/api" ||
-              pathname.startsWith("/api/") ||
+              Str.startsWith(pathname, "/api/") ||
               pathname === "/rpc" ||
-              pathname.startsWith("/rpc/")
+              Str.startsWith(pathname, "/rpc/")
             ) {
               return HttpServerResponse.empty({ status: 404 });
             }

@@ -3,6 +3,7 @@ import { TaskSchema } from "@ns-effect-ui/domain";
 import { Effect, Option, Schema } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import type { McpSchema } from "effect/ai";
+import * as Arr from "effect/Array";
 
 import { TestApiLive, baseUrl, signUp } from "./support/test-api.ts";
 
@@ -11,7 +12,9 @@ const requireTool = Effect.fn("requireTool")(
     Effect.sync(() =>
       Option.getOrThrowWith(
         Option.fromUndefinedOr(
-          tools.find((candidate) => candidate.name === name)
+          Option.getOrUndefined(
+            Arr.findFirst(tools, (candidate) => candidate.name === name)
+          )
         ),
         () => new Error(`Missing MCP tool ${name}`)
       )
@@ -22,7 +25,7 @@ const createAndList = Effect.fn("createAndList")(function* createAndList() {
   const client = yield* McpClient.McpClient;
   const tools = yield* client.listTools();
 
-  expect(tools.map((tool) => tool.name)).toEqual([
+  expect(Arr.map(tools, (tool) => tool.name)).toEqual([
     "tasks.list",
     "tasks.create",
     "tasks.toggle",

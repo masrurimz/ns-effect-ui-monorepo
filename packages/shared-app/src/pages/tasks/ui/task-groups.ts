@@ -1,5 +1,6 @@
 import type { Task } from "@ns-effect-ui/domain";
 import { Array as Arr, DateTime, Order } from "effect";
+import * as Option from "effect/Option";
 
 export type DueGroupKey = "none" | "overdue" | "today" | "upcoming";
 
@@ -60,12 +61,13 @@ export const groupTasks = (
   now: DateTime.Utc,
   timeZone: string
 ): GroupedTasks => {
-  const open = tasks.filter((task) => !task.done);
+  const open = Arr.filter(tasks, (task) => !task.done);
 
   return {
-    done: tasks.filter((task) => task.done),
-    groups: groupTitles.flatMap(([key, title]) => {
-      const members = open.filter(
+    done: Arr.filter(tasks, (task) => task.done),
+    groups: Arr.flatMap(groupTitles, ([key, title]) => {
+      const members = Arr.filter(
+        open,
         (task) => dueGroupOf(task, now, timeZone) === key
       );
 
@@ -143,13 +145,16 @@ export const dueLabeller = (input: {
 };
 
 export const taskSummary = (grouped: GroupedTasks): string => {
-  const open = grouped.groups.reduce(
-    (count, group) => count + group.tasks.length,
-    0
+  const open = Arr.reduce(
+    grouped.groups,
+    0,
+    (count, group) => count + group.tasks.length
   );
 
   const overdue =
-    grouped.groups.find((group) => group.key === "overdue")?.tasks.length ?? 0;
+    Option.getOrUndefined(
+      Arr.findFirst(grouped.groups, (group) => group.key === "overdue")
+    )?.tasks.length ?? 0;
 
   if (open === 0) {
     return grouped.done.length === 0 ? "" : "All done";

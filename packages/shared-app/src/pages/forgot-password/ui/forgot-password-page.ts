@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -51,7 +52,7 @@ export const ForgotPasswordMessageSchema = UiSchema.TaggedEnum({
 export type ForgotPasswordPageMessage = typeof ForgotPasswordMessageSchema.Type;
 
 const formatRemaining = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  `${Math.floor(seconds / 60)}:${Str.padStart(String(seconds % 60), 2, "0")}`;
 
 export const ForgotPasswordPageNoDeps = Html.component({
   events: ForgotPasswordEventsSchema,
@@ -85,7 +86,7 @@ export const ForgotPasswordPageNoDeps = Html.component({
       }
 
       return $.evolve({ busy: true, sendError: "" }).run(
-        RequestPasswordReset.make({ email: $.model.email.trim() }).pipe(
+        RequestPasswordReset.make({ email: Str.trim($.model.email) }).pipe(
           Command.match({
             onFailure: () => ForgotPasswordMessageSchema.RequestFailed(),
             onSuccess: () => ForgotPasswordMessageSchema.RequestSucceeded(),
@@ -99,12 +100,12 @@ export const ForgotPasswordPageNoDeps = Html.component({
         return $.model;
       }
 
-      if ($.model.email.trim() === "") {
+      if (Str.trim($.model.email) === "") {
         return $.evolve({ emailError: "Enter your email." });
       }
 
       return $.evolve({ busy: true, emailError: "" }).run(
-        RequestPasswordReset.make({ email: $.model.email.trim() }).pipe(
+        RequestPasswordReset.make({ email: Str.trim($.model.email) }).pipe(
           Command.match({
             onFailure: () => ForgotPasswordMessageSchema.RequestFailed(),
             onSuccess: () => ForgotPasswordMessageSchema.RequestSucceeded(),

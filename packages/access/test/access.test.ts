@@ -37,7 +37,10 @@ import type {
   WriteAction,
 } from "@ns-effect-ui/access";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { describe, expect } from "vitest";
 
 const model = Access.model(
@@ -148,7 +151,7 @@ const seat = (
 ): Seat => {
   const base = {
     id: seatId(id),
-    orgId: orgId(orgPath.split(".")[0] ?? orgPath),
+    orgId: orgId(Str.split(orgPath, ".")[0] ?? orgPath),
     placements: extra.placements ?? [placement("ledger", orgPath)],
     role: roleName(role),
     userId: subjectId(userId),
@@ -179,7 +182,7 @@ const task = (
   const base: ResourceValue = {
     facts,
     id,
-    placements: placements.map((item) => placement("ledger", item)),
+    placements: Arr.map(placements, (item) => placement("ledger", item)),
     type: "Task",
   };
 
@@ -191,7 +194,7 @@ const task = (
 const org = (id: string, placements: readonly string[]): ResourceValue => ({
   hierarchy: hierarchy("ledger"),
   id,
-  placements: placements.map((item) => placement("ledger", item)),
+  placements: Arr.map(placements, (item) => placement("ledger", item)),
   type: "Org",
 });
 
@@ -259,7 +262,7 @@ describe("decide", () => {
     });
 
     expect(decision.allowed).toBe(true);
-    expect(decision.reasons.join(" ")).toContain("grant:s1:role");
+    expect(Arr.join(decision.reasons, " ")).toContain("grant:s1:role");
     expect(formatTrace(decision)).toContain("allow");
   });
 
@@ -408,15 +411,25 @@ describe("compileGrants", () => {
     );
 
     expect(
-      grants.grants.find((g) => g.action === "org.create")
-    ).toBeUndefined();
-    expect(
-      grants.grants.find(
-        (g) => g.action === "task.toggle" && g.scope === "tree"
+      Option.getOrUndefined(
+        Arr.findFirst(grants.grants, (g) => g.action === "org.create")
       )
     ).toBeUndefined();
     expect(
-      grants.grants.find((g) => g.action === "org.read" && g.scope === "self")
+      Option.getOrUndefined(
+        Arr.findFirst(
+          grants.grants,
+          (g) => g.action === "task.toggle" && g.scope === "tree"
+        )
+      )
+    ).toBeUndefined();
+    expect(
+      Option.getOrUndefined(
+        Arr.findFirst(
+          grants.grants,
+          (g) => g.action === "org.read" && g.scope === "self"
+        )
+      )
     ).toBeUndefined();
   });
 
@@ -440,7 +453,8 @@ describe("compileGrants", () => {
       now
     );
 
-    const overrides = grants.grants.filter(
+    const overrides = Arr.filter(
+      grants.grants,
       (g) => g.action === "task.toggle" && g.source === "override"
     );
 
@@ -451,26 +465,28 @@ describe("compileGrants", () => {
   it("an override grants an open action but never a locked or tree-wide one", () => {
     const { grants } = model.compileGrants(
       [seat("s1", "member", "a")],
-      (
+      Arr.map(
         [
           ["org.invite", "own_org"],
           ["org.seat.assign_member", "own_org"],
           ["org.read", "tree"],
           ["org.seat.assign_officer", "own_org"],
-        ] as const
-      ).map(([action, scope]) => ({
-        action,
-        orgId: orgId("a"),
-        role: roleName("member"),
-        scope,
-      })),
+        ] as const,
+        ([action, scope]) => ({
+          action,
+          orgId: orgId("a"),
+          role: roleName("member"),
+          scope,
+        })
+      ),
       now
     );
 
     expect(
-      grants
-        .filter((grant) => grant.source === "override")
-        .map((grant) => [grant.action, grant.scope])
+      Arr.map(
+        Arr.filter(grants, (grant) => grant.source === "override"),
+        (grant) => [grant.action, grant.scope]
+      )
     ).toEqual([["org.seat.assign_officer", "own_org"]]);
   });
 
@@ -487,14 +503,17 @@ describe("compileGrants", () => {
       action: "task.delete" | "task.read" | "task.toggle",
       scope: Scope
     ) =>
-      narrow
-        .compileGrants(
-          [seat("s1", "member", "a")],
-          [{ action, orgId: orgId("a"), role: roleName("member"), scope }],
-          now
-        )
-        .grants.filter((grant) => grant.source === "override")
-        .map((grant) => grant.scope);
+      Arr.map(
+        Arr.filter(
+          narrow.compileGrants(
+            [seat("s1", "member", "a")],
+            [{ action, orgId: orgId("a"), role: roleName("member"), scope }],
+            now
+          ).grants,
+          (grant) => grant.source === "override"
+        ),
+        (grant) => grant.scope
+      );
 
     expect(overridden("task.toggle", "own_org")).toEqual(["own_org"]);
     expect(overridden("task.read", "self")).toEqual(["self"]);
@@ -518,7 +537,7 @@ describe("compileGrants", () => {
 
     expect(grants.unknownRoles).toContain("ghost");
     expect(grants.unknownActions).toContain("task.nope");
-    expect(grants.grants.every((g) => g.seatId !== "s1")).toBe(true);
+    expect(Arr.every(grants.grants, (g) => g.seatId !== "s1")).toBe(true);
   });
 
   it("an override on the chair role is dropped", () => {
@@ -535,9 +554,9 @@ describe("compileGrants", () => {
       now
     );
 
-    expect(grants.grants.filter((g) => g.source === "override")).toHaveLength(
-      0
-    );
+    expect(
+      Arr.filter(grants.grants, (g) => g.source === "override")
+    ).toHaveLength(0);
   });
 
   it.prop(
@@ -722,8 +741,12 @@ describe("scope filter", () => {
     const grants = model.compileGrants([seat("s1", "chair", "a")], [], now);
     const filter = model.scopeFilter(grants, "task.read");
     expect(filter.subjectId).toBe("u1");
-    expect(filter.grants.every((g) => g.action === "task.read")).toBe(true);
-    expect(filter.forbids.map((f) => f.name)).not.toContain("no-self-seat");
+    expect(Arr.every(filter.grants, (g) => g.action === "task.read")).toBe(
+      true
+    );
+    expect(Arr.map(filter.forbids, (f) => f.name)).not.toContain(
+      "no-self-seat"
+    );
   });
 
   it("drops grants covered by a wider grant", () => {
@@ -894,7 +917,8 @@ describe("delegated agents", () => {
         })
       );
 
-      const grants = agentGrants.grants.filter(
+      const grants = Arr.filter(
+        agentGrants.grants,
         (grant) => grant.action === action
       );
 
@@ -1011,7 +1035,8 @@ describe("delegated agents", () => {
 
       for (const grant of agentGrants.grants) {
         expect(
-          userGrants.grants.some(
+          Arr.some(
+            userGrants.grants,
             (userGrant) =>
               userGrant.action === grant.action &&
               userGrant.anchor.hierarchy === grant.anchor.hierarchy &&
@@ -1102,8 +1127,11 @@ describe("hierarchies and kinds", () => {
   it("delegation.create compiles as a hierarchy-reference action", () => {
     const grants = model.compileGrants([seat("s1", "member", "a")], [], now);
 
-    const grant = grants.grants.find(
-      (item) => item.action === "delegation.create"
+    const grant = Option.getOrUndefined(
+      Arr.findFirst(
+        grants.grants,
+        (item) => item.action === "delegation.create"
+      )
     );
 
     expect(grant?.anchor.hierarchy).toBe("ledger");
@@ -1134,7 +1162,7 @@ describe("hierarchies and kinds", () => {
     ],
     ([parent, child]) => {
       const allowed =
-        model.hierarchies.ledger?.[child]?.includes(parent) ?? false;
+        model.hierarchies["ledger"]?.[child]?.includes(parent) ?? false;
 
       expect(model.validKindEdge("ledger", parent, child)).toBe(allowed);
     }

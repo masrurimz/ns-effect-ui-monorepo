@@ -1,6 +1,7 @@
 import { MasonHost } from "@effect/ui-nativescript";
 import { Screen } from "@nativescript/core";
 import type { View as NSView } from "@nativescript/core";
+import * as Arr from "effect/Array";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -33,10 +34,13 @@ type Row = typeof RowSchema.Type;
 
 const makeRows = (prefix: string, title: string, length: number): Row[] =>
   Array.from({ length }, (_row, index) => ({
-    body: Array.from(
-      { length: (index % 3) + 1 },
-      (_line, line) => `${title} ${index} detail line ${line + 1}`
-    ).join(" · "),
+    body: Arr.join(
+      Array.from(
+        { length: (index % 3) + 1 },
+        (_line, line) => `${title} ${index} detail line ${line + 1}`
+      ),
+      " · "
+    ),
     id: `${prefix}${index}`,
     label: `${title} ${index}`,
   }));
@@ -100,7 +104,7 @@ const VirtualListBench = Html.component({
       },
       props: {
         itemSize: 72,
-        keys: model.rows.map((row) => row.id),
+        keys: Arr.map(model.rows, (row) => row.id),
         scrollTo: model.scrollTo,
       },
       view: (virtualList) =>
@@ -115,7 +119,7 @@ const VirtualListBench = Html.component({
           )
           .children(
             virtualList.list(h.div.class("flex flex-col w-full")).children(
-              virtualList.items.map((index) => {
+              Arr.map(virtualList.items, (index) => {
                 const row = model.rows[index];
 
                 return virtualList
@@ -160,7 +164,7 @@ const descendants = (view: ItemView): ItemView[] => {
 };
 
 export const renderedItems = (view: ItemView): ItemView[] =>
-  descendants(view).filter((item) => item["data-index"] !== undefined);
+  Arr.filter(descendants(view), (item) => item["data-index"] !== undefined);
 
 export const afterFrame: Effect.Effect<void> = Effect.callback((resume) => {
   if (globalThis.requestAnimationFrame === undefined) {

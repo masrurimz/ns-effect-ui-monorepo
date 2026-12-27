@@ -1,8 +1,11 @@
 import { PrioritySchema } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { TimeOfDay } from "effect/ui/kit";
@@ -137,8 +140,11 @@ const currentWorkspaceHeader = (
   const current =
     view === null
       ? undefined
-      : view.workspaces.find(
-          (workspace) => workspace.tenantId === view.currentTenantId
+      : Option.getOrUndefined(
+          Arr.findFirst(
+            view.workspaces,
+            (workspace) => workspace.tenantId === view.currentTenantId
+          )
         );
 
   return {
@@ -203,7 +209,7 @@ export const TasksPageNoDeps = Html.component({
 }).make({
   head: ({ queries }) => {
     if (AsyncResult.isSuccess(queries.tasks)) {
-      const remaining = queries.tasks.value.filter((t) => !t.done).length;
+      const remaining = Arr.filter(queries.tasks.value, (t) => !t.done).length;
 
       return [
         Head.title(remaining > 0 ? `${APP_TITLE} (${remaining})` : APP_TITLE),
@@ -238,7 +244,7 @@ export const TasksPageNoDeps = Html.component({
     ClickedOpenComposer: ($) =>
       $.emit(
         TasksPageEventsSchema.ClickedOpenComposer({
-          title: $.model.quickTitle.trim(),
+          title: Str.trim($.model.quickTitle),
         })
       ).evolve({ quickTitle: "" }),
     ClickedToggleDone: ($) => $.evolve({ doneOpen: (open) => !open }),
@@ -326,13 +332,13 @@ export const TasksPageNoDeps = Html.component({
     SelectedDraftPriority: ($, { priority }) =>
       $.emit(TasksPageEventsSchema.SelectedDraftPriority({ priority })),
     SubmittedComposer: ($) => {
-      const title = $.props.draftTitle.trim();
+      const title = Str.trim($.props.draftTitle);
 
       if (!title) {
         return $.emit(TasksPageEventsSchema.FailedTask({ reason: "" }));
       }
 
-      const tag = $.props.draftTag.trim() || defaultTag;
+      const tag = Str.trim($.props.draftTag) || defaultTag;
 
       return $.run(
         CreateTaskCommand.make({
@@ -352,7 +358,7 @@ export const TasksPageNoDeps = Html.component({
       );
     },
     SubmittedQuickAdd: ($) => {
-      const title = $.model.quickTitle.trim();
+      const title = Str.trim($.model.quickTitle);
 
       return title === ""
         ? $.model
@@ -404,7 +410,7 @@ export const TasksPageNoDeps = Html.component({
       : [];
 
     const hidden = new Set(h.props.hiddenTaskIds);
-    const tasks = allTasks.filter((task) => !hidden.has(task.id));
+    const tasks = Arr.filter(allTasks, (task) => !hidden.has(task.id));
 
     const snapshot = AsyncResult.isSuccess(h.queries.snapshot)
       ? h.queries.snapshot.value
@@ -443,7 +449,8 @@ export const TasksPageNoDeps = Html.component({
       message: tasksError,
     });
 
-    const tagItems = [...new Set(allTasks.map((task) => task.tag))].map(
+    const tagItems = Arr.map(
+      [...new Set(Arr.map(allTasks, (task) => task.tag))],
       (tag) => ({
         label: tag,
         value: tag,
@@ -476,7 +483,7 @@ export const TasksPageNoDeps = Html.component({
                       .class(
                         "flex min-h-11 items-center justify-center rounded-xl bg-primary px-3.5 text-sm font-semibold whitespace-nowrap text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
                       )
-                      .disabled(h.props.draftTitle.trim().length === 0)
+                      .disabled(Str.trim(h.props.draftTitle).length === 0)
                       .children("Create task")
                   )
                 )
@@ -541,7 +548,7 @@ export const TasksPageNoDeps = Html.component({
             edgeToEdge: sheetEdgeToEdge,
             id: "draft-priority-select",
             insetBottom: h.props.insetBottom,
-            items: priorities.map((priority) => ({
+            items: Arr.map(priorities, (priority) => ({
               label: priorityLabel[priority],
               value: priority,
             })),

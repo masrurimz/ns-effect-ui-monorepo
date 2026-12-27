@@ -3,8 +3,11 @@ import * as MasonHostNs from "@effect/ui-nativescript/MasonHost";
 import { TestMasonView } from "@effect/ui-nativescript/testing";
 import { describe, it } from "@effect/vitest";
 import type { View as NSView } from "@nativescript/core";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -102,9 +105,9 @@ vi.mock("@triniwiz/nativescript-masonkit", () => {
     "Var",
   ];
 
-  return Object.fromEntries([
+  return Rec.fromEntries([
     ["View", Object.assign(StubView, { preflight: false })],
-    ...names.map((name) => [name, StubView] as const),
+    ...Arr.map(names, (name) => [name, StubView] as const),
   ]);
 });
 
@@ -149,7 +152,8 @@ const stateOf = (view: Fake) => {
 const isFake = (value: unknown): value is Fake =>
   Predicate.isObject(value) && "nativeChildren" in value;
 
-const viewChildren = (view: Fake): Fake[] => view.nativeChildren.filter(isFake);
+const viewChildren = (view: Fake): Fake[] =>
+  Arr.filter(view.nativeChildren, isFake);
 
 const parentOf = (view: Fake): Fake | null =>
   isFake(view.parent) ? view.parent : null;
@@ -200,7 +204,7 @@ const marginTop = (view: Fake) =>
 const isItem = (view: Fake) => view["data-virtual-list-item"] !== undefined;
 
 const isScroller = (view: Fake) => {
-  const overflow = styleOf(view).overflowY ?? styleOf(view).overflowX;
+  const overflow = styleOf(view)["overflowY"] ?? styleOf(view)["overflowX"];
 
   return (
     overflow === "auto" || overflow === "scroll" || view.cssType === "scroll"
@@ -391,21 +395,30 @@ const makeFake = (tag: string): Fake => {
 
 const walk = (view: Fake): Fake[] => [
   view,
-  ...viewChildren(view).flatMap(walk),
+  ...Arr.flatMap(viewChildren(view), walk),
 ];
 
-const itemsOf = (root: Fake) => walk(root).filter(isItem);
+const itemsOf = (root: Fake) => Arr.filter(walk(root), isItem);
 
 const indicesOf = (root: Fake) =>
-  itemsOf(root).map((view) => Number(view["data-index"]));
+  Arr.map(itemsOf(root), (view) => Number(view["data-index"]));
 
 const byKey = (root: Fake, key: string) =>
-  walk(root).find((view) => view["data-key"] === key);
+  Option.getOrUndefined(
+    Arr.findFirst(walk(root), (view) => view["data-key"] === key)
+  );
 
 const viewportOf = (root: Fake) =>
-  walk(root).find(
-    (view) => view !== root && view["data-virtual-list-viewport"] !== undefined
-  ) ?? walk(root).find((view) => view !== root && isScroller(view));
+  Option.getOrUndefined(
+    Arr.findFirst(
+      walk(root),
+      (view) =>
+        view !== root && view["data-virtual-list-viewport"] !== undefined
+    )
+  ) ??
+  Option.getOrUndefined(
+    Arr.findFirst(walk(root), (view) => view !== root && isScroller(view))
+  );
 
 const must = <T>(value: T | undefined): T => {
   if (value === undefined) {
@@ -484,7 +497,7 @@ const Screen = Html.component({
           .viewport(h.div.attrs({ style: "overflow-y:auto;height:400px" }))
           .children(
             virtualList.list(h.div).children(
-              virtualList.items.map((index) =>
+              Arr.map(virtualList.items, (index) =>
                 virtualList
                   .item({
                     element: h.div.key(must(model.keys[index])).attrs({

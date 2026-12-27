@@ -12,6 +12,8 @@ import {
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
 import type { DateTime } from "effect";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 
 import { CurrentSubject } from "../access/current-subject.ts";
 
@@ -54,13 +56,14 @@ export const createHandler = Effect.fn("tasks.create")(
 
       const { tenantId } = yield* CurrentSubject;
 
-      const [strongest] = members
-        .filter((member) => member.tenantId === tenantId)
-        .toSorted(
-          (a, b) =>
-            roleRank(a.roleKey ?? "") - roleRank(b.roleKey ?? "") ||
-            (a.orgId ?? "").localeCompare(b.orgId ?? "")
-        );
+      const [strongest] = Arr.filter(
+        members,
+        (member) => member.tenantId === tenantId
+      ).toSorted(
+        (a, b) =>
+          roleRank(a.roleKey ?? "") - roleRank(b.roleKey ?? "") ||
+          (a.orgId ?? "").localeCompare(b.orgId ?? "")
+      );
 
       const targetOrgId = input.orgId ?? strongest?.orgId ?? null;
 
@@ -81,8 +84,11 @@ export const createHandler = Effect.fn("tasks.create")(
         input,
         (resource, payload) =>
           Effect.gen(function* createOnOrg() {
-            const placement = resource.placements.find(
-              (item) => item.hierarchy === hierarchy
+            const placement = Option.getOrUndefined(
+              Arr.findFirst(
+                resource.placements,
+                (item) => item.hierarchy === hierarchy
+              )
             );
 
             if (placement === undefined) {

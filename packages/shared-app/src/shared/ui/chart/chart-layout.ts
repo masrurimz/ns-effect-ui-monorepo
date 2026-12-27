@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 import { Canvas } from "effect/ui/html";
 
@@ -81,13 +82,13 @@ const radarLabelEdge = 2;
 const radarLabelHalfHeight = 6;
 
 const categoryStride = (labels: readonly string[], step: number): number => {
-  const widest = Math.max(0, ...labels.map(categoryLabelWidth));
+  const widest = Math.max(0, ...Arr.map(labels, categoryLabelWidth));
 
   return widest <= step ? 1 : Math.ceil(widest / step);
 };
 
 const categoryLabelsFor = (input: ChartLayoutInput): readonly string[] =>
-  input.data.map((row) => String(row[input.categoryKey] ?? ""));
+  Arr.map(input.data, (row) => String(row[input.categoryKey] ?? ""));
 
 const barRadius = 4;
 
@@ -107,7 +108,7 @@ const valueMatrix = (
   data: readonly ChartRow[],
   series: readonly string[]
 ): readonly (readonly number[])[] =>
-  data.map((row) => series.map((key) => numericValue(row, key)));
+  Arr.map(data, (row) => Arr.map(series, (key) => numericValue(row, key)));
 
 export const chartHasData = (input: ChartLayoutInput): boolean => {
   const [first] = input.series;
@@ -122,8 +123,8 @@ export const chartHasData = (input: ChartLayoutInput): boolean => {
 
   const keys = categorical ? [first] : input.series;
 
-  return input.data.some((row) =>
-    keys.some((key) => numericValue(row, key) > 0)
+  return Arr.some(input.data, (row) =>
+    Arr.some(keys, (key) => numericValue(row, key) > 0)
   );
 };
 
@@ -204,8 +205,8 @@ const ticksFor = (
     }
   }
 
-  const integer = matrix.every((values) =>
-    values.every((value) => Number.isInteger(value))
+  const integer = Arr.every(matrix, (values) =>
+    Arr.every(values, (value) => Number.isInteger(value))
   );
 
   return niceTicks(maxValue, 4, { integer });
@@ -630,7 +631,7 @@ const curveSegments = (
     }
   }
 
-  const tangents: number[] = points.map((point, index) => {
+  const tangents: number[] = Arr.map(points, (point, index) => {
     const previous = slopes[index - 1];
     const next = slopes[index];
 
@@ -755,7 +756,7 @@ const pointsForSeries = (
   scaleY: (value: number) => number,
   baseline: number
 ): readonly Point[] =>
-  matrix.map((values, index) => {
+  Arr.map(matrix, (values, index) => {
     let value = baseline;
 
     if (stacked) {
@@ -853,7 +854,7 @@ const layoutLine = (
     }
   }
 
-  const hits: HitRect[] = input.data.map((_row, index) => ({
+  const hits: HitRect[] = Arr.map(input.data, (_row, index) => ({
     h: plot.bottom - plot.top,
     index,
     w: bands.step,
@@ -994,7 +995,7 @@ const layoutArea = (
     }
   }
 
-  const hits: HitRect[] = input.data.map((_row, index) => ({
+  const hits: HitRect[] = Arr.map(input.data, (_row, index) => ({
     h: plot.bottom - plot.top,
     index,
     w: bands.step,
@@ -1103,7 +1104,7 @@ interface PolarSlice {
 const categoricalValues = (input: ChartLayoutInput): readonly number[] => {
   const key = input.series[0] ?? "";
 
-  return input.data.map((row) => numericValue(row, key));
+  return Arr.map(input.data, (row) => numericValue(row, key));
 };
 
 const layoutPie = (
@@ -1124,7 +1125,7 @@ const layoutPie = (
 
   const values = categoricalValues(input);
 
-  const total = values.reduce((sum, value) => sum + value, 0);
+  const total = Arr.reduce(values, 0, (sum, value) => sum + value);
 
   const marks: CanvasDrawItem[] = [];
 
@@ -1423,7 +1424,7 @@ const layoutRadar = (
   for (const [seriesIndex, key] of input.series.entries()) {
     const color = seriesColor(input.config, input.palette, key);
 
-    const points = input.data.map((row, index) => {
+    const points = Arr.map(input.data, (row, index) => {
       const value = matrix[index]?.[seriesIndex] ?? 0;
 
       const radius = maxValue > 0 ? (value / maxValue) * radiusMax : 0;

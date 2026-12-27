@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer, Stream } from "effect";
+import * as Arr from "effect/Array";
 import { FetchHttpClient } from "effect/http";
 
 import { LlmHttpError, LlmProvider } from "../src/index.ts";
@@ -50,7 +51,10 @@ it.effect("http layer decodes an OpenAI-compatible stream", () =>
     const fetchValue = () =>
       Promise.resolve(
         new Response(
-          `${frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("")}data: [DONE]\n\n`,
+          `${Arr.join(
+            Arr.map(frames, (frame) => `data: ${JSON.stringify(frame)}\n\n`),
+            ""
+          )}data: [DONE]\n\n`,
           { headers: { "content-type": "text/event-stream" } }
         )
       );

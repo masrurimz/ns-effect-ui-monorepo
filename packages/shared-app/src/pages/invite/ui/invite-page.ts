@@ -3,6 +3,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -99,7 +100,7 @@ const inviteMismatch = (
   preview?.status === "pending" &&
   signedIn &&
   currentEmail !== null &&
-  currentEmail.toLowerCase() !== preview.email.toLowerCase();
+  Str.toLowerCase(currentEmail) !== Str.toLowerCase(preview.email);
 
 const inviteSections = (input: {
   readonly mismatch: boolean;
@@ -162,7 +163,7 @@ const InviteHeader = (
   bodyText: string
 ) => {
   if (preview?.status === "pending") {
-    const role = roleLabel(preview.roleKey).toLowerCase();
+    const role = Str.toLowerCase(roleLabel(preview.roleKey));
     const article = /^[aeiou]/u.test(role) ? "an" : "a";
 
     return h.div
@@ -391,9 +392,9 @@ export const InvitePageNoDeps = Html.component({
         return $.model;
       }
 
-      const name = $.model.name.trim();
+      const name = Str.trim($.model.name);
 
-      const email = $.model.email.trim();
+      const email = Str.trim($.model.email);
 
       const nameError =
         $.model.mode === "sign-up" && name === "" ? "Enter your name." : "";

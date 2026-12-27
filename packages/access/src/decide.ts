@@ -1,4 +1,6 @@
 import { Match, Result } from "effect";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { FactsSchema, evaluateCondition } from "./condition.ts";
@@ -129,37 +131,46 @@ const grantsCover = (
   resource: ResourceValue,
   hierarchy: string | undefined
 ): Grant | undefined => {
-  const matching = grants.filter((grant) => grant.action === action);
+  const matching = Arr.filter(grants, (grant) => grant.action === action);
 
   if (allHierarchies) {
     if (resource.placements.length === 0) {
       return undefined;
     }
 
-    const covering = resource.placements.map((placement) =>
-      matching.find((grant) =>
-        grantCoversPlacement(grant, subject, placement, resource)
+    const covering = Arr.map(resource.placements, (placement) =>
+      Option.getOrUndefined(
+        Arr.findFirst(matching, (grant) =>
+          grantCoversPlacement(grant, subject, placement, resource)
+        )
       )
     );
 
-    return covering.every((grant) => grant !== undefined)
-      ? covering.find((grant) => grant !== undefined)
+    return Arr.every(covering, (grant) => grant !== undefined)
+      ? Option.getOrUndefined(
+          Arr.findFirst(covering, (grant) => grant !== undefined)
+        )
       : undefined;
   }
 
   const placement =
     hierarchy === undefined
       ? undefined
-      : resource.placements.find(
-          (candidate) => candidate.hierarchy === hierarchy
+      : Option.getOrUndefined(
+          Arr.findFirst(
+            resource.placements,
+            (candidate) => candidate.hierarchy === hierarchy
+          )
         );
 
   if (placement === undefined) {
     return undefined;
   }
 
-  return matching.find((grant) =>
-    grantCoversPlacement(grant, subject, placement, resource)
+  return Option.getOrUndefined(
+    Arr.findFirst(matching, (grant) =>
+      grantCoversPlacement(grant, subject, placement, resource)
+    )
   );
 };
 
@@ -218,7 +229,8 @@ const decideInternal = <C extends ModelConfig>(
 
   const conditionSubject = { id: subjectUserId(subject) };
 
-  const matchingForbids = model.forbids.filter(
+  const matchingForbids = Arr.filter(
+    model.forbids,
     (forbid) =>
       forbid.actions.includes(action) &&
       evaluateCondition(forbid.condition, {
@@ -230,7 +242,8 @@ const decideInternal = <C extends ModelConfig>(
 
   if (matchingForbids.length > 0) {
     return deny(
-      matchingForbids.map(
+      Arr.map(
+        matchingForbids,
         (forbid): Denied["reasons"][number] => `forbid:${forbid.name}`
       )
     );
@@ -285,7 +298,7 @@ export const checkDecisions = <C extends ModelConfig>(
     readonly context?: ConditionValue;
   }[]
 ): readonly Decision[] =>
-  items.map((item) =>
+  Arr.map(items, (item) =>
     decideInternal(
       model,
       grants,
@@ -322,6 +335,6 @@ export const secondPassDecision = <
 
 export const formatTrace = (decision: Decision): string =>
   Match.valueTags(decision, {
-    Allowed: (result) => `allow ${result.reasons.join(" ")}`,
-    Denied: (result) => `deny ${result.reasons.join(" ")}`,
+    Allowed: (result) => `allow ${Arr.join(result.reasons, " ")}`,
+    Denied: (result) => `deny ${Arr.join(result.reasons, " ")}`,
   });

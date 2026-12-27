@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { agentSubject } from "@ns-effect-ui/domain";
 import { ConfigProvider, Effect, DateTime, Layer } from "effect";
+import * as Arr from "effect/Array";
 
 import { AccessRepo } from "../../src/access/access-repo.ts";
 import { agentDelegations, agents } from "../../src/access/schema.ts";
@@ -196,7 +197,7 @@ layer(TestPostgres.layer, {
 
               expect(searched).toHaveLength(1);
               expect(
-                searched.map((row) => row.allowedActions)
+                Arr.map(searched, (row) => row.allowedActions)
               ).not.toContainEqual(["task.delete"]);
               expect(searched[0]?.allowedActions).toEqual(["task.read"]);
 

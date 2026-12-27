@@ -22,7 +22,7 @@ const importPattern =
 
 const relativeImports = (file: string): readonly string[] =>
   [...readFileSync(file, "utf-8").matchAll(importPattern)].flatMap((match) => {
-    const specifier = match.groups?.specifier;
+    const specifier = match.groups?.["specifier"];
 
     return specifier === undefined
       ? []

@@ -1,6 +1,7 @@
 import { MasonHost } from "@effect/ui-nativescript";
 import { Screen } from "@nativescript/core";
 import type { View as NSView } from "@nativescript/core";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -48,7 +49,7 @@ const dashboardRows: readonly DashboardRow[] = Array.from(
   ]
 ).flat();
 
-const headerIndices = dashboardRows.flatMap((row, index) =>
+const headerIndices = Arr.flatMap(dashboardRows, (row, index) =>
   row.header ? [index] : []
 );
 
@@ -119,7 +120,7 @@ const GridBench = Html.component({
             virtualList
               .list(h.div.class("grid grid-cols-2 gap-2 p-2 w-full"))
               .children(
-                virtualList.items.map((index) =>
+                Arr.map(virtualList.items, (index) =>
                   virtualList
                     .item({
                       element: h.div
@@ -173,7 +174,7 @@ const DashboardBench = Html.component({
       },
       props: {
         itemSize: 56,
-        keys: dashboardRows.map((row) => row.key),
+        keys: Arr.map(dashboardRows, (row) => row.key),
         scrollTo: model.scrollTo,
         sticky: headerIndices,
       },
@@ -195,7 +196,7 @@ const DashboardBench = Html.component({
                 h.span.class("text-lg font-semibold").children("Summary")
               ),
             virtualList.list(h.div.class("flex flex-col w-full")).children(
-              virtualList.items.map((index) => {
+              Arr.map(virtualList.items, (index) => {
                 const row = dashboardRows[index];
 
                 return virtualList
@@ -275,7 +276,10 @@ const dashboardPhase = (
 
     yield* takeUntil(seen, () => true);
 
-    const target = dashboardRows.findIndex((row) => row.key === "s2-100");
+    const target = Option.getOrElse(
+      Arr.findFirstIndex(dashboardRows, (row) => row.key === "s2-100"),
+      () => -1
+    );
 
     root.send(BenchMessage.Jumped({ key: "s2-100" }));
 
@@ -303,7 +307,7 @@ const dashboardPhase = (
 
     yield* report.count(
       "M7",
-      events.filter(({ first }) => first !== target).length
+      Arr.filter(events, ({ first }) => first !== target).length
     );
     yield* report.check(
       "content-before-keeps-row",
@@ -312,7 +316,7 @@ const dashboardPhase = (
     yield* afterFrame;
     yield* report.check(
       "sticky-mounted",
-      renderedItems(container).some((item) => item["data-key"] === "h2")
+      Arr.some(renderedItems(container), (item) => item["data-key"] === "h2")
     );
   });
 

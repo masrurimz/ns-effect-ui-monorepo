@@ -10,6 +10,7 @@ import {
   subjectId,
 } from "@ns-effect-ui/domain";
 import { DateTime, Effect } from "effect";
+import * as Arr from "effect/Array";
 
 const now = DateTime.makeUnsafe("2026-12-08T00:00:00Z");
 
@@ -124,11 +125,14 @@ describe("Access service", () => {
         {},
         (before) =>
           Effect.succeed(
-            before.map((resource) => ({ after: resource, id: resource.id }))
+            Arr.map(before, (resource) => ({
+              after: resource,
+              id: resource.id,
+            }))
           )
       );
 
-      expect(changed.map((change) => change.id)).toEqual(["t3"]);
+      expect(Arr.map(changed, (change) => change.id)).toEqual(["t3"]);
     }).pipe(asMember)
   );
 
@@ -144,9 +148,10 @@ describe("Access service", () => {
           {},
           (before) =>
             Effect.succeed(
-              before
-                .filter((resource) => resource.id === "t3")
-                .map((resource) => ({ after: resource, id: resource.id }))
+              Arr.map(
+                Arr.filter(before, (resource) => resource.id === "t3"),
+                (resource) => ({ after: resource, id: resource.id })
+              )
             )
         )
       );

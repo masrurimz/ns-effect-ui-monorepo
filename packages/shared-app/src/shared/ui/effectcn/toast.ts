@@ -1,3 +1,5 @@
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 import type { Component } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { ToastItem, ToastProvider } from "effect/ui/kit";
@@ -38,7 +40,7 @@ export const ToastViewport = <Msg>(
           options.class
         )
       )
-      .attr("data-side", position.startsWith("top") ? "top" : "bottom")
+      .attr("data-side", Str.startsWith(position, "top") ? "top" : "bottom")
   );
 };
 
@@ -242,7 +244,7 @@ export const Toaster = <Msg>(
   options: ClassOption & { readonly position?: ToastPosition | undefined } = {}
 ) =>
   ToastViewport(h, toastProvider, options).children(
-    toastProvider.toasts.map((toast) =>
+    Arr.map(toastProvider.toasts, (toast) =>
       Toast(h, toastProvider, toast).children(
         ToastContent(h, toastProvider, toast).children(
           ToastIcon(h, toast),

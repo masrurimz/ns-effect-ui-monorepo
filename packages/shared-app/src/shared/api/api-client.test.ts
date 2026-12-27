@@ -4,6 +4,7 @@ import { Effect, Layer, Option, Predicate } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { TestQuery } from "effect/ui/testing";
 
 import { AuthClient } from "../auth/auth-client.ts";
@@ -74,7 +75,7 @@ it.effect("sends the token obtained after the RPC client is built", () => {
     const request = new Request(input, init);
     authorization.push(request.headers.get("authorization"));
 
-    if (request.url.endsWith("/api/auth/sign-in/email")) {
+    if (Str.endsWith(request.url, "/api/auth/sign-in/email")) {
       return Promise.resolve(
         Response.json(
           {

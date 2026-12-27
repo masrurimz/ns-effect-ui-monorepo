@@ -11,12 +11,15 @@ import {
   SharedDomainLayer,
   TokenStore,
 } from "@ns-effect-ui/shared";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import { Router, RouterStack } from "effect/ui";
 
-const apiBaseUrl = process.env.API_BASE_URL ?? "http://127.0.0.1:3000";
+const apiBaseUrl = process.env["API_BASE_URL"] ?? "http://127.0.0.1:3000";
 
 const apiOrigin = new URL(apiBaseUrl).origin;
 
@@ -54,12 +57,14 @@ const AppLayer = SharedDomainLayer.pipe(
 
 const darkArg = process.argv.includes("--dark");
 
-const closeArg = process.argv.find((a) => a.startsWith("--auto-close="));
+const closeArg = Option.getOrUndefined(
+  Arr.findFirst(process.argv, (a) => Str.startsWith(a, "--auto-close="))
+);
 
 const autoCloseMs =
   closeArg === undefined
     ? undefined
-    : Number(closeArg.slice("--auto-close=".length));
+    : Number(Str.slice(closeArg, "--auto-close=".length));
 
 await LinuxHost.run(App, Router.props(AppRoute), {
   appearance: darkArg ? "dark" : "light",

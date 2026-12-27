@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
@@ -182,7 +183,7 @@ export const Chart = Html.component({
     const firstSeries = h.props.series[0] ?? "";
 
     const legendKeys = categorical
-      ? h.props.data.map((row) => String(row[h.props.categoryKey] ?? ""))
+      ? Arr.map(h.props.data, (row) => String(row[h.props.categoryKey] ?? ""))
       : h.props.series;
 
     const columnKeys = categorical ? [firstSeries] : h.props.series;
@@ -197,7 +198,7 @@ export const Chart = Html.component({
       .class("flex flex-row flex-wrap gap-3")
       .style({ marginLeft: `${layout.plotLeft}px` })
       .children(
-        legendKeys.map((key) => {
+        Arr.map(legendKeys, (key) => {
           const color = seriesColor(h.props.config, palette, key);
 
           return h.div
@@ -268,7 +269,7 @@ export const Chart = Html.component({
                             .children(
                               String(selectedRow[h.props.categoryKey] ?? "")
                             ),
-                          columnKeys.map((key) => {
+                          Arr.map(columnKeys, (key) => {
                             const color = categorical
                               ? seriesColor(
                                   h.props.config,
@@ -301,18 +302,18 @@ export const Chart = Html.component({
                       h.thead.children(
                         h.tr.children(
                           h.th.children(""),
-                          ...columnKeys.map((key) =>
+                          ...Arr.map(columnKeys, (key) =>
                             h.th.children(columnLabel(key))
                           )
                         )
                       ),
                       h.tbody.children(
-                        h.props.data.map((row) =>
+                        Arr.map(h.props.data, (row) =>
                           h.tr.children(
                             h.th.children(
                               String(row[h.props.categoryKey] ?? "")
                             ),
-                            ...columnKeys.map((key) =>
+                            ...Arr.map(columnKeys, (key) =>
                               h.td.children(String(row[key] ?? 0))
                             )
                           )

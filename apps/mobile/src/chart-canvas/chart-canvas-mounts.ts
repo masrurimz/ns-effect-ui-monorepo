@@ -1,6 +1,7 @@
 import type { MasonHost } from "@effect/ui-nativescript";
 import { MeasureChartWidth } from "@ns-effect-ui/shared";
 import * as Effect from "effect/Effect";
+import * as Str from "effect/String";
 
 import { ChartCanvasView } from "./chart-canvas-view.ts";
 
@@ -50,7 +51,7 @@ export const runsChartMounts: MountRunner = (
 
   if (
     mount.name === MeasureChartWidth.name ||
-    mount.name.startsWith("@effect/ui-nativescript/")
+    Str.startsWith(mount.name, "@effect/ui-nativescript/")
   ) {
     // SAFETY: the mount was issued for this Mason node, which is the node its body receives.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the mount declares a DOM node type

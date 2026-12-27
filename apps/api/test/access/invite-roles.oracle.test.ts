@@ -3,6 +3,8 @@ import { Database, accessDecisions, seats } from "@ns-effect-ui/db";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { and, eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
+import * as Order from "effect/Order";
 import * as fc from "fast-check";
 
 import {
@@ -51,7 +53,9 @@ const historyArbitrary: fc.Arbitrary<History> = fc.record({
 });
 
 const distinct = (held: readonly HeldSeat[]): readonly HeldSeat[] => [
-  ...new Map(held.map((seat) => [`${seat.org}|${seat.role}`, seat])).values(),
+  ...new Map(
+    Arr.map(held, (seat) => [`${seat.org}|${seat.role}`, seat])
+  ).values(),
 ];
 
 const ancestorsOfOrg = [[0], [0, 1], [0, 1, 2], [0, 3]] as const;
@@ -85,7 +89,8 @@ const mayAssign = (
   role: string,
   rules: Rules
 ): boolean =>
-  held.some(
+  Arr.some(
+    held,
     (seat) =>
       (seat.role === "chair" && covers(seat, target, rules)) ||
       (seat.role === "officer" &&
@@ -98,7 +103,8 @@ const mayInvite = (
   target: number,
   rules: Rules
 ): boolean =>
-  held.some(
+  Arr.some(
+    held,
     (seat) =>
       (seat.role === "chair" && covers(seat, target, rules)) ||
       (seat.role === "officer" && seat.org === target)
@@ -162,7 +168,7 @@ const expected = (history: History, rules: Rules): Outcome => {
   const create = createOutcome(history, held, target, rules);
 
   const view = {
-    assignableRoles: inviteRoles.filter((role) =>
+    assignableRoles: Arr.filter(inviteRoles, (role) =>
       mayAssign(held, target, role, rules)
     ),
     canInvite: mayInvite(held, target, rules),
@@ -258,7 +264,8 @@ const joinedSeats = (workspace: Workspace) =>
         )
     );
 
-    return rows.map(
+    return Arr.map(
+      rows,
       (row) => `${row.roleKey} at ${workspace.orgIds.indexOf(row.orgId)}`
     );
   });
@@ -281,16 +288,17 @@ const deniedDecisions = (workspace: Workspace) =>
         )
     );
 
-    return rows
-      .map((row) => {
+    return Arr.sort(
+      Arr.map(rows, (row) => {
         const actor =
           row.subjectId === people.chair.userId && row.actorId === row.subjectId
             ? "chair"
             : "someone else";
 
         return `${row.action} deny ${row.resourceType} ${workspace.orgIds.indexOf(`${row.resourceId}`)} by ${actor}`;
-      })
-      .toSorted();
+      }),
+      Order.String
+    );
   });
 
 const bridge = workspaceBridge();
@@ -301,7 +309,7 @@ const play = (history: History) =>
     const db = yield* Database;
 
     const workspace = yield* openWorkspace([
-      ...distinct(history.seats).map((seat) => ({
+      ...Arr.map(distinct(history.seats), (seat) => ({
         ...seat,
         account: "chair" as const,
       })),
@@ -341,7 +349,7 @@ const play = (history: History) =>
         );
         yield* addSeats(
           workspace,
-          distinct(history.later).map((seat) => ({
+          Arr.map(distinct(history.later), (seat) => ({
             ...seat,
             account: "chair" as const,
           })),

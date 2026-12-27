@@ -1,3 +1,5 @@
+import * as Str from "effect/String";
+
 import type { ChartTone } from "./chart-config.ts";
 
 export type ChartColorScheme = "light" | "dark";
@@ -36,7 +38,7 @@ export const chartPalette = (scheme: ChartColorScheme): ChartPalette =>
   scheme === "dark" ? darkPalette : lightPalette;
 
 export const withAlpha = (hex: string, alpha: number): string => {
-  const value = Number.parseInt(hex.slice(1), 16);
+  const value = Number.parseInt(Str.slice(hex, 1), 16);
 
   const red = Math.floor(value / 65_536) % 256;
 

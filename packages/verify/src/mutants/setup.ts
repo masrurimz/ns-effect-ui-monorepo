@@ -5,9 +5,9 @@ import { afterAll, expect } from "vitest";
 
 import mutationSwitch from "../../../../node_modules/@tanstack/oracles/oracle-gaps/mutation-switch.cjs";
 
-const active = process.env.MUTANTS_ACTIVE;
+const active = process.env["MUTANTS_ACTIVE"];
 
-const reachDir = process.env.MUTANTS_REACH;
+const reachDir = process.env["MUTANTS_REACH"];
 
 const reached = new Set<number>();
 

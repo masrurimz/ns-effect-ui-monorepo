@@ -26,6 +26,7 @@ import {
   Predicate,
   Schema,
 } from "effect";
+import * as Arr from "effect/Array";
 import { Digest, SecureRandom } from "effect/crypto";
 
 import { AccessLive } from "../../src/access/access-live.ts";
@@ -129,18 +130,21 @@ export const seedTree = Effect.gen(function* seedTree() {
     tenantId,
     Effect.gen(function* seedTenant() {
       yield* db.insert(user).values(
-        [
-          "agent-1",
-          "chair",
-          "eastmember",
-          "invitee",
-          "inviter",
-          "westmember",
-        ].map((id) => ({
-          email: `${id}@example.com`,
-          id,
-          name: id,
-        }))
+        Arr.map(
+          [
+            "agent-1",
+            "chair",
+            "eastmember",
+            "invitee",
+            "inviter",
+            "westmember",
+          ],
+          (id) => ({
+            email: `${id}@example.com`,
+            id,
+            name: id,
+          })
+        )
       );
 
       yield* db.insert(orgKinds).values([
@@ -234,12 +238,12 @@ export const toggleMany = (before: readonly { readonly id: string }[]) =>
       .where(
         inArray(
           tasks.id,
-          before.map((row) => row.id)
+          Arr.map(before, (row) => row.id)
         )
       )
       .returning({ done: tasks.done, id: tasks.id });
 
-    return rows.map((row) => ({ after: row, id: row.id }));
+    return Arr.map(rows, (row) => ({ after: row, id: row.id }));
   });
 
 export const taskDone = (id: string) =>
@@ -267,18 +271,16 @@ export const auditRows = Effect.gen(function* readAuditRows() {
     Effect.gen(function* selectAudit() {
       const rows = yield* db.select().from(accessDecisions);
 
-      return rows
-        .map((row) => ({
-          action: row.action,
-          decision: row.decision,
-          reasons: row.reasons,
-          resourceId: row.resourceId,
-          resourceType: row.resourceType,
-          subjectId: row.subjectId,
-        }))
-        .toSorted((a, b) =>
-          (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
-        );
+      return Arr.map(rows, (row) => ({
+        action: row.action,
+        decision: row.decision,
+        reasons: row.reasons,
+        resourceId: row.resourceId,
+        resourceType: row.resourceType,
+        subjectId: row.subjectId,
+      })).toSorted((a, b) =>
+        (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
+      );
     })
   );
 });
@@ -291,16 +293,16 @@ export const auditValues = Effect.gen(function* readAuditValues() {
     Effect.gen(function* selectAuditValues() {
       const rows = yield* db.select().from(accessDecisions);
 
-      return rows
-        .filter((row) => row.decision === "allow")
-        .map((row) => ({
+      return Arr.map(
+        Arr.filter(rows, (row) => row.decision === "allow"),
+        (row) => ({
           after: row.after,
           before: row.before,
           resourceId: row.resourceId,
-        }))
-        .toSorted((a, b) =>
-          (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
-        );
+        })
+      ).toSorted((a, b) =>
+        (a.resourceId ?? "").localeCompare(b.resourceId ?? "")
+      );
     })
   );
 });

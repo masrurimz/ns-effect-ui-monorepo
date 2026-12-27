@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 import { ApiBaseUrl, normalizeApiBaseUrl } from "../api/api-base-url.ts";
 import {
@@ -298,7 +299,7 @@ export class AuthClient extends Context.Service<
         signUp: (input) =>
           authenticate("/sign-up/email", {
             email: input.email,
-            name: input.name.trim(),
+            name: Str.trim(input.name),
             password: Redacted.value(input.password),
           }),
         verifyEmail: Effect.fn("shared/AuthClient.verifyEmail")(

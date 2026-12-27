@@ -1,5 +1,7 @@
 import { Order } from "effect";
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 export const ScopeSchema = Schema.Literals([
   "none",
@@ -124,10 +126,10 @@ export const placement = (
 });
 
 export const pathFromIds = (ids: readonly OrgId[]): OrgPath =>
-  path(ids.join("."));
+  path(Arr.join(ids, "."));
 
 export const pathSegments = (value: string): readonly OrgId[] =>
-  value.split(".").map((part) => orgId(part));
+  Arr.map(Str.split(value, "."), (part) => orgId(part));
 
 export const rootOf = (value: string): OrgId => {
   const [root = ""] = pathSegments(value);
@@ -146,7 +148,7 @@ export const parentPath = (value: string): OrgPath | undefined => {
 };
 
 export const isWithin = (anchor: string, candidate: string): boolean =>
-  candidate === anchor || candidate.startsWith(`${anchor}.`);
+  candidate === anchor || Str.startsWith(candidate, `${anchor}.`);
 
 export const compareScopes = scopeOrder;
 

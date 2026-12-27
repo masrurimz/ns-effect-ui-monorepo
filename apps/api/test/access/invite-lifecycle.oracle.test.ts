@@ -4,6 +4,9 @@ import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { and, eq, isNull } from "drizzle-orm";
 import { DateTime, Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as fc from "fast-check";
 
 import {
@@ -166,7 +169,8 @@ const inviteAuditOf = (
   change: "created member" | "revoked" | "withdrawn",
   to: Person
 ) =>
-  ["org.invite", "org.seat.assign_member"].map(
+  Arr.map(
+    ["org.invite", "org.seat.assign_member"],
     (action) => `${action} allow Org root by chair ${change} invite to ${to}`
   );
 
@@ -231,15 +235,17 @@ const simulate = (history: History, rules: Rules): Simulation => {
   const states = new Set<string>();
 
   const pick = (index: number): Invite | undefined => {
-    const mailed = issued.filter((invite) => invite.mailed);
+    const mailed = Arr.filter(issued, (invite) => invite.mailed);
 
     return mailed[index % Math.max(mailed.length, 1)];
   };
 
   const sendTo = (to: Person, mail: "down" | "sent"): string => {
-    const recent = backlog
-      .filter((seeded) => seeded.hours < rules.windowHours)
-      .reduce((total, seeded) => total + seeded.count, issued.length);
+    const recent = Arr.reduce(
+      Arr.filter(backlog, (seeded) => seeded.hours < rules.windowHours),
+      issued.length,
+      (total, seeded) => total + seeded.count
+    );
 
     if (recent >= rules.dailyLimit) {
       states.add("422 invite-limit");
@@ -261,7 +267,7 @@ const simulate = (history: History, rules: Rules): Simulation => {
       states.add("ended-seat-invited");
     }
 
-    if (backlog.reduce((total, seeded) => total + seeded.count, 0) >= 50) {
+    if (Arr.reduce(backlog, 0, (total, seeded) => total + seeded.count) >= 50) {
       states.add("backlog-aged-out");
     }
 
@@ -378,7 +384,7 @@ const simulate = (history: History, rules: Rules): Simulation => {
     return "200 false";
   };
 
-  const outcomes = history.steps.map((current) => {
+  const outcomes = Arr.map(history.steps, (current) => {
     if (current.kind === "invite") {
       return sendTo(current.to, current.mail);
     }
@@ -413,23 +419,29 @@ const simulate = (history: History, rules: Rules): Simulation => {
   });
 
   return {
-    audit: [
-      ...accepted.map(auditOf),
-      ...issued.flatMap((invite) => inviteAuditOf("created member", invite.to)),
-      ...revokedByChair.flatMap((to) => inviteAuditOf("revoked", to)),
-      ...unmailed.flatMap((to) => inviteAuditOf("withdrawn", to)),
-    ].toSorted(),
-    joined: people.flatMap((name) => {
+    audit: Arr.sort(
+      [
+        ...Arr.map(accepted, auditOf),
+        ...Arr.flatMap(issued, (invite) =>
+          inviteAuditOf("created member", invite.to)
+        ),
+        ...Arr.flatMap(revokedByChair, (to) => inviteAuditOf("revoked", to)),
+        ...Arr.flatMap(unmailed, (to) => inviteAuditOf("withdrawn", to)),
+      ],
+      Order.String
+    ),
+    joined: Arr.flatMap(people, (name) => {
       const held = members.get(name);
 
       return held === undefined ? [] : [`${name} ${held}`];
     }),
     outcomes,
-    pending: issued
-      .flatMap((invite) =>
+    pending: Arr.sort(
+      Arr.flatMap(issued, (invite) =>
         isPending(invite) && !isExpired(invite, rules) ? [invite.to] : []
-      )
-      .toSorted(),
+      ),
+      Order.String
+    ),
     states: [...states],
   };
 };
@@ -716,7 +728,9 @@ const perform = (
       return "not-found";
     }
 
-    const to = people.find((name) => accounts[name].email === body.email);
+    const to = Option.getOrUndefined(
+      Arr.findFirst(people, (name) => accounts[name].email === body.email)
+    );
 
     const team =
       body.tenantId === tenantId && body.workspaceName === `team ${tenantId}`
@@ -738,7 +752,7 @@ const play = (history: History) =>
     const sent: Sent[] = [];
 
     const outcomes = yield* Effect.all(
-      history.steps.map((current, index) =>
+      Arr.map(history.steps, (current, index) =>
         perform(workspace, sent, current, index)
       )
     );
@@ -759,7 +773,9 @@ const play = (history: History) =>
     );
 
     const personOf = (email: string | undefined) =>
-      people.find((name) => accounts[name].email === email);
+      Option.getOrUndefined(
+        Arr.findFirst(people, (name) => accounts[name].email === email)
+      );
 
     const rows = yield* db.withTenant(
       workspace.tenantId,
@@ -786,7 +802,7 @@ const play = (history: History) =>
     );
 
     const audit = yield* Effect.all(
-      decisions.map((row) =>
+      Arr.map(decisions, (row) =>
         Effect.gen(function* readDecision() {
           const reasons = yield* Schema.decodeUnknownEffect(ReasonsSchema)(
             row.reasons
@@ -802,10 +818,15 @@ const play = (history: History) =>
               row.after
             );
 
-            const seat = rows.find((item) => item.id === after.seatId);
+            const seat = Option.getOrUndefined(
+              Arr.findFirst(rows, (item) => item.id === after.seatId)
+            );
 
-            const who = people.find(
-              (name) => accounts[name].userId === row.subjectId
+            const who = Option.getOrUndefined(
+              Arr.findFirst(
+                people,
+                (name) => accounts[name].userId === row.subjectId
+              )
             );
 
             const by = row.actorId === row.subjectId ? who : "someone else";
@@ -823,7 +844,9 @@ const play = (history: History) =>
           );
 
           const to = personOf(
-            stored.find((item) => item.id === after.inviteId)?.email
+            Option.getOrUndefined(
+              Arr.findFirst(stored, (item) => item.id === after.inviteId)
+            )?.email
           );
 
           let change =
@@ -844,16 +867,25 @@ const play = (history: History) =>
       )
     );
 
-    const pending = (yield* decodeBody(PendingSchema, listed.text))
-      .map((item) => personOf(item.email))
-      .filter((name) => name !== undefined)
-      .toSorted();
+    const pending = Arr.sort(
+      Arr.filter(
+        Arr.map(yield* decodeBody(PendingSchema, listed.text), (item) =>
+          personOf(item.email)
+        ),
+        (name) => name !== undefined
+      ),
+      Order.String
+    );
 
     return {
-      audit: audit.toSorted(),
-      joined: people.flatMap((name) => {
-        const held = rows.find(
-          (row) => row.userId === accounts[name].userId && row.validTo === null
+      audit: Arr.sort(audit, Order.String),
+      joined: Arr.flatMap(people, (name) => {
+        const held = Option.getOrUndefined(
+          Arr.findFirst(
+            rows,
+            (row) =>
+              row.userId === accounts[name].userId && row.validTo === null
+          )
         );
 
         if (held === undefined) {
@@ -995,7 +1027,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
   "invite lifecycle matches the invite state machine",
   () => {
     oracleProperty({
-      calibrations: (
+      calibrations: Arr.map(
         [
           [
             "revoked invites are accepted",
@@ -1049,21 +1081,22 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             scheduledSeat,
             false,
           ],
-        ] as const
-      ).map(([name, rule, history, wrong]) => ({
-        corrupt: (_trace: readonly Observation[], run: History) =>
-          corrupted(run, { [rule]: wrong }),
-        history: { fixed: name },
-        law: "run",
-        name: `${name} is rejected: ${history.steps.length} steps`,
-      })),
+        ] as const,
+        ([name, rule, history, wrong]) => ({
+          corrupt: (_trace: readonly Observation[], run: History) =>
+            corrupted(run, { [rule]: wrong }),
+          history: { fixed: name },
+          law: "run",
+          name: `${name} is rejected: ${history.steps.length} steps`,
+        })
+      ),
       check: (_history, observations, owed) =>
         differs("run", "run", observations[0]?.value, owed) ?? pass,
       driver: (history, observe) =>
         bridge.run(observed(observe, "run", play(history))),
       histories: {
         arbitrary: historyArbitrary,
-        constructed: constructed.map(({ enters, history }) => ({
+        constructed: Arr.map(constructed, ({ enters, history }) => ({
           build: (generated: History) => ({
             steps: [...history.steps, ...generated.steps.slice(0, 2)],
           }),
@@ -1095,7 +1128,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         ],
         fixedSeeds: [0],
         runs: 20,
-        states: constructed.map(({ enters }) => enters),
+        states: Arr.map(constructed, ({ enters }) => enters),
       },
       id: "invite-lifecycle",
       law: {

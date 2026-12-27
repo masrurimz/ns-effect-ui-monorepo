@@ -23,6 +23,9 @@ import {
   Option,
   Ref,
 } from "effect";
+import * as Arr from "effect/Array";
+import * as Order from "effect/Order";
+import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import * as fc from "fast-check";
 
@@ -72,10 +75,11 @@ const choose = (
   wanted: Requested,
   rules: Rules
 ): string => {
-  const distinct = [...new Set(held)].toSorted();
+  const distinct = Arr.sort([...new Set(held)], Order.String);
 
   if (wanted !== null) {
-    return !rules.requestMustBeHeld || distinct.some((item) => item === wanted)
+    return !rules.requestMustBeHeld ||
+      Arr.some(distinct, (item) => item === wanted)
       ? wanted
       : "selection-required";
   }
@@ -180,18 +184,24 @@ const membership: fc.Arbitrary<Membership> = fc.record({
 
 const heldTenants = (history: Membership, rules: Rules): readonly Tenant[] => {
   if (history.principal === "agent") {
-    return history.agents
-      .filter((row) => !rules.disabledAgentsDropped || !row.disabled)
-      .map((row) => row.tenant);
+    return Arr.map(
+      Arr.filter(
+        history.agents,
+        (row) => !rules.disabledAgentsDropped || !row.disabled
+      ),
+      (row) => row.tenant
+    );
   }
 
-  return history.seats
-    .filter(
+  return Arr.map(
+    Arr.filter(
+      history.seats,
       (seat) =>
         (!rules.ownSeatsOnly || seat.holder === "principal") &&
         (!rules.endedSeatsDropped || liveWindows.has(seat.window))
-    )
-    .map((seat) => seat.tenant);
+    ),
+    (seat) => seat.tenant
+  );
 };
 
 const expectedMembership = (history: Membership, rules: Rules): string =>
@@ -314,7 +324,9 @@ const insertUsers = (ids: readonly string[]) =>
 
     yield* db
       .insert(user)
-      .values(ids.map((id) => ({ email: `${id}@example.com`, id, name: id })));
+      .values(
+        Arr.map(ids, (id) => ({ email: `${id}@example.com`, id, name: id }))
+      );
   });
 
 const selectFromDatabase = (history: Membership) =>
@@ -326,7 +338,7 @@ const selectFromDatabase = (history: Membership) =>
 
     yield* insertUsers([owner, other]);
 
-    const seeding = tenants.map((name) =>
+    const seeding = Arr.map(tenants, (name) =>
       db.withTenant(
         tenantId(name),
         Effect.gen(function* seedTenant() {
@@ -339,7 +351,9 @@ const selectFromDatabase = (history: Membership) =>
             .insert(orgs)
             .values([{ id, kindId: "team", name: id, tenantId: id }]);
 
-          const agentRow = history.agents.find((row) => row.tenant === name);
+          const agentRow = Option.getOrUndefined(
+            Arr.findFirst(history.agents, (row) => row.tenant === name)
+          );
 
           if (agentRow !== undefined) {
             yield* db.insert(agents).values([
@@ -356,7 +370,7 @@ const selectFromDatabase = (history: Membership) =>
           if (history.principal === "user") {
             yield* seatWorkspace(
               id,
-              history.seats.flatMap((seat, index) =>
+              Arr.flatMap(history.seats, (seat, index) =>
                 seat.tenant === name
                   ? [
                       {
@@ -384,7 +398,9 @@ const selectFromDatabase = (history: Membership) =>
 
     const answer = yield* chosen(members, wanted);
 
-    return answer.startsWith(prefix) ? answer.slice(prefix.length) : answer;
+    return Str.startsWith(answer, prefix)
+      ? Str.slice(answer, prefix.length)
+      : answer;
   });
 
 const surfaces = ["membership", "grants", "member-list"] as const;
@@ -406,9 +422,12 @@ const seating: fc.Arbitrary<Seating> = fc.record({
 const everyWindow: Seating = { held: windows };
 
 const liveSeats = (history: Seating, live: ReadonlySet<Window>): string =>
-  history.held
-    .flatMap((window, index) => (live.has(window) ? [index] : []))
-    .join(",");
+  Arr.join(
+    Arr.flatMap(history.held, (window, index) =>
+      live.has(window) ? [index] : []
+    ),
+    ","
+  );
 
 const observeSeating = (history: Seating) =>
   Effect.gen(function* runSeating() {
@@ -416,7 +435,7 @@ const observeSeating = (history: Seating) =>
     const repo = yield* AccessRepo;
     const { owner, prefix, tenantId } = yield* names;
 
-    const workspaces = history.held.map((window, index) => ({
+    const workspaces = Arr.map(history.held, (window, index) => ({
       index,
       tenantId: tenantId(`w${index}`),
       window,
@@ -467,20 +486,23 @@ const observeSeating = (history: Seating) =>
             granted.push(workspace.index);
           }
 
-          if (listing.some((member) => member.userId === owner)) {
+          if (Arr.some(listing, (member) => member.userId === owner)) {
             listed.push(workspace.index);
           }
         }
 
         const answers: Readonly<Record<Surface, string>> = {
-          grants: granted.join(","),
-          "member-list": listed.join(","),
-          membership: workspaces
-            .filter((workspace) =>
-              members.some((row) => row.tenantId === workspace.tenantId)
-            )
-            .map((workspace) => workspace.index)
-            .join(","),
+          grants: Arr.join(granted, ","),
+          "member-list": Arr.join(listed, ","),
+          membership: Arr.join(
+            Arr.map(
+              Arr.filter(workspaces, (workspace) =>
+                Arr.some(members, (row) => row.tenantId === workspace.tenantId)
+              ),
+              (workspace) => workspace.index
+            ),
+            ","
+          ),
         };
 
         return answers;
@@ -584,7 +606,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             observe,
             "tenant",
             chosen(
-              history.memberships.map(member),
+              Arr.map(history.memberships, member),
               history.requested ?? undefined
             )
           )
@@ -611,26 +633,27 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
     });
 
     oracleProperty({
-      calibrations: (
+      calibrations: Arr.map(
         [
           ["an ended seat", "endedSeatsDropped"],
           ["a disabled agent", "disabledAgentsDropped"],
           ["another user's seat", "ownSeatsOnly"],
-        ] as const
-      ).map(([name, rule]) => ({
-        corrupt: (_trace: readonly Observation[], history: Membership) => [
-          {
-            checkpoint: "tenant",
-            value: expectedMembership(history, {
-              ...promised,
-              [rule]: false,
-            }),
-          },
-        ],
-        history: { fixed: name },
-        law: "tenant",
-        name: `${name} grants membership`,
-      })),
+        ] as const,
+        ([name, rule]) => ({
+          corrupt: (_trace: readonly Observation[], history: Membership) => [
+            {
+              checkpoint: "tenant",
+              value: expectedMembership(history, {
+                ...promised,
+                [rule]: false,
+              }),
+            },
+          ],
+          history: { fixed: name },
+          law: "tenant",
+          name: `${name} grants membership`,
+        })
+      ),
       check: (_history, observations, owed) =>
         differs("tenant", "tenant", observations[0]?.value, owed) ?? pass,
       driver: (history, observe) =>
@@ -693,7 +716,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
     });
 
     oracleProperty({
-      calibrations: (
+      calibrations: Arr.map(
         [
           [
             "membership drops every dated seat",
@@ -733,27 +756,30 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             "membership",
             ["open", "ends-now", "ends-later", "starts-now", "org-ends-later"],
           ],
-        ] as const
-      ).map(([name, surface, live]) => ({
-        corrupt: (trace: readonly Observation[], history: Seating) =>
-          trace.map((observation) =>
-            observation.checkpoint === surface
-              ? {
-                  checkpoint: surface,
-                  value: liveSeats(history, new Set<Window>(live)),
-                }
-              : observation
-          ),
-        history: { fixed: "every window" },
-        law: "seat-window",
-        name,
-      })),
+        ] as const,
+        ([name, surface, live]) => ({
+          corrupt: (trace: readonly Observation[], history: Seating) =>
+            Arr.map(trace, (observation) =>
+              observation.checkpoint === surface
+                ? {
+                    checkpoint: surface,
+                    value: liveSeats(history, new Set<Window>(live)),
+                  }
+                : observation
+            ),
+          history: { fixed: "every window" },
+          law: "seat-window",
+          name,
+        })
+      ),
       check: (_history, observations, owed) => {
         for (const surface of surfaces) {
           const failure = differs(
             surface,
             "seat-window",
-            observations.find((item) => item.checkpoint === surface)?.value,
+            Option.getOrUndefined(
+              Arr.findFirst(observations, (item) => item.checkpoint === surface)
+            )?.value,
             owed
           );
 

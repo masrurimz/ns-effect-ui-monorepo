@@ -1,7 +1,10 @@
 import { Database, orgKinds, orgPaths, orgs, seats } from "@ns-effect-ui/db";
 import { oracleBridge } from "@ns-effect-ui/db/testing/oracle-bridge";
 import { ConfigProvider, Context, Effect, Layer, Ref, Schema } from "effect";
+import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 import {
   TestApi,
@@ -109,7 +112,7 @@ export const addSeats = (
     yield* db.withTenant(
       workspace.tenantId,
       db.insert(seats).values(
-        specs.map((spec, index) => ({
+        Arr.map(specs, (spec, index) => ({
           id: `${workspace.tenantId}-${batch}-${index}`,
           orgId: orgIdAt(workspace, spec.org),
           roleKey: spec.role,
@@ -138,7 +141,7 @@ export const openWorkspace = (specs: readonly SeatSpec[]) =>
           .insert(orgKinds)
           .values([{ baseKind: "team", id: "team", tenantId }]);
         yield* db.insert(orgs).values(
-          workspace.orgIds.map((id) => ({
+          Arr.map(workspace.orgIds, (id) => ({
             id,
             kindId: "team",
             name: `team ${id}`,
@@ -146,14 +149,16 @@ export const openWorkspace = (specs: readonly SeatSpec[]) =>
           }))
         );
         yield* db.insert(orgPaths).values(
-          ["ledger", "structure"].flatMap((hierarchy) =>
-            orgPathList.map((path, org) => ({
+          Arr.flatMap(["ledger", "structure"], (hierarchy) =>
+            Arr.map(orgPathList, (path, org) => ({
               hierarchy,
               orgId: orgIdAt(workspace, org),
-              path: path
-                .split(".")
-                .map((segment) => orgIdAt(workspace, Number(segment)))
-                .join("."),
+              path: Arr.join(
+                Arr.map(Str.split(path, "."), (segment) =>
+                  orgIdAt(workspace, Number(segment))
+                ),
+                "."
+              ),
               tenantId,
             }))
           )
@@ -225,10 +230,13 @@ export const decodeBody = <S extends Schema.Constraint>(
 ) => Schema.decodeEffect(Schema.fromJsonString(schema))(text);
 
 export const inviteToken = (email: string): string => {
-  const mail = testMails.findLast((entry) => entry.to === email);
+  const mail = Option.getOrUndefined(
+    Arr.findLast(testMails, (entry) => entry.to === email)
+  );
 
-  const token = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "")?.groups
-    ?.token;
+  const token = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "")?.groups?.[
+    "token"
+  ];
 
   if (token === undefined) {
     throw new Error(`no invite mail for ${email}`);

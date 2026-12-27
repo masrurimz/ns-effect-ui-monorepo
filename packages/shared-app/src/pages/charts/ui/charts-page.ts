@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -213,7 +214,9 @@ export const ChartsPageNoDeps = Html.component({
             "grid grid-cols-1 gap-4 landscape:max-lg:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 items-start"
           )
           .children(
-            ...charts.map((chart) => Chart(h, { key: chart.id, props: chart }))
+            ...Arr.map(charts, (chart) =>
+              Chart(h, { key: chart.id, props: chart })
+            )
           )
       ),
 });

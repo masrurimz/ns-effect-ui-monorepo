@@ -1,5 +1,6 @@
 import { HashSet, Option, Record } from "effect";
 import type { DateTime } from "effect";
+import * as Arr from "effect/Array";
 import type * as Schema from "effect/Schema";
 
 import {
@@ -299,8 +300,11 @@ const readAction = <C extends ModelConfig>(
     read.pipe(
       Option.flatMap((readActionName) =>
         Option.fromUndefinedOr(
-          Record.keys(config.actions).find(
-            (name): name is ActionName<C> => name === readActionName
+          Option.getOrUndefined(
+            Arr.findFirst(
+              Record.keys(config.actions),
+              (name): name is ActionName<C> => name === readActionName
+            )
           )
         )
       )
@@ -312,7 +316,8 @@ const normalizeRoles = <C extends ModelConfig>(
   config: C,
   table: Readonly<Record<string, Partial<Record<ActionName<C>, Scope>>>>
 ): RoleTable => {
-  const actionNames = Record.keys(config.actions).filter(
+  const actionNames = Arr.filter(
+    Record.keys(config.actions),
     (action): action is ActionName<C> => Record.has(config.actions, action)
   );
 
@@ -321,7 +326,7 @@ const normalizeRoles = <C extends ModelConfig>(
       row: Partial<Record<ActionName<C>, Scope>>
     ): Readonly<Record<string, Scope>> =>
       Record.fromEntries(
-        actionNames.map((action): readonly [string, Scope] => [
+        Arr.map(actionNames, (action): readonly [string, Scope] => [
           action,
           row[action] ?? "none",
         ])

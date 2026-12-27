@@ -1,5 +1,6 @@
 import type { InviteRole } from "@ns-effect-ui/contracts";
 import { InviteRoleSchema } from "@ns-effect-ui/contracts";
+import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -116,7 +117,7 @@ const decodeRole = (value: string): InviteRole | undefined =>
   Option.getOrUndefined(Schema.decodeUnknownOption(InviteRoleSchema)(value));
 
 const assignableRoles = (roles: readonly string[]): readonly InviteRole[] =>
-  roles.flatMap((role) => {
+  Arr.flatMap(roles, (role) => {
     const decoded = decodeRole(role);
 
     return decoded === undefined ? [] : [decoded];
@@ -141,7 +142,7 @@ const MembersCard = (
   members: readonly MemberRow[]
 ) =>
   Card(h, { class: PAGE_CARD_CLASS }).children(
-    members.flatMap((member, index) => [
+    Arr.flatMap(members, (member, index) => [
       index === 0 ? null : GroupedSeparator(h),
       h.div
         .class(rowClass)
@@ -163,7 +164,7 @@ const PendingCard = (
   pending: readonly PendingRow[]
 ) =>
   Card(h, { class: PAGE_CARD_CLASS }).children(
-    pending.flatMap((invite, index) => [
+    Arr.flatMap(pending, (invite, index) => [
       index === 0 ? null : GroupedSeparator(h),
       h.div.class(rowClass).children(
         RowText(h, invite.email, roleLabel(invite.roleKey)),
@@ -212,7 +213,7 @@ const InviteFormCard = (
           PickerSelect(h, {
             id: "invite-role-select",
             insetBottom: model.insetBottom,
-            items: roles.map((role) => ({
+            items: Arr.map(roles, (role) => ({
               label: roleLabel(role),
               value: role,
             })),

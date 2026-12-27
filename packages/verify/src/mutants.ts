@@ -126,7 +126,7 @@ const judge = async (mutant: number) => {
     return { by: "", verdict: "survived" } as const;
   }
 
-  const failure = /^\s*FAIL\s+(?<name>.+)$/mu.exec(run.text)?.groups?.name;
+  const failure = /^\s*FAIL\s+(?<name>.+)$/mu.exec(run.text)?.groups?.["name"];
 
   return failure === undefined
     ? ({ by: run.text.slice(-300), verdict: "timeout" } as const)

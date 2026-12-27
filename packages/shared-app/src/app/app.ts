@@ -1,4 +1,5 @@
 import { PrioritySchema } from "@ns-effect-ui/domain";
+import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -100,7 +101,7 @@ const removeTask = (id: string) =>
   );
 
 const without = (id: string) => (ids: readonly string[]) =>
-  ids.filter((hidden) => hidden !== id);
+  Arr.filter(ids, (hidden) => hidden !== id);
 
 export const App = Html.component({
   message: AppMessageSchema,

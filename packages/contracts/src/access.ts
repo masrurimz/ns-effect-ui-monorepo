@@ -23,6 +23,7 @@ import type {
 } from "@ns-effect-ui/domain";
 import { Context, Effect, Layer } from "effect";
 import type { DateTime as DateTimeType } from "effect";
+import * as Arr from "effect/Array";
 
 import type { InviteMailFailed } from "./invite-mail-failed.ts";
 import type { InviteRejected } from "./invite-rejected.ts";
@@ -264,7 +265,7 @@ export class Access extends Context.Service<Access, AccessService>()(
         facts: keyed?.facts ?? {},
         hierarchy: hierarchy(ref.hierarchy ?? "ledger"),
         id: ref.id,
-        placements: (keyed?.placements ?? []).map((item) =>
+        placements: Arr.map(keyed?.placements ?? [], (item) =>
           placement(ref.hierarchy ?? "ledger", item)
         ),
         type: ref.type,
@@ -341,11 +342,13 @@ export class Access extends Context.Service<Access, AccessService>()(
         const resourceType: Config["actions"][A]["on"] =
           model.config.actions[action].on;
 
-        const before = ids.map((id) => resolve({ id, type: resourceType }));
+        const before = Arr.map(ids, (id) =>
+          resolve({ id, type: resourceType })
+        );
 
         const changed = yield* body(before, payload);
-        const changedIds = new Set(changed.map((change) => change.id));
-        const missing = ids.filter((id) => !changedIds.has(id));
+        const changedIds = new Set(Arr.map(changed, (change) => change.id));
+        const missing = Arr.filter(ids, (id) => !changedIds.has(id));
 
         if (missing.length > 0) {
           return yield* new Forbidden({
@@ -392,7 +395,7 @@ export class Access extends Context.Service<Access, AccessService>()(
         Effect.succeed(
           model.check(
             grants,
-            items.map((item) => ({
+            Arr.map(items, (item) => ({
               action: item.action,
               context: item.context,
               resource: resolve(item.ref),

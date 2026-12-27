@@ -1,4 +1,6 @@
+import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Check, CircleAlert, Eye, EyeOff, Link2Off, Mail } from "lucide";
 
@@ -26,7 +28,7 @@ export const authFailureErrors = (
       emailError: "",
       formError:
         failure.rules.length > 0
-          ? `Not allowed: ${failure.rules.join(", ")}`
+          ? `Not allowed: ${Arr.join(failure.rules, ", ")}`
           : "You are not allowed to sign in.",
       passwordError: "",
     })),
@@ -41,7 +43,7 @@ export const authFailureErrors = (
       passwordError: "",
     })),
     Match.tag("Rejected", (failure) =>
-      failure.message.includes("already has an account")
+      Str.includes(failure.message, "already has an account")
         ? { emailError: failure.message, formError: "", passwordError: "" }
         : { emailError: "", formError: failure.message, passwordError: "" }
     ),

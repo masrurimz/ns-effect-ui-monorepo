@@ -1,5 +1,7 @@
 import type { MasonHost } from "@effect/ui-nativescript";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -204,7 +206,7 @@ export const trackVirtualList = (
     };
 
     const items = () =>
-      mounted().filter((item) => {
+      Arr.filter(mounted(), (item) => {
         const point = item.getLocationRelativeTo(list);
 
         return (
@@ -361,7 +363,9 @@ export const trackVirtualList = (
 
     const go = (request: Virtualizer.ScrollRequest): boolean => {
       if (request.index !== null) {
-        const item = items().find(targets(request));
+        const item = Option.getOrUndefined(
+          Arr.findFirst(items(), targets(request))
+        );
 
         if (item === undefined || !laidOut(item)) {
           return false;
@@ -441,10 +445,12 @@ export const trackVirtualList = (
 
       const current = anchor;
 
-      const item = rendered.find((node) =>
-        current.key === null
-          ? ref(node).index === current.index
-          : ref(node).key === current.key
+      const item = Option.getOrUndefined(
+        Arr.findFirst(rendered, (node) =>
+          current.key === null
+            ? ref(node).index === current.index
+            : ref(node).key === current.key
+        )
       );
 
       if (item !== undefined) {
@@ -459,11 +465,11 @@ export const trackVirtualList = (
     };
 
     const measureRendered = (rendered: readonly View[]) => {
-      if (!args.measure || !laidOut(list) || !rendered.every(laidOut)) {
+      if (!args.measure || !laidOut(list) || !Arr.every(rendered, laidOut)) {
         return;
       }
 
-      const measured = rendered.map((item) => {
+      const measured = Arr.map(rendered, (item) => {
         const point = item.getLocationRelativeTo(list) ?? { x: 0, y: 0 };
 
         return {
@@ -478,7 +484,14 @@ export const trackVirtualList = (
         ? list.getActualSize().height
         : list.getActualSize().width;
 
-      const nextSignature = `${args.epoch}:${width}:${measured.map((item) => `${item.key ?? item.index}:${item.size}:${item.top}:${item.left}`).join("|")}`;
+      const nextSignature = `${args.epoch}:${width}:${Arr.join(
+        Arr.map(
+          measured,
+          (item) =>
+            `${item.key ?? item.index}:${item.size}:${item.top}:${item.left}`
+        ),
+        "|"
+      )}`;
 
       if (signature !== nextSignature) {
         signature = nextSignature;
@@ -511,7 +524,7 @@ export const trackVirtualList = (
 
       const placed = keepPosition(rendered);
 
-      if (!placed && pinned !== null && mounted().some(targets(pinned))) {
+      if (!placed && pinned !== null && Arr.some(mounted(), targets(pinned))) {
         return undefined;
       }
 
@@ -569,9 +582,10 @@ export const trackVirtualList = (
 
       measureRendered(rendered);
 
-      const renderedKeys = rendered
-        .map((node) => node["data-key"] ?? node["data-index"])
-        .join("|");
+      const renderedKeys = Arr.join(
+        Arr.map(rendered, (node) => node["data-key"] ?? node["data-index"]),
+        "|"
+      );
 
       if (
         (!placed && pinned !== null) ||

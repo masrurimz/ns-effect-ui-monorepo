@@ -7,6 +7,7 @@ import type {
   Style,
 } from "@nativescript-community/ui-canvas";
 import type { Font } from "@nativescript/core";
+import * as Str from "effect/String";
 
 export type CanvasLineCap = "butt" | "round" | "square";
 
@@ -251,10 +252,10 @@ const defaultState = (): PaintState => ({
 });
 
 const parseAlphaValue = (value: string): number => {
-  const trimmed = value.trim().replace(/\)$/u, "");
+  const trimmed = Str.replace(Str.trim(value), /\)$/u, "");
 
-  const parsed = trimmed.endsWith("%")
-    ? Number(trimmed.slice(0, -1)) / 100
+  const parsed = Str.endsWith(trimmed, "%")
+    ? Number(Str.slice(trimmed, 0, -1)) / 100
     : Number(trimmed);
 
   return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 1;
@@ -265,8 +266,8 @@ const colorAlpha = (style: string): number => {
     return 0;
   }
 
-  if (style.startsWith("#")) {
-    const hex = style.slice(1);
+  if (Str.startsWith(style, "#")) {
+    const hex = Str.slice(style, 1);
 
     if (hex.length === 4) {
       const alpha = Number.parseInt(hex.charAt(3), 16);
@@ -275,7 +276,7 @@ const colorAlpha = (style: string): number => {
     }
 
     if (hex.length === 8) {
-      const alpha = Number.parseInt(hex.slice(6, 8), 16);
+      const alpha = Number.parseInt(Str.slice(hex, 6, 8), 16);
 
       return Number.isFinite(alpha) ? alpha / 255 : 1;
     }
@@ -286,12 +287,14 @@ const colorAlpha = (style: string): number => {
   const slashIndex = style.lastIndexOf("/");
 
   if (slashIndex !== -1) {
-    return parseAlphaValue(style.slice(slashIndex + 1));
+    return parseAlphaValue(Str.slice(style, slashIndex + 1));
   }
 
   const commaIndex = style.lastIndexOf(",");
 
-  return commaIndex === -1 ? 1 : parseAlphaValue(style.slice(commaIndex + 1));
+  return commaIndex === -1
+    ? 1
+    : parseAlphaValue(Str.slice(style, commaIndex + 1));
 };
 
 const toMatrixArray = (matrix: MatrixValues): readonly number[] => [

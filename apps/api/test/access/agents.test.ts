@@ -14,7 +14,9 @@ import {
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { and, eq } from "drizzle-orm";
 import { Clock, DateTime, Effect, Option } from "effect";
+import * as Arr from "effect/Array";
 import { Digest } from "effect/crypto";
+import * as Order from "effect/Order";
 
 import {
   asUser,
@@ -134,7 +136,7 @@ const seedWorkspace = Effect.gen(function* seedWorkspaceOrg() {
 
   yield* inTenant((db) =>
     db.insert(orgPaths).values(
-      ["ledger", "structure"].map((hierarchy) => ({
+      Arr.map(["ledger", "structure"], (hierarchy) => ({
         hierarchy,
         orgId: tenantId,
         path: tenantId,
@@ -749,7 +751,7 @@ layer(TestPostgres.layer, {
           );
 
           expect(written).toEqual(
-            [taskId, "task-east-other"].map((resourceId) => ({
+            Arr.map([taskId, "task-east-other"], (resourceId) => ({
               actChain: ["chair"],
               actorId: agentId,
               approvalId,
@@ -859,23 +861,24 @@ layer(TestPostgres.layer, {
             access.check(items)
           );
 
-          expect(human.map((decision) => decision.allowed)).toEqual([
+          expect(Arr.map(human, (decision) => decision.allowed)).toEqual([
             true,
             false,
           ]);
 
           const agent = yield* asUser(agentId, (access) => access.check(items));
 
-          expect(agent.map((decision) => decision.allowed)).toEqual([
+          expect(Arr.map(agent, (decision) => decision.allowed)).toEqual([
             true,
             false,
           ]);
 
-          const recorded = (yield* auditRows).map(
+          const recorded = Arr.map(
+            yield* auditRows,
             (row) => `${row.subjectId} ${row.decision} ${row.resourceId}`
           );
 
-          expect(recorded.toSorted()).toEqual([
+          expect(Arr.sort(recorded, Order.String)).toEqual([
             "chair allow task-east-mine",
             "chair deny task-west",
             "eastmember deny task-west",
@@ -1112,7 +1115,8 @@ layer(TestPostgres.layer, {
 
         expect(outside.tag).toBe("Forbidden");
         expect(
-          (yield* auditRows).map(
+          Arr.map(
+            yield* auditRows,
             ({ action, decision, resourceId, resourceType }) => ({
               action,
               decision,

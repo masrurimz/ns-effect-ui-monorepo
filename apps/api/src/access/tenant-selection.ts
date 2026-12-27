@@ -1,6 +1,7 @@
 import type { TenantMember } from "@ns-effect-ui/db";
 import { TenantSelectionRequired } from "@ns-effect-ui/domain";
 import { Effect } from "effect";
+import * as Arr from "effect/Array";
 
 export { TenantSelectionRequired } from "@ns-effect-ui/domain";
 
@@ -8,7 +9,7 @@ export const selectTenant = (
   members: readonly TenantMember[],
   requestedTenant: string | undefined
 ): Effect.Effect<string, TenantSelectionRequired> => {
-  const tenants = new Set(members.map((member) => member.tenantId));
+  const tenants = new Set(Arr.map(members, (member) => member.tenantId));
 
   if (requestedTenant !== undefined) {
     return tenants.has(requestedTenant)

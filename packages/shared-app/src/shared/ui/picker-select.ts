@@ -1,3 +1,5 @@
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import type { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 import { Check, ChevronDown } from "lucide";
@@ -50,7 +52,9 @@ export const PickerSelect = <Msg>(
   options: PickerSelectOptions<Msg>
 ) => {
   if (options.surface === "sheet") {
-    const current = options.items.find((item) => item.value === options.value);
+    const current = Option.getOrUndefined(
+      Arr.findFirst(options.items, (item) => item.value === options.value)
+    );
 
     const trigger = PickerFieldTrigger(h, {
       id: options.id,
@@ -78,7 +82,7 @@ export const PickerSelect = <Msg>(
           .attr("aria-label", `${options.label} options`)
           .class("flex flex-col gap-1")
           .children(
-            options.items.map((item) => {
+            Arr.map(options.items, (item) => {
               const selected = item.value === options.value;
 
               return SheetOptionRow(h, {
@@ -132,7 +136,7 @@ export const PickerSelect = <Msg>(
     view: (select) => {
       const popup = SelectPopup(h, select, { class: "bg-card" }).children(
         SelectList(h, select).children(
-          options.items.map((item) => {
+          Arr.map(options.items, (item) => {
             const selected = item.value === options.value;
 
             return SelectItem(h, select, {

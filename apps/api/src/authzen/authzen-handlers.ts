@@ -18,6 +18,7 @@ import type {
   DatabaseError,
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
 import type { ConfigError } from "effect/Config";
 import type { SqlError } from "effect/sql/SqlError";
 
@@ -124,7 +125,7 @@ const decideAll = Effect.fn("authzen.decideAll")(function* decideAll(
   if (semantic === "execute_all") {
     const decisions = yield* access.check(items);
 
-    return decisions.map(toResponse);
+    return Arr.map(decisions, toResponse);
   }
 
   const stopOn = semantic === "permit_on_first_permit";
@@ -133,9 +134,9 @@ const decideAll = Effect.fn("authzen.decideAll")(function* decideAll(
   for (const item of items) {
     const decisions = yield* access.check([item]);
 
-    responses.push(...decisions.map(toResponse));
+    responses.push(...Arr.map(decisions, toResponse));
 
-    if (decisions.some((decision) => decision.allowed === stopOn)) {
+    if (Arr.some(decisions, (decision) => decision.allowed === stopOn)) {
       break;
     }
   }

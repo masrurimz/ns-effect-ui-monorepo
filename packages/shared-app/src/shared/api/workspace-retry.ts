@@ -1,4 +1,5 @@
 import { WorkspaceSummarySchema } from "@ns-effect-ui/contracts";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";
@@ -15,8 +16,9 @@ export type WorkspaceSummary = typeof WorkspaceSummarySchema.Type;
 export const pickWorkspace = (
   workspaces: readonly WorkspaceSummary[]
 ): WorkspaceSummary | undefined =>
-  workspaces.find((workspace) => workspace.roleKey === "chair") ??
-  workspaces[0];
+  Option.getOrUndefined(
+    Arr.findFirst(workspaces, (workspace) => workspace.roleKey === "chair")
+  ) ?? workspaces[0];
 
 export const storePickedWorkspace = (
   tokenStore: TokenStoreService,

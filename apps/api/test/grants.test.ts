@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest";
 import { GrantsSchema } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { TestApiLive, baseUrl, signUp } from "./support/test-api.ts";
@@ -29,7 +30,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           expect(grants.subject).toEqual({ id: userId, type: "User" });
           expect(grants.version.length).toBeGreaterThan(0);
           expect(
-            grants.grants.some((grant) => grant.action === "task.read")
+            Arr.some(grants.grants, (grant) => grant.action === "task.read")
           ).toBe(true);
 
           return grants;

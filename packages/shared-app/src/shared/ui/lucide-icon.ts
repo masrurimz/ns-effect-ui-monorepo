@@ -1,3 +1,5 @@
+import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
 import type { Html } from "effect/ui/html";
 import type { IconNode } from "lucide";
 
@@ -19,12 +21,15 @@ export const LucideIcon = <Msg>(
       viewBox: "0 0 24 24",
     })
     .children(
-      node.map(([tag, attrs]) =>
+      Arr.map(node, ([tag, attrs]) =>
         h
           .el(tag)
           .attrs(
-            Object.fromEntries(
-              Object.entries(attrs).map(([key, value]) => [key, String(value)])
+            Rec.fromEntries(
+              Arr.map(Rec.toEntries(attrs), ([key, value]) => [
+                key,
+                String(value),
+              ])
             )
           )
       )

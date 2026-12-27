@@ -11,15 +11,21 @@ import {
   SharedDomainLayer,
   TokenStore,
 } from "@ns-effect-ui/shared";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import { Router, RouterStack } from "effect/ui";
 
 const clientSupport = Layer.mergeAll(
   TokenStore.layerMemory,
   FetchHttpClient.layer,
-  Layer.succeed(ApiBaseUrl, process.env.API_BASE_URL ?? "http://127.0.0.1:3000")
+  Layer.succeed(
+    ApiBaseUrl,
+    process.env["API_BASE_URL"] ?? "http://127.0.0.1:3000"
+  )
 );
 
 const apiClientLayer = ApiClient.layer.pipe(Layer.provideMerge(clientSupport));
@@ -37,10 +43,14 @@ const AppLayer = SharedDomainLayer.pipe(
   Layer.provideMerge(RouterStack.layer({ routes: AppRoute }))
 );
 
-const captureArg = process.argv.find((a) => a.startsWith("--capture="));
+const captureArg = Option.getOrUndefined(
+  Arr.findFirst(process.argv, (a) => Str.startsWith(a, "--capture="))
+);
 
 const capturePath =
-  captureArg === undefined ? undefined : captureArg.slice("--capture=".length);
+  captureArg === undefined
+    ? undefined
+    : Str.slice(captureArg, "--capture=".length);
 
 const darkArg = process.argv.includes("--dark");
 

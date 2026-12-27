@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest";
 import { Database, orgKinds, orgPaths, orgs, seats } from "@ns-effect-ui/db";
 import { and, eq } from "drizzle-orm";
 import { ConfigProvider, Effect } from "effect";
+import * as Arr from "effect/Array";
 
 import {
   TestApi,
@@ -59,7 +60,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         );
 
         expect(
-          rows.map((row) => ({
+          Arr.map(rows, (row) => ({
             kind: row.kind,
             role: row.role,
             root: row.orgPath === row.orgId,

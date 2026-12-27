@@ -1,5 +1,6 @@
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -84,7 +85,7 @@ export const SignInPageNoDeps = Html.component({
         return $.model;
       }
 
-      const email = $.model.email.trim();
+      const email = Str.trim($.model.email);
 
       const emailError = email === "" ? "Enter your email." : "";
 

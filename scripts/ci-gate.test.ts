@@ -23,5 +23,5 @@ it("the required gate job waits for every other CI job", () => {
 
   const others = Object.keys(jobs).filter((name) => name !== "gate");
 
-  expect(jobs.gate?.needs?.toSorted()).toStrictEqual(others.toSorted());
+  expect(jobs["gate"]?.needs?.toSorted()).toStrictEqual(others.toSorted());
 });

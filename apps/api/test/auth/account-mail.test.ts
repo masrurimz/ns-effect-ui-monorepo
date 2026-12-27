@@ -2,7 +2,10 @@ import { expect, layer } from "@effect/vitest";
 import { Database, verification } from "@ns-effect-ui/db";
 import { eq } from "drizzle-orm";
 import { ConfigProvider, DateTime, Effect } from "effect";
+import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 import {
   TestApi,
@@ -58,8 +61,10 @@ const getAuth = Effect.fn("getAuth")(function* getAuth(
 });
 
 const tokenFromMail = (needle: string): string => {
-  const mail = testMails.find((candidate) =>
-    `${candidate.text}\n${candidate.html}`.includes(needle)
+  const mail = Option.getOrUndefined(
+    Arr.findFirst(testMails, (candidate) =>
+      Str.includes(`${candidate.text}\n${candidate.html}`, needle)
+    )
   );
 
   expect(mail, `no mail containing ${needle}`).toBeDefined();
@@ -70,7 +75,7 @@ const tokenFromMail = (needle: string): string => {
 
   expect(match, `no token in mail for ${needle}`).not.toBeNull();
 
-  return decodeURIComponent(match?.groups?.token ?? "");
+  return decodeURIComponent(match?.groups?.["token"] ?? "");
 };
 
 layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
@@ -83,8 +88,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           clearTestMails();
           const { token } = yield* signUp("verify-me@example.com");
 
-          const mail = testMails.find((candidate) =>
-            candidate.text.includes("/verify-email")
+          const mail = Option.getOrUndefined(
+            Arr.findFirst(testMails, (candidate) =>
+              Str.includes(candidate.text, "/verify-email")
+            )
           );
 
           expect(mail?.to).toBe("verify-me@example.com");
@@ -135,8 +142,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
 
           expect(requested.status).toBe(200);
 
-          const mail = testMails.find((candidate) =>
-            candidate.text.includes("/reset-password?")
+          const mail = Option.getOrUndefined(
+            Arr.findFirst(testMails, (candidate) =>
+              Str.includes(candidate.text, "/reset-password?")
+            )
           );
 
           expect(mail?.to).toBe("reset-me@example.com");

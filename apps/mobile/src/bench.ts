@@ -1,8 +1,10 @@
 import { MasonHost, NativeScriptList } from "@effect/ui-nativescript";
 import type { View as NSView } from "@nativescript/core";
 import { Option } from "effect";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -70,7 +72,7 @@ const makeBenchComponent = (mode: BenchMode) =>
   Html.component({
     message: BenchMessageSchema,
     model: BenchModelSchema,
-    name: `Bench${mode.charAt(0).toUpperCase()}${mode.slice(1)}`,
+    name: `Bench${Str.toUpperCase(mode.charAt(0))}${Str.slice(mode, 1)}`,
   }).make({
     init: () => ({
       list: NativeScriptList.init({
@@ -94,7 +96,7 @@ const makeBenchComponent = (mode: BenchMode) =>
           .class("flex flex-col bg-background text-foreground w-full")
           .children(
             h.div.attr("style", `height: ${window.topSpacerPx}px`).children(""),
-            ...window.visibleItems.map(({ item }) =>
+            ...Arr.map(window.visibleItems, ({ item }) =>
               h.div
                 .key(String(item.id))
                 .class(
@@ -120,7 +122,7 @@ const makeBenchComponent = (mode: BenchMode) =>
       return h.main
         .class("flex flex-col bg-background text-foreground w-full")
         .children(
-          ...benchRows.map((row) =>
+          ...Arr.map(benchRows, (row) =>
             h.div
               .key(String(row.id))
               .class(

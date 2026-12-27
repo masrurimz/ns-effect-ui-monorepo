@@ -1,6 +1,7 @@
 import { DatabaseError } from "@ns-effect-ui/domain";
 import { sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
+import * as Arr from "effect/Array";
 
 import type { DatabaseClient } from "../database.ts";
 
@@ -16,5 +17,5 @@ export const listDueReorgTenants = (db: DatabaseClient) =>
       Schema.Array(TenantIdRow)
     )(rows.rows);
 
-    return decoded.map((row) => row.tenant_id);
+    return Arr.map(decoded, (row) => row.tenant_id);
   }).pipe(Effect.mapError((cause: unknown) => new DatabaseError({ cause })));

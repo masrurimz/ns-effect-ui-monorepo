@@ -35,7 +35,7 @@ const compiled = process.argv.includes("--compiled");
 
 const run =
   process.argv.slice(3).find((arg) => !arg.startsWith("--")) ??
-  process.env.VERIFY_RUN ??
+  process.env["VERIFY_RUN"] ??
   "local";
 
 const runDir = path.join(root, ".verify", run);
@@ -146,7 +146,7 @@ const up = async (): Promise<void> => {
   }
 
   const serverBin =
-    process.env.VERIFY_SERVER_BIN ?? path.join(root, "dist", "ns-server");
+    process.env["VERIFY_SERVER_BIN"] ?? path.join(root, "dist", "ns-server");
 
   if (compiled && !existsSync(serverBin)) {
     fail(

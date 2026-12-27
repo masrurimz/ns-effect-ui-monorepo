@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { Task } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 
 import { groupTasks, dueLabeller, taskSummary } from "./task-groups.ts";
 
@@ -22,7 +24,7 @@ const label = dueLabeller({ locale: "en-US", now, timeZone });
 const read = (dueAt: string) => {
   const { day, time } = label(DateTime.makeUnsafe(dueAt));
 
-  return [day, time.replaceAll(/\s/gu, " ")];
+  return [day, Str.replaceAll(time, /\s/gu, " ")];
 };
 
 describe("task groups", () => {
@@ -42,9 +44,9 @@ describe("task groups", () => {
     );
 
     assert.deepStrictEqual(
-      grouped.groups.map(({ tasks, title }) => [
+      Arr.map(grouped.groups, ({ tasks, title }) => [
         title,
-        ...tasks.map(({ id }) => id),
+        ...Arr.map(tasks, ({ id }) => id),
       ]),
       [
         ["Overdue", "yesterday", "this morning"],
@@ -54,7 +56,7 @@ describe("task groups", () => {
       ]
     );
     assert.deepStrictEqual(
-      grouped.done.map(({ id }) => id),
+      Arr.map(grouped.done, ({ id }) => id),
       ["finished"]
     );
     assert.strictEqual(taskSummary(grouped), "6 open, 2 overdue");
@@ -68,7 +70,7 @@ describe("task groups", () => {
     );
 
     assert.deepStrictEqual(
-      groups.map(({ title }) => title),
+      Arr.map(groups, ({ title }) => title),
       ["Today"]
     );
   });

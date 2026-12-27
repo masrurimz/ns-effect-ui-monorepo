@@ -1,5 +1,6 @@
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -89,9 +90,9 @@ export const SignUpPageNoDeps = Html.component({
         return $.model;
       }
 
-      const name = $.model.name.trim();
+      const name = Str.trim($.model.name);
 
-      const email = $.model.email.trim();
+      const email = Str.trim($.model.email);
 
       const nameError = name === "" ? "Enter your name." : "";
 

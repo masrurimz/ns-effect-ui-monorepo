@@ -1,5 +1,7 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import {
@@ -50,7 +52,7 @@ const TaskMeta = (
   due: DueLabel | null,
   overdue: boolean
 ) => {
-  const tag = task.tag.trim();
+  const tag = Str.trim(task.tag);
   const showPriority = task.priority !== "normal";
 
   if (due === null && !showPriority && tag === "") {
@@ -240,7 +242,7 @@ const homeRows = (
     overdue: boolean,
     underHeader: boolean
   ): readonly HomeRow[] =>
-    tasks.map((task, index) => ({
+    Arr.map(tasks, (task, index) => ({
       key: task.id,
       view: () => {
         const separator =
@@ -260,7 +262,7 @@ const homeRows = (
       },
     }));
 
-  const open = grouped.groups.flatMap((group, position) => [
+  const open = Arr.flatMap(grouped.groups, (group, position) => [
     {
       key: `group-${group.key}`,
       view: () => spaced(h, position === 0, groupHeader(h, group)),
@@ -294,12 +296,12 @@ const TaskList = (
     props: {
       initialCount: options.renderAll ? rows.length : firstPaintRows,
       itemSize: options.itemSize,
-      keys: rows.map((row) => row.key),
+      keys: Arr.map(rows, (row) => row.key),
       scrollContainer: "nearest",
     },
     view: (virtualList) =>
       virtualList.list(h.div.class("flex min-w-0 flex-col")).children(
-        virtualList.items.flatMap((index) => {
+        Arr.flatMap(virtualList.items, (index) => {
           const row = rows[index];
 
           return row === undefined
@@ -412,8 +414,11 @@ const ProgressCard = (
     h.h3
       .class("m-0 mb-2 text-sm leading-5 font-semibold")
       .children("Open by priority"),
-    ...priorities.map((priority) => {
-      const count = open.filter((task) => task.priority === priority).length;
+    ...Arr.map(priorities, (priority) => {
+      const count = Arr.filter(
+        open,
+        (task) => task.priority === priority
+      ).length;
 
       return h.div
         .key(priority)
@@ -604,9 +609,13 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
   const { compact, locale, now, status, tasks, timeZone } = options;
   const grouped = groupTasks(tasks, now, timeZone);
 
-  const summary = [options.workspace, taskSummary(grouped)]
-    .filter((part) => part !== "")
-    .join(" · ");
+  const summary = Arr.join(
+    Arr.filter(
+      [options.workspace, taskSummary(grouped)],
+      (part) => part !== ""
+    ),
+    " · "
+  );
 
   const listOptions: TaskListOptions = {
     compact,
@@ -648,7 +657,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
             : h.aside.class("hidden min-w-0 lg:block").children(
                 ProgressCard(
                   h,
-                  tasks.filter((task) => !task.done),
+                  Arr.filter(tasks, (task) => !task.done),
                   grouped.done.length
                 )
               )

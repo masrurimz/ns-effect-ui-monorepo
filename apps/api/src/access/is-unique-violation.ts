@@ -1,4 +1,5 @@
 import type { DatabaseError } from "@ns-effect-ui/domain";
+import * as Str from "effect/String";
 
 export const isUniqueViolation = (error: DatabaseError): boolean => {
   let text = "";
@@ -9,5 +10,5 @@ export const isUniqueViolation = (error: DatabaseError): boolean => {
     text = String(error.cause);
   }
 
-  return text.includes("23505") || text.includes("duplicate key");
+  return Str.includes(text, "23505") || Str.includes(text, "duplicate key");
 };
