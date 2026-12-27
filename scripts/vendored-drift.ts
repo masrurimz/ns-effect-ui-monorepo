@@ -18,6 +18,44 @@ export type Drift =
   | { readonly kind: "branch-gone" }
   | { readonly kind: "published"; readonly version: string };
 
+export interface WatchedPackage {
+  readonly packageName: string;
+  readonly reviewed: string;
+  readonly changes: string;
+  readonly notes: string;
+}
+
+export const watched: readonly WatchedPackage[] = [
+  {
+    changes:
+      "https://github.com/Effect-TS/effect/commits/main/packages/ui/native",
+    notes: "docs/research/ui-native.md",
+    packageName: "@effect/ui-native",
+    reviewed: "4.2",
+  },
+];
+
+const minorOf = (version: string): string =>
+  version.split(".").slice(0, 2).join(".");
+
+export const needsReview = (
+  entry: WatchedPackage,
+  published: string | undefined
+): boolean => published === undefined || minorOf(published) !== entry.reviewed;
+
+export const describeWatched = (
+  entry: WatchedPackage,
+  published: string | undefined
+): string => {
+  if (published === undefined) {
+    return `${entry.packageName}: no longer on npm. Check ${entry.changes}, then update ${entry.notes}`;
+  }
+
+  return needsReview(entry, published)
+    ? `${entry.packageName}: ${published} is out and ${entry.notes} covers ${entry.reviewed}. Review ${entry.changes}, then update the notes and "reviewed" in scripts/vendored-drift.ts`
+    : `${entry.packageName}: ${published} is covered by the ${entry.reviewed} review. Changes: ${entry.changes}`;
+};
+
 const field = (text: string, label: string): string | undefined =>
   new RegExp(`^- ${label}: (?<value>\\S+)\\s*$`, "mu").exec(text)?.groups
     ?.value;
@@ -152,7 +190,22 @@ if (import.meta.main) {
     console.log(describe(source, drift));
   }
 
-  process.exitCode = results.every(({ drift }) => drift.kind === "in-sync")
-    ? 0
-    : 1;
+  const watchedResults = await Promise.all(
+    watched.map(async (entry) => ({
+      entry,
+      published: await publishedVersion(entry.packageName),
+    }))
+  );
+
+  for (const { entry, published } of watchedResults) {
+    console.log(describeWatched(entry, published));
+  }
+
+  const settled =
+    results.every(({ drift }) => drift.kind === "in-sync") &&
+    watchedResults.every(
+      ({ entry, published }) => !needsReview(entry, published)
+    );
+
+  process.exitCode = settled ? 0 : 1;
 }
