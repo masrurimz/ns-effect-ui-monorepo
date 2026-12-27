@@ -13,16 +13,10 @@ import {
   SelectValue,
 } from "./effectcn/index.ts";
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
-import {
-  GroupedSeparator,
-  popoverOptionRowClass,
-  SheetOptionRow,
-  sheetCardClass,
-} from "./grouped-row.ts";
+import { popoverOptionRowClass, SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
-  SheetCloseButton,
   SheetDialog,
   SheetHeader,
 } from "./picker-surface.ts";
@@ -71,23 +65,23 @@ export const PickerSelect = <Msg>(
       insetBottom: options.insetBottom,
       keyboardHeight: options.keyboardHeight,
       onCancel: options.onOpenChange(false),
+      onSwipeClose: options.onOpenChange(false),
       open: options.open,
     }).children(
       h.div.class("mx-auto w-full max-w-[640px]").children(
         SheetHeader(h, {
           label: options.label,
-          trailing: SheetCloseButton(h, options.onOpenChange(false)),
+          onClose: options.onOpenChange(false),
         }),
         h.div
-          .attr("data-sheet-card", "")
           .attr("role", "listbox")
           .attr("aria-label", `${options.label} options`)
-          .class(sheetCardClass)
+          .class("flex flex-col gap-1")
           .children(
-            options.items.flatMap((item, index) => {
+            options.items.map((item) => {
               const selected = item.value === options.value;
 
-              const row = SheetOptionRow(h, {
+              return SheetOptionRow(h, {
                 ariaLabel: `${options.label} ${item.label}`,
                 disabled: item.disabled,
                 id:
@@ -105,8 +99,6 @@ export const PickerSelect = <Msg>(
                   ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
                   : h.span.class("size-4 shrink-0")
               );
-
-              return index === 0 ? [row] : [GroupedSeparator(h), row];
             })
           )
       )

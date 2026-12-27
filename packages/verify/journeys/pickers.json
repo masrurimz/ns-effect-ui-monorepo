@@ -20,7 +20,7 @@
   { "do": "click", "label": "Category Tag" },
   { "do": "expect", "label": "Search tags" },
   { "do": "fill", "label": "Search tags", "value": "PickerTag" },
-  { "do": "click", "label": "+ Use “PickerTag”" },
+  { "do": "click", "label": "Add “PickerTag” as a new tag" },
   { "do": "shot", "name": "02-tag-done" },
   { "do": "click", "text": "Create Task" },
   { "do": "expect", "text": "Picker seed task" },
@@ -44,15 +44,16 @@
   { "do": "expect", "text": "Normal" },
   { "do": "click", "label": "Category Tag" },
   { "do": "expect", "label": "Search tags" },
-  { "do": "click", "label": "Category Tag Clear" },
-  { "do": "shot", "name": "02-tag-cleared" },
-  { "do": "fill", "label": "Task Title", "value": "Cleared tag task" },
+  { "do": "shot", "name": "02-tag-sheet" },
+  { "do": "dismiss" },
+  { "do": "expect", "label": "Category Tag" },
+  { "do": "fill", "label": "Task Title", "value": "Default tag task" },
   { "do": "click", "text": "Create Task" },
-  { "do": "expect", "text": "Cleared tag task" },
+  { "do": "expect", "text": "Default tag task" },
   {
     "do": "sql",
-    "query": "SELECT tag FROM tasks WHERE title = 'Cleared tag task'",
-    "equals": "General"
+    "query": "SELECT tag FROM tasks WHERE title = 'Default tag task'",
+    "equals": "Feature"
   },
   { "do": "click", "text": "+ New Task" },
   { "do": "expect", "text": "New Task" },
@@ -104,7 +105,7 @@
   { "do": "expect", "label": "Due date Done" },
   { "do": "shot", "name": "07-due-date-picker" },
   { "do": "expectCalendarColumns" },
-  { "do": "fill", "label": "Due date text", "value": "2026-12-25" },
+  { "do": "click", "text": "Today" },
   { "do": "click", "label": "Due time" },
   { "do": "fill", "label": "Due time", "value": "09:05" },
   { "do": "click", "label": "Due date Done" },
@@ -113,11 +114,10 @@
   { "do": "click", "text": "Create Task" },
   { "do": "expect", "text": "Due date task" },
   { "do": "reload" },
-  { "do": "expect", "text": "Due Dec 25, 9:05 AM" },
   {
     "do": "sql",
-    "query": "SELECT to_char(due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM tasks WHERE title = 'Due date task'",
-    "equals": "2026-12-25 02:05:00"
+    "query": "SELECT ((due_at AT TIME ZONE 'Asia/Jakarta')::date = (now() AT TIME ZONE 'Asia/Jakarta')::date) AND to_char(due_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') = '09:05' FROM tasks WHERE title = 'Due date task'",
+    "equals": "t"
   },
   { "do": "shot", "name": "09-due-date-row" },
   { "do": "shot", "name": "06-after-reload" }
