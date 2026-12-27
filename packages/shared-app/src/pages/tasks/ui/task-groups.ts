@@ -1,0 +1,159 @@
+import type { Task } from "@ns-effect-ui/domain";
+import { Array as Arr, DateTime, Order } from "effect";
+
+export type DueGroupKey = "none" | "overdue" | "today" | "upcoming";
+
+export interface DueGroup {
+  readonly key: DueGroupKey;
+  readonly tasks: readonly Task[];
+  readonly title: string;
+}
+
+export interface GroupedTasks {
+  readonly done: readonly Task[];
+  readonly groups: readonly DueGroup[];
+}
+
+export interface DueLabel {
+  readonly day: string | null;
+  readonly time: string;
+}
+
+const groupTitles: readonly (readonly [DueGroupKey, string])[] = [
+  ["overdue", "Overdue"],
+  ["today", "Today"],
+  ["upcoming", "Upcoming"],
+  ["none", "No date"],
+];
+
+const dayMillis = 86_400_000;
+
+const wallDay = (value: DateTime.Utc, timeZone: string): number => {
+  const zoned = DateTime.setZoneNamedUnsafe(value, timeZone);
+
+  return Math.round(
+    DateTime.makeUnsafe(`${DateTime.formatIsoDate(zoned)}T00:00:00Z`)
+      .epochMilliseconds / dayMillis
+  );
+};
+
+const dueGroupOf = (
+  task: Task,
+  now: DateTime.Utc,
+  timeZone: string
+): DueGroupKey => {
+  if (task.dueAt === null || task.dueAt === undefined) {
+    return "none";
+  }
+
+  if (task.dueAt.epochMilliseconds < now.epochMilliseconds) {
+    return "overdue";
+  }
+
+  return wallDay(task.dueAt, timeZone) === wallDay(now, timeZone)
+    ? "today"
+    : "upcoming";
+};
+
+export const groupTasks = (
+  tasks: readonly Task[],
+  now: DateTime.Utc,
+  timeZone: string
+): GroupedTasks => {
+  const open = tasks.filter((task) => !task.done);
+
+  return {
+    done: tasks.filter((task) => task.done),
+    groups: groupTitles.flatMap(([key, title]) => {
+      const members = open.filter(
+        (task) => dueGroupOf(task, now, timeZone) === key
+      );
+
+      return members.length === 0
+        ? []
+        : [
+            {
+              key,
+              tasks: Arr.sortWith(
+                members,
+                (task) => task.dueAt?.epochMilliseconds ?? 0,
+                Order.Number
+              ),
+              title,
+            },
+          ];
+    }),
+  };
+};
+
+export const dueLabeller = (input: {
+  readonly locale: string | undefined;
+  readonly now: DateTime.Utc;
+  readonly timeZone: string;
+}): ((dueAt: DateTime.Utc) => DueLabel) => {
+  const { locale, now, timeZone } = input;
+  const today = wallDay(now, timeZone);
+
+  const year = DateTime.getPart(
+    DateTime.setZoneNamedUnsafe(now, timeZone),
+    "year"
+  );
+
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+
+  const nearDay = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone,
+    weekday: "short",
+  });
+
+  const farDay = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone,
+  });
+
+  return (dueAt) => {
+    const date = DateTime.toDateUtc(dueAt);
+    const label = { time: time.format(date) };
+    const distance = wallDay(dueAt, timeZone) - today;
+
+    if (distance === 0) {
+      return { ...label, day: null };
+    }
+
+    if (distance === -1) {
+      return { ...label, day: "Yesterday" };
+    }
+
+    if (distance === 1) {
+      return { ...label, day: "Tomorrow" };
+    }
+
+    const sameYear =
+      DateTime.getPart(DateTime.setZoneNamedUnsafe(dueAt, timeZone), "year") ===
+      year;
+
+    return { ...label, day: (sameYear ? nearDay : farDay).format(date) };
+  };
+};
+
+export const taskSummary = (grouped: GroupedTasks): string => {
+  const open = grouped.groups.reduce(
+    (count, group) => count + group.tasks.length,
+    0
+  );
+
+  const overdue =
+    grouped.groups.find((group) => group.key === "overdue")?.tasks.length ?? 0;
+
+  if (open === 0) {
+    return grouped.done.length === 0 ? "" : "All done";
+  }
+
+  return overdue === 0 ? `${open} open` : `${open} open, ${overdue} overdue`;
+};

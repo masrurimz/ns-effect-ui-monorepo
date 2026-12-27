@@ -18,15 +18,22 @@ import {
   watchKeyboard,
 } from "../../../shared/device/index.ts";
 import {
+  BackButton,
   Card,
   CardContent,
   FIELD_CLASS,
   FIELD_LABEL_CLASS,
   GroupedSeparator,
+  PAGE_CARD_CLASS,
+  PAGE_CLASS,
+  PageTitle,
   PickerSelect,
-  groupedRowClass,
   pickerSurface,
+  PRIMARY_BUTTON_CLASS,
   roleLabel,
+  RowText,
+  SECONDARY_BUTTON_CLASS,
+  SectionTitle,
 } from "../../../shared/ui/index.ts";
 import type { PickerSurfaceKind } from "../../../shared/ui/index.ts";
 import { InviteMember } from "./invite-member.ts";
@@ -127,64 +134,48 @@ const membersSections = (input: {
   showPending: input.pendingCount > 0 && input.canInvite,
 });
 
+const rowClass = "flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2";
+
 const MembersCard = (
   h: Html.H<MembersPageMessage>,
   members: readonly MemberRow[]
 ) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h, { class: "px-0 py-1.5" }).children(
-      members.flatMap((member, index) => [
-        ...(index === 0 ? [] : [GroupedSeparator(h)]),
-        h.div
-          .class(`${groupedRowClass} min-h-12 py-3`)
-          .children(
-            h.div
-              .class("flex flex-col flex-1 min-w-0")
-              .children(
-                h.p
-                  .class("text-sm font-semibold truncate")
-                  .children(member.name),
-                h.p
-                  .class("text-xs text-muted-foreground truncate")
-                  .children(member.email)
-              ),
-            h.p
-              .class("text-xs text-muted-foreground shrink-0")
-              .children(roleLabel(member.roleKey))
+  Card(h, { class: PAGE_CARD_CLASS }).children(
+    members.flatMap((member, index) => [
+      index === 0 ? null : GroupedSeparator(h),
+      h.div
+        .class(rowClass)
+        .children(
+          RowText(
+            h,
+            member.name,
+            member.name === member.email ? null : member.email
           ),
-      ])
-    )
+          h.p
+            .class("m-0 shrink-0 text-[13px] text-muted-foreground")
+            .children(roleLabel(member.roleKey))
+        ),
+    ])
   );
 
 const PendingCard = (
   h: Html.H<MembersPageMessage>,
   pending: readonly PendingRow[]
 ) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h, { class: "px-0 py-1.5" }).children(
-      pending.flatMap((invite, index) => [
-        ...(index === 0 ? [] : [GroupedSeparator(h)]),
-        h.div.class(`${groupedRowClass} min-h-12 py-3`).children(
-          h.div
-            .class("flex flex-col flex-1 min-w-0")
-            .children(
-              h.p.class("text-sm font-semibold truncate").children(invite.email)
-            ),
-          h.p
-            .class("text-xs text-muted-foreground shrink-0")
-            .children(roleLabel(invite.roleKey)),
-          h.button
-            .id(`revoke-invite-${invite.id}`)
-            .attr("type", "button")
-            .attr("aria-label", `Revoke invite for ${invite.email}`)
-            .class(
-              "min-h-11 px-3 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold shrink-0"
-            )
-            .on("click", MembersMessageSchema.ClickedRevoke({ id: invite.id }))
-            .children("Revoke")
-        ),
-      ])
-    )
+  Card(h, { class: PAGE_CARD_CLASS }).children(
+    pending.flatMap((invite, index) => [
+      index === 0 ? null : GroupedSeparator(h),
+      h.div.class(rowClass).children(
+        RowText(h, invite.email, roleLabel(invite.roleKey)),
+        h.button
+          .id(`revoke-invite-${invite.id}`)
+          .attr("type", "button")
+          .attr("aria-label", `Revoke invite for ${invite.email}`)
+          .class(SECONDARY_BUTTON_CLASS)
+          .on("click", MembersMessageSchema.ClickedRevoke({ id: invite.id }))
+          .children("Revoke")
+      ),
+    ])
   );
 
 const InviteFormCard = (
@@ -194,8 +185,8 @@ const InviteFormCard = (
   roleKey: InviteRole,
   surface: PickerSurfaceKind
 ) =>
-  Card(h, { class: "min-w-0 gap-0 py-0" }).children(
-    CardContent(h, { class: "px-5 py-4" }).children(
+  Card(h, { class: PAGE_CARD_CLASS }).children(
+    CardContent(h, { class: "p-4" }).children(
       h.form
         .class("flex flex-col gap-4")
         .on("submit", MembersMessageSchema.ClickedInvite())
@@ -241,9 +232,7 @@ const InviteFormCard = (
             .id("send-invite-btn")
             .attr("type", "submit")
             .disabled(model.busy)
-            .class(
-              "min-h-12 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
-            )
+            .class(PRIMARY_BUTTON_CLASS)
             .children(model.busy ? "Sending…" : "Send invite")
         )
     )
@@ -377,54 +366,56 @@ export const MembersPageNoDeps = Html.component({
 
     const { showForm, showPending } = sections;
 
-    return h.main
-      .class(
-        "grid grid-cols-1 items-start gap-4 w-full max-w-md mx-auto p-4 pb-24 md:pt-12 bg-background text-foreground"
-      )
-      .children(
-        h.h2.class("ml-5 text-lg font-semibold").children("Members"),
-        failed
-          ? h.p
-              .attr("role", "alert")
-              .class("ml-5 text-sm text-destructive")
-              .children("Could not load members. Reload the page.")
-          : h.span.class("hidden"),
-        loading
-          ? h.p
-              .class("ml-5 text-sm text-muted-foreground")
-              .children("Loading members…")
-          : h.span.class("hidden"),
-        failed || loading ? h.span.class("hidden") : MembersCard(h, members),
-        showPending
-          ? [
-              h.h2
-                .class("ml-5 text-lg font-semibold")
-                .children("Pending invites"),
-              PendingCard(h, pending),
-            ]
-          : h.span.class("hidden"),
-        showForm
-          ? InviteFormCard(h, model, roles, roleKey, surface)
-          : h.span.class("hidden"),
-        model.error === ""
-          ? h.p.class("hidden")
-          : h.p
-              .id("invite-error")
-              .attr("role", "alert")
-              .class("ml-5 text-sm text-destructive")
-              .children(model.error),
-        model.notice === ""
-          ? h.p.class("hidden")
-          : h.p
-              .attr("role", "status")
-              .class("ml-5 text-xs text-muted-foreground")
-              .children(model.notice),
-        h.button
-          .attr("type", "button")
-          .class("min-h-11 text-xs text-primary underline")
-          .on("click", MembersMessageSchema.ClickedBack())
-          .children("Back to account")
-      );
+    return h.main.class(PAGE_CLASS).children(
+      h.header.class("flex flex-col items-start gap-3").children(
+        BackButton(h, {
+          label: "Back to account",
+          onClick: MembersMessageSchema.ClickedBack(),
+        }),
+        PageTitle(h, "Members")
+      ),
+      failed
+        ? h.p
+            .attr("role", "alert")
+            .class("m-0 text-sm text-destructive")
+            .children("Could not load members. Reload the page.")
+        : null,
+      loading
+        ? h.p
+            .class("m-0 text-sm text-muted-foreground")
+            .children("Loading members…")
+        : null,
+      failed || loading ? null : MembersCard(h, members),
+      showPending
+        ? h.section
+            .class("flex flex-col gap-3")
+            .children(
+              SectionTitle(h, "Pending invites"),
+              PendingCard(h, pending)
+            )
+        : null,
+      showForm
+        ? h.section
+            .class("flex flex-col gap-3")
+            .children(
+              SectionTitle(h, "Invite someone"),
+              InviteFormCard(h, model, roles, roleKey, surface)
+            )
+        : null,
+      model.error === ""
+        ? null
+        : h.p
+            .id("invite-error")
+            .attr("role", "alert")
+            .class("m-0 text-sm text-destructive")
+            .children(model.error),
+      model.notice === ""
+        ? null
+        : h.p
+            .attr("role", "status")
+            .class("m-0 text-sm text-muted-foreground")
+            .children(model.notice)
+    );
   },
 });
 

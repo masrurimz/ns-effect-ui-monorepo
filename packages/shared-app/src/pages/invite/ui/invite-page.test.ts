@@ -38,6 +38,7 @@ it.effect("shows the mismatch after signing in on the invite page", () =>
     const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });
 
     yield* play.expect(byId("invite-auth-btn")).toExist();
+    yield* play.click(byId("invite-mode-btn"));
     yield* play.fire(byId("invite-email-input"), "input", {
       checked: false,
       composing: false,

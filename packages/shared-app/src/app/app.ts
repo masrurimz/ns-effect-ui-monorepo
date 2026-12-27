@@ -1,8 +1,6 @@
-import { FilterSchema, PrioritySchema } from "@ns-effect-ui/domain";
-import * as Match from "effect/Match";
+import { PrioritySchema } from "@ns-effect-ui/domain";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -14,37 +12,37 @@ import { InvitePageNoDeps } from "../pages/invite/index.ts";
 import { MembersPageNoDeps } from "../pages/members/index.ts";
 import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
 import { SignInPageNoDeps } from "../pages/sign-in/index.ts";
-import { TasksPageNoDeps } from "../pages/tasks/index.ts";
-import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
+import { SignUpPageNoDeps } from "../pages/sign-up/index.ts";
 import {
-  AuthFailureReasonSchema,
-  AuthModeSchema,
-  SessionQuery,
-} from "../shared/auth/index.ts";
+  DeleteTaskCommand,
+  TasksPageNoDeps,
+  UndoWindow,
+} from "../pages/tasks/index.ts";
+import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
+import { SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
-import { APP_TITLE } from "../shared/ui/index.ts";
+import { APP_TITLE, ScrollView } from "../shared/ui/index.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
 
 export const AppModelSchema = Schema.Struct({
-  authError: Schema.String,
-  authMode: AuthModeSchema,
   compactMode: Schema.Boolean,
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
   draftTitle: Schema.String,
-  email: Schema.String,
-  filter: FilterSchema,
   hapticsEnabled: Schema.Boolean,
+  hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
-  password: Schema.Redacted(Schema.String),
   priorityOpen: Schema.Boolean,
   route: AppRoute,
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
+  undoTask: Schema.NullOr(
+    Schema.Struct({ id: Schema.String, title: Schema.String })
+  ),
 });
 
 export type AppModel = typeof AppModelSchema.Type;
@@ -52,16 +50,16 @@ export type AppModel = typeof AppModelSchema.Type;
 export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   ChangedRoute: { route: AppRoute },
-  ClickedAuthenticate: {},
   ClickedOpenAccount: {},
   ClickedOpenCharts: {},
   ClickedOpenMembers: {},
-  ClickedOpenComposer: {},
+  ClickedOpenComposer: { title: Schema.String },
   ClickedSyncFeed: {},
+  ClickedUndo: {},
   CreatedTask: {},
-  DeletedTask: { id: Schema.String },
-  DeletedTaskSucceeded: {},
-  FailedAuthentication: { reason: AuthFailureReasonSchema },
+  DeletedTask: { id: Schema.String, title: Schema.String },
+  DeletedTaskSucceeded: { id: Schema.String },
+  FailedDelete: { id: Schema.String },
   FailedTask: { reason: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
   InviteAccepted: {},
@@ -77,23 +75,32 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   RequestedForgotPassword: {},
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
-  SelectedAuthMode: { mode: AuthModeSchema },
+  RequestedSignIn: {},
+  RequestedSignUp: {},
   SelectedDraftPriority: { priority: PrioritySchema },
-  SelectedFilter: { filter: FilterSchema },
-  SubmittedComposer: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
-  ToggledTask: { id: Schema.String },
+  UndoWindowEnded: { id: Schema.String },
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
-  UpdatedEmail: { value: Schema.String },
-  UpdatedPassword: { value: Schema.Redacted(Schema.String) },
   UpdatedTask: {},
   ReturnedToSignIn: {},
   SignedOut: {},
 });
 
 export type AppMessage = typeof AppMessageSchema.Type;
+
+const removeTask = (id: string) =>
+  DeleteTaskCommand.make({ id }).pipe(
+    Command.match({
+      onFailure: () => AppMessageSchema.FailedDelete({ id }),
+      onSuccess: () => AppMessageSchema.DeletedTaskSucceeded({ id }),
+    }),
+    Command.afterRefetch("5 seconds")
+  );
+
+const without = (id: string) => (ids: readonly string[]) =>
+  ids.filter((hidden) => hidden !== id);
 
 export const App = Html.component({
   message: AppMessageSchema,
@@ -109,23 +116,20 @@ export const App = Html.component({
 }).make({
   head: () => [Head.title(APP_TITLE)],
   init: ($) => ({
-    authError: "",
-    authMode: "sign-in" as const,
     compactMode: false,
     draftPriority: "normal" as const,
-    draftTag: "Feature",
+    draftTag: "",
     draftTitle: "",
-    email: "",
-    filter: "all" as const,
     hapticsEnabled: true,
+    hiddenTaskIds: [],
     insetBottom: 0,
     insetTop: 0,
-    password: Redacted.make(""),
     priorityOpen: false,
     route: $.props.route,
     syncCycle: 1,
     tagOpen: false,
     taskError: "",
+    undoTask: null,
   }),
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
@@ -138,16 +142,26 @@ export const App = Html.component({
 
   update: {
     Authenticated: ($) =>
-      $.evolve({ authError: "", password: Redacted.make("") }).run(
+      $.run(
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
           style: "success",
         })
       ),
 
-    ChangedRoute: ($, { route }) => $.evolve({ route }),
+    ChangedRoute: ($, { route }) => {
+      const { undoTask } = $.model;
 
-    ClickedAuthenticate: ($) => $.model,
+      return undoTask === null ||
+        Predicate.isTagged("Tasks")(route) ||
+        Predicate.isTagged("NewTask")(route)
+        ? $.evolve({ route })
+        : $.evolve({ route, undoTask: null }).run(
+            Command.interrupt(UndoWindow),
+            removeTask(undoTask.id)
+          );
+    },
+
     ClickedOpenAccount: ($) =>
       $.run(AppNavigation.Account.push().pipe(Command.asNoop)),
 
@@ -157,11 +171,11 @@ export const App = Html.component({
     ClickedOpenCharts: ($) =>
       $.run(AppNavigation.Charts.push().pipe(Command.asNoop)),
 
-    ClickedOpenComposer: ($) =>
+    ClickedOpenComposer: ($, { title }) =>
       $.evolve({
         draftPriority: "normal" as const,
-        draftTag: "Feature",
-        draftTitle: "",
+        draftTag: "",
+        draftTitle: title,
         priorityOpen: false,
         tagOpen: false,
       }).run(
@@ -188,40 +202,58 @@ export const App = Html.component({
         })
       ),
 
-    DeletedTask: ($) => $.model,
+    ClickedUndo: ($) => {
+      const { undoTask } = $.model;
 
-    DeletedTaskSucceeded: ($) =>
-      $.evolve({ taskError: "" }).run(
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "thud" })
-      ),
+      return undoTask === null
+        ? $.model
+        : $.evolve({
+            hiddenTaskIds: without(undoTask.id),
+            undoTask: null,
+          }).run(
+            Command.interrupt(UndoWindow),
+            TriggerHaptic.make({
+              enabled: $.model.hapticsEnabled,
+              style: "tick",
+            })
+          );
+    },
 
-    FailedAuthentication: ($, { reason }) =>
-      $.evolve({
-        authError: Match.value(reason).pipe(
-          Match.tag(
-            "DecodeFailed",
-            () => "The server returned an unexpected response."
-          ),
-          Match.tag("Forbidden", (failure) =>
-            failure.rules.length > 0
-              ? `Not allowed: ${failure.rules.join(", ")}`
-              : "You are not allowed to sign in."
-          ),
-          Match.tag(
-            "Network",
-            () => "Cannot reach the server. Check your connection."
-          ),
-          Match.tag("RateLimited", (failure) => failure.message),
-          Match.tag("Rejected", (failure) => failure.message),
-          Match.tag("Unauthorized", (failure) => failure.message),
-          Match.exhaustive
+    DeletedTask: ($, { id, title }) => {
+      const previous = $.model.undoTask;
+
+      const next = $.evolve({
+        hiddenTaskIds: (ids) => [...ids, id],
+        taskError: "",
+        undoTask: { id, title },
+      }).run(
+        UndoWindow.make({ id }).pipe(
+          Command.map(() => AppMessageSchema.UndoWindowEnded({ id }))
         ),
+        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "thud" })
+      );
+
+      return previous === null ? next : next.run(removeTask(previous.id));
+    },
+
+    DeletedTaskSucceeded: ($, { id }) =>
+      $.evolve({ hiddenTaskIds: without(id) }),
+
+    FailedDelete: ($, { id }) =>
+      $.evolve({
+        hiddenTaskIds: without(id),
+        taskError: "The task could not be deleted.",
       }).run(
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
           style: "warning",
         })
       ),
+
+    UndoWindowEnded: ($, { id }) =>
+      $.model.undoTask?.id === id
+        ? $.evolve({ undoTask: null }).run(removeTask(id))
+        : $.model,
 
     FailedTask: ($, { reason }) =>
       $.evolve({ taskError: reason }).run(
@@ -245,7 +277,7 @@ export const App = Html.component({
       $.evolve({ draftTag: value, tagOpen: false }),
 
     PasswordResetFinished: ($) =>
-      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     RequestedCloseAccount: ($) =>
       $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
@@ -259,6 +291,12 @@ export const App = Html.component({
     RequestedForgotPassword: ($) =>
       $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
 
+    RequestedSignIn: ($) =>
+      $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
+
+    RequestedSignUp: ($) =>
+      $.run(AppNavigation.SignUp.push().pipe(Command.asNoop)),
+
     RequestedCloseComposer: ($) =>
       $.run(
         AppNavigation.Tasks.replace().pipe(Command.asNoop),
@@ -270,22 +308,10 @@ export const App = Html.component({
     RequestedOpenPriority: ($) => $.evolve({ priorityOpen: true }),
     RequestedOpenTag: ($) => $.evolve({ tagOpen: true }),
 
-    SelectedAuthMode: ($, { mode }) =>
-      $.evolve({ authError: "", authMode: mode }).run(
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
-      ),
-
     SelectedDraftPriority: ($, { priority }) =>
       $.evolve({ draftPriority: priority, priorityOpen: false }).run(
         TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
       ),
-
-    SelectedFilter: ($, { filter }) =>
-      $.evolve({ filter }).run(
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
-      ),
-
-    SubmittedComposer: ($) => $.model,
 
     ToggledCompactMode: ($, { checked }) =>
       $.evolve({ compactMode: checked }).run(
@@ -297,22 +323,16 @@ export const App = Html.component({
         TriggerHaptic.make({ enabled: checked, style: "tick" })
       ),
 
-    ToggledTask: ($) => $.model,
-
     UpdatedDraftTag: ($, { value }) => $.evolve({ draftTag: value }),
 
     UpdatedDraftTitle: ($, { value }) => $.evolve({ draftTitle: value }),
 
-    UpdatedEmail: ($, { value }) => $.evolve({ email: value }),
-
-    UpdatedPassword: ($, { value }) => $.evolve({ password: value }),
-
     ReturnedToSignIn: ($) =>
-      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     SignedOut: ($) =>
-      $.evolve({ password: Redacted.make(""), syncCycle: (c) => c + 1 }).run(
-        AppNavigation.Tasks.replace().pipe(Command.asNoop)
+      $.evolve({ syncCycle: (c) => c + 1 }).run(
+        AppNavigation.SignIn.replace().pipe(Command.asNoop)
       ),
 
     UpdatedTask: ($) =>
@@ -330,6 +350,7 @@ export const App = Html.component({
       : false;
 
     let body;
+    let showsTasks = false;
 
     if (Predicate.isTagged("ResetPassword")(model.route)) {
       body = ResetPasswordPageNoDeps(h, {
@@ -338,6 +359,7 @@ export const App = Html.component({
           PasswordReset: () => AppMessageSchema.PasswordResetFinished(),
           RequestedForgotPassword: () =>
             AppMessageSchema.RequestedForgotPassword(),
+          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
         },
         props: { token: model.route.search.token ?? null },
       });
@@ -365,26 +387,22 @@ export const App = Html.component({
         },
         props: { token: model.route.search.token ?? null },
       });
+    } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
+      body = SignUpPageNoDeps(h, {
+        key: "sign-up",
+        onEmit: {
+          Authenticated: () => AppMessageSchema.Authenticated(),
+          RequestedSignIn: () => AppMessageSchema.RequestedSignIn(),
+        },
+      });
     } else if (!signedIn) {
       body = SignInPageNoDeps(h, {
         key: "sign-in",
         onEmit: {
           Authenticated: () => AppMessageSchema.Authenticated(),
-          AuthenticationFailed: ({ reason }) =>
-            AppMessageSchema.FailedAuthentication({ reason }),
-          EmailUpdated: ({ value }) => AppMessageSchema.UpdatedEmail({ value }),
-          PasswordUpdated: ({ value }) =>
-            AppMessageSchema.UpdatedPassword({ value }),
           RequestedForgotPassword: () =>
             AppMessageSchema.RequestedForgotPassword(),
-          SelectedAuthMode: ({ mode }) =>
-            AppMessageSchema.SelectedAuthMode({ mode }),
-        },
-        props: {
-          authError: model.authError,
-          authMode: model.authMode,
-          email: model.email,
-          password: model.password,
+          RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
         },
       });
     } else if (Predicate.isTagged("Account")(model.route)) {
@@ -394,6 +412,14 @@ export const App = Html.component({
           RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
           RequestedTasks: () => AppMessageSchema.RequestedCloseAccount(),
           SignedOut: () => AppMessageSchema.SignedOut(),
+          ToggledCompactMode: ({ checked }) =>
+            AppMessageSchema.ToggledCompactMode({ checked }),
+          ToggledHaptics: ({ checked }) =>
+            AppMessageSchema.ToggledHaptics({ checked }),
+        },
+        props: {
+          compactMode: model.compactMode,
+          hapticsEnabled: model.hapticsEnabled,
         },
       });
     } else if (Predicate.isTagged("Members")(model.route)) {
@@ -411,15 +437,19 @@ export const App = Html.component({
         },
       });
     } else {
+      showsTasks = true;
       body = TasksPageNoDeps(h, {
         key: "tasks",
         onEmit: {
           ClickedOpenAccount: () => AppMessageSchema.ClickedOpenAccount(),
           ClickedOpenCharts: () => AppMessageSchema.ClickedOpenCharts(),
-          ClickedOpenComposer: () => AppMessageSchema.ClickedOpenComposer(),
+          ClickedOpenComposer: ({ title }) =>
+            AppMessageSchema.ClickedOpenComposer({ title }),
           ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
           CreatedTask: () => AppMessageSchema.CreatedTask(),
-          DeletedTaskSucceeded: () => AppMessageSchema.DeletedTaskSucceeded(),
+          ClickedUndo: () => AppMessageSchema.ClickedUndo(),
+          DeletedTask: ({ id, title }) =>
+            AppMessageSchema.DeletedTask({ id, title }),
           FailedTask: ({ reason }) => AppMessageSchema.FailedTask({ reason }),
           PickedDraftTag: ({ value }) =>
             AppMessageSchema.PickedDraftTag({ value }),
@@ -432,12 +462,6 @@ export const App = Html.component({
           RequestedOpenTag: () => AppMessageSchema.RequestedOpenTag(),
           SelectedDraftPriority: ({ priority }) =>
             AppMessageSchema.SelectedDraftPriority({ priority }),
-          SelectedFilter: ({ filter }) =>
-            AppMessageSchema.SelectedFilter({ filter }),
-          ToggledCompactMode: ({ checked }) =>
-            AppMessageSchema.ToggledCompactMode({ checked }),
-          ToggledHaptics: ({ checked }) =>
-            AppMessageSchema.ToggledHaptics({ checked }),
           UpdatedDraftTag: ({ value }) =>
             AppMessageSchema.UpdatedDraftTag({ value }),
           UpdatedDraftTitle: ({ value }) =>
@@ -450,12 +474,14 @@ export const App = Html.component({
           draftPriority: model.draftPriority,
           draftTag: model.draftTag,
           draftTitle: model.draftTitle,
-          filter: model.filter,
-          hapticsEnabled: model.hapticsEnabled,
+          hiddenTaskIds: model.hiddenTaskIds,
+          insetBottom: model.insetBottom,
+          insetTop: model.insetTop,
           priorityOpen: model.priorityOpen,
           syncCycle: model.syncCycle,
           tagOpen: model.tagOpen,
           taskError: model.taskError,
+          undoTitle: model.undoTask?.title ?? null,
         },
       });
     }
@@ -465,13 +491,12 @@ export const App = Html.component({
     return h.div
       .class("relative h-[100dvh] w-full overflow-hidden bg-background")
       .children(
-        h.div
-          .class("h-full w-full overflow-y-auto bg-background")
-          .style({
-            paddingBottom: `${model.insetBottom}px`,
-            paddingTop: `${model.insetTop}px`,
-          })
-          .children(body),
+        showsTasks
+          ? body
+          : ScrollView(h, {
+              insetBottom: model.insetBottom,
+              insetTop: model.insetTop,
+            }).children(body),
         model.insetTop > 0
           ? h.div
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")

@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "@ns-effect-ui/shared/tokens.css";
-@import "@ns-effect-ui/shared/styles.css";
 @import "./effectcn-base.css";
 
 @source '../../../packages/shared-app/src';
@@ -13,15 +12,22 @@
 
   dialog.ep-sheet {
     top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
     margin-top: 0;
     margin-bottom: 0;
+    transform: translateY(var(--swipe-movement-y, 0px));
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.52);
-    backdrop-filter: blur(4px);
+    background: rgba(0, 0, 0, 0.32);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.ep-sheet {
+      transform: none;
+      transition: none;
+    }
   }
 }

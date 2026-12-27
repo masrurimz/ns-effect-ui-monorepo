@@ -25,9 +25,14 @@ export interface AuthCredentials {
   readonly password: Redacted.Redacted;
 }
 
+export interface SignUpCredentials extends AuthCredentials {
+  readonly name: string;
+}
+
 export interface SessionUser {
   readonly email: string;
   readonly emailVerified: boolean;
+  readonly name: string;
 }
 
 export interface AuthClientService {
@@ -48,7 +53,9 @@ export interface AuthClientService {
   ) => Effect.Effect<void, AuthFailure>;
   readonly signIn: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
   readonly signOut: () => Effect.Effect<void>;
-  readonly signUp: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
+  readonly signUp: (
+    input: SignUpCredentials
+  ) => Effect.Effect<void, AuthFailure>;
   readonly verifyEmail: (token: string) => Effect.Effect<void, AuthFailure>;
 }
 
@@ -71,6 +78,7 @@ const SessionResponseSchema = Schema.Struct({
         Schema.Struct({
           email: Schema.String,
           emailVerified: Schema.Boolean,
+          name: Schema.String,
         })
       ),
     })
@@ -98,7 +106,8 @@ const toAuthFailureReason = (
 
   if (status === 401) {
     return UnauthorizedReasonSchema.make({
-      message: "Email or password is incorrect.",
+      message:
+        "That email and password don't match. Try again or reset your password.",
     });
   }
 
@@ -137,15 +146,14 @@ export class AuthClient extends Context.Service<
       const baseUrl = normalizeApiBaseUrl(yield* ApiBaseUrl);
 
       const authenticate = Effect.fn("shared/AuthClient.authenticate")(
-        function* authenticateWithPath(path: string, input: AuthCredentials) {
+        function* authenticateWithPath(
+          path: string,
+          payload: Readonly<Record<string, string>>
+        ) {
           const response = yield* httpClient
             .execute(
               HttpClientRequest.post(`${baseUrl}/api/auth${path}`).pipe(
-                HttpClientRequest.bodyJsonUnsafe({
-                  email: input.email,
-                  name: input.email,
-                  password: Redacted.value(input.password),
-                })
+                HttpClientRequest.bodyJsonUnsafe(payload)
               )
             )
             .pipe(
@@ -257,6 +265,7 @@ export class AuthClient extends Context.Service<
               : Option.some<SessionUser>({
                   email: session.user.email,
                   emailVerified: session.user.emailVerified,
+                  name: session.user.name,
                 });
           }
         ),
@@ -268,7 +277,11 @@ export class AuthClient extends Context.Service<
           ),
         sendVerificationEmail: (email) =>
           call("/send-verification-email", { email }),
-        signIn: (input) => authenticate("/sign-in/email", input),
+        signIn: (input) =>
+          authenticate("/sign-in/email", {
+            email: input.email,
+            password: Redacted.value(input.password),
+          }),
         signOut: Effect.fn("shared/AuthClient.signOut")(function* signOut() {
           const bearer = yield* bearerToken();
 
@@ -282,7 +295,12 @@ export class AuthClient extends Context.Service<
             )
           );
         }),
-        signUp: (input) => authenticate("/sign-up/email", input),
+        signUp: (input) =>
+          authenticate("/sign-up/email", {
+            email: input.email,
+            name: input.name.trim(),
+            password: Redacted.value(input.password),
+          }),
         verifyEmail: Effect.fn("shared/AuthClient.verifyEmail")(
           function* verifyEmail(token: string) {
             yield* httpClient
@@ -306,7 +324,7 @@ export class AuthClient extends Context.Service<
     })
   );
 
-  static layerTest() {
+  static layerTest(email = "test@example.com") {
     return Layer.effect(
       AuthClient,
       Effect.gen(function* buildTest() {
@@ -327,8 +345,9 @@ export class AuthClient extends Context.Service<
                 onNone: () => Option.none<SessionUser>(),
                 onSome: () =>
                   Option.some<SessionUser>({
-                    email: "test@example.com",
+                    email,
                     emailVerified: true,
+                    name: "Test User",
                   }),
               });
             }

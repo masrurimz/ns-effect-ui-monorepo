@@ -7,6 +7,57 @@ import { ApiBaseUrl } from "../api/api-base-url.ts";
 import { AuthClient } from "./auth-client.ts";
 import { TokenStore } from "./token-store.ts";
 
+it.effect("sends the trimmed name on sign-up and no name on sign-in", () => {
+  const bodies: string[] = [];
+
+  const layer = AuthClient.layer.pipe(
+    Layer.provideMerge(TokenStore.layerTest()),
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(
+      Layer.succeed(FetchHttpClient.Fetch, (request, init) =>
+        new Request(request, init).text().then((text) => {
+          bodies.push(text);
+
+          return Response.json(
+            {
+              token: "test-token",
+              user: {
+                email: "dewi@example.com",
+                id: "user-1",
+                name: "Dewi Lestari",
+              },
+            },
+            { status: 200 }
+          );
+        })
+      )
+    ),
+    Layer.provide(Layer.succeed(ApiBaseUrl, "http://api.test"))
+  );
+
+  return Effect.gen(function* test() {
+    const authClient = yield* AuthClient;
+
+    yield* authClient.signUp({
+      email: "dewi@example.com",
+      name: "  Dewi Lestari  ",
+      password: Redacted.make("password-123"),
+    });
+    yield* authClient.signIn({
+      email: "dewi@example.com",
+      password: Redacted.make("password-123"),
+    });
+
+    expect(bodies).toHaveLength(2);
+    expect(JSON.parse(bodies[0] ?? "")).toMatchObject({
+      email: "dewi@example.com",
+      name: "Dewi Lestari",
+      password: "password-123",
+    });
+    expect(JSON.parse(bodies[1] ?? "")).not.toHaveProperty("name");
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("clears the token and stored workspace on sign out", () =>
   Effect.gen(function* test() {
     const authClient = yield* AuthClient;

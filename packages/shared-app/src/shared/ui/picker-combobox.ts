@@ -15,12 +15,7 @@ import {
   ComboboxTrigger,
 } from "./effectcn/index.ts";
 import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
-import {
-  GroupedSeparator,
-  popoverOptionRowClass,
-  SheetOptionRow,
-  sheetCardClass,
-} from "./grouped-row.ts";
+import { popoverOptionRowClass, SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
@@ -84,7 +79,7 @@ const PickerComboboxSheet = <Msg>(
     text: options.value ?? "",
   });
 
-  const search = h.div.class("mb-3 h-11 w-full").children(
+  const search = h.div.class("mb-2 h-12 w-full").children(
     options.open
       ? SearchField(h, {
           id: options.id === undefined ? undefined : `${options.id}-search`,
@@ -95,38 +90,19 @@ const PickerComboboxSheet = <Msg>(
       : null
   );
 
-  const doneButton = h.button
-    .attr("type", "button")
-    .class("rounded-lg px-3 py-3 -mr-3 text-sm font-semibold text-foreground")
-    .on("click", options.onOpenChange(false))
-    .children("Done");
-
-  const done =
-    options.id === undefined ? doneButton : doneButton.id(`${options.id}-done`);
-
-  const clear =
-    options.value === null
-      ? null
-      : h.button
-          .attr("type", "button")
-          .attr("aria-label", `${options.label} Clear`)
-          .class(
-            "mt-1 flex h-11 w-full items-center justify-center rounded-xl px-4 text-xs font-semibold text-destructive"
-          )
-          .on("click", options.onCleared())
-          .children("Clear tag");
-
   const showUseRow =
     query !== "" &&
     !options.items.some((item) => item.label.toLowerCase() === query);
 
   const useRow = SheetOptionRow(h, {
-    ariaLabel: `+ Use “${sheetText}”`,
+    ariaLabel: `Add “${sheetText}” as a new tag`,
     onPicked: options.onPicked(sheetText),
     selected: false,
   }).children(
     LucideIcon(h, Plus, "text-muted-foreground size-4 shrink-0"),
-    h.span.class("min-w-0 flex-1 truncate").children(`Use “${sheetText}”`),
+    h.span
+      .class("min-w-0 flex-1 truncate")
+      .children(`Add “${sheetText}” as a new tag`),
     h.span.class("size-4 shrink-0")
   );
 
@@ -162,15 +138,11 @@ const PickerComboboxSheet = <Msg>(
 
   const entries = showUseRow ? [...optionRows, useRow] : optionRows;
 
-  const cardEntries = entries.flatMap((row, index) =>
-    index === 0 ? [row] : [GroupedSeparator(h), row]
-  );
-
   const emptyRow =
     visible.length === 0 && !showUseRow
       ? [
           h.p
-            .class("px-5 py-3 text-sm text-muted-foreground")
+            .class("px-4 py-3 text-base text-muted-foreground")
             .children("No matching tag"),
         ]
       : [];
@@ -180,6 +152,7 @@ const PickerComboboxSheet = <Msg>(
     insetBottom: options.insetBottom,
     keyboardHeight: options.keyboardHeight,
     onCancel: options.onOpenChange(false),
+    onSwipeClose: options.onOpenChange(false),
     open: options.open,
   })
     .attr("data-dismissable", "false")
@@ -188,20 +161,26 @@ const PickerComboboxSheet = <Msg>(
       h.div.class("mx-auto w-full max-w-[640px]").children(
         SheetHeader(h, {
           label: options.label,
-          trailing: done,
+          onClose: options.onOpenChange(false),
+          trailing:
+            options.value === null
+              ? undefined
+              : h.button
+                  .attr("type", "button")
+                  .attr("aria-label", `${options.label} Clear`)
+                  .class(
+                    "relative flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-3 text-sm font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"
+                  )
+                  .on("click", options.onCleared())
+                  .children("Clear"),
         }),
         search,
         h.div
-          .attr("data-sheet-card", "")
           .attr("role", "listbox")
           .attr("aria-label", `${options.label} options`)
-          .class(sheetCardClass)
-          .children(
-            h.div
-              .class("flex max-h-[272px] flex-col overflow-y-auto")
-              .children(...cardEntries, ...emptyRow)
-          ),
-        clear
+          .attr("data-swipe-ignore", "y")
+          .class("flex max-h-[272px] flex-col gap-1 overflow-y-auto")
+          .children(...entries, ...emptyRow)
       )
     );
 
@@ -275,7 +254,10 @@ const PickerComboboxPopover = <Msg>(
           });
 
           const labelledItem = isUseItem
-            ? comboboxItem.attr("aria-label", `+ Use “${trimmedQuery}”`)
+            ? comboboxItem.attr(
+                "aria-label",
+                `Add “${trimmedQuery}” as a new tag`
+              )
             : comboboxItem.attr("aria-label", `${options.label} ${item.label}`);
 
           return labelledItem.children(
@@ -284,7 +266,9 @@ const PickerComboboxPopover = <Msg>(
               : []),
             h.span
               .class("min-w-0 flex-1 truncate")
-              .children(isUseItem ? `Use “${trimmedQuery}”` : item.label),
+              .children(
+                isUseItem ? `Add “${trimmedQuery}” as a new tag` : item.label
+              ),
             selected
               ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
               : h.span.class("size-4 shrink-0")

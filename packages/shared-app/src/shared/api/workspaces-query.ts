@@ -14,6 +14,8 @@ export const WorkspacesViewSchema = Schema.Struct({
   workspaces: Schema.Array(WorkspaceSummarySchema),
 });
 
+export type WorkspacesView = typeof WorkspacesViewSchema.Type;
+
 export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
   "app/Workspaces",
   {

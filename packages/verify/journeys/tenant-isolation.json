@@ -5,12 +5,13 @@
     "equals": "1"
   },
   { "do": "goto", "path": "/" },
-  { "do": "click", "text": "Sign up" },
+  { "do": "click", "text": "Create an account" },
+  { "do": "fill", "label": "Name", "value": "Other User" },
   { "do": "fill", "label": "Email", "value": "other@example.com" },
   { "do": "fill", "label": "Password", "value": "other-password-123" },
-  { "do": "click", "text": "Continue" },
-  { "do": "expect", "text": "+ New Task" },
-  { "do": "expect", "label": "Total tasks", "has": "0" },
+  { "do": "click", "text": "Create account" },
+  { "do": "expect", "label": "New task details" },
+  { "do": "expect", "text": "Nothing to do yet" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },
   { "do": "shot", "name": "01-other-user-empty" }
 ]

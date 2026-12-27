@@ -4,10 +4,6 @@ export const PrioritySchema = Schema.Literals(["high", "normal", "low"]);
 
 export type Priority = typeof PrioritySchema.Type;
 
-export const FilterSchema = Schema.Literals(["all", "active", "done"]);
-
-export type Filter = typeof FilterSchema.Type;
-
 export const TaskSchema = Schema.Struct({
   done: Schema.Boolean,
   dueAt: Schema.optionalKey(Schema.NullOr(Schema.DateTimeUtc)),

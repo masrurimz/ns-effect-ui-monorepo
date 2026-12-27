@@ -1,9 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Component } from "effect/ui";
+import { Swipe } from "effect/ui/kit";
 
 import {
   isCompact,
   pickerSurface,
   sheetDialogClass,
+  sheetSwipeCloseMessage,
 } from "./picker-surface.ts";
 
 describe("pickerSurface", () => {
@@ -74,18 +77,51 @@ describe("sheetDialogClass", () => {
   });
 
   it("caps web sheets at 640 and centres them", () => {
-    expect(sheetDialogClass(false)).toContain("w-full");
+    expect(sheetDialogClass(false)).toContain("w-[min(640px,calc(100%-1rem))]");
 
     expect(sheetDialogClass(false)).toContain("max-w-[640px]");
 
     expect(sheetDialogClass(false)).toContain("mx-auto");
 
-    expect(sheetDialogClass(false)).toContain("bg-background");
+    expect(sheetDialogClass(false)).toContain("bg-card");
 
-    expect(sheetDialogClass(false)).not.toContain("bg-popover");
+    expect(sheetDialogClass(false)).not.toContain("bg-background");
 
-    expect(sheetDialogClass(false)).toContain("max-h-[calc(100vh-2rem)]");
+    expect(sheetDialogClass(false)).toContain("rounded-[32px]");
+
+    expect(sheetDialogClass(false)).toContain("max-h-[calc(100dvh-1rem)]");
 
     expect(sheetDialogClass(false)).toContain("overflow-y-auto");
+  });
+
+  it("uses the card colour on device sheets", () => {
+    expect(sheetDialogClass(true)).toContain("bg-card");
+
+    expect(sheetDialogClass(true)).toContain("rounded-t-[28px]");
+  });
+});
+
+describe("sheetSwipeCloseMessage", () => {
+  const [started, cancelled, dismissed] = Swipe.Event.members;
+
+  it("closes on a dismissed downward swipe with the cancel message", () => {
+    expect(
+      sheetSwipeCloseMessage(dismissed.make({ direction: "down" }), "cancelled")
+    ).toBe("cancelled");
+  });
+
+  it("does not close on a short drag that the swipe cancels", () => {
+    expect(sheetSwipeCloseMessage(cancelled.make({}), "cancelled")).toBe(
+      Component.noop
+    );
+    expect(sheetSwipeCloseMessage(started.make({}), "cancelled")).toBe(
+      Component.noop
+    );
+  });
+
+  it("does not close on a dismissed swipe in another direction", () => {
+    expect(
+      sheetSwipeCloseMessage(dismissed.make({ direction: "up" }), "cancelled")
+    ).toBe(Component.noop);
   });
 });

@@ -296,8 +296,8 @@ const openComposer = async (
   await page.locator("#new-task-btn").click();
 
   await requireSurface(
-    page.getByText("New Task", { exact: true }),
-    "composer (New Task heading)",
+    page.getByText("New task", { exact: true }),
+    "composer (New task heading)",
     sink
   );
 };
@@ -363,7 +363,7 @@ const assertSheetBounds = async (
 
   const viewport = page.viewportSize();
 
-  const expected = Math.min(width, 640);
+  const expected = Math.min(width - 16, 640);
 
   check(sink, box !== null, `${width} ${label}: sheet has no bounds`);
 
@@ -384,8 +384,8 @@ const assertSheetBounds = async (
 
     check(
       sink,
-      Math.abs(box.y + box.height - viewport.height) <= tolerance,
-      `${width} ${label}: sheet not docked to bottom`
+      Math.abs(box.y + box.height - (viewport.height - 8)) <= tolerance,
+      `${width} ${label}: sheet not floating 8px above the bottom`
     );
   }
 };
@@ -477,9 +477,9 @@ const assertSavedTagRows = async (
   where: string
 ): Promise<void> => {
   const tagResults = await Promise.all(
-    ["Feature", "SweepTag"].map(async (tag) => {
+    ["General", "SweepTag"].map(async (tag) => {
       const visible = await page
-        .getByLabel(`Category Tag ${tag}`, { exact: true })
+        .getByLabel(`Tag ${tag}`, { exact: true })
         .waitFor({ state: "visible", timeout: 3000 })
         .then(() => true)
         .catch(() => false);
@@ -597,7 +597,7 @@ const cancelComposer = async (page: Page): Promise<void> => {
     ? back.click()
     : page.getByRole("button", { exact: true, name: "Cancel" }).click());
 
-  await page.getByText("New Task", { exact: true }).waitFor({
+  await page.getByText("New task", { exact: true }).waitFor({
     state: "hidden",
   });
 };
@@ -609,14 +609,16 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
 
   await openComposer(page);
 
-  await page.getByLabel("Task Title").fill(`Sweep task ${n}`);
+  await page.getByLabel("Title", { exact: true }).fill(`Sweep task ${n}`);
 
   if (n === 2) {
-    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Tag", { exact: true }).click();
 
     await page.getByLabel("Search tags", { exact: true }).fill("SweepTag");
 
-    const useRow = page.getByLabel("+ Use “SweepTag”", { exact: true });
+    const useRow = page.getByLabel("Add “SweepTag” as a new tag", {
+      exact: true,
+    });
 
     await useRow.waitFor();
 
@@ -673,11 +675,6 @@ const runWidth = async (
     await requireSurface(
       page.locator("#new-task-btn"),
       "dashboard (new task button)",
-      sink
-    );
-    await requireSurface(
-      page.locator("#telemetry-status"),
-      "telemetry status",
       sink
     );
 
@@ -779,7 +776,7 @@ const runWidth = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    const tagTrigger = page.getByLabel("Category Tag", {
+    const tagTrigger = page.getByLabel("Tag", {
       exact: true,
     });
 
@@ -789,7 +786,9 @@ const runWidth = async (
 
     await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
-    await page.getByLabel("+ Use “NewSweepTag”", { exact: true }).waitFor();
+    await page
+      .getByLabel("Add “NewSweepTag” as a new tag", { exact: true })
+      .waitFor();
 
     if (width < 768) {
       check(
@@ -810,8 +809,8 @@ const runWidth = async (
         page,
         sink,
         width,
-        "#task-composer-dialog [aria-label='+ Use “NewSweepTag”']",
-        page.getByLabel("+ Use “NewSweepTag”", { exact: true })
+        "#task-composer-dialog [aria-label='Add “NewSweepTag” as a new tag']",
+        page.getByLabel("Add “NewSweepTag” as a new tag", { exact: true })
       );
 
       await assertInsideDialog(
@@ -825,7 +824,9 @@ const runWidth = async (
 
     await captureState(page, sink, states, width, "tag", screenshot);
 
-    const useRow = page.getByLabel("+ Use “NewSweepTag”", { exact: true });
+    const useRow = page.getByLabel("Add “NewSweepTag” as a new tag", {
+      exact: true,
+    });
 
     await useRow.scrollIntoViewIfNeeded();
 
@@ -914,18 +915,15 @@ const runCoarseCell = async (
 
     await page.getByLabel("Email").fill("websweep@example.com");
 
-    await page.getByLabel("Password").fill("verify-password-123");
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("verify-password-123");
 
-    await page.getByText("Continue", { exact: true }).click({ force: true });
+    await page.getByLabel("Sign in", { exact: true }).click({ force: true });
 
     await requireSurface(
       page.locator("#new-task-btn"),
       "dashboard (new task button)",
-      sink
-    );
-    await requireSurface(
-      page.locator("#telemetry-status"),
-      "telemetry status",
       sink
     );
 
@@ -1000,13 +998,15 @@ const runCoarseCell = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Tag", { exact: true }).click();
 
     await assertSavedTagRows(page, sink, "1024 coarse");
 
     await page.getByLabel("Search tags", { exact: true }).fill("NewSweepTag");
 
-    await page.getByLabel("+ Use “NewSweepTag”", { exact: true }).waitFor();
+    await page
+      .getByLabel("Add “NewSweepTag” as a new tag", { exact: true })
+      .waitFor();
 
     check(
       sink,
@@ -1025,7 +1025,9 @@ const runCoarseCell = async (
       path: path.join(outputDir, "1024-coarse-tag.png"),
     });
 
-    const useRow = page.getByLabel("+ Use “NewSweepTag”", { exact: true });
+    const useRow = page.getByLabel("Add “NewSweepTag” as a new tag", {
+      exact: true,
+    });
 
     await useRow.scrollIntoViewIfNeeded();
 
@@ -1160,22 +1162,25 @@ page.on("pageerror", (error) => {
 try {
   await page.goto(base);
 
-  await page.getByText("Sign up", { exact: true }).click({ force: true });
+  await page
+    .getByText("Create an account", { exact: true })
+    .click({ force: true });
+
+  await page.getByLabel("Name").fill("Websweep User");
 
   await page.getByLabel("Email").fill("websweep@example.com");
 
-  await page.getByLabel("Password").fill("verify-password-123");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("verify-password-123");
 
-  await page.getByText("Continue", { exact: true }).click({ force: true });
+  await page
+    .getByText("Create account", { exact: true })
+    .click({ force: true });
 
   await requireSurface(
     page.locator("#new-task-btn"),
     "dashboard (new task button)",
-    failures
-  );
-  await requireSurface(
-    page.locator("#telemetry-status"),
-    "telemetry status",
     failures
   );
 

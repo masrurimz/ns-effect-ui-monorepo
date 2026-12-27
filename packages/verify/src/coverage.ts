@@ -229,7 +229,7 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/tasks/**",
     ],
     id: "toggle-delete-task",
-    rule: "A returning user toggles a task done, filters it, and deletes it from the list and the database.",
+    rule: "A returning user marks a task done, finds it in the folded Done list, brings it back with Undo after a delete, and deletes it from the list and the database.",
     sawFail:
       "With the row count expected at 1 after the delete, the journey failed at that step.",
   },
@@ -303,6 +303,7 @@ export const coverage: readonly Entry[] = [
       "packages/shared-app/src/pages/verify-email/**",
       "packages/shared-app/src/pages/account/**",
       "packages/shared-app/src/pages/sign-in/**",
+      "packages/shared-app/src/pages/sign-up/**",
       "packages/shared-app/src/shared/auth/**",
       "packages/verify/src/stack.ts",
       "packages/verify/src/drive.ts",

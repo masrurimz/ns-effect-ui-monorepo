@@ -8,6 +8,7 @@ import { TokenStore } from "./token-store.ts";
 export const SessionUserSchema = Schema.Struct({
   email: Schema.String,
   emailVerified: Schema.Boolean,
+  name: Schema.String,
 });
 
 export class SessionQuery extends Query.Service<SessionQuery>()("app/Session", {

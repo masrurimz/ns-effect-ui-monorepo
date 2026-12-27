@@ -250,14 +250,15 @@ An `expect` step with `text` matches the whole element text. A longer sentence t
 | --- | --- | --- |
 | `create-task` | Sign-up of `verify@example.com`, an empty list, a created task that survives a reload and exists in Postgres | nothing |
 | `tenant-isolation` | A second user sees an empty list while the first user's task exists in the database | `create-task`, task not yet deleted |
-| `toggle-delete-task` | Sign-in, toggling done, the `Done` filter, deleting the task | `create-task` |
+| `toggle-delete-task` | Sign-in, marking done, the folded Done list, Undo after a delete, deleting the task | `create-task` |
 | `pickers` | Sign-in, a free-entry tag typed in the tag sheet and stored on a seed task, then priority High and that tag picked from their sheets on a second task, stored tag and priority read from Postgres after reload | `create-task` |
 
-- Target what a person sees or hears, never an element id. Ids do not reach the Android accessibility tree. Visible text takes `text`, such as `Sign up`, `Continue`, `+ New Task`, `Create Task`, `Done`. A field or a value takes `label`, such as `Email`, `Password`, `Task Title`, `Total tasks`, `Completed tasks`, `Delete Verify the web journey`.
+- Target what a person sees or hears, never an element id. Ids do not reach the Android accessibility tree. Visible text takes `text`, such as `Sign up`, `Continue`, `Create task`, `Undo`. A field or a value takes `label`, such as `Email`, `Password`, `Title`, `New task details`, `Done, 1`, `Delete Verify the web journey`.
 - A target must match one element on every platform. When two elements share a name, change the copy or add an `aria-label` that contains the visible text. Never put an `aria-label` on a password field, because Android copies the field's text into the label.
 - On Android, a labelled element that also shows text is named `label. text`. The driver accepts that form.
 - Clicking a task title toggles it. There is no checkbox to target.
-- `Total tasks` counts the current user's tasks only. Use `sql` to see every tenant's rows.
+- The task list shows the current user's tasks only. Use `sql` to see every tenant's rows.
+- A delete reaches the database after the six-second Undo window. Wait for `Undo` to go before a `sql` step.
 - Sign-up with an existing email stays on the auth screen. A reused run fails `create-task` for that reason. Start a new run.
 
 To add a journey, write the steps from the user's side and run it. Change one `has` or `equals` to a wrong value and see `FAILED`, then change it back. Add the journey to the coverage list with its `needs`.

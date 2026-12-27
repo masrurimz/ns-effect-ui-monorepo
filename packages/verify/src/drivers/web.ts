@@ -187,7 +187,7 @@ export const createWebDriver = async ({
         const dialog = document.querySelector("dialog#task-composer-dialog");
 
         return {
-          behind: (document.body.textContent ?? "").includes("+ New Task"),
+          behind: document.querySelector("#new-task-btn") !== null,
           open: dialog?.hasAttribute("open") ?? false,
         };
       });
@@ -215,7 +215,7 @@ export const createWebDriver = async ({
 
       const viewportWidth = page.viewportSize()?.width ?? 0;
 
-      const want = Math.min(viewportWidth, 640);
+      const want = Math.min(viewportWidth - 16, 640);
 
       if (
         box === null ||

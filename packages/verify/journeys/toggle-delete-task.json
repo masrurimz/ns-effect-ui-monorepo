@@ -1,30 +1,36 @@
 [
   { "do": "goto", "path": "/" },
-  { "do": "click", "text": "Sign in" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
-  { "do": "click", "text": "Continue" },
+  { "do": "click", "label": "Sign in" },
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "click", "text": "Verify the web journey" },
-  { "do": "expect", "label": "Completed tasks", "has": "1" },
+  { "do": "expect", "text": "Verify the web journey", "gone": true },
   {
     "do": "sql",
     "query": "SELECT done FROM tasks WHERE title = 'Verify the web journey'",
     "equals": "t"
   },
-  { "do": "click", "label": "Done" },
+  { "do": "click", "label": "Done, 1" },
   { "do": "expect", "text": "Verify the web journey" },
-  { "do": "shot", "name": "01-done-filter" },
-  { "do": "click", "label": "Active" },
-  { "do": "expect", "text": "Verify the web journey", "gone": true },
-  { "do": "click", "label": "All" },
+  { "do": "shot", "name": "01-done-open" },
   { "do": "click", "label": "Delete Verify the web journey" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },
-  { "do": "expect", "label": "Total tasks", "has": "0" },
+  { "do": "shot", "name": "02-undo" },
+  { "do": "click", "text": "Undo" },
+  { "do": "expect", "text": "Verify the web journey" },
+  { "do": "reload" },
+  { "do": "click", "label": "Done, 1" },
+  { "do": "click", "label": "Delete Verify the web journey" },
+  { "do": "expect", "text": "Verify the web journey", "gone": true },
+  { "do": "expect", "text": "Undo", "gone": true },
+  { "do": "shot", "name": "03-deleted" },
   {
     "do": "sql",
     "query": "SELECT count(*) FROM tasks WHERE title = 'Verify the web journey'",
     "equals": "0"
   },
-  { "do": "shot", "name": "02-deleted" }
+  { "do": "reload" },
+  { "do": "expect", "label": "New task details" },
+  { "do": "expect", "label": "Done, 1", "gone": true }
 ]

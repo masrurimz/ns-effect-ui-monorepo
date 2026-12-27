@@ -91,14 +91,9 @@ export { RequestedTenant } from "./requested-tenant.ts";
 
 export { NotFound } from "./errors/not-found.ts";
 
-export {
-  FilterSchema,
-  initialTasks,
-  PrioritySchema,
-  TaskSchema,
-} from "./tasks/task.ts";
+export { initialTasks, PrioritySchema, TaskSchema } from "./tasks/task.ts";
 
-export type { Filter, Priority, Task } from "./tasks/task.ts";
+export type { Priority, Task } from "./tasks/task.ts";
 
 export { TaskNotFound } from "./tasks/task-not-found.ts";
 
