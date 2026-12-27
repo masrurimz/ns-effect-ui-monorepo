@@ -296,8 +296,8 @@ const openComposer = async (
   await page.locator("#new-task-btn").click();
 
   await requireSurface(
-    page.getByText("New Task", { exact: true }),
-    "composer (New Task heading)",
+    page.getByText("New task", { exact: true }),
+    "composer (New task heading)",
     sink
   );
 };
@@ -479,7 +479,7 @@ const assertSavedTagRows = async (
   const tagResults = await Promise.all(
     ["Feature", "SweepTag"].map(async (tag) => {
       const visible = await page
-        .getByLabel(`Category Tag ${tag}`, { exact: true })
+        .getByLabel(`Tag ${tag}`, { exact: true })
         .waitFor({ state: "visible", timeout: 3000 })
         .then(() => true)
         .catch(() => false);
@@ -597,7 +597,7 @@ const cancelComposer = async (page: Page): Promise<void> => {
     ? back.click()
     : page.getByRole("button", { exact: true, name: "Cancel" }).click());
 
-  await page.getByText("New Task", { exact: true }).waitFor({
+  await page.getByText("New task", { exact: true }).waitFor({
     state: "hidden",
   });
 };
@@ -609,10 +609,10 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
 
   await openComposer(page);
 
-  await page.getByLabel("Task Title").fill(`Sweep task ${n}`);
+  await page.getByLabel("Title", { exact: true }).fill(`Sweep task ${n}`);
 
   if (n === 2) {
-    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Tag", { exact: true }).click();
 
     await page.getByLabel("Search tags", { exact: true }).fill("SweepTag");
 
@@ -673,11 +673,6 @@ const runWidth = async (
     await requireSurface(
       page.locator("#new-task-btn"),
       "dashboard (new task button)",
-      sink
-    );
-    await requireSurface(
-      page.locator("#telemetry-status"),
-      "telemetry status",
       sink
     );
 
@@ -779,7 +774,7 @@ const runWidth = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    const tagTrigger = page.getByLabel("Category Tag", {
+    const tagTrigger = page.getByLabel("Tag", {
       exact: true,
     });
 
@@ -923,11 +918,6 @@ const runCoarseCell = async (
       "dashboard (new task button)",
       sink
     );
-    await requireSurface(
-      page.locator("#telemetry-status"),
-      "telemetry status",
-      sink
-    );
 
     const coarse = await page.evaluate(
       () => matchMedia("(pointer: coarse)").matches
@@ -1000,7 +990,7 @@ const runCoarseCell = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    await page.getByLabel("Category Tag", { exact: true }).click();
+    await page.getByLabel("Tag", { exact: true }).click();
 
     await assertSavedTagRows(page, sink, "1024 coarse");
 
@@ -1171,11 +1161,6 @@ try {
   await requireSurface(
     page.locator("#new-task-btn"),
     "dashboard (new task button)",
-    failures
-  );
-  await requireSurface(
-    page.locator("#telemetry-status"),
-    "telemetry status",
     failures
   );
 

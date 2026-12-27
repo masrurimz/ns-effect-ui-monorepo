@@ -12,7 +12,7 @@ Check: `bun run check`
 
 ## 1. Domain
 
-- `packages/domain/src/tasks/task.ts`: rename the entity schema, its fields and its filter literals to your entity.
+- `packages/domain/src/tasks/task.ts`: rename the entity schema and its fields to your entity.
 - `packages/domain/src/tasks/task-not-found.ts`: rename the tagged not-found error.
 - `packages/domain/src/access.ts`: rename the actions, the resource name and the fact fields in the role table.
 - `packages/domain/src/index.ts`: update the exports.
@@ -72,7 +72,11 @@ Check: `bun run test apps/api/test`
 
 - `packages/shared-app/src/app/routes.ts`: the routes for your entity. Delete the charts route.
 - `packages/shared-app/src/app/app.ts`: the model draft fields and messages for your entity. Delete the sample-only messages and handlers.
-- `packages/shared-app/src/pages/tasks/ui/tasks-page.ts`: the list page for your entity, with its filters, composer and row actions. Delete the sample stat cards, settings card and runtime card, and the charts button.
+- `packages/shared-app/src/pages/tasks/ui/tasks-page.ts`: the list page for your entity, with its composer and row actions.
+- `packages/shared-app/src/pages/tasks/ui/task-home.ts`: the home view with the rows, the quick add field and the progress card. Delete the progress card and the charts button.
+- `packages/shared-app/src/pages/tasks/ui/tasks-page-message.ts`: the page messages.
+- `packages/shared-app/src/pages/tasks/ui/task-groups.ts`: the due date groups. Delete this file and its test when your entity has no due date.
+- `packages/shared-app/src/pages/tasks/ui/undo-window.ts`: the wait before a delete is final. Keep it for any entity.
 - `packages/shared-app/src/pages/tasks/ui/create-task.ts`: the create command.
 - `packages/shared-app/src/pages/tasks/ui/toggle-task.ts`: the update command for your entity. Rename it with the action.
 - `packages/shared-app/src/pages/tasks/ui/delete-task.ts`: the delete command.
@@ -100,11 +104,6 @@ Check: `bun run test`
 - `packages/verify/journeys/tenant-isolation.json`: point it at your create journey.
 - `packages/verify/journeys/pickers.json`: rewrite it for your pickers, or delete it with the sample pickers.
 - `packages/verify/journeys/routing.json`: rewrite the route expectations.
-- `packages/verify/src/ui-audit/settings.ts`: delete this file. It holds the settings card checks.
-- `packages/verify/src/ui-audit/stat.ts`: delete this file. It holds the sample stat card checks.
-- `packages/verify/src/ui-audit/chart.ts`: delete this file. It holds the sample chart checks.
-- `packages/verify/src/ui-audit/priority.ts`: delete this file. It holds the sample priority picker helper.
-- `packages/verify/src/ui-audit/telemetry.ts`: delete this file, and remove its one call from `packages/verify/src/ui-audit.ts`.
 - `packages/verify/src/websweep.ts`: remove the waits for deleted sample surfaces. A missing surface now fails with a named check instead of a bare timeout.
 
 Two journey rules matter during the rewrite. An `expect` step with `text` matches the whole element text, so a sentence with more words after it does not match. Journeys that share one stack see rows created by earlier journeys, so never assume that a name your journey creates does not exist yet.

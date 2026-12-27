@@ -187,7 +187,7 @@ export const createWebDriver = async ({
         const dialog = document.querySelector("dialog#task-composer-dialog");
 
         return {
-          behind: (document.body.textContent ?? "").includes("+ New Task"),
+          behind: document.querySelector("#new-task-btn") !== null,
           open: dialog?.hasAttribute("open") ?? false,
         };
       });
