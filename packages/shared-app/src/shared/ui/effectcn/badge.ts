@@ -26,7 +26,6 @@ const sizes = {
 } as const;
 
 export type BadgeVariant = keyof typeof variants;
-
 export type BadgeSize = keyof typeof sizes;
 
 interface BadgeOptions {

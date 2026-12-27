@@ -194,7 +194,6 @@ export const AutocompleteSeparator = <Msg>(
   options: ClassOption & { readonly key?: string | undefined } = {}
 ) => {
   const element = h.div.class(cn("bg-border -mx-1 my-1 h-px", options.class));
-
   return autocomplete.separator(
     options.key === undefined ? element : element.key(options.key)
   );

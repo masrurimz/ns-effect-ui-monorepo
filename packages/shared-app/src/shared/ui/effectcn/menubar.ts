@@ -5,7 +5,6 @@ import type { Menu, Menubar, MenuTriggerOptions } from "effect/ui/kit";
 import { cn } from "./cn.ts";
 
 type MenubarParts = Component.Headless.Parts<typeof Menubar>;
-
 type MenuParts = Component.Headless.Parts<typeof Menu>;
 
 interface ClassOption {
@@ -35,7 +34,6 @@ export const MenubarTrigger = <Msg>(
   options: MenuTriggerOptions & ClassOption = {}
 ) => {
   const { class: className, ...trigger } = options;
-
   return menu.trigger({
     ...trigger,
     element: h.button.class(

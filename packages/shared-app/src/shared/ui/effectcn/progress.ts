@@ -7,7 +7,6 @@ import { cn } from "./cn.ts";
 type ProgressParts = Component.Headless.Parts<typeof Progress>;
 
 const sizes = { sm: "sm", md: "md", lg: "lg" } as const;
-
 const variants = {
   default: "default",
   success: "success",
@@ -15,7 +14,6 @@ const variants = {
 } as const;
 
 export type ProgressSize = keyof typeof sizes;
-
 export type ProgressVariant = keyof typeof variants;
 
 interface ClassOption {

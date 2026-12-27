@@ -48,7 +48,6 @@ export const ButtonGroupSeparator = <Msg>(
   } = {}
 ) => {
   const orientation = options.orientation ?? "vertical";
-
   return h.div
     .attrs({ role: "separator", "aria-orientation": orientation })
     .class(

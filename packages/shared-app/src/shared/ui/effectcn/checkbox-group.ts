@@ -5,7 +5,6 @@ import type { Checkbox, CheckboxGroup } from "effect/ui/kit";
 import { cn } from "./cn.ts";
 
 type CheckboxGroupParts = Component.Headless.Parts<typeof CheckboxGroup>;
-
 type CheckboxParts = Component.Headless.Parts<typeof Checkbox>;
 
 interface ClassOption {

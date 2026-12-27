@@ -79,7 +79,6 @@ const markers = {
 } as const;
 
 export type TimelineDotVariant = keyof typeof markers;
-
 export type TimelineTone = keyof typeof tones.dot;
 
 export const TimelineDot = <Msg>(
@@ -99,7 +98,6 @@ export const TimelineDot = <Msg>(
   } else if (variant === "icon") {
     toneClass = tones.icon[tone];
   }
-
   return h.span
     .class(
       cn(

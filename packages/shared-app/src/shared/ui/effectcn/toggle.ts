@@ -23,7 +23,6 @@ const sizes = {
 } as const;
 
 export type ToggleVariant = keyof typeof variants;
-
 export type ToggleSize = keyof typeof sizes;
 
 export const toggleVariants = (

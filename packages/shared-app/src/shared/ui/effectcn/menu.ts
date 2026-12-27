@@ -59,7 +59,6 @@ export const MenuTrigger = <Msg>(
     } = {}
 ) => {
   const { class: className, size, variant = "outline", ...trigger } = options;
-
   return menu.trigger({
     ...trigger,
     element: h.button.class(

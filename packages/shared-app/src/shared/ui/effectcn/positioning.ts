@@ -21,7 +21,6 @@ export const Positioner = <Msg>(
   }
 ) => {
   const { args, open, placement } = options;
-
   const element = h.div
     .class(
       cn(
@@ -36,7 +35,6 @@ export const Positioner = <Msg>(
       "data-align": placement?.align ?? args.options.align,
       "data-anchor-hidden": placement?.anchorHidden === true ? "" : undefined,
     });
-
   const layered =
     args.topLayer === false
       ? element

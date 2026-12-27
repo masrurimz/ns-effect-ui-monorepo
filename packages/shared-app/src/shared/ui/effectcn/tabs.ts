@@ -90,7 +90,6 @@ export const TabsLink = <Msg>(
   }
 ) => {
   const link = h.a.attr("href", options.href).class(cn(tab, options.class));
-
   return tabs.tab({
     element:
       options.follow === false

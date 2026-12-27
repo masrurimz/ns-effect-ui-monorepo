@@ -21,7 +21,6 @@ const sizes = {
 } as const;
 
 export type SpinnerVariant = keyof typeof variants;
-
 export type SpinnerSize = keyof typeof sizes;
 
 interface SpinnerOptions {

@@ -34,6 +34,10 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ["packages/shared-app/src/shared/ui/effectcn/**"],
+      rules: { "anti-slop/require-readable-spacing": "off" },
+    },
+    {
       files: [
         "**/*.{test,spec,test-d,spec-d}.{mts,cts,mjs,cjs}",
         "**/__tests__/**/*.{mts,cts,mjs,cjs}",

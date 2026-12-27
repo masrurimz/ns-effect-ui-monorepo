@@ -30,7 +30,6 @@ export const Switch = <Msg>(
   }
 ) => {
   const size = sizes[options.size ?? "default"];
-
   return KitSwitch(h, {
     props: options.props,
     onToggle: options.onToggle,

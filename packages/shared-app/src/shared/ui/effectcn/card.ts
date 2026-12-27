@@ -18,7 +18,6 @@ const sizes = {
 } as const;
 
 export type CardVariant = keyof typeof variants;
-
 export type CardSize = keyof typeof sizes;
 
 const inline = "px-5 group-data-[size=sm]/card:px-4";
