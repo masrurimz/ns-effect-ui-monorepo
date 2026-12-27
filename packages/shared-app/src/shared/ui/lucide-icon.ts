@@ -3,16 +3,20 @@ import * as Rec from "effect/Record";
 import type { Html } from "effect/ui/html";
 import type { IconNode } from "lucide";
 
+export interface LucideIconOptions {
+  readonly class?: string | undefined;
+  readonly icon: IconNode;
+}
+
 export const LucideIcon = <Msg>(
   h: Html.H<Msg>,
-  node: IconNode,
-  className?: string
+  { class: look = "size-4 shrink-0", icon }: LucideIconOptions
 ) =>
   h
     .el("svg")
     .attrs({
       "aria-hidden": "true",
-      class: className ?? "size-4 shrink-0",
+      class: look,
       fill: "none",
       stroke: "currentColor",
       "stroke-linecap": "round",
@@ -21,7 +25,7 @@ export const LucideIcon = <Msg>(
       viewBox: "0 0 24 24",
     })
     .children(
-      Arr.map(node, ([tag, attrs]) =>
+      Arr.map(icon, ([tag, attrs]) =>
         h
           .el(tag)
           .attrs(

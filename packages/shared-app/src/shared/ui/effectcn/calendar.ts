@@ -52,17 +52,32 @@ export const CalendarRoot = <Msg>(
     )
   )
 
+const navSizes = {
+  default: "",
+  sm: "size-9 rounded-full border-0 bg-transparent hover:bg-accent [&_svg]:size-4",
+  touch: "size-11 rounded-full border-0 bg-transparent hover:bg-accent [&_svg]:size-5"
+} as const
+
+export type CalendarNavSize = keyof typeof navSizes
+
+const headingVariants = {
+  default: "",
+  start: "flex-none text-start text-sm font-semibold"
+} as const
+
+export type CalendarHeadingVariant = keyof typeof headingVariants
+
 /**
  * The month and year. It labels the grid, so keep it in the tree: hide it with `class: "sr-only"`.
- * `month` picks one of `calendar.months`, the first by default.
+ * `month` picks one of `calendar.months`, the first by default. `variant: "start"` puts it at the start, semibold.
  */
 export const CalendarHeading = <Msg>(
   h: Html.H<Msg>,
   calendar: CalendarParts,
-  options: { readonly month?: CalendarMonth | undefined; readonly class?: string | undefined } = {}
+  options: { readonly month?: CalendarMonth | undefined; readonly variant?: CalendarHeadingVariant | undefined; readonly class?: string | undefined } = {}
 ) => {
   const month = options.month ?? calendar.months[0]
-  return month.heading(h.div.class(cn("flex-1 text-center text-[13px] font-medium", options.class))).children(
+  return month.heading(h.div.class(cn("flex-1 text-center text-[13px] font-medium", headingVariants[options.variant ?? "default"], options.class))).children(
     month.title
   )
 }
@@ -70,14 +85,14 @@ export const CalendarHeading = <Msg>(
 export const CalendarPrevious = <Msg>(
   h: Html.H<Msg>,
   calendar: CalendarParts,
-  options: { readonly class?: string | undefined } = {}
-) => calendar.previous(h.button.class(cn(navClass, options.class))).children(LucideIcon(h, ChevronLeft))
+  options: { readonly size?: CalendarNavSize | undefined; readonly class?: string | undefined } = {}
+) => calendar.previous(h.button.class(cn(navClass, navSizes[options.size ?? "default"], options.class))).children(LucideIcon(h, { icon: ChevronLeft }))
 
 export const CalendarNext = <Msg>(
   h: Html.H<Msg>,
   calendar: CalendarParts,
-  options: { readonly class?: string | undefined } = {}
-) => calendar.next(h.button.class(cn(navClass, options.class))).children(LucideIcon(h, ChevronRight))
+  options: { readonly size?: CalendarNavSize | undefined; readonly class?: string | undefined } = {}
+) => calendar.next(h.button.class(cn(navClass, navSizes[options.size ?? "default"], options.class))).children(LucideIcon(h, { icon: ChevronRight }))
 
 /** The usual header: previous, the title, next. Compose the three parts yourself for another layout. */
 export const CalendarHeader = <Msg>(

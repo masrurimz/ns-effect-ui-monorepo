@@ -20,26 +20,34 @@ const iconButton =
 export const ComboboxLabel = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.label(h.div.class(cn("mb-1.5 cursor-default text-[13px] leading-snug font-medium", options.class)))
 
+const touchGroup = "h-12 min-h-12 w-full rounded-xl border-input bg-card px-0 pe-2 shadow-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
+
+const touchInput = "h-full px-3 text-sm"
+
+const touchItem = "h-9 min-h-9 rounded-md px-2 py-0 text-sm data-[selected]:font-semibold"
+
 /** The bordered box around the input and its buttons. The popup is placed against it. */
-export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
+export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
   combobox.inputGroup(
     h.div.class(cn(
       "flex min-h-8.5 w-60 items-center rounded-md border border-input bg-background pr-1 shadow-sm",
       "transition-[border-color,box-shadow] duration-150",
       "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
+      options.size === "touch" ? touchGroup : undefined,
       options.class
     ))
   )
 
 /** The text input. Chain `.attr("placeholder", ...)` and an `aria-label` when there is no label. */
-export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
+export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
   combobox.input(
     h.input.class(cn(
       "h-8 min-w-0 flex-1 bg-transparent px-3 text-[13px] text-foreground outline-none",
       "placeholder:text-muted-foreground disabled:cursor-not-allowed",
       "group-data-[slot=combobox-chips]/chips:h-6 group-data-[slot=combobox-chips]/chips:min-w-16",
       "group-data-[slot=combobox-chips]/chips:px-1",
+      options.size === "touch" ? touchInput : undefined,
       options.class
     ))
   )
@@ -47,13 +55,13 @@ export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
 /** The button that clears the text and the value. `undefined` while there is nothing to clear. */
 export const ComboboxClear = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.clear({ element: h.button.class(cn(iconButton, options.class)) })?.children(
-    LucideIcon(h, X)
+    LucideIcon(h, { icon: X })
   )
 
 /** The chevron button at the end of the input group. */
 export const ComboboxTrigger = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.trigger(h.button.class(cn(iconButton, options.class))).children(
-    combobox.icon(h.span.class("grid place-items-center")).children(LucideIcon(h, ChevronDown))
+    combobox.icon(h.span.class("grid place-items-center")).children(LucideIcon(h, { icon: ChevronDown }))
   )
 
 /** With `inputInPopup`: the button that is the combobox. It shows the selected label and a chevron. */
@@ -69,7 +77,7 @@ export const ComboboxButton = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opt
   ).children(
     combobox.value(h.span.class("min-w-0 truncate data-[placeholder]:text-muted-foreground")),
     combobox.icon(h.span.class("grid shrink-0 place-items-center text-muted-foreground")).children(
-      LucideIcon(h, ChevronsUpDown)
+      LucideIcon(h, { icon: ChevronsUpDown })
     )
   )
 
@@ -111,7 +119,7 @@ export const ComboboxChipRemove = <Msg>(
         options.class
       )),
     value: options.value
-  }).children(LucideIcon(h, X))
+  }).children(LucideIcon(h, { icon: X }))
 
 /** The element the kit places, in the top layer. Put `ComboboxPopup` inside. */
 export const ComboboxPositioner = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
@@ -139,7 +147,7 @@ export const ComboboxSearchInput = <Msg>(
 ) =>
   h.div.class(cn("flex shrink-0 items-center border-b pl-3 text-muted-foreground [&_svg]:size-3.5", options.class))
     .children(
-      LucideIcon(h, Search),
+      LucideIcon(h, { icon: Search }),
       combobox.input(
         h.input
           .attrs({ placeholder: options.placeholder, "aria-label": options.placeholder })
@@ -160,13 +168,14 @@ export const ComboboxList = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, optio
 export const ComboboxItem = <Msg>(
   h: Html.H<Msg>,
   combobox: ComboboxParts,
-  options: ClassOption & { readonly value: string }
+  options: ClassOption & { readonly size?: "touch" | undefined; readonly value: string }
 ) =>
   combobox.item({
     element: h.div.class(cn(
       "flex min-h-7.5 cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1 leading-snug",
       "select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
       "data-[selected]:font-medium data-[disabled]:text-muted-foreground data-[disabled]:opacity-60",
+      options.size === "touch" ? touchItem : undefined,
       options.class
     )),
     value: options.value

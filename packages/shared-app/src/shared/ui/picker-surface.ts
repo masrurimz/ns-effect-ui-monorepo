@@ -4,7 +4,8 @@ import type { Html } from "effect/ui/html";
 import { Swipe } from "effect/ui/kit";
 import { Check, ChevronDown, X } from "lucide";
 
-import { FIELD_CLASS } from "./form-field.ts";
+import { Button } from "#ui/button";
+
 import { LucideIcon } from "./lucide-icon.ts";
 
 export type PickerSurfaceKind = "popover" | "sheet";
@@ -21,15 +22,20 @@ export const isCompact = (input: PickerCompactInput): boolean =>
 export const pickerSurface = (input: PickerCompactInput): PickerSurfaceKind =>
   isCompact(input) ? "sheet" : "popover";
 
+const looks = {
+  edge: "ep-sheet -mx-4 rounded-t-[28px] bg-card px-4 pt-2 text-card-foreground shadow-sm",
+  inset:
+    "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[32px] bg-card px-3 pt-2 pb-5 text-card-foreground shadow-sm",
+} as const;
+
 export const sheetDialogClass = (edgeToEdge: boolean): string =>
-  edgeToEdge
-    ? "ep-sheet rounded-t-[28px] bg-card px-4 pt-2 text-card-foreground shadow-sm"
-    : "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[32px] bg-card px-3 pt-2 pb-5 text-card-foreground shadow-sm";
+  edgeToEdge ? looks.edge : looks.inset;
 
 export interface SheetDialogOptions<Msg> {
   readonly edgeToEdge?: boolean | undefined;
   readonly insetBottom?: number | undefined;
   readonly keyboardHeight?: number | undefined;
+  readonly label: string;
   readonly onCancel: Msg;
   readonly onSwipeClose?: Msg | undefined;
   readonly open: boolean;
@@ -48,16 +54,15 @@ export const SheetDialog = <Msg>(
   options: SheetDialogOptions<Msg>
 ) => {
   const dialog = h.dialog
+    .attr("aria-label", options.label)
     .attr("data-presentation", "sheet")
     .attr("data-corner-radius", options.edgeToEdge === true ? "28" : "32")
     .modal(options.open)
-    .class(sheetDialogClass(options.edgeToEdge === true))
+    .class(looks[options.edgeToEdge === true ? "edge" : "inset"])
     .style(
       options.edgeToEdge === true
         ? {
             marginBottom: `-${16 + (options.insetBottom ?? 0)}px`,
-            marginLeft: "-16px",
-            marginRight: "-16px",
             paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
           }
         : {
@@ -78,14 +83,9 @@ export const SheetDialog = <Msg>(
 };
 
 export const SheetCloseButton = <Msg>(h: Html.H<Msg>, onClose: Msg) =>
-  h.button
-    .attr("type", "button")
+  Button(h, { onPress: onClose, size: "touch-icon", variant: "secondary" })
     .attr("aria-label", "Close")
-    .class(
-      "flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-    )
-    .on("click", onClose)
-    .children(LucideIcon(h, X, "size-5 shrink-0"));
+    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: X }));
 
 export interface SheetConfirmButtonOptions<Msg> {
   readonly label: string;
@@ -96,14 +96,13 @@ export const SheetConfirmButton = <Msg>(
   h: Html.H<Msg>,
   options: SheetConfirmButtonOptions<Msg>
 ) =>
-  h.button
-    .attr("type", "button")
+  Button(h, {
+    onPress: options.onClick,
+    size: "touch-icon",
+    variant: "default",
+  })
     .attr("aria-label", options.label)
-    .class(
-      "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-    )
-    .on("click", options.onClick)
-    .children(LucideIcon(h, Check, "size-5 shrink-0"));
+    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: Check }));
 
 export interface SheetHeaderOptions<Msg> {
   readonly label: string;
@@ -135,7 +134,7 @@ export const SheetHeader = <Msg>(
             : SheetCloseButton(h, options.onClose),
           h.h2
             .class(
-              "absolute inset-x-12 truncate text-center text-[17px] leading-6 font-semibold"
+              "absolute inset-x-12 truncate text-center text-lg leading-6 font-semibold"
             )
             .children(options.label),
           options.trailing ?? h.span.class("size-11 shrink-0")
@@ -154,24 +153,27 @@ export const PickerFieldTrigger = <Msg>(
   h: Html.H<Msg>,
   options: PickerFieldTriggerOptions<Msg>
 ) => {
-  const trigger = h.button
-    .attr("type", "button")
+  const trigger = Button(h, {
+    class: "w-full justify-between",
+    onPress: options.onOpen,
+    size: "touch-lg",
+    variant: "surface",
+  })
     .attr("aria-label", options.label)
-    .class(
-      `${FIELD_CLASS} inline-flex items-center justify-between gap-2 text-start`
-    )
-    .on("click", options.onOpen)
     .children(
       h.span
         .class(
           options.text === ""
-            ? "min-w-0 flex-1 truncate text-muted-foreground"
-            : "min-w-0 flex-1 truncate"
+            ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
+            : "min-w-0 flex-1 truncate text-start"
         )
         .children(
           options.text === "" ? (options.placeholder ?? "") : options.text
         ),
-      LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
+      LucideIcon(h, {
+        class: "text-muted-foreground size-4 shrink-0",
+        icon: ChevronDown,
+      })
     );
 
   return options.id === undefined ? trigger : trigger.id(options.id);

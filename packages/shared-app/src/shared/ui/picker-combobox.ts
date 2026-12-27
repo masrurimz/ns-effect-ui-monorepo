@@ -5,6 +5,7 @@ import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
 import { Check, Plus } from "lucide";
 
+import { Button } from "#ui/button";
 import {
   ComboboxClear,
   ComboboxEmpty,
@@ -18,8 +19,7 @@ import {
   ComboboxTrigger,
 } from "#ui/combobox";
 
-import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
-import { popoverOptionRowClass, SheetOptionRow } from "./grouped-row.ts";
+import { SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
@@ -103,7 +103,10 @@ const PickerComboboxSheet = <Msg>(
     onPicked: options.onPicked(sheetText),
     selected: false,
   }).children(
-    LucideIcon(h, Plus, "text-muted-foreground size-4 shrink-0"),
+    LucideIcon(h, {
+      class: "text-muted-foreground size-4 shrink-0",
+      icon: Plus,
+    }),
     h.span
       .class("min-w-0 flex-1 truncate")
       .children(`Add “${sheetText}” as a new tag`),
@@ -139,7 +142,10 @@ const PickerComboboxSheet = <Msg>(
           Str.slice(item.label, at + query.length)
         ),
       selected
-        ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
+        ? LucideIcon(h, {
+            class: "text-foreground size-4 shrink-0",
+            icon: Check,
+          })
         : h.span.class("size-4 shrink-0")
     );
   });
@@ -159,6 +165,7 @@ const PickerComboboxSheet = <Msg>(
     edgeToEdge: options.edgeToEdge,
     insetBottom: options.insetBottom,
     keyboardHeight: options.keyboardHeight,
+    label: options.label,
     onCancel: options.onOpenChange(false),
     onSwipeClose: options.onOpenChange(false),
     open: options.open,
@@ -166,20 +173,19 @@ const PickerComboboxSheet = <Msg>(
     .attr("data-dismissable", "false")
     .attr("data-detents", "large")
     .children(
-      h.div.class("mx-auto w-full max-w-[640px]").children(
+      h.div.class("mx-auto w-full max-w-160").children(
         SheetHeader(h, {
           label: options.label,
           onClose: options.onOpenChange(false),
           trailing:
             options.value === null
               ? undefined
-              : h.button
-                  .attr("type", "button")
+              : Button(h, {
+                  onPress: options.onCleared(),
+                  size: "touch",
+                  variant: "ghost",
+                })
                   .attr("aria-label", `${options.label} Clear`)
-                  .class(
-                    "relative flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-3 text-sm font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"
-                  )
-                  .on("click", options.onCleared())
                   .children("Clear"),
         }),
         search,
@@ -187,7 +193,7 @@ const PickerComboboxSheet = <Msg>(
           .attr("role", "listbox")
           .attr("aria-label", `${options.label} options`)
           .attr("data-swipe-ignore", "y")
-          .class("flex max-h-[272px] flex-col gap-1 overflow-y-auto")
+          .class("flex max-h-68 flex-col gap-1 overflow-y-auto")
           .children(...entries, ...emptyRow)
       )
     );
@@ -195,7 +201,9 @@ const PickerComboboxSheet = <Msg>(
   return h.div
     .class("flex flex-col")
     .children(
-      h.label.class(`${FIELD_LABEL_CLASS} mb-1.5`).children(options.label),
+      h.label
+        .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
+        .children(options.label),
       trigger,
       sheet
     );
@@ -260,7 +268,7 @@ const PickerComboboxPopover = <Msg>(
           const selected = !isUseItem && item.value === options.value;
 
           const comboboxItem = ComboboxItem(h, combobox, {
-            class: popoverOptionRowClass,
+            size: "touch",
             value: item.value,
           });
 
@@ -273,7 +281,12 @@ const PickerComboboxPopover = <Msg>(
 
           return labelledItem.children(
             ...(isUseItem
-              ? [LucideIcon(h, Plus, "text-muted-foreground size-4 shrink-0")]
+              ? [
+                  LucideIcon(h, {
+                    class: "text-muted-foreground size-4 shrink-0",
+                    icon: Plus,
+                  }),
+                ]
               : []),
             h.span
               .class("min-w-0 flex-1 truncate")
@@ -281,22 +294,26 @@ const PickerComboboxPopover = <Msg>(
                 isUseItem ? `Add “${trimmedQuery}” as a new tag` : item.label
               ),
             selected
-              ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
+              ? LucideIcon(h, {
+                  class: "text-foreground size-4 shrink-0",
+                  icon: Check,
+                })
               : h.span.class("size-4 shrink-0")
           );
         })
       );
 
-      const popup = ComboboxPopup(h, combobox, {
-        class: "bg-card",
-      }).children(ComboboxEmpty(h, combobox).children("No matching tag"), list);
+      const popup = ComboboxPopup(h, combobox).children(
+        ComboboxEmpty(h, combobox).children("No matching tag"),
+        list
+      );
 
       const positioned = ComboboxPositioner(h, combobox).children(popup);
 
       const control = ComboboxInputGroup(h, combobox, {
-        class: `${FIELD_CLASS} px-0 pr-2`,
+        size: "touch",
       }).children(
-        ComboboxInput(h, combobox, { class: "h-full px-3 text-sm" })
+        ComboboxInput(h, combobox, { size: "touch" })
           .attr("aria-label", "Search tags")
           .attr(
             "placeholder",
@@ -305,23 +322,20 @@ const PickerComboboxPopover = <Msg>(
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),
-        ComboboxClear(h, combobox, { class: "[&_svg]:size-4" })?.attr(
+        ComboboxClear(h, combobox)?.attr(
           "aria-label",
           `${options.label} Clear`
         ),
-        ComboboxTrigger(h, combobox, {
-          class:
-            "bg-transparent hover:bg-transparent data-[popup-open]:bg-transparent [&_svg]:size-4",
-        }).attr("aria-label", options.label)
+        ComboboxTrigger(h, combobox).attr("aria-label", options.label)
       );
 
-      return h.div.class("flex flex-col").children(
-        ComboboxLabel(h, combobox, {
-          class: `${FIELD_LABEL_CLASS} mb-1.5`,
-        }).children(options.label),
-        control,
-        positioned
-      );
+      return h.div
+        .class("flex flex-col")
+        .children(
+          ComboboxLabel(h, combobox).children(options.label),
+          control,
+          positioned
+        );
     },
   });
 };

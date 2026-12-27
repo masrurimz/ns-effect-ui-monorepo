@@ -16,7 +16,8 @@ const base = "h-8.5 w-44 min-w-0 rounded-md border border-input bg-background px
 const sizes = {
   default: "",
   sm: "h-7 w-36 rounded-sm px-2 text-xs",
-  lg: "h-10 w-52 px-3.5 text-sm"
+  lg: "h-10 w-52 px-3.5 text-sm",
+  touch: "h-12 w-full rounded-xl bg-card px-4 text-base shadow-none"
 } as const
 
 export type DateFieldSize = keyof typeof sizes

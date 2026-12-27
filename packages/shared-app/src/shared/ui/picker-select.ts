@@ -15,8 +15,7 @@ import {
   SelectValue,
 } from "#ui/select";
 
-import { FIELD_CLASS, FIELD_LABEL_CLASS } from "./form-field.ts";
-import { popoverOptionRowClass, SheetOptionRow } from "./grouped-row.ts";
+import { SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
@@ -69,11 +68,12 @@ export const PickerSelect = <Msg>(
       edgeToEdge: options.edgeToEdge,
       insetBottom: options.insetBottom,
       keyboardHeight: options.keyboardHeight,
+      label: options.label,
       onCancel: options.onOpenChange(false),
       onSwipeClose: options.onOpenChange(false),
       open: options.open,
     }).children(
-      h.div.class("mx-auto w-full max-w-[640px]").children(
+      h.div.class("mx-auto w-full max-w-160").children(
         SheetHeader(h, {
           label: options.label,
           onClose: options.onOpenChange(false),
@@ -101,7 +101,10 @@ export const PickerSelect = <Msg>(
               }).children(
                 h.span.class("min-w-0 flex-1 truncate").children(item.label),
                 selected
-                  ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
+                  ? LucideIcon(h, {
+                      class: "text-foreground size-4 shrink-0",
+                      icon: Check,
+                    })
                   : h.span.class("size-4 shrink-0")
               );
             })
@@ -112,7 +115,9 @@ export const PickerSelect = <Msg>(
     return h.div
       .class("flex flex-col")
       .children(
-        h.label.class(`${FIELD_LABEL_CLASS} mb-1.5`).children(options.label),
+        h.label
+          .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
+          .children(options.label),
         trigger,
         sheet
       );
@@ -135,20 +140,22 @@ export const PickerSelect = <Msg>(
       value: options.value,
     },
     view: (select) => {
-      const popup = SelectPopup(h, select, { class: "bg-card" }).children(
+      const popup = SelectPopup(h, select, { size: "touch" }).children(
         SelectList(h, select).children(
           Arr.map(options.items, (item) => {
             const selected = item.value === options.value;
 
             return SelectItem(h, select, {
-              class: `${popoverOptionRowClass} [&_svg]:size-4 [&_svg]:text-foreground`,
               value: item.value,
             })
               .attr("aria-label", `${options.label} ${item.label}`)
               .children(
                 SelectItemText(h, select).children(item.label),
                 selected
-                  ? LucideIcon(h, Check, "text-foreground size-4 shrink-0")
+                  ? LucideIcon(h, {
+                      class: "text-foreground size-4 shrink-0",
+                      icon: Check,
+                    })
                   : h.span.class("size-4 shrink-0")
               );
           })
@@ -158,12 +165,13 @@ export const PickerSelect = <Msg>(
       const positioned = SelectPositioner(h, select).children(popup);
 
       return h.div.class("flex flex-col").children(
-        SelectLabel(h, select, {
-          class: `${FIELD_LABEL_CLASS} mb-1.5`,
-        }).children(options.label),
-        SelectTrigger(h, select, { class: FIELD_CLASS }).children(
+        SelectLabel(h, select).children(options.label),
+        SelectTrigger(h, select, { size: "touch" }).children(
           SelectValue(h, select),
-          LucideIcon(h, ChevronDown, "text-muted-foreground size-4 shrink-0")
+          LucideIcon(h, {
+            class: "text-muted-foreground size-4 shrink-0",
+            icon: ChevronDown,
+          })
         ),
         positioned
       );

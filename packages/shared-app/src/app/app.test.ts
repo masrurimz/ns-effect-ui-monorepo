@@ -764,8 +764,14 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
         .toHaveAttribute("aria-invalid", "true");
       yield* play
         .expect(byId("name-input"))
-        .toHaveAttribute("aria-describedby", "name-input-error");
-      yield* play.expect(byId("name-input-error")).toExist();
+        .toHaveAttribute("aria-describedby");
+      yield* play
+        .expect(
+          byId(
+            play.root.get(byId("name-input")).attrs?.["aria-describedby"] ?? ""
+          )
+        )
+        .toExist();
       yield* play.expect(byId("submit-auth-btn")).toExist();
     })
   );
@@ -836,11 +842,19 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
           .toHaveAttribute("aria-invalid", "true");
         yield* play
           .expect(byId("password-input"))
-          .toHaveAttribute("aria-describedby", "password-input-error");
-        yield* play.expect(byId("password-input-error")).toExist();
+          .toHaveAttribute("aria-describedby");
+        yield* play
+          .expect(
+            byId(
+              play.root.get(byId("password-input")).attrs?.[
+                "aria-describedby"
+              ] ?? ""
+            )
+          )
+          .toExist();
         yield* play
           .expect(byId("email-input"))
-          .toHaveAttribute("aria-invalid", "false");
+          .toHaveAttribute("aria-invalid", false);
       })
     );
 
@@ -855,11 +869,26 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
           ],
           fields: { email: "", password: "" },
         });
-        yield* play.expect(byId("email-input-error")).toExist();
-        yield* play.expect(byId("password-input-error")).toExist();
         yield* play
           .expect(byId("email-input"))
-          .toHaveAttribute("aria-describedby", "email-input-error");
+          .toHaveAttribute("aria-describedby");
+        yield* play
+          .expect(
+            byId(
+              play.root.get(byId("email-input")).attrs?.["aria-describedby"] ??
+                ""
+            )
+          )
+          .toExist();
+        yield* play
+          .expect(
+            byId(
+              play.root.get(byId("password-input")).attrs?.[
+                "aria-describedby"
+              ] ?? ""
+            )
+          )
+          .toExist();
       })
     );
   }
@@ -1083,13 +1112,13 @@ layer(
         fields: { email: "new@example.com" },
       });
       yield* play.expect(Locator.text("Invite sent.")).toExist();
-      yield* play.expect(byId("invite-error")).toBeAbsent();
+      yield* play.expect(byId("invite-error")).toHaveText(/^$/u);
       yield* play.click(byId("revoke-invite-test-invite-1"));
       yield* play.expect(byId("invite-error")).toExist();
       yield* play.expect(Locator.text("Invite sent.")).toBeAbsent();
       yield* play.click(byId("revoke-invite-test-invite-1"));
       yield* play.expect(Locator.text("Invite revoked.")).toExist();
-      yield* play.expect(byId("invite-error")).toBeAbsent();
+      yield* play.expect(byId("invite-error")).toHaveText(/^$/u);
     })
   );
 });

@@ -15,13 +15,15 @@ interface ClassOption {
 const triggerSizes = {
   sm: "h-7 min-w-36 gap-1.5 rounded-sm pr-2 pl-2.5 text-xs",
   default: "h-8.5 min-w-48 pr-2.5 pl-3 text-[13px]",
-  lg: "h-10 min-w-56 pr-3 pl-3.5 text-sm"
+  lg: "h-10 min-w-56 pr-3 pl-3.5 text-sm",
+  touch: "h-12 w-full min-w-0 rounded-xl border-input bg-card px-4 text-base shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
 } as const
 
 const popupSizes = {
   sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
   default: "text-[13px]",
-  lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5"
+  lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
+  touch: "bg-card text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-md [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
 } as const
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */

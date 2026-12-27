@@ -4,19 +4,14 @@ import * as Str from "effect/String";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Button } from "#ui/button";
+
 import {
   AuthFieldError,
   AuthMark,
   AuthTextField,
 } from "../../../shared/auth/index.ts";
-import {
-  BackButton,
-  LINK_BUTTON_CLASS,
-  PAGE_CLASS,
-  PageTitle,
-  PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from "../../../shared/ui/index.ts";
+import { BackButton, Page, PageTitle } from "../../../shared/ui/index.ts";
 import { RequestPasswordReset } from "./request-password-reset.ts";
 
 const RESEND_SECONDS = 60;
@@ -133,7 +128,7 @@ export const ForgotPasswordPageNoDeps = Html.component({
   },
   view(h, model) {
     if (model.sent) {
-      return h.main.class(PAGE_CLASS).children(
+      return Page(h).children(
         AuthMark(h, "mail"),
         h.div.class("flex flex-col gap-5").children(
           h.div
@@ -152,34 +147,39 @@ export const ForgotPasswordPageNoDeps = Html.component({
             ),
           model.sendError === ""
             ? null
-            : AuthFieldError(h, "forgot-send-error", model.sendError),
-          h.button
+            : AuthFieldError(h, {
+                id: "forgot-send-error",
+                text: model.sendError,
+              }),
+          Button(h, {
+            class: "w-full",
+            onPress: ForgotPasswordMessageSchema.ClickedResend(),
+            props: { disabled: model.busy || model.resendIn > 0 },
+            size: "touch",
+            variant: "secondary",
+          })
             .id("resend-forgot-btn")
-            .attr("type", "button")
             .attr("aria-busy", model.busy ? "true" : "false")
-            .disabled(model.busy || model.resendIn > 0)
-            .class(`${SECONDARY_BUTTON_CLASS} w-full`)
-            .on("click", ForgotPasswordMessageSchema.ClickedResend())
             .children(
               model.resendIn > 0
                 ? `Send again in ${formatRemaining(model.resendIn)}`
                 : "Send again"
             ),
-          h.button
-            .attr("type", "button")
-            .class(LINK_BUTTON_CLASS)
-            .on("click", ForgotPasswordMessageSchema.ClickedDifferentEmail())
-            .children("Use a different email"),
-          h.button
-            .attr("type", "button")
-            .class(LINK_BUTTON_CLASS)
-            .on("click", ForgotPasswordMessageSchema.ClickedSignIn())
-            .children("Back to sign in")
+          Button(h, {
+            onPress: ForgotPasswordMessageSchema.ClickedDifferentEmail(),
+            size: "touch",
+            variant: "link",
+          }).children("Use a different email"),
+          Button(h, {
+            onPress: ForgotPasswordMessageSchema.ClickedSignIn(),
+            size: "touch",
+            variant: "link",
+          }).children("Back to sign in")
         )
       );
     }
 
-    return h.main.class(PAGE_CLASS).children(
+    return Page(h).children(
       BackButton(h, {
         label: "Back to sign in",
         onClick: ForgotPasswordMessageSchema.ClickedSignIn(),
@@ -209,12 +209,13 @@ export const ForgotPasswordPageNoDeps = Html.component({
               placeholder: "you@example.com",
               value: model.email,
             }),
-            h.button
+            Button(h, {
+              class: "w-full",
+              props: { disabled: model.busy, type: "submit" },
+              size: "touch-lg",
+            })
               .id("submit-forgot-btn")
-              .attr("type", "submit")
               .attr("aria-busy", model.busy ? "true" : "false")
-              .disabled(model.busy)
-              .class(PRIMARY_BUTTON_CLASS)
               .children(model.busy ? "Sending…" : "Send link")
           )
       )

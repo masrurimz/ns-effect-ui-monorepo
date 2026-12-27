@@ -1,25 +1,14 @@
 import type { Html } from "effect/ui/html";
 import { ChevronLeft } from "lucide";
 
-import { LucideIcon } from "./lucide-icon.ts";
+import { Button } from "#ui/button";
 
-const focusRing =
-  "outline-none focus-visible:ring-3 focus-visible:ring-ring/40";
+import { LucideIcon } from "./lucide-icon.ts";
 
 export const Page = <Msg>(h: Html.H<Msg>) =>
   h.main.class(
     "mx-auto flex w-full max-w-md min-w-0 flex-col gap-7 bg-background p-4 pb-24 text-foreground md:pt-12"
   );
-
-export const PAGE_CARD_CLASS = "min-w-0 gap-0 rounded-2xl py-0";
-
-export const PRIMARY_BUTTON_CLASS = `flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/85 disabled:opacity-50 ${focusRing}`;
-
-export const SECONDARY_BUTTON_CLASS = `flex min-h-11 items-center justify-center rounded-xl bg-secondary px-4 text-sm font-semibold text-secondary-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-50 ${focusRing}`;
-
-export const ROUND_BUTTON_CLASS = `flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-foreground transition-colors duration-150 hover:bg-accent ${focusRing}`;
-
-export const LINK_BUTTON_CLASS = `flex items-center justify-center min-h-11 rounded-md text-sm font-semibold text-foreground underline underline-offset-4 ${focusRing}`;
 
 export interface BackButtonOptions<Msg> {
   readonly id?: string | undefined;
@@ -31,19 +20,20 @@ export const BackButton = <Msg>(
   h: Html.H<Msg>,
   options: BackButtonOptions<Msg>
 ) => {
-  const button = h.button
-    .attr("type", "button")
+  const button = Button(h, {
+    onPress: options.onClick,
+    size: "touch-icon",
+    variant: "surface",
+  })
     .attr("aria-label", options.label)
-    .class(ROUND_BUTTON_CLASS)
-    .on("click", options.onClick)
-    .children(LucideIcon(h, ChevronLeft, "size-5 shrink-0"));
+    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: ChevronLeft }));
 
   return options.id === undefined ? button : button.id(options.id);
 };
 
 export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
   h.h1
-    .class("m-0 text-[28px] leading-9 font-semibold tracking-tight")
+    .class("m-0 text-3xl leading-9 font-semibold tracking-tight")
     .children(title);
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
@@ -60,22 +50,25 @@ export const ScrollView = <Msg>(h: Html.H<Msg>, options: ScrollViewOptions) =>
     paddingTop: `${options.insetTop}px`,
   });
 
-export const RowText = <Msg>(
-  h: Html.H<Msg>,
-  title: string,
-  detail: string | null
-) =>
+export interface RowTextOptions {
+  readonly detail: string | null;
+  readonly title: string;
+}
+
+export const RowText = <Msg>(h: Html.H<Msg>, options: RowTextOptions) =>
   h.div
-    .class("flex min-w-0 flex-1 flex-col text-left")
+    .class("flex min-w-0 flex-1 flex-col text-start")
     .children(
       h.p
         .class(
-          "m-0 truncate text-[15px] leading-snug font-semibold text-foreground"
+          "m-0 min-h-0 truncate text-base leading-snug font-semibold text-foreground"
         )
-        .children(title),
-      detail === null
+        .children(options.title),
+      options.detail === null
         ? null
         : h.p
-            .class("m-0 truncate text-[13px] leading-5 text-muted-foreground")
-            .children(detail)
+            .class(
+              "m-0 min-h-0 truncate text-sm leading-5 text-muted-foreground"
+            )
+            .children(options.detail)
     );

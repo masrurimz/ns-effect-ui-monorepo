@@ -7,6 +7,8 @@ import * as Str from "effect/String";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Button } from "#ui/button";
+
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   AuthFailureReasonSchema,
@@ -22,13 +24,7 @@ import {
   SignOut,
   authFailureErrors,
 } from "../../../shared/auth/index.ts";
-import {
-  LINK_BUTTON_CLASS,
-  PAGE_CLASS,
-  PageTitle,
-  PRIMARY_BUTTON_CLASS,
-  roleLabel,
-} from "../../../shared/ui/index.ts";
+import { Page, PageTitle, roleLabel } from "../../../shared/ui/index.ts";
 import { AcceptInvite } from "./accept-invite.ts";
 import { InvitePreviewQuery } from "./invite-preview-query.ts";
 
@@ -169,7 +165,9 @@ const InviteHeader = (
     return h.div
       .class("flex flex-col gap-2")
       .children(
-        PageTitle(h, `Join ${preview.workspaceName}`),
+        h.h1
+          .class("m-0 text-3xl leading-9 font-semibold tracking-tight")
+          .children(`Join ${preview.workspaceName}`),
         h.p
           .class("text-base text-muted-foreground")
           .children(
@@ -247,52 +245,64 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
       }),
       model.formError === ""
         ? null
-        : AuthFieldError(h, "invite-form-error", model.formError),
-      h.button
+        : AuthFieldError(h, {
+            id: "invite-form-error",
+            text: model.formError,
+          }),
+      Button(h, {
+        class: "w-full",
+        props: { disabled: model.busy, type: "submit" },
+        size: "touch-lg",
+      })
         .id("invite-auth-btn")
-        .attr("type", "submit")
         .attr("aria-busy", model.busy ? "true" : "false")
-        .disabled(model.busy)
-        .class(PRIMARY_BUTTON_CLASS)
         .children(authSubmitLabel(model)),
       model.mode === "sign-in"
-        ? h.p
-            .class("text-center text-sm text-muted-foreground")
-            .children(
-              "New here? ",
-              h.button
-                .id("invite-mode-btn")
-                .attr("type", "button")
-                .class(LINK_BUTTON_CLASS)
-                .on("click", InviteMessageSchema.ClickedMode())
-                .children("Create an account to join")
-            )
-        : h.p
-            .class("text-center text-sm text-muted-foreground")
-            .children(
-              "Have an account? ",
-              h.button
-                .id("invite-mode-btn")
-                .attr("type", "button")
-                .class(LINK_BUTTON_CLASS)
-                .on("click", InviteMessageSchema.ClickedMode())
-                .children("Sign in to join")
-            )
+        ? h.p.class("text-center text-sm text-muted-foreground").children(
+            "New here? ",
+            Button(h, {
+              onPress: InviteMessageSchema.ClickedMode(),
+              size: "touch",
+              variant: "link",
+            })
+              .id("invite-mode-btn")
+              .children("Create an account to join")
+          )
+        : h.p.class("text-center text-sm text-muted-foreground").children(
+            "Have an account? ",
+            Button(h, {
+              onPress: InviteMessageSchema.ClickedMode(),
+              size: "touch",
+              variant: "link",
+            })
+              .id("invite-mode-btn")
+              .children("Sign in to join")
+          )
     );
 
 const InviteExit = (
   h: Html.H<InvitePageMessage>,
   settled: boolean,
   signedIn: boolean
-) =>
-  signedIn || settled
-    ? h.button
+) => {
+  const exitButton = settled
+    ? Button(h, {
+        class: "w-full",
+        onPress: InviteMessageSchema.ClickedTasks(),
+        size: "touch-lg",
+      })
+    : Button(h, {
+        onPress: InviteMessageSchema.ClickedTasks(),
+        size: "touch",
+        variant: "link",
+      });
+
+  return signedIn || settled
+    ? exitButton
         .id("invite-tasks-btn")
-        .attr("type", "button")
-        .class(settled ? PRIMARY_BUTTON_CLASS : LINK_BUTTON_CLASS)
-        .on("click", InviteMessageSchema.ClickedTasks())
         .children(signedIn ? "Back to tasks" : "Go to sign in")
     : h.span.class("hidden");
+};
 
 export const InvitePageNoDeps = Html.component({
   events: InviteEventsSchema,
@@ -481,7 +491,7 @@ export const InvitePageNoDeps = Html.component({
 
     const settled = !pending && bodyText !== checkingInvite;
 
-    return h.main.class(PAGE_CLASS).children(
+    return Page(h).children(
       AuthMark(h, settled ? "warn" : "brand"),
       h.div.class("flex flex-col gap-5").children(
         InviteHeader(h, pending ? preview : null, bodyText),
@@ -497,22 +507,24 @@ export const InvitePageNoDeps = Html.component({
                 .children(
                   `This invite is for ${preview?.email ?? ""}. You are signed in as ${currentEmail}.`
                 ),
-              h.button
+              Button(h, {
+                class: "w-full",
+                onPress: InviteMessageSchema.ClickedSignOut(),
+                size: "touch-lg",
+              })
                 .id("invite-sign-out-btn")
-                .attr("type", "button")
-                .class(PRIMARY_BUTTON_CLASS)
-                .on("click", InviteMessageSchema.ClickedSignOut())
                 .children("Sign out"),
             ]
           : h.span.class("hidden"),
         sections.showAccept
-          ? h.button
+          ? Button(h, {
+              class: "w-full",
+              onPress: InviteMessageSchema.ClickedAccept(),
+              props: { disabled: model.busy },
+              size: "touch-lg",
+            })
               .id("accept-invite-btn")
-              .attr("type", "button")
               .attr("aria-busy", model.busy ? "true" : "false")
-              .disabled(model.busy)
-              .class(PRIMARY_BUTTON_CLASS)
-              .on("click", InviteMessageSchema.ClickedAccept())
               .children(model.busy ? "Accepting…" : "Accept invite")
           : h.span.class("hidden"),
         model.acceptError !== "" && pending && signedIn

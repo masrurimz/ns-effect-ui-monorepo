@@ -50,16 +50,26 @@ export const Input = <Msg, R = never>(
   KitInput<Msg, R>(h, { element: options.element, props: options.props, onUpdate: options.onUpdate })
     .class(inputVariants(options))
 
+const groupSizes = {
+  default: "",
+  touch: "h-12 rounded-[14px] border-transparent bg-secondary shadow-none focus-within:ring-2 focus-within:ring-ring/60",
+  "touch-lg": "h-14 rounded-2xl bg-card shadow-none focus-within:ring-3 focus-within:ring-ring/20",
+  field: "h-12 rounded-xl border-input bg-card shadow-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
+} as const
+
+export type InputGroupSize = keyof typeof groupSizes
+
 /**
  * Draws the border around an input and what sits beside it: an `InputIcon`,
  * an `InputAddon` or an `InputAction`. The input inside loses its own border.
  */
-export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
+export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly size?: InputGroupSize | undefined } = {}) =>
   h.div.class(cn(
     "flex h-8.5 w-full items-center rounded-md border border-input bg-background shadow-sm",
     "transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
     "has-[input[aria-invalid=true]]:border-destructive has-[input[data-disabled]]:opacity-50",
     "[&>input]:h-full [&>input]:flex-1 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0",
+    groupSizes[options.size ?? "default"],
     options.class
   ))
 
