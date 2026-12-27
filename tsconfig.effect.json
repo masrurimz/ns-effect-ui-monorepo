@@ -220,6 +220,14 @@
                 "allOfMapToForEach": "off"
               }
             }
+          },
+          {
+            "include": ["**/src/grants.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "globalJson": "off"
+              }
+            }
           }
         ]
       }
