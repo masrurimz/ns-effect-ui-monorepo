@@ -294,7 +294,7 @@ export const PickerDateTime = <Msg>(
       : Button(h, {
           class: "min-h-12",
           onPress: options.onCommit(null),
-          size: "touch-row",
+          size: "touch-option",
           variant: "row-destructive",
         })
           .attr("aria-label", `${options.label} Clear`)

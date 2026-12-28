@@ -36,6 +36,7 @@ const sizes = {
   "touch-icon": "h-11 w-11 rounded-full px-0 [&_svg]:size-5",
   "touch-icon-sm": "h-11 w-11 rounded-full px-0 [&_svg]:size-4",
   "touch-field": "h-12 rounded-xl px-4 text-base font-normal [&_svg]:size-4",
+  "touch-option": "h-12 rounded-xl px-4 text-base leading-snug [&_svg]:size-4",
   "touch-inline": "h-auto min-h-11 rounded-lg px-0 text-base leading-snug font-normal",
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
   fab: "size-14 rounded-full shadow-lg px-0 [&_svg]:size-6",

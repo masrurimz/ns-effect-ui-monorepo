@@ -24,7 +24,7 @@ export const SheetOptionRow = <Msg>(
     onPress:
       disabled || options.onPicked === undefined ? undefined : options.onPicked,
     props: disabled ? { disabled: true } : undefined,
-    size: "touch-row",
+    size: "touch-option",
     variant: "row",
   })
     .attr("role", "option")
