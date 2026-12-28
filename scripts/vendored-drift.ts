@@ -44,7 +44,7 @@ export const watched: readonly WatchedPackage[] = [
     changes: "https://github.com/feature-sliced/steiger/releases",
     notes: "AGENTS.md",
     packageName: "@feature-sliced/steiger-plugin",
-    reviewed: "0.10",
+    reviewed: "0.9",
   },
   {
     changes: "https://github.com/Effect-TS/tsgo/issues/1090",
