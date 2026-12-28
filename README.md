@@ -37,7 +37,7 @@ bun run dev
 
 Open <http://localhost:5173>, choose **Sign up**, and create a task. `bun run dev` starts the API on port 3000 and the web app on port 5173. The web app needs exactly that port, because sign-in accepts only the address in `BETTER_AUTH_URL`. CI runs this command block on every change.
 
-Edit `packages/shared-app/src/app/app.ts` to change the shared sample app. Its shared styles are in `packages/shared-app/src/app/styles/`. Platform entry points in `apps/*/src/main.ts` mount the same component with their respective hosts and platform layers.
+Edit `packages/shared-app/src/app/app.ts` to change the shared sample app. Its shared styles are in `packages/shared-app/src/styles/`. Platform entry points in `apps/*/src/main.ts` mount the same component with their respective hosts and platform layers.
 
 ## Backend
 

@@ -33,15 +33,11 @@ export const ChartPropsSchema = Schema.Struct({
   title: Schema.String,
 });
 
-export type ChartProps = typeof ChartPropsSchema.Type;
-
 export const ChartModelSchema = Schema.Struct({
   dark: Schema.Boolean,
   selectedIndex: Schema.NullOr(Schema.Finite),
   width: Schema.Finite,
 });
-
-export type ChartModel = typeof ChartModelSchema.Type;
 
 export const ChartMessageSchema = UiSchema.TaggedEnum({
   ChangedScheme: { dark: Schema.Boolean },
@@ -49,8 +45,6 @@ export const ChartMessageSchema = UiSchema.TaggedEnum({
   Measured: { width: Schema.Finite },
   Selected: { index: Schema.Finite },
 });
-
-export type ChartMessage = typeof ChartMessageSchema.Type;
 
 interface MeasurableNode {
   readonly addEventListener: (type: string, listener: () => void) => void;

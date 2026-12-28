@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
@@ -29,13 +29,9 @@ export const ForgotPasswordPageModelSchema = Schema.Struct({
   sendError: Schema.String,
 });
 
-export type ForgotPasswordPageModel = typeof ForgotPasswordPageModelSchema.Type;
-
 export const ForgotPasswordEventsSchema = UiSchema.TaggedEnum({
   RequestedSignIn: {},
 });
-
-export type ForgotPasswordPageEvent = typeof ForgotPasswordEventsSchema.Type;
 
 export const ForgotPasswordMessageSchema = UiSchema.TaggedEnum({
   ClickedDifferentEmail: {},
@@ -47,8 +43,6 @@ export const ForgotPasswordMessageSchema = UiSchema.TaggedEnum({
   RequestSucceeded: {},
   ResendTicked: {},
 });
-
-export type ForgotPasswordPageMessage = typeof ForgotPasswordMessageSchema.Type;
 
 const formatRemaining = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${Str.padStart(String(seconds % 60), 2, "0")}`;
@@ -226,7 +220,3 @@ export const ForgotPasswordPageNoDeps = Html.component({
     );
   },
 });
-
-export const ForgotPasswordPage = ForgotPasswordPageNoDeps.pipe(
-  Component.provide(RequestPasswordReset.layer)
-);

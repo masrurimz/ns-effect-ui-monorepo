@@ -15,8 +15,6 @@ export const ChartSeriesConfigSchema = Schema.Struct({
   tone: ChartToneSchema,
 });
 
-export type ChartSeriesConfig = typeof ChartSeriesConfigSchema.Type;
-
 export const ChartConfigSchema = Schema.Record(
   Schema.String,
   ChartSeriesConfigSchema

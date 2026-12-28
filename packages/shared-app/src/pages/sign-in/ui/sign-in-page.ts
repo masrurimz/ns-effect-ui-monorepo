@@ -1,7 +1,7 @@
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
@@ -19,8 +19,6 @@ import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 
 export const SignInPagePropsSchema = Schema.Struct({});
 
-export type SignInPageProps = typeof SignInPagePropsSchema.Type;
-
 export const SignInPageModelSchema = Schema.Struct({
   busy: Schema.Boolean,
   email: Schema.String,
@@ -31,15 +29,11 @@ export const SignInPageModelSchema = Schema.Struct({
   showPassword: Schema.Boolean,
 });
 
-export type SignInPageModel = typeof SignInPageModelSchema.Type;
-
 export const SignInPageEventsSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   RequestedForgotPassword: {},
   RequestedSignUp: {},
 });
-
-export type SignInPageEvent = typeof SignInPageEventsSchema.Type;
 
 export const SignInPageMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
@@ -51,8 +45,6 @@ export const SignInPageMessageSchema = UiSchema.TaggedEnum({
   PasswordUpdated: { value: Schema.Redacted(Schema.String) },
   TogglePasswordVisibility: {},
 });
-
-export type SignInPageMessage = typeof SignInPageMessageSchema.Type;
 
 export const SignInPageNoDeps = Html.component({
   events: SignInPageEventsSchema,
@@ -192,7 +184,3 @@ export const SignInPageNoDeps = Html.component({
     );
   },
 });
-
-export const SignInPage = SignInPageNoDeps.pipe(
-  Component.provide(Authenticate.layer)
-);

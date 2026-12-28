@@ -1,12 +1,11 @@
 import { PrioritySchema } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, Component, Head, UiSchema } from "effect/ui";
+import { Command, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { TimeOfDay } from "effect/ui/kit";
 import { X } from "lucide";
@@ -64,8 +63,6 @@ export const TasksPagePropsSchema = Schema.Struct({
   undoTitle: Schema.NullOr(Schema.String),
 });
 
-export type TasksPageProps = typeof TasksPagePropsSchema.Type;
-
 export const TasksPageModelSchema = Schema.Struct({
   draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftDueDate: Schema.NullOr(Schema.DateTimeUtc),
@@ -77,8 +74,6 @@ export const TasksPageModelSchema = Schema.Struct({
   quickTitle: Schema.String,
   tagQuery: Schema.String,
 });
-
-export type TasksPageModel = typeof TasksPageModelSchema.Type;
 
 export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   ClickedOpenAccount: {},
@@ -100,8 +95,6 @@ export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
 });
-
-export type TasksPageEvent = typeof TasksPageEventsSchema.Type;
 
 const composerCancelMessage = (input: {
   readonly dueOpen: boolean;
@@ -697,15 +690,3 @@ export const TasksPageNoDeps = Html.component({
     );
   },
 });
-
-export const TasksPage = TasksPageNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(
-      TasksQuery.layer,
-      FetchSnapshot.layer,
-      CreateTaskCommand.layer,
-      ToggleTaskCommand.layer,
-      RefreshTasksCommand.layer
-    )
-  )
-);

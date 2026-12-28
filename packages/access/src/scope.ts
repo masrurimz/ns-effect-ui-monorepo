@@ -23,7 +23,7 @@ const scopeRanks: Record<Scope, number> = {
 
 const scopeRank = (scope: Scope): number => scopeRanks[scope];
 
-export const scopeOrder = Order.mapInput(Order.Number, scopeRank);
+export const compareScopes = Order.mapInput(Order.Number, scopeRank);
 
 export const OrgIdSchema = Schema.String.check(
   Schema.isPattern(/^[a-z0-9]+$/u)
@@ -156,6 +156,4 @@ export const parentPath = (value: string): OrgPath | undefined => {
 export const isWithin = (anchor: string, candidate: string): boolean =>
   candidate === anchor || Str.startsWith(candidate, `${anchor}.`);
 
-export const compareScopes = scopeOrder;
-
-export const scopeAtLeast = Order.isGreaterThanOrEqualTo(scopeOrder);
+export const scopeAtLeast = Order.isGreaterThanOrEqualTo(compareScopes);

@@ -125,6 +125,16 @@ interface TextEdit {
 
 const desktopEdits: readonly TextEdit[] = [
   {
+    path: "knip.json",
+    from: `"packages/ui-nativescript",\n    "packages/ui-nativescript-desktop"`,
+    to: `"packages/ui-nativescript"`,
+  },
+  {
+    path: "knip.json",
+    from: `"ignoreBinaries": ["preview", "compile", "start"]`,
+    to: `"ignoreBinaries": ["preview", "compile"]`,
+  },
+  {
     path: "README.md",
     from: "One Effect UI app runs on the web, iOS, Android, macOS, Windows, and Linux.",
     to: "One Effect UI app runs on the web, iOS, and Android.",

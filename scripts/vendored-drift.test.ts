@@ -7,7 +7,9 @@ import { expect, it } from "@effect/vitest";
 import {
   classify,
   describe,
+  describeKit,
   describeWatched,
+  kitChanges,
   needsReview,
   parseVendored,
   readVendored,
@@ -80,4 +82,14 @@ it("keeps the notes of every watched package in the repo", () => {
   for (const entry of watched) {
     expect(existsSync(path.join(root, entry.notes))).toBe(true);
   }
+});
+
+it("names every kit component that changed, appeared or went away upstream", () => {
+  const changed = kitChanges(
+    { button: "a", card: "a", toast: "a" },
+    { button: "b", card: "a", sheet: "a" }
+  );
+
+  expect(changed).toEqual(["button", "sheet", "toast"]);
+  expect(describeKit(changed)).toContain("button, sheet, toast");
 });

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "treatConfigHintsAsErrors": true,
+  "ignoreWorkspaces": [
+    "packages/ui-nativescript",
+    "packages/ui-nativescript-desktop"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts", "oxfmt.config.ts"],
+      "project": ["scripts/**/*.ts", "tools/**/*.ts", "*.ts"],
+      "ignoreDependencies": ["@effect/language-service"],
+      "ignoreBinaries": ["preview", "compile", "start"]
+    },
+    "apps/api": {
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/main.ts"],
+      "project": ["src/**/*.{ts,css}"],
+      "ignoreDependencies": ["tailwindcss"]
+    },
+    "apps/mobile": {
+      "entry": [
+        "nativescript.config.ts",
+        "vite.config.mts",
+        "test-stubs/**/*.ts",
+        "src/app.css"
+      ],
+      "project": ["src/**/*.{ts,css}", "*.{ts,mts}", "test-stubs/**/*.ts"],
+      "vite": false,
+      "ignoreDependencies": ["@nativescript/android", "@nativescript/ios"]
+    },
+    "packages/verify": {
+      "entry": [
+        "src/{coverage,drive,formal,mutants,proof,stack,websweep}.ts",
+        "src/mutants/*.ts",
+        "models/*.ts"
+      ],
+      "project": ["{src,models,test}/**/*.ts"],
+      "ignoreBinaries": ["adb", "magick"],
+      "ignoreUnresolved": ["\\*/oracle-gaps/declarations\\.mjs"],
+      "ignoreDependencies": ["tla"]
+    },
+    "packages/shared-app": {
+      "entry": ["src/shared/ui/*.ts"],
+      "project": ["src/**/*.{ts,css}"]
+    },
+    "packages/db": {
+      "project": ["{src,test}/**/*.ts"]
+    },
+    "packages/*": {
+      "project": ["{src,test}/**/*.ts"]
+    }
+  }
+}

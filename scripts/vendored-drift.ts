@@ -33,7 +33,44 @@ export const watched: readonly WatchedPackage[] = [
     packageName: "@effect/ui-native",
     reviewed: "4.2",
   },
+  {
+    changes:
+      "https://github.com/Genie-sa/dahaleez-oxlint-config/blob/main/CHANGELOG.md",
+    notes: "AGENTS.md",
+    packageName: "dahaleez-oxlint-config",
+    reviewed: "0.11",
+  },
+  {
+    changes: "https://github.com/feature-sliced/steiger/releases",
+    notes: "AGENTS.md",
+    packageName: "@feature-sliced/steiger-plugin",
+    reviewed: "0.9",
+  },
+  {
+    changes: "https://github.com/Effect-TS/tsgo/issues/1090",
+    notes: "AGENTS.md",
+    packageName: "@effect/tsgo",
+    reviewed: "0.80",
+  },
 ];
+
+const kitLockPath = "packages/shared-app/components.lock.json";
+
+const KitLockSchema = Schema.fromJsonString(
+  Schema.Record(Schema.String, Schema.String)
+);
+
+type KitLock = typeof KitLockSchema.Type;
+
+export const kitChanges = (locked: KitLock, live: KitLock): readonly string[] =>
+  [...new Set([...Object.keys(locked), ...Object.keys(live)])]
+    .filter((name) => locked[name] !== live[name])
+    .toSorted();
+
+export const describeKit = (changed: readonly string[]): string =>
+  changed.length === 0
+    ? "effectcn: the kit matches the registry version we reviewed"
+    : `effectcn: ${changed.join(", ")} changed upstream. In packages/shared-app run "bunx shadcn add @effectcn/<name> --diff", merge what helps, then run "bun scripts/vendored-drift.ts --lock-kit"`;
 
 const minorOf = (version: string): string =>
   version.split(".").slice(0, 2).join(".");
@@ -175,8 +212,62 @@ const publishedVersion = async (
   return registry["dist-tags"].latest;
 };
 
+const registryUrl = "https://www.effectcn.com/r";
+
+const fetchText = async (url: string): Promise<string> => {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`${url} answered ${response.status}`);
+  }
+
+  return await response.text();
+};
+
+const RegistryIndexSchema = Schema.fromJsonString(
+  Schema.Struct({ items: Schema.Array(Schema.Struct({ name: Schema.String })) })
+);
+
+const liveKit = async (): Promise<KitLock> => {
+  const { items } = Schema.decodeSync(RegistryIndexSchema)(
+    await fetchText(`${registryUrl}/registry.json`)
+  );
+
+  const entries = await Promise.all(
+    items.map(async ({ name }) => {
+      const text = await fetchText(`${registryUrl}/${name}.json`);
+
+      return [
+        name,
+        new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 12),
+      ] as const;
+    })
+  );
+
+  return Object.fromEntries(
+    entries.toSorted(([left], [right]) => left.localeCompare(right))
+  );
+};
+
 if (import.meta.main) {
   const root = fileURLToPath(new URL("..", import.meta.url));
+  const kit = await liveKit();
+
+  if (process.argv.includes("--lock-kit")) {
+    await Bun.write(
+      path.join(root, kitLockPath),
+      `${JSON.stringify(kit, null, 2)}\n`
+    );
+  }
+
+  const kitDrift = kitChanges(
+    Schema.decodeSync(KitLockSchema)(
+      readFileSync(path.join(root, kitLockPath), "utf-8")
+    ),
+    kit
+  );
+
+  console.log(describeKit(kitDrift));
 
   const results = await Promise.all(
     readVendored(root).map(async (source) => {
@@ -202,6 +293,7 @@ if (import.meta.main) {
   }
 
   const settled =
+    kitDrift.length === 0 &&
     results.every(({ drift }) => drift.kind === "in-sync") &&
     watchedResults.every(
       ({ entry, published }) => !needsReview(entry, published)

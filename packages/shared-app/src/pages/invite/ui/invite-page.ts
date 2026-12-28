@@ -1,10 +1,9 @@
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
@@ -32,8 +31,6 @@ export const InvitePagePropsSchema = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 });
 
-export type InvitePageProps = typeof InvitePagePropsSchema.Type;
-
 export const InvitePageModelSchema = Schema.Struct({
   acceptError: Schema.String,
   busy: Schema.Boolean,
@@ -54,8 +51,6 @@ export const InviteEventsSchema = UiSchema.TaggedEnum({
   Accepted: {},
   RequestedTasks: {},
 });
-
-export type InvitePageEvent = typeof InviteEventsSchema.Type;
 
 export const InviteMessageSchema = UiSchema.TaggedEnum({
   AcceptFailed: { message: Schema.String },
@@ -539,9 +534,3 @@ export const InvitePageNoDeps = Html.component({
     );
   },
 });
-
-export const InvitePage = InvitePageNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(AcceptInvite.layer, Authenticate.layer, SignOut.layer)
-  )
-);

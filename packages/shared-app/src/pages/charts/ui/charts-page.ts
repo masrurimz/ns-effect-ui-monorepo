@@ -13,23 +13,15 @@ import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
 
 export const ChartsPagePropsSchema = Schema.Struct({});
 
-export type ChartsPageProps = typeof ChartsPagePropsSchema.Type;
-
 export const ChartsPageModelSchema = Schema.Struct({});
-
-export type ChartsPageModel = typeof ChartsPageModelSchema.Type;
 
 export const ChartsPageEventsSchema = UiSchema.TaggedEnum({
   RequestedClose: {},
 });
 
-export type ChartsPageEvent = typeof ChartsPageEventsSchema.Type;
-
 export const ChartsPageMessageSchema = UiSchema.TaggedEnum({
   ClickedBack: {},
 });
-
-export type ChartsPageMessage = typeof ChartsPageMessageSchema.Type;
 
 const monthConfig: ChartConfig = {
   desktop: { label: "Desktop", tone: "chart-1" },
@@ -177,7 +169,7 @@ const charts = [
   },
 ];
 
-export const ChartsPageNoDeps = Html.component({
+export const ChartsPage = Html.component({
   events: ChartsPageEventsSchema,
   message: ChartsPageMessageSchema,
   model: ChartsPageModelSchema,
@@ -220,5 +212,3 @@ export const ChartsPageNoDeps = Html.component({
           )
       ),
 });
-
-export const ChartsPage = ChartsPageNoDeps;

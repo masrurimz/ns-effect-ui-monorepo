@@ -164,7 +164,6 @@ export {
   rootOf,
   ScopeSchema,
   scopeAtLeast,
-  scopeOrder,
   seatId,
   SeatIdSchema,
   SubjectSchema,

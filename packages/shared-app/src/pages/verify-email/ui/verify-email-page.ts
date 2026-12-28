@@ -13,17 +13,11 @@ export const VerifyEmailPagePropsSchema = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 });
 
-export type VerifyEmailPageProps = typeof VerifyEmailPagePropsSchema.Type;
-
 export const VerifyEmailPageModelSchema = Schema.Struct({});
-
-export type VerifyEmailPageModel = typeof VerifyEmailPageModelSchema.Type;
 
 export const VerifyEmailEventsSchema = UiSchema.TaggedEnum({
   RequestedSignIn: {},
 });
-
-export type VerifyEmailPageEvent = typeof VerifyEmailEventsSchema.Type;
 
 export const VerifyEmailMessageSchema = UiSchema.TaggedEnum({
   ClickedSignIn: {},
@@ -119,5 +113,3 @@ export const VerifyEmailPageNoDeps = Html.component({
     return layout(AuthMark(h, "mail"), PageTitle(h, "Verifying your email"));
   },
 });
-
-export const VerifyEmailPage = VerifyEmailPageNoDeps;

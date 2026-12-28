@@ -73,7 +73,7 @@ The testing method itself lives in `.agents/skills/verify/SKILL.md`. This sectio
 
 ## Vendored drift
 
-`vendored-drift.yml` runs `bun run vendored:drift` every Monday at 02:00 UTC, and when you start it by hand. It reads each `packages/*/VENDORED.md`, compares the pinned commit with its upstream branch, and checks npm for the published package. The run fails when a branch moved, a branch is gone, or the package is published, and the log names the compare link or the next step. It also compares the npm version of `@effect/ui-native` with the minor version that `docs/research/ui-native.md` covers. A patch release only prints a line, because the package is released together with `effect`. It stays out of pull request CI, because an upstream change must not block unrelated work.
+`vendored-drift.yml` runs `bun run vendored:drift` every Monday at 02:00 UTC, and when you start it by hand. It reads each `packages/*/VENDORED.md`, compares the pinned commit with its upstream branch, and checks npm for the published package. The run fails when a branch moved, a branch is gone, or the package is published, and the log names the compare link or the next step. It also compares the npm version of `@effect/ui-native` with the minor version that `docs/research/ui-native.md` covers. It does the same for the lint tools listed in `scripts/vendored-drift.ts`, and compares every effectcn component with the hash in `packages/shared-app/components.lock.json`. A patch release only prints a line, because the package is released together with `effect`. It stays out of pull request CI, because an upstream change must not block unrelated work.
 
 ```sh
 gh workflow run vendored-drift.yml --ref main
