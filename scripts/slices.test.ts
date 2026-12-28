@@ -12,11 +12,18 @@ const layers = ["shared", "features", "pages", "app"];
 
 const slicedLayers = ["features", "pages"];
 
+const stylesFolder = "styles";
+
 const rank = (layer: string): number => layers.indexOf(layer);
 
-it("keeps shared-app top-level folders to the FSD layers", () => {
+it("keeps shared-app top-level folders to the FSD layers and the CSS that shadcn writes", () => {
   const unknownFolders = readdirSync(sourceRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && rank(entry.name) === -1)
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name !== stylesFolder &&
+        rank(entry.name) === -1
+    )
     .map((entry) => entry.name);
 
   expect(unknownFolders).toEqual([]);

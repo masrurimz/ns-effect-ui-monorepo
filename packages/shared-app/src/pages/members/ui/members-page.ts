@@ -7,6 +7,9 @@ import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Button } from "#ui/button";
+import { Card } from "#ui/card";
+
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   MembersQuery,
@@ -20,23 +23,17 @@ import {
 } from "../../../shared/device/index.ts";
 import {
   BackButton,
-  Card,
-  CardContent,
-  FIELD_CLASS,
-  FIELD_LABEL_CLASS,
   GroupedSeparator,
-  PAGE_CARD_CLASS,
-  PAGE_CLASS,
+  Page,
   PageTitle,
   PickerSelect,
   pickerSurface,
-  PRIMARY_BUTTON_CLASS,
   roleLabel,
   RowText,
-  SECONDARY_BUTTON_CLASS,
   SectionTitle,
-} from "../../../shared/ui/index.ts";
-import type { PickerSurfaceKind } from "../../../shared/ui/index.ts";
+  TextField,
+} from "../../../shared/ui/blocks/index.ts";
+import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
 import { InviteMember } from "./invite-member.ts";
 import { RevokeInvite } from "./revoke-invite.ts";
 
@@ -135,25 +132,22 @@ const membersSections = (input: {
   showPending: input.pendingCount > 0 && input.canInvite,
 });
 
-const rowClass = "flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2";
-
 const MembersCard = (
   h: Html.H<MembersPageMessage>,
   members: readonly MemberRow[]
 ) =>
-  Card(h, { class: PAGE_CARD_CLASS }).children(
+  Card(h, { size: "list" }).children(
     Arr.flatMap(members, (member, index) => [
       index === 0 ? null : GroupedSeparator(h),
       h.div
-        .class(rowClass)
+        .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
         .children(
-          RowText(
-            h,
-            member.name,
-            member.name === member.email ? null : member.email
-          ),
+          RowText(h, {
+            detail: member.name === member.email ? null : member.email,
+            title: member.name,
+          }),
           h.p
-            .class("m-0 shrink-0 text-[13px] text-muted-foreground")
+            .class("m-0 shrink-0 text-sm text-muted-foreground")
             .children(roleLabel(member.roleKey))
         ),
     ])
@@ -163,19 +157,25 @@ const PendingCard = (
   h: Html.H<MembersPageMessage>,
   pending: readonly PendingRow[]
 ) =>
-  Card(h, { class: PAGE_CARD_CLASS }).children(
+  Card(h, { size: "list" }).children(
     Arr.flatMap(pending, (invite, index) => [
       index === 0 ? null : GroupedSeparator(h),
-      h.div.class(rowClass).children(
-        RowText(h, invite.email, roleLabel(invite.roleKey)),
-        h.button
-          .id(`revoke-invite-${invite.id}`)
-          .attr("type", "button")
-          .attr("aria-label", `Revoke invite for ${invite.email}`)
-          .class(SECONDARY_BUTTON_CLASS)
-          .on("click", MembersMessageSchema.ClickedRevoke({ id: invite.id }))
-          .children("Revoke")
-      ),
+      h.div
+        .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+        .children(
+          RowText(h, {
+            detail: roleLabel(invite.roleKey),
+            title: invite.email,
+          }),
+          Button(h, {
+            onPress: MembersMessageSchema.ClickedRevoke({ id: invite.id }),
+            size: "touch",
+            variant: "secondary",
+          })
+            .id(`revoke-invite-${invite.id}`)
+            .attr("aria-label", `Revoke invite for ${invite.email}`)
+            .children("Revoke")
+        ),
     ])
   );
 
@@ -186,57 +186,48 @@ const InviteFormCard = (
   roleKey: InviteRole,
   surface: PickerSurfaceKind
 ) =>
-  Card(h, { class: PAGE_CARD_CLASS }).children(
-    CardContent(h, { class: "p-4" }).children(
-      h.form
-        .class("flex flex-col gap-4")
-        .on("submit", MembersMessageSchema.ClickedInvite())
-        .children(
-          h.div.class("flex flex-col gap-1.5").children(
-            h.label
-              .class(FIELD_LABEL_CLASS)
-              .attr("for", "invite-email-input")
-              .children("Email"),
-            h.input
-              .id("invite-email-input")
-              .attr("name", "email")
-              .attr("type", "email")
-              .attr("inputmode", "email")
-              .attr("autocapitalize", "off")
-              .attr("placeholder", "person@example.com")
-              .class(FIELD_CLASS)
-              .value(model.email)
-              .on("input", ({ value }) =>
-                MembersMessageSchema.EmailUpdated({ value })
-              )
-          ),
-          PickerSelect(h, {
-            id: "invite-role-select",
-            insetBottom: model.insetBottom,
-            items: Arr.map(roles, (role) => ({
-              label: roleLabel(role),
-              value: role,
-            })),
-            keyboardHeight: model.keyboardHeight,
-            label: "Role",
-            onOpenChange: (open) =>
-              open
-                ? MembersMessageSchema.RequestedOpenRole()
-                : MembersMessageSchema.RequestedCloseRole(),
-            onPicked: (value) => MembersMessageSchema.RolePicked({ value }),
-            open: model.roleOpen,
-            placeholder: "Select role",
-            surface,
-            value: roleKey,
-          }),
-          h.button
-            .id("send-invite-btn")
-            .attr("type", "submit")
-            .disabled(model.busy)
-            .class(PRIMARY_BUTTON_CLASS)
-            .children(model.busy ? "Sending…" : "Send invite")
-        )
-    )
+  Card(h, { size: "list" }).children(
+    h.form
+      .class("flex flex-col gap-4 p-4")
+      .on("submit", MembersMessageSchema.ClickedInvite())
+      .children(
+        TextField(h, {
+          autocomplete: "email",
+          id: "invite-email-input",
+          inputType: "email",
+          label: "Email",
+          name: "email",
+          onInput: (value) => MembersMessageSchema.EmailUpdated({ value }),
+          placeholder: "person@example.com",
+          value: model.email,
+        }),
+        PickerSelect(h, {
+          id: "invite-role-select",
+          insetBottom: model.insetBottom,
+          items: Arr.map(roles, (role) => ({
+            label: roleLabel(role),
+            value: role,
+          })),
+          keyboardHeight: model.keyboardHeight,
+          label: "Role",
+          onOpenChange: (open) =>
+            open
+              ? MembersMessageSchema.RequestedOpenRole()
+              : MembersMessageSchema.RequestedCloseRole(),
+          onPicked: (value) => MembersMessageSchema.RolePicked({ value }),
+          open: model.roleOpen,
+          placeholder: "Select role",
+          surface,
+          value: roleKey,
+        }),
+        Button(h, {
+          class: "w-full",
+          props: { disabled: model.busy, type: "submit" },
+          size: "touch-lg",
+        })
+          .id("send-invite-btn")
+          .children(model.busy ? "Sending…" : "Send invite")
+      )
   );
 
 export const MembersPageNoDeps = Html.component({
@@ -367,7 +358,7 @@ export const MembersPageNoDeps = Html.component({
 
     const { showForm, showPending } = sections;
 
-    return h.main.class(PAGE_CLASS).children(
+    return Page(h).children(
       h.header.class("flex flex-col items-start gap-3").children(
         BackButton(h, {
           label: "Back to account",
@@ -403,19 +394,15 @@ export const MembersPageNoDeps = Html.component({
               InviteFormCard(h, model, roles, roleKey, surface)
             )
         : null,
-      model.error === ""
-        ? null
-        : h.p
-            .id("invite-error")
-            .attr("role", "alert")
-            .class("m-0 text-sm text-destructive")
-            .children(model.error),
-      model.notice === ""
-        ? null
-        : h.p
-            .attr("role", "status")
-            .class("m-0 text-sm text-muted-foreground")
-            .children(model.notice)
+      h.p
+        .id("invite-error")
+        .attr("role", "alert")
+        .class("m-0 text-sm text-destructive")
+        .children(model.error === "" ? null : model.error),
+      h.p
+        .attr("role", "status")
+        .class("m-0 text-sm text-muted-foreground")
+        .children(model.notice === "" ? null : model.notice)
     );
   },
 });

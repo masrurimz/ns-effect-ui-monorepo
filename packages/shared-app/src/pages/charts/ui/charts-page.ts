@@ -8,8 +8,8 @@ import {
   Chart,
   ChartSpec,
   PageTitle,
-} from "../../../shared/ui/index.ts";
-import type { ChartConfig } from "../../../shared/ui/index.ts";
+} from "../../../shared/ui/blocks/index.ts";
+import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
 
 export const ChartsPagePropsSchema = Schema.Struct({});
 
@@ -205,7 +205,7 @@ export const ChartsPageNoDeps = Html.component({
             .children(
               PageTitle(h, "Charts"),
               h.p
-                .class("m-0 text-[13px] leading-5 text-muted-foreground")
+                .class("m-0 text-sm leading-5 text-muted-foreground")
                 .children("Every chart in the kit, on sample data.")
             )
         ),

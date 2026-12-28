@@ -22,7 +22,7 @@ import {
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import { SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
-import { APP_TITLE, ScrollView } from "../shared/ui/index.ts";
+import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
@@ -490,7 +490,7 @@ export const App = Html.component({
     const protectionHeight = model.insetTop * 1.2;
 
     return h.div
-      .class("relative h-[100dvh] w-full overflow-hidden bg-background")
+      .class("relative h-dvh w-full overflow-hidden bg-background")
       .children(
         showsTasks
           ? body
@@ -503,17 +503,14 @@ export const App = Html.component({
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")
               .style({ height: `${protectionHeight}px` })
               .children(
-                h.div.class("w-full bg-background").style({
+                h.div.class("w-full bg-background opacity-100").style({
                   height: `${protectionHeight * 0.45}px`,
-                  opacity: "1",
                 }),
-                h.div.class("w-full bg-background").style({
+                h.div.class("w-full bg-background opacity-80").style({
                   height: `${protectionHeight * 0.35}px`,
-                  opacity: "0.8",
                 }),
-                h.div.class("w-full bg-background").style({
+                h.div.class("w-full bg-background opacity-35").style({
                   height: `${protectionHeight * 0.2}px`,
-                  opacity: "0.35",
                 })
               )
           : h.div.class("hidden")

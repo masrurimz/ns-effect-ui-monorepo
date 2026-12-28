@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Button } from "#ui/button";
+
 import {
   AuthFailureReasonSchema,
   AuthMark,
@@ -11,12 +13,7 @@ import {
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
-import {
-  LINK_BUTTON_CLASS,
-  PAGE_CLASS,
-  PageTitle,
-  PRIMARY_BUTTON_CLASS,
-} from "../../../shared/ui/index.ts";
+import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 import { ResetPassword } from "./reset-password.ts";
 
 export const ResetPasswordPagePropsSchema = Schema.Struct({
@@ -119,40 +116,36 @@ export const ResetPasswordPageNoDeps = Html.component({
     const { token } = h.props;
 
     if (token === null || token === "" || model.linkDead) {
-      return h.main
-        .class(PAGE_CLASS)
-        .children(
-          AuthMark(h, "warn"),
+      return Page(h).children(
+        AuthMark(h, "warn"),
+        h.div.class("flex flex-col gap-5").children(
           h.div
-            .class("flex flex-col gap-5")
+            .class("flex flex-col gap-2")
             .children(
-              h.div
-                .class("flex flex-col gap-2")
+              PageTitle(h, "This link no longer works"),
+              h.p
+                .class("text-base text-muted-foreground")
                 .children(
-                  PageTitle(h, "This link no longer works"),
-                  h.p
-                    .class("text-base text-muted-foreground")
-                    .children(
-                      token === null || token === ""
-                        ? "This link is missing its reset token. We can send a new one."
-                        : "It has expired or was already used. We can send a new one."
-                    )
-                ),
-              h.button
-                .attr("type", "button")
-                .class(PRIMARY_BUTTON_CLASS)
-                .on("click", ResetPasswordMessageSchema.ClickedForgot())
-                .children("Send a new link"),
-              h.button
-                .attr("type", "button")
-                .class(LINK_BUTTON_CLASS)
-                .on("click", ResetPasswordMessageSchema.ClickedSignIn())
-                .children("Back to sign in")
-            )
-        );
+                  token === null || token === ""
+                    ? "This link is missing its reset token. We can send a new one."
+                    : "It has expired or was already used. We can send a new one."
+                )
+            ),
+          Button(h, {
+            class: "w-full",
+            onPress: ResetPasswordMessageSchema.ClickedForgot(),
+            size: "touch-lg",
+          }).children("Send a new link"),
+          Button(h, {
+            onPress: ResetPasswordMessageSchema.ClickedSignIn(),
+            size: "touch-link",
+            variant: "link",
+          }).children("Back to sign in")
+        )
+      );
     }
 
-    return h.main.class(PAGE_CLASS).children(
+    return Page(h).children(
       AuthMark(h, "brand"),
       h.div.class("flex flex-col gap-5").children(
         h.div
@@ -184,12 +177,13 @@ export const ResetPasswordPageNoDeps = Html.component({
               showPassword: model.showPassword,
               value: Redacted.value(model.password),
             }),
-            h.button
+            Button(h, {
+              class: "w-full",
+              props: { disabled: model.busy, type: "submit" },
+              size: "touch-lg",
+            })
               .id("submit-reset-btn")
-              .attr("type", "submit")
               .attr("aria-busy", model.busy ? "true" : "false")
-              .disabled(model.busy)
-              .class(PRIMARY_BUTTON_CLASS)
               .children(model.busy ? "Saving…" : "Save password")
           )
       )

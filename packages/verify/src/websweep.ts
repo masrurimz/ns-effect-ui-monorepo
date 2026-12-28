@@ -663,7 +663,10 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
   await page.getByLabel("Title", { exact: true }).fill(`Sweep task ${n}`);
 
   if (n === 2) {
-    await page.getByLabel("Tag", { exact: true }).click();
+    await page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await page.getByLabel("Search tags", { exact: true }).fill("SweepTag");
 
@@ -775,11 +778,14 @@ const runWidth = async (
     await captureState(page, sink, states, width, "composer", screenshot);
 
     await requireSurface(
-      page.getByLabel("Priority", { exact: true }),
+      page.getByLabel("Priority", { exact: true }).filter({ visible: true }),
       "priority picker",
       sink
     );
-    await page.getByLabel("Priority", { exact: true }).click();
+    await page
+      .getByLabel("Priority", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await requireSurface(
       page.getByLabel("Priority High", { exact: true }),
@@ -827,9 +833,9 @@ const runWidth = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    const tagTrigger = page.getByLabel("Tag", {
-      exact: true,
-    });
+    const tagTrigger = page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true });
 
     await tagTrigger.click();
 
@@ -887,7 +893,10 @@ const runWidth = async (
 
     await ((await chooseDate.count()) > 0
       ? chooseDate.click()
-      : page.getByLabel("Due date", { exact: true }).click());
+      : page
+          .getByLabel("Due date", { exact: true })
+          .filter({ visible: true })
+          .click());
 
     await page.getByLabel("Due date Done", { exact: true }).waitFor();
 
@@ -1014,11 +1023,14 @@ const runCoarseCell = async (
     });
 
     await requireSurface(
-      page.getByLabel("Priority", { exact: true }),
+      page.getByLabel("Priority", { exact: true }).filter({ visible: true }),
       "priority picker",
       sink
     );
-    await page.getByLabel("Priority", { exact: true }).click();
+    await page
+      .getByLabel("Priority", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await requireSurface(
       page.getByLabel("Priority High", { exact: true }),
@@ -1049,7 +1061,10 @@ const runCoarseCell = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    await page.getByLabel("Tag", { exact: true }).click();
+    await page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await assertSavedTagRows(page, sink, "1024 coarse");
 
@@ -1084,7 +1099,10 @@ const runCoarseCell = async (
 
     await useRow.click();
 
-    await page.getByLabel("Due date", { exact: true }).click();
+    await page
+      .getByLabel("Due date", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await page.getByLabel("Due date Done", { exact: true }).waitFor();
 

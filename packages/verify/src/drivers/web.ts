@@ -60,9 +60,10 @@ export const createWebDriver = async ({
   });
 
   const locate = (target: TargetValue): Locator =>
-    target.label === undefined
+    (target.label === undefined
       ? page.getByText(target.text ?? "", { exact: true })
-      : page.getByLabel(target.label, { exact: true });
+      : page.getByLabel(target.label, { exact: true })
+    ).filter({ visible: true });
 
   return {
     back: async () => {

@@ -4,6 +4,8 @@ import * as Str from "effect/String";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Button } from "#ui/button";
+
 import {
   AuthFailureReasonSchema,
   AuthFieldError,
@@ -15,12 +17,7 @@ import {
   PASSWORD_TOO_SHORT,
   authFailureErrors,
 } from "../../../shared/auth/index.ts";
-import {
-  LINK_BUTTON_CLASS,
-  PAGE_CLASS,
-  PageTitle,
-  PRIMARY_BUTTON_CLASS,
-} from "../../../shared/ui/index.ts";
+import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 
 export const SignUpPagePropsSchema = Schema.Struct({});
 
@@ -144,7 +141,7 @@ export const SignUpPageNoDeps = Html.component({
       $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
-    return h.main.class(PAGE_CLASS).children(
+    return Page(h).children(
       AuthMark(h, "brand"),
       h.div.class("flex flex-col gap-5").children(
         PageTitle(h, "Create your account"),
@@ -195,25 +192,27 @@ export const SignUpPageNoDeps = Html.component({
             }),
             model.formError === ""
               ? null
-              : AuthFieldError(h, "sign-up-form-error", model.formError),
-            h.button
+              : AuthFieldError(h, {
+                  id: "sign-up-form-error",
+                  text: model.formError,
+                }),
+            Button(h, {
+              class: "w-full",
+              props: { disabled: model.busy, type: "submit" },
+              size: "touch-lg",
+            })
               .id("submit-auth-btn")
-              .attr("type", "submit")
               .attr("aria-busy", model.busy ? "true" : "false")
-              .disabled(model.busy)
-              .class(PRIMARY_BUTTON_CLASS)
               .children(model.busy ? "Creating account…" : "Create account")
           ),
-        h.p
-          .class("text-center text-sm text-muted-foreground")
-          .children(
-            "Have an account? ",
-            h.button
-              .attr("type", "button")
-              .class(LINK_BUTTON_CLASS)
-              .on("click", SignUpPageMessageSchema.ClickedSignIn())
-              .children("Sign in")
-          )
+        h.p.class("text-center text-sm text-muted-foreground").children(
+          "Have an account? ",
+          Button(h, {
+            onPress: SignUpPageMessageSchema.ClickedSignIn(),
+            size: "touch-link",
+            variant: "link",
+          }).children("Sign in")
+        )
       )
     );
   },

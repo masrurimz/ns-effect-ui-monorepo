@@ -2,10 +2,15 @@ import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
+import { Field } from "effect/ui/kit";
 import { Check, CircleAlert, Eye, EyeOff, Link2Off, Mail } from "lucide";
 
-import { FIELD_CLASS, FIELD_LABEL_CLASS } from "../ui/index.ts";
-import { LucideIcon } from "../ui/lucide-icon.ts";
+import { Button } from "#ui/button";
+import { FieldDescription, FieldError, FieldLabel, FieldRoot } from "#ui/field";
+import { Input, InputGroup } from "#ui/input";
+
+import { TextField } from "../ui/blocks/form-field.ts";
+import { LucideIcon } from "../ui/blocks/lucide-icon.ts";
 import type { AuthFailureReason } from "./auth-failure.ts";
 import { MIN_PASSWORD_LENGTH } from "./password.ts";
 
@@ -57,42 +62,40 @@ export const authFailureErrors = (
 
 export type AuthMarkVariant = "brand" | "mail" | "warn";
 
-export const AuthMark = <Msg>(h: Html.H<Msg>, variant: AuthMarkVariant) => {
-  let className =
-    "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-destructive";
+const markLooks = {
+  brand:
+    "flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground",
+  mail: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-foreground",
+  warn: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-destructive",
+} as const;
 
-  let icon = Link2Off;
+const markIcons = { brand: Check, mail: Mail, warn: Link2Off } as const;
 
-  if (variant === "brand") {
-    className =
-      "flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground";
-    icon = Check;
-  } else if (variant === "mail") {
-    className =
-      "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-foreground";
-    icon = Mail;
-  }
-
-  return h.div
+export const AuthMark = <Msg>(h: Html.H<Msg>, variant: AuthMarkVariant) =>
+  h.div
     .attr("aria-hidden", "true")
-    .class(className)
-    .children(LucideIcon(h, icon, "size-6 shrink-0"));
-};
+    .class(markLooks[variant])
+    .children(
+      LucideIcon(h, { class: "size-6 shrink-0", icon: markIcons[variant] })
+    );
 
-export const AuthFieldError = <Msg>(h: Html.H<Msg>, id: string, text: string) =>
+export interface AuthFieldErrorOptions {
+  readonly id: string;
+  readonly text: string;
+}
+
+export const AuthFieldError = <Msg>(
+  h: Html.H<Msg>,
+  options: AuthFieldErrorOptions
+) =>
   h.p
-    .id(id)
+    .id(options.id)
     .attr("role", "alert")
     .class("flex gap-1.5 text-sm text-destructive")
     .children(
-      LucideIcon(h, CircleAlert, "mt-0.5 size-4 shrink-0"),
-      h.span.children(text)
+      LucideIcon(h, { class: "mt-0.5 size-4 shrink-0", icon: CircleAlert }),
+      h.span.children(options.text)
     );
-
-const errorClass = (error: string) =>
-  error === ""
-    ? ""
-    : " aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/40";
 
 export interface AuthTextFieldOptions<Msg> {
   readonly autocomplete: string;
@@ -109,28 +112,18 @@ export interface AuthTextFieldOptions<Msg> {
 export const AuthTextField = <Msg>(
   h: Html.H<Msg>,
   options: AuthTextFieldOptions<Msg>
-) => {
-  const errorId = `${options.id}-error`;
-
-  return h.div.class("flex min-w-0 flex-col gap-1.5").children(
-    h.label
-      .attr("for", options.id)
-      .class(FIELD_LABEL_CLASS)
-      .children(options.label),
-    h.input
-      .id(options.id)
-      .attr("aria-invalid", options.error === "" ? "false" : "true")
-      .attr("aria-describedby", options.error === "" ? undefined : errorId)
-      .attr("autocomplete", options.autocomplete)
-      .attr("name", options.name)
-      .attr("type", options.inputType)
-      .attr("placeholder", options.placeholder)
-      .class(`${FIELD_CLASS}${errorClass(options.error)}`)
-      .value(options.value)
-      .on("input", ({ value }) => options.onInput(value)),
-    options.error === "" ? null : AuthFieldError(h, errorId, options.error)
-  );
-};
+) =>
+  TextField(h, {
+    autocomplete: options.autocomplete,
+    error: options.error,
+    id: options.id,
+    inputType: options.inputType,
+    label: options.label,
+    name: options.name,
+    onInput: options.onInput,
+    placeholder: options.placeholder,
+    value: options.value,
+  });
 
 export interface AuthPasswordFieldOptions<Msg> {
   readonly autocomplete: string;
@@ -152,81 +145,94 @@ export const AuthPasswordField = <Msg>(
   h: Html.H<Msg>,
   options: AuthPasswordFieldOptions<Msg>
 ) => {
-  const errorId = `${options.id}-error`;
+  const hasError = options.error !== "";
 
-  const hintId = `${options.id}-hint`;
+  const showsHint = !hasError && options.showLengthHint;
 
   const longEnough = options.value.length >= MIN_PASSWORD_LENGTH;
 
-  let describedBy: string | undefined;
+  return Field(h, {
+    key: options.id,
+    props: {
+      described: showsHint,
+      id: options.id,
+      invalid: hasError,
+    },
+    view: (field) => {
+      let below = null;
 
-  if (options.error !== "") {
-    describedBy = errorId;
-  } else if (options.showLengthHint) {
-    describedBy = hintId;
-  }
+      if (hasError) {
+        below =
+          FieldError(h, field)?.children(
+            h.span.class("flex gap-1.5 text-sm text-destructive").children(
+              LucideIcon(h, {
+                class: "mt-0.5 size-4 shrink-0",
+                icon: CircleAlert,
+              }),
+              h.span.children(options.error)
+            )
+          ) ?? null;
+      } else if (showsHint) {
+        below = FieldDescription(h, field).children(
+          h.span
+            .class("flex items-center gap-1.5 text-sm text-muted-foreground")
+            .children(
+              longEnough
+                ? LucideIcon(h, { class: "size-4 shrink-0", icon: Check })
+                : null,
+              `At least ${MIN_PASSWORD_LENGTH} characters`
+            )
+        );
+      }
 
-  let below = null;
-
-  if (options.error !== "") {
-    below = AuthFieldError(h, errorId, options.error);
-  } else if (options.showLengthHint) {
-    below = h.p
-      .id(hintId)
-      .class("flex items-center gap-1.5 text-sm text-muted-foreground")
-      .children(
-        longEnough ? LucideIcon(h, Check, "size-4 shrink-0") : null,
-        `At least ${MIN_PASSWORD_LENGTH} characters`
+      return FieldRoot(h, field).children(
+        h.div.class("flex items-center justify-between gap-3").children(
+          FieldLabel(h, field).children(options.label),
+          options.labelAsideText === undefined ||
+            options.onLabelAside === undefined
+            ? null
+            : Button(h, {
+                class: "-my-2.5",
+                onPress: options.onLabelAside,
+                size: "touch-link",
+                variant: "link",
+              }).children(options.labelAsideText)
+        ),
+        InputGroup(h, { size: "field" }).children(
+          field
+            .control(
+              Input(h, {
+                onUpdate: ({ value }) => options.onInput(value),
+                props: { value: options.value },
+                size: "grouped",
+              })
+            )
+            .attrs({
+              autocomplete: options.autocomplete,
+              name: options.name,
+              placeholder: options.placeholder,
+              type: options.showPassword ? "text" : "password",
+            }),
+          Button(h, {
+            onPress: options.onToggleVisibility,
+            size: "touch-icon",
+            variant: "ghost",
+          })
+            .id(`${options.id}-toggle`)
+            .attr(
+              "aria-label",
+              options.showPassword ? "Hide password" : "Show password"
+            )
+            .attr("aria-pressed", options.showPassword ? "true" : "false")
+            .children(
+              LucideIcon(h, {
+                class: "size-5 shrink-0",
+                icon: options.showPassword ? EyeOff : Eye,
+              })
+            )
+        ),
+        below
       );
-  }
-
-  return h.div.class("flex min-w-0 flex-col gap-1.5").children(
-    h.div
-      .class("flex items-center justify-between gap-3")
-      .children(
-        h.label
-          .attr("for", options.id)
-          .class(FIELD_LABEL_CLASS)
-          .children(options.label),
-        options.labelAsideText === undefined ||
-          options.onLabelAside === undefined
-          ? null
-          : h.button
-              .attr("type", "button")
-              .class(
-                "flex items-center justify-center -my-2.5 min-h-11 rounded-md px-1 text-sm font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-              )
-              .on("click", options.onLabelAside)
-              .children(options.labelAsideText)
-      ),
-    h.div.class("relative min-w-0").children(
-      h.input
-        .id(options.id)
-        .attr("aria-invalid", options.error === "" ? "false" : "true")
-        .attr("aria-describedby", describedBy)
-        .attr("autocomplete", options.autocomplete)
-        .attr("name", options.name)
-        .attr("type", options.showPassword ? "text" : "password")
-        .attr("placeholder", options.placeholder)
-        .class(`${FIELD_CLASS} pe-12${errorClass(options.error)}`)
-        .value(options.value)
-        .on("input", ({ value }) => options.onInput(value)),
-      h.button
-        .id(`${options.id}-toggle`)
-        .attr("type", "button")
-        .attr(
-          "aria-label",
-          options.showPassword ? "Hide password" : "Show password"
-        )
-        .attr("aria-pressed", options.showPassword ? "true" : "false")
-        .class(
-          "absolute top-1 right-1 flex size-10 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
-        )
-        .on("click", options.onToggleVisibility)
-        .children(
-          LucideIcon(h, options.showPassword ? EyeOff : Eye, "size-5 shrink-0")
-        )
-    ),
-    below
-  );
+    },
+  });
 };

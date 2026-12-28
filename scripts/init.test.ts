@@ -41,7 +41,7 @@ describe("planInit", () => {
     const files = byPath(planInit(input, baseFiles()));
 
     expect(
-      files.get("packages/shared-app/src/shared/ui/app-title.ts")
+      files.get("packages/shared-app/src/shared/ui/blocks/app-title.ts")
     ).toContain('APP_TITLE = "Acme"');
     expect(files.get("apps/web/index.html")).toContain("<title>Acme</title>");
     expect(

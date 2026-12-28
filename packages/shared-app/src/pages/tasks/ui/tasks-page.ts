@@ -11,6 +11,8 @@ import { Html } from "effect/ui/html";
 import { TimeOfDay } from "effect/ui/kit";
 import { X } from "lucide";
 
+import { Button } from "#ui/button";
+
 import { TasksQuery, WorkspacesQuery } from "../../../shared/api/index.ts";
 import {
   browserViewport,
@@ -22,8 +24,6 @@ import {
   APP_TITLE,
   BackButton,
   dueDraftForValue,
-  FIELD_CLASS,
-  FIELD_LABEL_CLASS,
   isCompact,
   LucideIcon,
   PickerCombobox,
@@ -31,9 +31,9 @@ import {
   PickerSelect,
   pickerSurface,
   ScrollView,
-  SECONDARY_BUTTON_CLASS,
   SectionTitle,
-} from "../../../shared/ui/index.ts";
+  TextField,
+} from "../../../shared/ui/blocks/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import {
@@ -167,12 +167,6 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
   const phoneComposer = isCompact(compactInput);
 
   return {
-    composerFieldsClass: phoneComposer
-      ? "flex flex-col gap-4"
-      : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
-    composerFormClass: phoneComposer
-      ? "flex flex-col gap-4"
-      : "flex min-h-0 flex-1 flex-col gap-4 p-5",
     locale: snapshot?.locale,
     phoneComposer,
     renderAllRows: snapshot?.tracksScroll === false,
@@ -181,6 +175,13 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
     timeZone: snapshot?.timeZone ?? "UTC",
   };
 };
+
+const composerLooks = {
+  desktopFields: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
+  desktopForm: "flex min-h-0 flex-1 flex-col gap-4 p-5",
+  phoneFields: "flex flex-col gap-4",
+  phoneForm: "flex flex-col gap-4",
+} as const;
 
 const defaultTag = "General";
 
@@ -417,8 +418,6 @@ export const TasksPageNoDeps = Html.component({
       : undefined;
 
     const {
-      composerFormClass,
-      composerFieldsClass,
       locale,
       phoneComposer,
       renderAllRows,
@@ -458,15 +457,15 @@ export const TasksPageNoDeps = Html.component({
     );
 
     const composerForm = h.form
-      .class(composerFormClass)
+      .class(composerLooks[phoneComposer ? "phoneForm" : "desktopForm"])
       .on("submit", TasksPageMessageSchema.SubmittedComposer())
       .children(
-        h.div.class(composerFieldsClass).children(
-          phoneComposer
-            ? h.div
-                .class("grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2")
-                .children(
-                  h.div.class("flex").children(
+        h.div
+          .class(composerLooks[phoneComposer ? "phoneFields" : "desktopFields"])
+          .children(
+            phoneComposer
+              ? h.div.class("flex h-14 items-center gap-2").children(
+                  h.div.class("flex flex-1").children(
                     BackButton(h, {
                       id: "back-composer-btn",
                       label: "Back",
@@ -474,141 +473,135 @@ export const TasksPageNoDeps = Html.component({
                     })
                   ),
                   h.h1
-                    .class("m-0 text-[17px] font-semibold text-foreground")
+                    .class("m-0 text-base font-semibold text-foreground")
                     .children("New task"),
-                  h.div.class("flex justify-end").children(
-                    h.button
+                  h.div.class("flex flex-1 justify-end").children(
+                    Button(h, {
+                      props: {
+                        disabled: Str.trim(h.props.draftTitle).length === 0,
+                        type: "submit",
+                      },
+                      size: "touch",
+                    })
                       .id("submit-task-btn")
-                      .attr("type", "submit")
-                      .class(
-                        "flex min-h-11 items-center justify-center rounded-xl bg-primary px-3.5 text-sm font-semibold whitespace-nowrap text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
-                      )
-                      .disabled(Str.trim(h.props.draftTitle).length === 0)
                       .children("Create task")
                   )
                 )
-            : h.div
-                .class("flex flex-row items-center justify-between")
-                .children(
-                  SectionTitle(h, "New task"),
-                  h.button
-                    .id("close-composer-btn")
-                    .attr("type", "button")
-                    .attr("aria-label", "Close")
-                    .class(
-                      "-mr-2 flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"
-                    )
-                    .on(
-                      "click",
-                      TasksPageMessageSchema.RequestedCloseComposer()
-                    )
-                    .children(LucideIcon(h, X, "size-5 shrink-0"))
-                ),
-          h.div.class("flex flex-col gap-1.5").children(
-            h.label
-              .class(FIELD_LABEL_CLASS)
-              .attr("for", "draft-title-input")
-              .children("Title"),
-            h.input
-              .id("draft-title-input")
-              .attr("name", "title")
-              .attr("placeholder", "What needs doing?")
-              .class(FIELD_CLASS)
-              .value(h.props.draftTitle)
-              .on("input", ({ value }) =>
-                TasksPageMessageSchema.UpdatedDraftTitle({ value })
-              )
+              : h.div
+                  .class("flex flex-row items-center justify-between")
+                  .children(
+                    SectionTitle(h, "New task"),
+                    Button(h, {
+                      class: "-me-2",
+                      onPress: TasksPageMessageSchema.RequestedCloseComposer(),
+                      size: "touch-icon",
+                      variant: "ghost",
+                    })
+                      .id("close-composer-btn")
+                      .attr("aria-label", "Close")
+                      .children(
+                        LucideIcon(h, { class: "size-5 shrink-0", icon: X })
+                      )
+                  ),
+            TextField(h, {
+              id: "draft-title-input",
+              label: "Title",
+              name: "title",
+              onInput: (value) =>
+                TasksPageMessageSchema.UpdatedDraftTitle({ value }),
+              placeholder: "What needs doing?",
+              value: h.props.draftTitle,
+            }),
+            PickerCombobox(h, {
+              edgeToEdge: sheetEdgeToEdge,
+              id: "draft-tag-combobox",
+              insetBottom: h.props.insetBottom,
+              items: tagItems,
+              keyboardHeight: model.keyboardHeight,
+              label: "Tag",
+              onCleared: () =>
+                TasksPageMessageSchema.PickedDraftTag({ value: "" }),
+              onInputValue: (value) =>
+                TasksPageMessageSchema.UpdatedDraftTag({ value }),
+              onOpenChange: (open) =>
+                open
+                  ? TasksPageMessageSchema.RequestedOpenTag()
+                  : TasksPageMessageSchema.RequestedCloseTag(),
+              onPicked: (value) =>
+                TasksPageMessageSchema.PickedDraftTag({ value }),
+              onQuery: (value) =>
+                TasksPageMessageSchema.UpdatedTagQuery({ value }),
+              open: h.props.tagOpen,
+              placeholder: defaultTag,
+              query: model.tagQuery,
+              surface,
+              value: h.props.draftTag === "" ? null : h.props.draftTag,
+            }),
+            PickerSelect(h, {
+              edgeToEdge: sheetEdgeToEdge,
+              id: "draft-priority-select",
+              insetBottom: h.props.insetBottom,
+              items: Arr.map(priorities, (priority) => ({
+                label: priorityLabel[priority],
+                value: priority,
+              })),
+              keyboardHeight: model.keyboardHeight,
+              label: "Priority",
+              onOpenChange: (open) =>
+                open
+                  ? TasksPageMessageSchema.RequestedOpenPriority()
+                  : TasksPageMessageSchema.RequestedClosePriority(),
+              onPicked: (value) =>
+                TasksPageMessageSchema.SelectedDraftPriority({
+                  priority: Option.getOrElse(
+                    Schema.decodeUnknownOption(PrioritySchema)(value),
+                    () => h.props.draftPriority
+                  ),
+                }),
+              open: h.props.priorityOpen,
+              placeholder: "Select priority",
+              surface,
+              value: h.props.draftPriority,
+            }),
+            PickerDateTime(h, {
+              draftDate: model.draftDueDate,
+              draftMonth: model.draftDueMonth,
+              draftTime: model.draftDueTime,
+              edgeToEdge: sheetEdgeToEdge,
+              id: "draft-due-date-picker",
+              insetBottom: h.props.insetBottom,
+              keyboardHeight: model.keyboardHeight,
+              label: "Due date",
+              locale,
+              onCommit: (value) =>
+                TasksPageMessageSchema.CommittedDraftDueDate({
+                  now,
+                  timeZone,
+                  value,
+                }),
+              onDayPicked: () => TasksPageMessageSchema.PickedDueDraftDay(),
+              onDraftDate: (date) =>
+                TasksPageMessageSchema.UpdatedDueDraftDate({ date }),
+              onDraftMonth: (month) =>
+                TasksPageMessageSchema.UpdatedDueDraftMonth({ month }),
+              onDraftTime: (time) =>
+                TasksPageMessageSchema.UpdatedDueDraftTime({ time }),
+              onOpenChange: (open) =>
+                open
+                  ? TasksPageMessageSchema.RequestedOpenDueDate({
+                      now,
+                      timeZone,
+                    })
+                  : TasksPageMessageSchema.RequestedCloseDueDate({
+                      now,
+                      timeZone,
+                    }),
+              open: model.dueOpen,
+              surface,
+              timeZone,
+              value: model.draftDueAt,
+            })
           ),
-          PickerCombobox(h, {
-            edgeToEdge: sheetEdgeToEdge,
-            id: "draft-tag-combobox",
-            insetBottom: h.props.insetBottom,
-            items: tagItems,
-            keyboardHeight: model.keyboardHeight,
-            label: "Tag",
-            onCleared: () =>
-              TasksPageMessageSchema.PickedDraftTag({ value: "" }),
-            onInputValue: (value) =>
-              TasksPageMessageSchema.UpdatedDraftTag({ value }),
-            onOpenChange: (open) =>
-              open
-                ? TasksPageMessageSchema.RequestedOpenTag()
-                : TasksPageMessageSchema.RequestedCloseTag(),
-            onPicked: (value) =>
-              TasksPageMessageSchema.PickedDraftTag({ value }),
-            onQuery: (value) =>
-              TasksPageMessageSchema.UpdatedTagQuery({ value }),
-            open: h.props.tagOpen,
-            placeholder: defaultTag,
-            query: model.tagQuery,
-            surface,
-            value: h.props.draftTag === "" ? null : h.props.draftTag,
-          }),
-          PickerSelect(h, {
-            edgeToEdge: sheetEdgeToEdge,
-            id: "draft-priority-select",
-            insetBottom: h.props.insetBottom,
-            items: Arr.map(priorities, (priority) => ({
-              label: priorityLabel[priority],
-              value: priority,
-            })),
-            keyboardHeight: model.keyboardHeight,
-            label: "Priority",
-            onOpenChange: (open) =>
-              open
-                ? TasksPageMessageSchema.RequestedOpenPriority()
-                : TasksPageMessageSchema.RequestedClosePriority(),
-            onPicked: (value) =>
-              TasksPageMessageSchema.SelectedDraftPriority({
-                priority: Option.getOrElse(
-                  Schema.decodeUnknownOption(PrioritySchema)(value),
-                  () => h.props.draftPriority
-                ),
-              }),
-            open: h.props.priorityOpen,
-            placeholder: "Select priority",
-            surface,
-            value: h.props.draftPriority,
-          }),
-          PickerDateTime(h, {
-            draftDate: model.draftDueDate,
-            draftMonth: model.draftDueMonth,
-            draftTime: model.draftDueTime,
-            edgeToEdge: sheetEdgeToEdge,
-            id: "draft-due-date-picker",
-            insetBottom: h.props.insetBottom,
-            keyboardHeight: model.keyboardHeight,
-            label: "Due date",
-            locale,
-            onCommit: (value) =>
-              TasksPageMessageSchema.CommittedDraftDueDate({
-                now,
-                timeZone,
-                value,
-              }),
-            onDayPicked: () => TasksPageMessageSchema.PickedDueDraftDay(),
-            onDraftDate: (date) =>
-              TasksPageMessageSchema.UpdatedDueDraftDate({ date }),
-            onDraftMonth: (month) =>
-              TasksPageMessageSchema.UpdatedDueDraftMonth({ month }),
-            onDraftTime: (time) =>
-              TasksPageMessageSchema.UpdatedDueDraftTime({ time }),
-            onOpenChange: (open) =>
-              open
-                ? TasksPageMessageSchema.RequestedOpenDueDate({
-                    now,
-                    timeZone,
-                  })
-                : TasksPageMessageSchema.RequestedCloseDueDate({
-                    now,
-                    timeZone,
-                  }),
-            open: model.dueOpen,
-            surface,
-            timeZone,
-            value: model.draftDueAt,
-          })
-        ),
         ...(phoneComposer
           ? []
           : [
@@ -618,20 +611,16 @@ export const TasksPageNoDeps = Html.component({
                   "mt-1 flex shrink-0 flex-row items-center justify-end gap-2"
                 )
                 .children(
-                  h.button
-                    .attr("type", "button")
-                    .class(SECONDARY_BUTTON_CLASS)
-                    .on(
-                      "click",
-                      TasksPageMessageSchema.RequestedCloseComposer()
-                    )
-                    .children("Cancel"),
-                  h.button
+                  Button(h, {
+                    onPress: TasksPageMessageSchema.RequestedCloseComposer(),
+                    size: "touch",
+                    variant: "secondary",
+                  }).children("Cancel"),
+                  Button(h, {
+                    props: { type: "submit" },
+                    size: "touch",
+                  })
                     .id("submit-task-btn")
-                    .attr("type", "submit")
-                    .class(
-                      "flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/40"
-                    )
                     .children("Create task")
                 ),
             ])
@@ -648,7 +637,7 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "[open]:flex fixed inset-0 m-auto h-fit max-h-[calc(100vh-2rem)] flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
+          "[open]:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
         )
         .on(
           "cancel",
@@ -702,7 +691,7 @@ export const TasksPageNoDeps = Html.component({
         title: h.props.undoTitle,
       }),
       phoneComposer && tasks.length > 0
-        ? NewTaskFab(h, h.props.insetBottom + 24)
+        ? NewTaskFab(h, { bottom: h.props.insetBottom + 24 })
         : null,
       composerNode
     );

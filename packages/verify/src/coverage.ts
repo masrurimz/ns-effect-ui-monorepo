@@ -236,12 +236,12 @@ export const coverage: readonly Entry[] = [
   {
     check: { kind: "journey", needs: ["create-task"] },
     covers: [
-      "packages/shared-app/src/shared/ui/picker-*.ts",
-      "packages/shared-app/src/shared/ui/effectcn/**",
+      "packages/shared-app/src/shared/ui/blocks/picker-*.ts",
+      "packages/shared-app/src/shared/ui/*.ts",
       "packages/shared-app/src/pages/tasks/**",
       "packages/shared-app/src/pages/charts/**",
       "packages/shared-app/src/app/app.ts",
-      "packages/shared-app/src/app/styles/tokens.css",
+      "packages/shared-app/src/styles/**",
     ],
     id: "pickers",
     rule: "At phone width the composer is a full screen and its priority and tag pickers are bottom sheets. A signed-in user picks a priority and a tag from those sheets, types a new tag as free entry, sees both selections, picks a due date and time in the date picker, and the created tasks survive a reload and are stored with their tags, priority, and due instant in UTC, shown back in local time. Opening the tag sheet with a tag already picked shows every saved tag, not only that tag. On expansive web the tag popover keeps the selected tag separate from the typed query, so reopening it after typing without picking lists every saved tag with the selection checked. The due popover heading, month nav, calendar grid, and time field share one left edge.",
@@ -276,23 +276,6 @@ export const coverage: readonly Entry[] = [
     rule: "The compiled binary serves the API and the embedded web build from one port, deep links restore their screens, and unknown /api and /rpc paths still return 404 instead of the app shell.",
     sawFail:
       "With the embedded root resolved one level off, every web route returned 404 while /api/health stayed 200 (measured in the prototype and again in the first compiled migrator build, which failed with ENOENT scandir '/$bunfs/migrations/'). With the SPA fallback unguarded, an unknown /api path with Accept: text/html returned index.html with 200 instead of 404 (measured in the prototype). A binary built without --asset now fails at boot with EmbeddedWebMissing instead of serving 404s (measured).",
-  },
-  {
-    check: {
-      files: ["scripts/effectcn-import.test.ts"],
-      kind: "test",
-    },
-    covers: [
-      "scripts/effectcn-import.ts",
-      "scripts/effectcn-snapshot.json",
-      "packages/shared-app/src/shared/ui/effectcn/**",
-      "packages/shared-app/src/app/styles/tokens.css",
-      "apps/web/src/effectcn-base.css",
-    ],
-    id: "effectcn-import-reproducible",
-    rule: "Rerunning the effectcn importer from the pinned snapshot reproduces the committed effectcn UI files, tokens region and base layer exactly, and a local fix that matches nothing fails the import.",
-    sawFail:
-      "Before the fix, a rerun left 68 files dirty and failed the second lint pass because the combobox and autocomplete icon fixes silently matched nothing in the reformatted snapshot. Reverting the calendar table-class fix in the script makes the drift test fail listing calendar.ts; restoring it passes, and breaking a fix pattern fails the import by name.",
   },
   {
     check: { kind: "journey", needs: [] },

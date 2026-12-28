@@ -168,7 +168,7 @@
         },
         "overrides": [
           {
-            "include": ["**/shared/ui/effectcn/*.ts"],
+            "include": ["**/shared/ui/*.ts", "**/shared/lib/cn.ts"],
             "options": {
               "diagnosticSeverity": {
                 "asyncFunction": "off",
