@@ -8,40 +8,18 @@
   ],
   "workspaces": {
     ".": {
-      "entry": [
-        "scripts/*.ts",
-        "oxfmt.config.ts"
-      ],
-      "project": [
-        "scripts/**/*.ts",
-        "tools/**/*.ts",
-        "*.ts"
-      ],
-      "ignoreDependencies": [
-        "@effect/language-service"
-      ],
-      "ignoreBinaries": [
-        "preview",
-        "compile",
-        "start"
-      ]
+      "entry": ["scripts/*.ts", "oxfmt.config.ts"],
+      "project": ["scripts/**/*.ts", "tools/**/*.ts", "*.ts"],
+      "ignoreDependencies": ["@effect/language-service"],
+      "ignoreBinaries": ["preview", "compile", "start"]
     },
     "apps/api": {
-      "project": [
-        "src/**/*.ts",
-        "test/**/*.ts"
-      ]
+      "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "apps/web": {
-      "entry": [
-        "src/main.ts"
-      ],
-      "project": [
-        "src/**/*.{ts,css}"
-      ],
-      "ignoreDependencies": [
-        "tailwindcss"
-      ]
+      "entry": ["src/main.ts"],
+      "project": ["src/**/*.{ts,css}"],
+      "ignoreDependencies": ["tailwindcss"]
     },
     "apps/mobile": {
       "entry": [
@@ -50,16 +28,9 @@
         "test-stubs/**/*.ts",
         "src/app.css"
       ],
-      "project": [
-        "src/**/*.{ts,css}",
-        "*.{ts,mts}",
-        "test-stubs/**/*.ts"
-      ],
+      "project": ["src/**/*.{ts,css}", "*.{ts,mts}", "test-stubs/**/*.ts"],
       "vite": false,
-      "ignoreDependencies": [
-        "@nativescript/android",
-        "@nativescript/ios"
-      ]
+      "ignoreDependencies": ["@nativescript/android", "@nativescript/ios"]
     },
     "packages/verify": {
       "entry": [
@@ -67,37 +38,20 @@
         "src/mutants/*.ts",
         "models/*.ts"
       ],
-      "project": [
-        "{src,models,test}/**/*.ts"
-      ],
-      "ignoreBinaries": [
-        "adb",
-        "magick"
-      ],
-      "ignoreUnresolved": [
-        "\\*/oracle-gaps/declarations\\.mjs"
-      ],
-      "ignoreDependencies": [
-        "tla"
-      ]
+      "project": ["{src,models,test}/**/*.ts"],
+      "ignoreBinaries": ["adb", "magick"],
+      "ignoreUnresolved": ["\\*/oracle-gaps/declarations\\.mjs"],
+      "ignoreDependencies": ["tla"]
     },
     "packages/shared-app": {
-      "entry": [
-        "src/shared/ui/*.ts"
-      ],
-      "project": [
-        "src/**/*.{ts,css}"
-      ]
+      "entry": ["src/shared/ui/*.ts"],
+      "project": ["src/**/*.{ts,css}"]
     },
     "packages/db": {
-      "project": [
-        "{src,test}/**/*.ts"
-      ]
+      "project": ["{src,test}/**/*.ts"]
     },
     "packages/*": {
-      "project": [
-        "{src,test}/**/*.ts"
-      ]
+      "project": ["{src,test}/**/*.ts"]
     }
   }
 }
