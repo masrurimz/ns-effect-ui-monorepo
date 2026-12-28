@@ -13,7 +13,7 @@
   "dependencies": {
     "@effect/ui-nativescript": "workspace:*",
     "@nativescript-community/arraybuffers": "1.1.5",
-    "@nativescript-community/ui-canvas": "4.7.1",
+    "@nativescript-community/ui-canvas": "4.7.2",
     "@nativescript/core": "~9.2.2",
     "@ns-effect-ui/shared": "workspace:*",
     "@triniwiz/nativescript-masonkit": "1.0.0-rc.13",
@@ -25,7 +25,7 @@
     "@nativescript/tailwind": "4.3.0",
     "@nativescript/types": "~9.2.1",
     "@nativescript/vite": "8.4.1",
-    "nativescript": "9.2.1",
+    "nativescript": "9.2.2",
     "postcss": "^8.5.35",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

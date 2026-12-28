@@ -101,6 +101,7 @@ export default defineConfig({
     "jsdoc/require-returns-description": "off",
     "landmines/colocated-tests": "off",
     "landmines/no-explicit-return-types": "off",
+    "landmines/test-dir-only-cross-functional": "off",
     "oxc/no-accumulating-spread": "error",
     "rat-stack-patterns/acquire-release-constructs-in-acquire-body": "error",
     "rat-stack-patterns/no-module-level-mutable-state": "error",
