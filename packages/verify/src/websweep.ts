@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 
 import { $ } from "bun";
 import { Exit, Schema } from "effect";
-import { chromium } from "playwright-core";
 import type { Locator, Page } from "playwright-core";
+
+import { launchBrowser } from "./browser.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -1489,11 +1490,7 @@ const state = stateExit.value;
 
 const base = `http://127.0.0.1:${state.webPort}`;
 
-const executablePath = process.env.VERIFY_BROWSER;
-
-const browser = await chromium.launch(
-  executablePath === undefined ? {} : { executablePath }
-);
+const browser = await launchBrowser();
 
 const page = await browser.newPage({
   viewport: { height: 844, width: 390 },
