@@ -78,7 +78,7 @@ export const SliderThumb = <Msg, I extends View.PartTarget<"input">>(
   slider.thumb({
     element: h.div.class(cn(
       "absolute top-1/2 left-[var(--slider-thumb-position)] size-4 -translate-1/2 rounded-full border-[1.5px] border-brand bg-background shadow-sm",
-      "transition-shadow duration-150 hover:ring-4 hover:ring-brand/15 data-[dragging]:ring-4 data-[dragging]:ring-brand/15",
+      "transition-shadow duration-fast hover:ring-4 hover:ring-brand/15 data-[dragging]:ring-4 data-[dragging]:ring-brand/15",
       "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
       "data-[orientation=vertical]:top-auto data-[orientation=vertical]:bottom-[var(--slider-thumb-position)] data-[orientation=vertical]:left-1/2 data-[orientation=vertical]:translate-y-1/2",
       "data-[disabled]:ring-0",

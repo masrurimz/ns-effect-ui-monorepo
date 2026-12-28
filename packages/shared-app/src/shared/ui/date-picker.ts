@@ -36,7 +36,7 @@ export const DatePickerTrigger = <Msg>(
     h.button.class(
       cn(
         "absolute end-1 inline-grid size-6.5 place-items-center rounded-sm text-muted-foreground " +
-          "transition-colors duration-150 hover:bg-accent hover:text-foreground " +
+          "transition-colors duration-fast hover:bg-accent hover:text-foreground " +
           "data-[popup-open]:bg-accent data-[popup-open]:text-foreground " +
           "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:bg-transparent " +
           "[&_svg]:size-4",
@@ -68,7 +68,7 @@ export const DatePickerPopup = <Msg>(
     h.div.class(
       cn(
         "flex origin-[var(--transform-origin)] gap-3 rounded-lg border bg-popover p-3 shadow-float outline-none " +
-          "transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0",
+          "transition-[opacity,scale] duration-fast starting:scale-95 starting:opacity-0",
         options.class
       )
     )

@@ -50,7 +50,7 @@ export const CheckboxGroupChip = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, 
   checkbox.root(
     h.button.class(cn(
       "inline-flex h-7.5 min-w-10 items-center justify-center rounded-full border border-input bg-background px-2.5 " +
-        "text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent " +
+        "text-xs font-medium text-foreground transition-colors duration-fast hover:bg-accent " +
         "data-[checked]:border-brand data-[checked]:bg-brand data-[checked]:text-brand-foreground " +
         "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
       options.class

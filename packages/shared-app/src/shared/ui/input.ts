@@ -4,7 +4,7 @@ import { cn } from "#lib/cn"
 
 const base =
   "block h-8.5 w-full min-w-0 rounded-md border border-input bg-background px-3 text-[13px] text-foreground shadow-sm outline-none " +
-  "transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground " +
+  "transition-[border-color,box-shadow] duration-fast placeholder:text-muted-foreground " +
   "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 " +
   "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
@@ -67,7 +67,7 @@ export type InputGroupSize = keyof typeof groupSizes
 export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly size?: InputGroupSize | undefined } = {}) =>
   h.div.class(cn(
     "flex h-8.5 w-full items-center rounded-md border border-input bg-background shadow-sm",
-    "transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+    "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
     "has-[input[aria-invalid=true]]:border-destructive has-[input[data-disabled]]:opacity-50",
     "[&>input]:h-full [&>input]:flex-1 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0",
     groupSizes[options.size ?? "default"],
@@ -94,7 +94,7 @@ export const InputAction = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.button
     .class(cn(
       "mr-1 inline-flex size-6.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground",
-      "transition-colors duration-150 hover:bg-accent hover:text-foreground [&_svg]:size-[15px]",
+      "transition-colors duration-fast hover:bg-accent hover:text-foreground [&_svg]:size-[15px]",
       options.class
     ))
     .attr("type", "button")

@@ -12,7 +12,7 @@ const cellClass = "flex items-center justify-center p-0 text-center has-data-[in
   "has-data-[range-start]:rounded-s-sm has-data-[range-end]:rounded-e-sm"
 
 const dayClass = "inline-grid size-8 place-items-center rounded-sm p-0 text-[13px] text-foreground tabular-nums " +
-  "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
+  "transition-colors duration-fast hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
   "not-data-[in-range]:data-[today]:bg-accent data-[today]:font-semibold " +
   "not-data-[in-range]:data-[outside-month]:text-muted-foreground not-data-[in-range]:data-[outside-month]:opacity-55 " +
   "data-[range-start]:bg-brand data-[range-start]:text-brand-foreground data-[range-start]:hover:bg-brand " +

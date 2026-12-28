@@ -4,7 +4,7 @@ import { cn } from "#lib/cn"
 const base =
   "inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-transparent " +
   "font-medium leading-none whitespace-nowrap tabular-nums no-underline outline-none select-none " +
-  "transition-[background-color,border-color,color] duration-150 [&_svg]:shrink-0 " +
+  "transition-[background-color,border-color,color] duration-fast [&_svg]:shrink-0 " +
   "focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:border-ring"
 
 const variants = {
@@ -54,7 +54,7 @@ export const BadgeRemove = <Msg>(
   h.button
     .class(cn(
       "-mr-1 inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-60 outline-none",
-      "transition-[background-color,opacity] duration-150 hover:bg-current/15 hover:opacity-100",
+      "transition-[background-color,opacity] duration-fast hover:bg-current/15 hover:opacity-100",
       "focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 [&_svg]:size-2.5",
       options.class
     ))

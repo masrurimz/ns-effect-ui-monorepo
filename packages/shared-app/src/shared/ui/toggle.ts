@@ -4,7 +4,7 @@ import { cn } from "#lib/cn"
 const base =
   "inline-flex h-8.5 min-w-8.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent " +
   "bg-transparent px-2 text-[13px] leading-none font-medium whitespace-nowrap text-foreground select-none " +
-  "transition-colors duration-150 hover:bg-muted hover:text-muted-foreground " +
+  "transition-colors duration-fast hover:bg-muted hover:text-muted-foreground " +
   "data-[pressed]:bg-brand-soft data-[pressed]:text-brand-soft-foreground " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-[15px] [&_svg]:shrink-0 " +
   "data-[pressed]:[&_svg[data-fill]]:fill-current"

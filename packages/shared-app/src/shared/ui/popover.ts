@@ -31,7 +31,7 @@ export const PopoverPopup = <Msg>(
     h.div.class(cn(
       "relative flex origin-[var(--transform-origin)] flex-col gap-2 rounded-lg border bg-popover p-4 text-[13px]",
       "text-foreground shadow-float outline-none",
-      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-150 ease-out",
+      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-fast ease-out",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[instant]:duration-0",
@@ -63,8 +63,8 @@ export const PopoverViewport = <Msg>(h: Html.H<Msg>, popover: PopoverParts, opti
       "relative",
       "[&>[data-current]]:flex [&>[data-current]]:flex-col [&>[data-current]]:gap-2",
       "[&>[data-previous]]:flex [&>[data-previous]]:flex-col [&>[data-previous]]:gap-2",
-      "[&>[data-current]]:transition-opacity [&>[data-current]]:duration-200",
-      "[&>[data-previous]]:transition-opacity [&>[data-previous]]:duration-200",
+      "[&>[data-current]]:transition-opacity [&>[data-current]]:duration-slow",
+      "[&>[data-previous]]:transition-opacity [&>[data-previous]]:duration-slow",
       "[&>[data-current][data-starting-style]]:opacity-0 [&>[data-previous][data-ending-style]]:opacity-0",
       options.class
     ))

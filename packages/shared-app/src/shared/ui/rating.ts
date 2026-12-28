@@ -67,7 +67,7 @@ export const RatingStar = <Msg>(
   radioGroup.radio({
     element: h.button.class(cn(
       "inline-grid cursor-pointer place-items-center rounded-xs p-0.5 text-muted-foreground/25 outline-none",
-      "transition-[color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring/50",
+      "transition-[color,scale] duration-fast focus-visible:ring-2 focus-visible:ring-ring/50",
       "data-[filled]:text-brand active:scale-90",
       "data-[disabled]:cursor-not-allowed data-[readonly]:cursor-default data-[readonly]:active:scale-100",
       options.class

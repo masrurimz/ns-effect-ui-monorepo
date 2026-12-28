@@ -53,7 +53,7 @@ export const TableFooter = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
 export const TableRow = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly selected?: boolean | undefined } = {}) =>
   h.tr
     .class(cn(
-      "border-b transition-colors duration-150 hover:bg-muted/50 data-[selected]:bg-brand-wash",
+      "border-b transition-colors duration-fast hover:bg-muted/50 data-[selected]:bg-brand-wash",
       options.class
     ))
     .attr("data-selected", options.selected === true ? "" : undefined)
@@ -87,10 +87,10 @@ export const TableSortButton = <Msg>(
     .attr("data-direction", options.direction ?? "none")
     .class(cn(
       "-mx-1.5 inline-flex h-7 items-center gap-1.5 rounded-sm px-1.5 font-medium text-muted-foreground outline-none",
-      "transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
+      "transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
       "data-[direction=ascending]:text-foreground data-[direction=descending]:text-foreground",
       "after:size-1.5 after:border-r-[1.5px] after:border-b-[1.5px] after:border-current after:opacity-40 after:content-['']",
-      "after:rotate-45 after:-translate-y-0.5 after:transition-[rotate,translate] after:duration-150",
+      "after:rotate-45 after:-translate-y-0.5 after:transition-[rotate,translate] after:duration-fast",
       "data-[direction=ascending]:after:rotate-[225deg] data-[direction=ascending]:after:translate-y-0.5",
       "data-[direction=ascending]:after:opacity-100 data-[direction=descending]:after:opacity-100",
       options.class

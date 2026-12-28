@@ -68,7 +68,7 @@ export const StepperTrigger = <Msg>(
   h.button
     .class(cn(
       header,
-      "-m-1 cursor-pointer p-1 transition-colors duration-150 hover:bg-accent",
+      "-m-1 cursor-pointer p-1 transition-colors duration-fast hover:bg-accent",
       "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
       options.class
     ))
@@ -100,7 +100,7 @@ export const StepperIndicator = <Msg>(
   h.span
     .class(cn(
       "relative grid size-8 shrink-0 place-items-center rounded-full border text-xs font-medium tabular-nums",
-      "transition-[background-color,border-color,color,box-shadow] duration-150",
+      "transition-[background-color,border-color,color,box-shadow] duration-fast",
       "border-border bg-background text-muted-foreground",
       "group-data-[status=complete]/step:border-brand group-data-[status=complete]/step:text-brand",
       "group-data-[status=current]/step:border-brand group-data-[status=current]/step:bg-brand",
@@ -143,7 +143,7 @@ export const StepperDescription = <Msg>(h: Html.H<Msg>, options: ClassOption = {
 export const StepperSeparator = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span
     .class(cn(
-      "block bg-border transition-colors duration-150 group-last/step:hidden",
+      "block bg-border transition-colors duration-fast group-last/step:hidden",
       "group-data-[status=complete]/step:bg-brand",
       "group-data-[orientation=horizontal]/stepper:mt-4 group-data-[orientation=horizontal]/stepper:h-px",
       "group-data-[orientation=horizontal]/stepper:min-w-6 group-data-[orientation=horizontal]/stepper:flex-1",

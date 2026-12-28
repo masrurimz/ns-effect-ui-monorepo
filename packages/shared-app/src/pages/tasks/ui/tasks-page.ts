@@ -637,7 +637,7 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "[open]:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-2xl bg-card text-card-foreground border border-border w-full max-w-md"
+          "[open]:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-modal bg-popover text-popover-foreground border border-border shadow-float w-full max-w-md"
         )
         .on(
           "cancel",

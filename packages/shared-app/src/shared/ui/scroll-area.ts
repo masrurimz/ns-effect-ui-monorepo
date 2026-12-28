@@ -67,14 +67,14 @@ export const ScrollAreaScrollbar = <Msg>(
     orientation: options.orientation,
     keepMounted: options.keepMounted,
     element: h.div.class(cn(
-      "z-10 flex touch-none p-0.5 transition-opacity duration-150 select-none " +
+      "z-10 flex touch-none p-0.5 transition-opacity duration-fast select-none " +
         "data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:flex-col " +
         "data-[orientation=vertical]:w-2.5",
       visibilities[options.visibility ?? "hover"],
       options.class
     )),
     thumb: h.div.class(
-      "flex-1 rounded-full bg-foreground/25 transition-colors duration-150 hover:bg-foreground/40 " +
+      "flex-1 rounded-full bg-foreground/25 transition-colors duration-fast hover:bg-foreground/40 " +
         "data-[scrolling]:bg-foreground/40"
     )
   })

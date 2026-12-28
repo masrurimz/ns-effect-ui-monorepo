@@ -83,19 +83,19 @@ describe("sheetDialogClass", () => {
 
     expect(sheetDialogClass(false)).toContain("mx-auto");
 
-    expect(sheetDialogClass(false)).toContain("bg-card");
+    expect(sheetDialogClass(false)).toContain("bg-popover");
 
     expect(sheetDialogClass(false)).not.toContain("bg-background");
 
-    expect(sheetDialogClass(false)).toContain("rounded-[32px]");
+    expect(sheetDialogClass(false)).toContain("rounded-sheet");
 
     expect(sheetDialogClass(false)).toContain("max-h-[calc(100dvh-1rem)]");
 
     expect(sheetDialogClass(false)).toContain("overflow-y-auto");
   });
 
-  it("uses the card colour on device sheets", () => {
-    expect(sheetDialogClass(true)).toContain("bg-card");
+  it("uses the raised colour on device sheets", () => {
+    expect(sheetDialogClass(true)).toContain("bg-popover");
 
     expect(sheetDialogClass(true)).toContain("rounded-t-[28px]");
   });

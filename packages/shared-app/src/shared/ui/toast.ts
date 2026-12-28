@@ -61,7 +61,7 @@ export const Toast = <Msg>(
       "group-data-[side=top]/toasts:top-0 group-data-[side=top]/toasts:bottom-auto group-data-[side=top]/toasts:origin-top",
       "translate-y-[calc(var(--toast-index,0)_*_var(--toast-peek)_*_var(--toast-direction))]",
       "scale-[calc(1_-_var(--toast-index,0)_*_0.05)]",
-      "transition-[translate,scale,opacity,height] duration-200 ease-out",
+      "transition-[translate,scale,opacity,height] duration-slow ease-out",
       // Fills the gap between two toasts, so the pointer stays on the stack.
       "after:absolute after:inset-x-0 after:-inset-y-[var(--toast-gap)] after:-z-10 after:content-['']",
       "data-[expanded]:h-[var(--toast-height,auto)] data-[expanded]:scale-100",
@@ -84,7 +84,7 @@ export const ToastContent = <Msg>(
   toastProvider.content({
     element: h.div.class(cn(
       "flex h-full items-start gap-2.5 overflow-hidden rounded-[inherit] bg-popover px-3.5 py-3",
-      "transition-opacity duration-200 data-[behind]:not-data-[expanded]:opacity-0",
+      "transition-opacity duration-slow data-[behind]:not-data-[expanded]:opacity-0",
       options.class
     )),
     toast
@@ -122,7 +122,7 @@ export const ToastAction = <Msg>(
   toastProvider.action({
     element: h.button.class(cn(
       "inline-flex h-6.5 shrink-0 items-center self-center rounded-sm bg-primary px-2.5 text-xs font-medium",
-      "text-primary-foreground transition-opacity duration-150 hover:opacity-85",
+      "text-primary-foreground transition-opacity duration-fast hover:opacity-85",
       options.class
     )),
     toast
@@ -139,7 +139,7 @@ export const ToastClose = <Msg>(
       element: h.button
         .class(cn(
           "-mt-0.5 -mr-1 inline-flex size-5.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground",
-          "transition-colors duration-150 hover:bg-accent hover:text-foreground",
+          "transition-colors duration-fast hover:bg-accent hover:text-foreground",
           options.class
         ))
         .attr("aria-label", "Close"),

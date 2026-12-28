@@ -124,12 +124,12 @@ button {
 }
 
 .native-sheet-surface {
-  background-color: var(--card);
+  background-color: var(--popover);
   border-top-left-radius: 28;
   border-top-right-radius: 28;
 }
 
 dialog.ep-sheet {
   margin-top: auto;
-  background-color: var(--card);
+  background-color: var(--popover);
 }

@@ -21,13 +21,13 @@ const rootVariants = {
 } as const
 
 const navClass = "inline-grid size-7 shrink-0 place-items-center rounded-sm border border-input bg-background " +
-  "text-foreground transition-colors duration-150 hover:bg-accent data-[disabled]:cursor-not-allowed " +
+  "text-foreground transition-colors duration-fast hover:bg-accent data-[disabled]:cursor-not-allowed " +
   "data-[disabled]:opacity-40 data-[disabled]:hover:bg-background [&_svg]:size-3.5 rtl:[&_svg]:rotate-180"
 
 const cellClass = "flex items-center justify-center p-0"
 
 const dayClass = "inline-grid size-8 place-items-center rounded-sm p-0 text-[13px] text-foreground tabular-nums " +
-  "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
+  "transition-colors duration-fast hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
   "not-data-[selected]:data-[today]:bg-accent data-[today]:font-semibold " +
   "not-data-[selected]:data-[outside-month]:text-muted-foreground not-data-[selected]:data-[outside-month]:opacity-55 " +
   "data-[selected]:bg-brand data-[selected]:text-brand-foreground data-[selected]:hover:bg-brand " +

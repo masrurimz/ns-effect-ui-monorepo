@@ -41,7 +41,7 @@ export const MenubarTrigger = <Msg>(
     ...trigger,
     element: h.button.class(cn(
       "flex h-7 cursor-default items-center gap-2 rounded-sm px-2.5 text-[13px] font-medium text-foreground select-none",
-      "transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:outline-offset-0",
+      "transition-colors duration-fast hover:bg-accent hover:text-accent-foreground focus-visible:outline-offset-0",
       "data-[popup-open]:bg-accent data-[popup-open]:text-accent-foreground",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
       "group-data-[orientation=vertical]/menubar:w-full",

@@ -55,7 +55,7 @@ export const AlertClose = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonl
   h.button
     .class(cn(
       "absolute top-2.5 right-2.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none",
-      "transition-colors duration-150 hover:bg-foreground/8 hover:text-foreground",
+      "transition-colors duration-fast hover:bg-foreground/8 hover:text-foreground",
       "focus-visible:ring-3 focus-visible:ring-ring/20 [&_svg]:size-3.5",
       options.class
     ))

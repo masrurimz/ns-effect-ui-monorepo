@@ -22,7 +22,7 @@ export type TooltipVariant = keyof typeof variants
  * It stays displayed for the length of the popup's exit transition.
  */
 export const TooltipPositioner = <Msg>(h: Html.H<Msg>, tooltip: TooltipParts, options: ClassOption = {}) =>
-  tooltip.positioner(h.div.class(cn("transition-[display,overlay] transition-discrete duration-150", options.class)))
+  tooltip.positioner(h.div.class(cn("transition-[display,overlay] transition-discrete duration-fast", options.class)))
 
 /** The bubble. `variant: "rich"` is a small card for more than a label. */
 export const TooltipPopup = <Msg>(
@@ -33,7 +33,7 @@ export const TooltipPopup = <Msg>(
   tooltip.popup(
     h.div.class(cn(
       "relative flex origin-[var(--transform-origin)] items-center gap-2 rounded-sm whitespace-nowrap",
-      "transition-[opacity,scale] duration-150 ease-out",
+      "transition-[opacity,scale] duration-fast ease-out",
       "data-[closed]:scale-95 data-[closed]:opacity-0 starting:scale-95 starting:opacity-0",
       "data-[instant]:duration-0",
       variants[options.variant ?? "default"],

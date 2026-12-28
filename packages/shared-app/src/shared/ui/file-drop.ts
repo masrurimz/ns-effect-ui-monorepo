@@ -17,7 +17,7 @@ export const FileDropZone = <Msg>(
     h.div.class(
       cn(
         "group flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-input " +
-          "bg-background px-6 py-8 text-center transition-colors duration-150 " +
+          "bg-background px-6 py-8 text-center transition-colors duration-fast " +
           "data-[drag-over]:border-brand data-[drag-over]:bg-brand-wash " +
           "data-[disabled]:cursor-not-allowed data-[disabled]:bg-muted data-[disabled]:opacity-60",
         options.class
@@ -51,7 +51,7 @@ export const FileDropTrigger = <Msg>(
     h.button.class(
       cn(
         "rounded-xs p-0 font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-4 " +
-          "transition-colors duration-150 hover:decoration-current " +
+          "transition-colors duration-fast hover:decoration-current " +
           "data-[disabled]:cursor-not-allowed data-[disabled]:hover:decoration-muted-foreground/50",
         options.class
       )

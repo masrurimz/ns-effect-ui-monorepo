@@ -20,7 +20,7 @@ const lists = {
 const tab =
   "relative z-10 inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 " +
   "text-[13px] font-medium whitespace-nowrap text-muted-foreground no-underline outline-offset-0 select-none " +
-  "transition-colors duration-150 hover:text-foreground data-[active]:text-foreground " +
+  "transition-colors duration-fast hover:text-foreground data-[active]:text-foreground " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:text-muted-foreground " +
   "data-[orientation=vertical]:justify-start [&_svg]:size-3.5 [&_svg]:shrink-0 " +
   "group-data-[variant=underline]/tabs-list:h-9 group-data-[variant=segmented]/tabs-list:h-7 " +

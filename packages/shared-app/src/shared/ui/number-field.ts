@@ -11,7 +11,7 @@ interface ClassOption {
 }
 
 const stepper =
-  "relative shrink-0 text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:bg-foreground/10 " +
+  "relative shrink-0 text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground active:bg-foreground/10 " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:bg-transparent data-[disabled]:text-muted-foreground/40 " +
   "before:absolute before:top-1/2 before:left-1/2"
 
@@ -54,7 +54,7 @@ export const NumberFieldGroup = <Msg>(
   numberField.group(
     h.div.class(cn(
       "inline-flex h-8.5 items-stretch rounded-md border border-input bg-background shadow-sm",
-      "transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+      "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
       "has-[input[aria-invalid=true]]:border-destructive data-[disabled]:opacity-50",
       groups[options.variant ?? "default"],
       options.class

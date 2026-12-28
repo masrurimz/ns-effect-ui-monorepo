@@ -11,7 +11,7 @@ interface ClassOption {
 
 const control =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-sm border-0 bg-transparent text-[13px] font-medium " +
-  "whitespace-nowrap text-foreground no-underline select-none transition-colors duration-150 " +
+  "whitespace-nowrap text-foreground no-underline select-none transition-colors duration-fast " +
   "hover:bg-accent hover:text-accent-foreground focus-visible:outline-offset-0 " +
   "[&_svg]:size-4 [&_svg]:shrink-0"
 
@@ -96,7 +96,7 @@ export const ToolbarInput = <Msg>(
     element: h.input
       .class(cn(
         "h-8 w-44 rounded-sm border border-input bg-background px-2.5 text-[13px] text-foreground outline-none",
-        "transition-colors duration-150 placeholder:text-muted-foreground focus-visible:border-ring",
+        "transition-colors duration-fast placeholder:text-muted-foreground focus-visible:border-ring",
         "data-[disabled]:opacity-50",
         options.class
       ))
