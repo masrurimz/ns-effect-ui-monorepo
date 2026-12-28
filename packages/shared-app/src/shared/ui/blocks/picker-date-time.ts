@@ -354,21 +354,23 @@ export const PickerDateTime = <Msg>(
 
   const timeRow = (timeParts: TimeFieldParts) =>
     tall
-      ? h.div.class("flex w-full items-center px-4").children(
-          h.span
-            .class("min-w-0 flex-1 text-base text-foreground")
-            .children("Time"),
-          TimeFieldInput(h, timeParts, {
-            class: "w-28 shrink-0",
-            size: "pill",
-          })
-            .attr("aria-label", "Due time")
-            .on("input", ({ value }) => {
-              const time = draftTimeFromText(value);
-
-              return time === null ? undefined : options.onDraftTime(time);
+      ? h.div
+          .class("grid w-full grid-cols-label-value items-center px-4")
+          .children(
+            h.span
+              .class("col-start-1 row-start-1 text-base text-foreground")
+              .children("Time"),
+            TimeFieldInput(h, timeParts, {
+              class: "col-start-2 row-start-1",
+              size: "pill",
             })
-        )
+              .attr("aria-label", "Due time")
+              .on("input", ({ value }) => {
+                const time = draftTimeFromText(value);
+
+                return time === null ? undefined : options.onDraftTime(time);
+              })
+          )
       : h.div.class("flex flex-col gap-1.5").children(
           h.label
             .class("text-sm leading-snug font-semibold text-foreground")

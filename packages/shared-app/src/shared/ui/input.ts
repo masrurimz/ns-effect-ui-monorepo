@@ -18,7 +18,7 @@ const sizes = {
   sm: "h-7 rounded-sm px-2.5 text-xs",
   lg: "h-10 px-3.5 text-sm",
   touch: "h-12 rounded-xl bg-card px-4 text-base shadow-none",
-  grouped: "h-full flex-1 rounded-none border-0 bg-transparent px-4 text-base shadow-none focus-visible:ring-0"
+  grouped: "h-full flex-1 rounded-none border-0 border-transparent bg-transparent px-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent"
 } as const
 
 export type InputSize = keyof typeof sizes

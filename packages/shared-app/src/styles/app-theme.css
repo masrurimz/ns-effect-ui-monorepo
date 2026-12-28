@@ -57,6 +57,7 @@
 }
 
 @theme inline {
+  --grid-template-columns-label-value: minmax(0, 1fr) 7rem;
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --color-popover: var(--popover);
