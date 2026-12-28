@@ -77,9 +77,9 @@ const requireSurface = async (
 ): Promise<void> => {
   try {
     await locator.waitFor({ timeout: 5000 });
-  } catch {
+  } catch (error) {
     sink.push(`missing surface: ${surface}`);
-    throw new Error(`missing surface: ${surface}`);
+    throw new Error(`missing surface: ${surface}`, { cause: error });
   }
 };
 
