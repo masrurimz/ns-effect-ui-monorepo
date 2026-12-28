@@ -68,7 +68,7 @@ export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonl
   h.div.class(cn(
     "flex h-8.5 w-full items-center rounded-md border border-input bg-background shadow-sm",
     "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
-    "has-[input[aria-invalid=true]]:border-destructive has-[input[data-disabled]]:opacity-50",
+    "data-[invalid]:border-destructive has-[input[aria-invalid=true]]:border-destructive has-[input[data-disabled]]:opacity-50",
     "[&>input]:h-full [&>input]:flex-1 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0",
     groupSizes[options.size ?? "default"],
     options.class

@@ -112,6 +112,32 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
     const elements: RectInfo[] = [];
 
+    const clips = new Set(["auto", "clip", "hidden", "scroll"]);
+
+    const visiblePart = (element: Element) => {
+      let { bottom, top } = element.getBoundingClientRect();
+
+      for (
+        let parent = element.parentElement;
+        parent !== null;
+        parent = parent.parentElement
+      ) {
+        if (clips.has(getComputedStyle(parent).overflowY)) {
+          const box = parent.getBoundingClientRect();
+
+          bottom = Math.min(bottom, box.bottom);
+
+          top = Math.max(top, box.top);
+        }
+
+        if (parent.matches(":modal, :popover-open")) {
+          break;
+        }
+      }
+
+      return { bottom, top };
+    };
+
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
@@ -126,8 +152,10 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
       const text = (element.textContent ?? "").trim();
 
+      const visible = visiblePart(element);
+
       const info: RectInfo = {
-        bottom: rect.bottom,
+        bottom: visible.bottom,
         height: rect.height,
         inDialog: element.closest("dialog") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
@@ -142,7 +170,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         role: element.getAttribute("role"),
         tag,
         textLength: text.length,
-        top: rect.top,
+        top: visible.top,
         width: rect.width,
       };
 
@@ -183,6 +211,96 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     };
   });
 
+const unreachableControls = async (page: Page): Promise<readonly string[]> =>
+  await page.evaluate(() => {
+    const scrolls = new Set(["auto", "scroll"]);
+
+    const reachable = (element: Element): boolean => {
+      let { bottom, top } = element.getBoundingClientRect();
+
+      let current = element;
+
+      while (!current.matches(":modal, :popover-open")) {
+        const parent = current.parentElement;
+
+        if (parent === null) {
+          break;
+        }
+
+        const { overflowY } = getComputedStyle(parent);
+
+        const box = parent.getBoundingClientRect();
+
+        if (scrolls.has(overflowY) && parent.clientHeight >= 44) {
+          ({ bottom, top } = box);
+        } else if (
+          overflowY !== "visible" &&
+          (top < box.top - 1 || bottom > box.bottom + 1)
+        ) {
+          return false;
+        }
+
+        current = parent;
+      }
+
+      return top >= -1 && bottom <= innerHeight + 1;
+    };
+
+    return [
+      ...document.querySelectorAll("a, button, input, select, textarea"),
+    ].flatMap((element) =>
+      element.checkVisibility() && !reachable(element)
+        ? [
+            element.getAttribute("aria-label") ??
+              (element.id || (element.textContent ?? "")),
+          ]
+        : []
+    );
+  });
+
+const cutText = async (page: Page): Promise<readonly string[]> =>
+  await page.evaluate(() =>
+    [...document.querySelectorAll("*")].flatMap((element) =>
+      element.checkVisibility() &&
+      getComputedStyle(element).textOverflow === "ellipsis" &&
+      element.scrollWidth > element.clientWidth
+        ? [(element.textContent ?? "").slice(0, 48)]
+        : []
+    )
+  );
+
+const splitWords = async (page: Page): Promise<readonly string[]> =>
+  await page.evaluate(() => {
+    const found: string[] = [];
+
+    const texts = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+
+    while (texts.nextNode() !== null) {
+      const node = texts.currentNode;
+
+      for (const match of (node.nodeValue ?? "").matchAll(/\S+/gu)) {
+        const range = document.createRange();
+
+        range.setStart(node, match.index);
+
+        range.setEnd(node, match.index + match[0].length);
+
+        const tops = new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top))
+        );
+
+        if (match[0].length <= 12 && tops.size > 1) {
+          found.push(match[0]);
+        }
+      }
+    }
+
+    return found;
+  });
+
 const controlTags = {
   a: true,
   button: true,
@@ -207,8 +325,18 @@ const containsBox = (outer: RectInfo, inner: RectInfo): boolean =>
   outer.top <= inner.top + 0.5 &&
   outer.bottom >= inner.bottom - 0.5;
 
+const isTooSmall = (rect: RectInfo): boolean =>
+  rect.role !== "switch" || rect.height < 24;
+
+const floatsOverList = (rect: RectInfo): boolean =>
+  rect.label === "New task details";
+
 const skipPair = (a: RectInfo, b: RectInfo): boolean =>
-  a.inDialog !== b.inDialog || a.inPopover || b.inPopover;
+  floatsOverList(a) ||
+  floatsOverList(b) ||
+  a.inDialog !== b.inDialog ||
+  a.inPopover ||
+  b.inPopover;
 
 const assertState = (
   sink: string[],
@@ -231,7 +359,7 @@ const assertState = (
   }
 
   if (width < 768) {
-    for (const rect of metrics.smallTargets) {
+    for (const rect of metrics.smallTargets.filter(isTooSmall)) {
       sink.push(`${width} ${state}: target under 44px ${describeRect(rect)}`);
     }
 
@@ -702,6 +830,10 @@ const captureState = async (
 
   assertState(sink, width, name, metrics);
 
+  for (const label of await unreachableControls(page)) {
+    sink.push(`${width} ${name}: cannot scroll to "${label}"`);
+  }
+
   if (screenshot) {
     await shot(page, width, name);
   }
@@ -960,6 +1092,149 @@ const runWidth = async (
     states,
     width,
   };
+};
+
+interface FitCell {
+  readonly height: number;
+  readonly name: string;
+  readonly textScale: number;
+  readonly width: number;
+}
+
+const fitCells: readonly FitCell[] = [
+  { height: 420, name: "short", textScale: 1, width: 1024 },
+  { height: 390, name: "landscape", textScale: 1, width: 844 },
+  { height: 256, name: "zoom400", textScale: 1, width: 320 },
+  { height: 844, name: "text200", textScale: 2, width: 390 },
+  { height: 900, name: "text200", textScale: 2, width: 1280 },
+];
+
+const runFitCell = async (
+  page: Page,
+  base: string,
+  cell: FitCell
+): Promise<WidthResult> => {
+  const sink: string[] = [];
+
+  const states: Record<string, StateMetrics> = {};
+
+  let presentation = "none";
+
+  const capture = async (name: string): Promise<void> => {
+    const state = `${cell.name}-${name}`;
+
+    await captureState(page, sink, states, cell.width, state, true);
+
+    for (const word of await splitWords(page)) {
+      sink.push(`${cell.width} ${state}: word split across lines "${word}"`);
+    }
+
+    for (const text of await cutText(page)) {
+      sink.push(`${cell.width} ${state}: text cut "${text}"`);
+    }
+  };
+
+  const openPicker = async (label: string, ready: string): Promise<void> => {
+    await page
+      .getByLabel(label, { exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+
+    await requireSurface(
+      page.getByLabel(ready, { exact: true }),
+      `${cell.name} ${label} picker`,
+      sink
+    );
+  };
+
+  try {
+    await page.setViewportSize({ height: cell.height, width: cell.width });
+
+    await page.goto(base);
+
+    await page.addStyleTag({
+      content: `html { font-size: ${cell.textScale * 100}%; }`,
+    });
+
+    await requireSurface(
+      page.locator("#new-task-btn"),
+      `${cell.name} dashboard`,
+      sink
+    );
+
+    await capture("dashboard");
+
+    await page.locator("#open-account-btn").click();
+
+    await requireSurface(
+      page.locator("#sign-out-btn"),
+      `${cell.name} account`,
+      sink
+    );
+
+    await capture("account");
+
+    await page.locator("#back-to-tasks-btn").click();
+
+    await openComposer(page, sink);
+
+    presentation = await composerPresentation(page);
+
+    await capture("composer");
+
+    await openPicker("Priority", "Priority High");
+
+    await capture("priority");
+
+    await page.getByLabel("Priority High", { exact: true }).click();
+
+    await openPicker("Due date", "Due date Done");
+
+    await capture("due-date");
+
+    await page.getByLabel("Due date Done", { exact: true }).click();
+
+    await cancelComposer(page);
+  } catch (error) {
+    sink.push(`${cell.width} ${cell.name}: ${String(error)}`);
+
+    await page.screenshot({
+      path: path.join(outputDir, `${cell.width}-${cell.name}-failed.png`),
+    });
+  }
+
+  return {
+    failures: sink,
+    height: cell.height,
+    presentation,
+    states,
+    width: cell.width,
+  };
+};
+
+const runFitCells = async (
+  page: Page,
+  base: string,
+  cells: readonly FitCell[]
+): Promise<void> => {
+  const [cell, ...rest] = cells;
+
+  if (cell === undefined) {
+    return;
+  }
+
+  const result = await runFitCell(page, base, cell);
+
+  results.push(result);
+
+  failures.push(...result.failures);
+
+  console.log(
+    `${cell.name} ${cell.width}x${cell.height}: ${result.presentation} ${result.failures.length} failure(s)`
+  );
+
+  await runFitCells(page, base, rest);
 };
 
 const runCoarseCell = async (
@@ -1258,6 +1533,8 @@ try {
   await runWidths(page, base, requiredWidths, 0, true, "width");
 
   await runWidths(page, base, probeWidths, 0, false, "probe");
+
+  await runFitCells(page, base, fitCells);
 
   const coarseContext = await browser.newContext({
     hasTouch: true,

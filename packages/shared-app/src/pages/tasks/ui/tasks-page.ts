@@ -457,29 +457,32 @@ export const TasksPageNoDeps = Html.component({
           .class(composerLooks[phoneComposer ? "phoneFields" : "desktopFields"])
           .children(
             phoneComposer
-              ? h.div.class("flex h-14 items-center gap-2").children(
-                  h.div.class("flex flex-1").children(
-                    BackButton(h, {
-                      id: "back-composer-btn",
-                      label: "Back",
-                      onClick: TasksPageMessageSchema.RequestedCloseComposer(),
-                    })
-                  ),
-                  h.h1
-                    .class("m-0 text-base font-semibold text-foreground")
-                    .children("New task"),
-                  h.div.class("flex flex-1 justify-end").children(
-                    Button(h, {
-                      props: {
-                        disabled: Str.trim(h.props.draftTitle).length === 0,
-                        type: "submit",
-                      },
-                      size: "touch",
-                    })
-                      .id("submit-task-btn")
-                      .children("Create task")
+              ? h.div
+                  .class("flex min-h-14 flex-wrap items-center gap-2 py-1.5")
+                  .children(
+                    h.div.class("flex flex-1").children(
+                      BackButton(h, {
+                        id: "back-composer-btn",
+                        label: "Back",
+                        onClick:
+                          TasksPageMessageSchema.RequestedCloseComposer(),
+                      })
+                    ),
+                    h.h1
+                      .class("m-0 text-base font-semibold text-foreground")
+                      .children("New task"),
+                    h.div.class("flex flex-1 justify-end").children(
+                      Button(h, {
+                        props: {
+                          disabled: Str.trim(h.props.draftTitle).length === 0,
+                          type: "submit",
+                        },
+                        size: "touch",
+                      })
+                        .id("submit-task-btn")
+                        .children("Create task")
+                    )
                   )
-                )
               : h.div
                   .class("flex flex-row items-center justify-between")
                   .children(
@@ -630,7 +633,7 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "[open]:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-modal bg-popover text-popover-foreground border border-border shadow-float w-full max-w-md"
+          "open:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-modal bg-popover text-popover-foreground border border-border shadow-float w-full max-w-md"
         )
         .on(
           "cancel",

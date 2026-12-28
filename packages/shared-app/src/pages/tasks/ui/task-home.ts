@@ -65,7 +65,7 @@ const TaskMeta = (
   } as const;
 
   return h.p
-    .class("m-0 truncate text-sm leading-5 text-muted-foreground")
+    .class("m-0 text-sm leading-5 wrap-anywhere text-muted-foreground")
     .children(
       due === null
         ? null
@@ -105,8 +105,10 @@ const TaskDue = (
     );
 
 const rowLooks = {
-  compact: "group/row flex min-w-0 flex-row items-center gap-3 px-4 py-1",
-  regular: "group/row flex min-w-0 flex-row items-center gap-3 px-4 py-2",
+  compact:
+    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-1",
+  regular:
+    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-2",
 } as const;
 
 const TaskRow = (
@@ -137,7 +139,7 @@ const TaskRow = (
     .class(rowLooks[compactRows ? "compact" : "regular"])
     .children(
       Button(h, {
-        class: "min-w-0 flex-1",
+        class: "min-w-0 shrink grow basis-40",
         onPress: TasksPageMessageSchema.ToggledTask({ id: task.id }),
         size: "touch-inline",
         variant: "bare",
@@ -653,37 +655,39 @@ const HomeHeader = (
   compact: boolean,
   summary: string
 ) =>
-  h.header.class("flex flex-row items-start justify-between gap-3").children(
-    h.div
-      .class("flex min-w-0 flex-col")
-      .children(
-        PageTitle(h, "Tasks"),
-        summary === ""
-          ? null
-          : h.p
-              .id("task-summary")
-              .class(
-                "m-0 min-h-0 min-w-0 truncate text-sm leading-5 text-muted-foreground"
-              )
-              .children(summary)
-      ),
-    h.div.class("flex shrink-0 flex-row items-center gap-2").children(
-      HeaderAction(h, {
-        compact,
-        icon: ChartColumn,
-        id: "open-charts-btn",
-        label: "Charts",
-        onClick: TasksPageMessageSchema.ClickedOpenCharts(),
-      }),
-      HeaderAction(h, {
-        compact,
-        icon: UserRound,
-        id: "open-account-btn",
-        label: "Account",
-        onClick: TasksPageMessageSchema.ClickedOpenAccount(),
-      })
-    )
-  );
+  h.header
+    .class("flex flex-row flex-wrap items-start justify-between gap-3")
+    .children(
+      h.div
+        .class("flex min-w-0 grow basis-32 flex-col")
+        .children(
+          PageTitle(h, "Tasks"),
+          summary === ""
+            ? null
+            : h.p
+                .id("task-summary")
+                .class(
+                  "m-0 min-h-0 min-w-0 wrap-anywhere text-sm leading-5 text-muted-foreground"
+                )
+                .children(summary)
+        ),
+      h.div.class("flex shrink-0 flex-row items-center gap-2").children(
+        HeaderAction(h, {
+          compact,
+          icon: ChartColumn,
+          id: "open-charts-btn",
+          label: "Charts",
+          onClick: TasksPageMessageSchema.ClickedOpenCharts(),
+        }),
+        HeaderAction(h, {
+          compact,
+          icon: UserRound,
+          id: "open-account-btn",
+          label: "Account",
+          onClick: TasksPageMessageSchema.ClickedOpenAccount(),
+        })
+      )
+    );
 
 export interface HomeOptions {
   readonly compact: boolean;

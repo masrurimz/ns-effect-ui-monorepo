@@ -67,7 +67,9 @@ const SettingRow = (
   }
 ) =>
   h.div
-    .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+    .class(
+      "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+    )
     .children(
       RowText(h, { detail: options.detail, title: options.title }),
       h.div.class("flex min-h-11 shrink-0 items-center").children(
@@ -90,7 +92,9 @@ const ProfileCard = (
 
   return Card(h, { size: "list" }).children(
     h.div
-      .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+      .class(
+        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+      )
       .children(
         user === null
           ? RowText(h, { detail: null, title: pending })
@@ -100,7 +104,9 @@ const ProfileCard = (
     user === null || user.emailVerified
       ? null
       : h.div
-          .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+          .class(
+            "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+          )
           .children(
             RowText(h, {
               detail: "Check your inbox for the link",
@@ -267,7 +273,9 @@ export const AccountPageNoDeps = Html.component({
       ),
       h.section.class("flex flex-col gap-3").children(
         h.div
-          .class("flex min-h-11 flex-row items-center justify-between gap-3")
+          .class(
+            "flex min-h-11 flex-row flex-wrap items-center justify-between gap-x-3"
+          )
           .children(
             SectionTitle(h, "Workspaces"),
             Button(h, {
