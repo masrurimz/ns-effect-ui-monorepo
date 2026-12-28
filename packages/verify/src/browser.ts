@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
 import { chromium, firefox, webkit } from "playwright-core";
-import type { Browser } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 
 const engines = { chromium, firefox, webkit };
 
@@ -20,7 +20,7 @@ if (!isEngine(requested)) {
   process.exit(1);
 }
 
-export const engine: Engine = requested;
+const engine: Engine = requested;
 
 export const launchBrowser = async (): Promise<Browser> => {
   const executablePath = process.env.VERIFY_BROWSER;
@@ -38,5 +38,17 @@ export const launchBrowser = async (): Promise<Browser> => {
 
   return await engines[engine].launch(
     executablePath === undefined ? {} : { executablePath }
+  );
+};
+
+export const waitForSettledAnimations = async (page: Page): Promise<void> => {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => {
+      if (animation.playState !== "running") {
+        return true;
+      }
+
+      return animation.effect?.getComputedTiming().iterations === Infinity;
+    })
   );
 };

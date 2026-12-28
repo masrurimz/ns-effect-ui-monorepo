@@ -6,7 +6,7 @@ import { $ } from "bun";
 import { Exit, Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 
-import { launchBrowser } from "./browser.ts";
+import { launchBrowser, waitForSettledAnimations } from "./browser.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -406,18 +406,6 @@ const assertState = (
       }
     }
   }
-};
-
-const waitForSettledAnimations = async (page: Page): Promise<void> => {
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => {
-      if (animation.playState !== "running") {
-        return true;
-      }
-
-      return animation.effect?.getComputedTiming().iterations === Infinity;
-    })
-  );
 };
 
 const shot = async (page: Page, width: number, name: string): Promise<void> => {

@@ -1,6 +1,6 @@
 import type { Locator } from "playwright-core";
 
-import { launchBrowser } from "../browser.ts";
+import { launchBrowser, waitForSettledAnimations } from "../browser.ts";
 import type { Driver, RunPorts, TargetValue } from "../journey.ts";
 
 const locatorCentres = async (locator: Locator): Promise<number[]> => {
@@ -85,6 +85,8 @@ export const createWebDriver = async ({
       const headers = page.locator('table[role="grid"] thead th');
 
       await headers.first().waitFor({ state: "visible", timeout: 10_000 });
+
+      await waitForSettledAnimations(page);
 
       const days = page
         .locator('table[role="grid"] tbody tr')

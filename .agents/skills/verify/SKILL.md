@@ -214,6 +214,7 @@ bun packages/verify/src/stack.ts down <run>
 - `doctor` is read-only. Every line must say `OK`. Run it first when a step looks wrong.
 - `down` stops only this run's processes and container. Evidence stays. Run it after a failed attempt, because `up` refuses a stale run.
 - Without `VERIFY_BROWSER`, the web driver uses Playwright's Chromium from `bunx playwright-core install chromium`.
+- `VERIFY_ENGINE=firefox` or `VERIFY_ENGINE=webkit` runs journeys and the sweep in that engine. Install it first with `bunx playwright-core install --with-deps <engine>`. WebKit is the engine Safari uses. CI runs all three.
 
 On Android, add `android` after the run. Build the journey APK once per app change, boot one emulator, then run the journeys against a stack as above.
 
