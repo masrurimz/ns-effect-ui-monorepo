@@ -262,7 +262,7 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
             "New here? ",
             Button(h, {
               onPress: InviteMessageSchema.ClickedMode(),
-              size: "touch",
+              size: "touch-link",
               variant: "link",
             })
               .id("invite-mode-btn")
@@ -272,7 +272,7 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
             "Have an account? ",
             Button(h, {
               onPress: InviteMessageSchema.ClickedMode(),
-              size: "touch",
+              size: "touch-link",
               variant: "link",
             })
               .id("invite-mode-btn")
@@ -293,7 +293,7 @@ const InviteExit = (
       })
     : Button(h, {
         onPress: InviteMessageSchema.ClickedTasks(),
-        size: "touch",
+        size: "touch-link",
         variant: "link",
       });
 

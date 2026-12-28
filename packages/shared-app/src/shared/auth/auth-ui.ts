@@ -194,7 +194,7 @@ export const AuthPasswordField = <Msg>(
             : Button(h, {
                 class: "-my-2.5",
                 onPress: options.onLabelAside,
-                size: "touch",
+                size: "touch-link",
                 variant: "link",
               }).children(options.labelAsideText)
         ),

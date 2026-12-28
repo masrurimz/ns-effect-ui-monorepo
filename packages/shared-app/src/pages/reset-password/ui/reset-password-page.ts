@@ -138,7 +138,7 @@ export const ResetPasswordPageNoDeps = Html.component({
           }).children("Send a new link"),
           Button(h, {
             onPress: ResetPasswordMessageSchema.ClickedSignIn(),
-            size: "touch",
+            size: "touch-link",
             variant: "link",
           }).children("Back to sign in")
         )

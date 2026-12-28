@@ -276,7 +276,7 @@ export const AccountPageNoDeps = Html.component({
             SectionTitle(h, "Workspaces"),
             Button(h, {
               onPress: AccountMessageSchema.ClickedMembers(),
-              size: "touch",
+              size: "touch-link",
               variant: "link",
             })
               .id("members-btn")

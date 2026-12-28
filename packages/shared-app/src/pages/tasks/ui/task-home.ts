@@ -121,31 +121,26 @@ const TaskRow = (
       : dueLabel(task.dueAt);
 
   const deleteButton = Button(h, {
-    class: compact ? "-me-3.5" : undefined,
+    class: compact ? "-me-3.5" : "-me-1.5",
     onPress: TasksPageMessageSchema.DeletedTask({
       id: task.id,
       title: task.title,
     }),
-    size: compact ? "touch-icon" : "icon-sm",
-    variant: "ghost",
+    size: compact ? "touch-icon-sm" : "icon-sm",
+    variant: "muted",
   })
     .attr("aria-label", `Delete ${task.title}`)
-    .children(
-      LucideIcon(h, {
-        class: compact ? "size-5 shrink-0" : "size-4 shrink-0",
-        icon: X,
-      })
-    );
+    .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
   return h.div
     .attr("data-task-row", "")
     .class(rowLooks[compactRows ? "compact" : "regular"])
     .children(
       Button(h, {
-        class: "flex-1",
+        class: "min-w-0 flex-1",
         onPress: TasksPageMessageSchema.ToggledTask({ id: task.id }),
-        size: "touch-row",
-        variant: "row",
+        size: "touch-inline",
+        variant: "bare",
       })
         .attr("aria-pressed", task.done ? "true" : "false")
         .children(
@@ -572,7 +567,7 @@ export const UndoToast = (
               Button(h, {
                 class: "shrink-0",
                 onPress: TasksPageMessageSchema.ClickedUndo(),
-                size: "touch",
+                size: "touch-link",
                 variant: "link",
               })
                 .id("undo-delete-btn")
@@ -617,7 +612,7 @@ export const TaskStatus = (
         Button(h, {
           class: "ms-3",
           onPress: TasksPageMessageSchema.ClickedSyncFeed(),
-          size: "touch",
+          size: "touch-link",
           variant: "link",
         })
           .id("retry-tasks-btn")

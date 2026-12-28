@@ -171,12 +171,12 @@ export const ForgotPasswordPageNoDeps = Html.component({
             ),
           Button(h, {
             onPress: ForgotPasswordMessageSchema.ClickedDifferentEmail(),
-            size: "touch",
+            size: "touch-link",
             variant: "link",
           }).children("Use a different email"),
           Button(h, {
             onPress: ForgotPasswordMessageSchema.ClickedSignIn(),
-            size: "touch",
+            size: "touch-link",
             variant: "link",
           }).children("Back to sign in")
         )

@@ -18,7 +18,7 @@ const iconButton =
 
 /** The text above the input, or above the trigger with `inputInPopup`. */
 export const ComboboxLabel = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
-  combobox.label(h.div.class(cn("mb-1.5 cursor-default text-[13px] leading-snug font-medium", options.class)))
+  combobox.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.class)))
 
 const touchGroup = "h-12 min-h-12 w-full rounded-xl border-input bg-card px-0 pe-2 shadow-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
 

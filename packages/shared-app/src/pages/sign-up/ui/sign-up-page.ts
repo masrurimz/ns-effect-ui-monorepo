@@ -209,7 +209,7 @@ export const SignUpPageNoDeps = Html.component({
           "Have an account? ",
           Button(h, {
             onPress: SignUpPageMessageSchema.ClickedSignIn(),
-            size: "touch",
+            size: "touch-link",
             variant: "link",
           }).children("Sign in")
         )

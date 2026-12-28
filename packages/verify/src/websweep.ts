@@ -663,7 +663,10 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
   await page.getByLabel("Title", { exact: true }).fill(`Sweep task ${n}`);
 
   if (n === 2) {
-    await page.getByRole("button", { exact: true, name: "Tag" }).click();
+    await page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await page.getByLabel("Search tags", { exact: true }).fill("SweepTag");
 
@@ -775,11 +778,14 @@ const runWidth = async (
     await captureState(page, sink, states, width, "composer", screenshot);
 
     await requireSurface(
-      page.getByRole("button", { exact: true, name: "Priority" }),
+      page.getByLabel("Priority", { exact: true }).filter({ visible: true }),
       "priority picker",
       sink
     );
-    await page.getByRole("button", { exact: true, name: "Priority" }).click();
+    await page
+      .getByLabel("Priority", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await requireSurface(
       page.getByLabel("Priority High", { exact: true }),
@@ -827,7 +833,9 @@ const runWidth = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    const tagTrigger = page.getByRole("button", { exact: true, name: "Tag" });
+    const tagTrigger = page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true });
 
     await tagTrigger.click();
 
@@ -885,7 +893,10 @@ const runWidth = async (
 
     await ((await chooseDate.count()) > 0
       ? chooseDate.click()
-      : page.getByRole("button", { exact: true, name: "Due date" }).click());
+      : page
+          .getByLabel("Due date", { exact: true })
+          .filter({ visible: true })
+          .click());
 
     await page.getByLabel("Due date Done", { exact: true }).waitFor();
 
@@ -1012,11 +1023,14 @@ const runCoarseCell = async (
     });
 
     await requireSurface(
-      page.getByRole("button", { exact: true, name: "Priority" }),
+      page.getByLabel("Priority", { exact: true }).filter({ visible: true }),
       "priority picker",
       sink
     );
-    await page.getByRole("button", { exact: true, name: "Priority" }).click();
+    await page
+      .getByLabel("Priority", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await requireSurface(
       page.getByLabel("Priority High", { exact: true }),
@@ -1047,7 +1061,10 @@ const runCoarseCell = async (
       .getByLabel("Priority High", { exact: true })
       .waitFor({ state: "hidden" });
 
-    await page.getByRole("button", { exact: true, name: "Tag" }).click();
+    await page
+      .getByLabel("Tag", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await assertSavedTagRows(page, sink, "1024 coarse");
 
@@ -1082,7 +1099,10 @@ const runCoarseCell = async (
 
     await useRow.click();
 
-    await page.getByRole("button", { exact: true, name: "Due date" }).click();
+    await page
+      .getByLabel("Due date", { exact: true })
+      .filter({ visible: true })
+      .click();
 
     await page.getByLabel("Due date Done", { exact: true }).waitFor();
 

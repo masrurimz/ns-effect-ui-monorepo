@@ -35,7 +35,7 @@ export const FieldContent = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
 export const FieldLabel = <Msg>(h: Html.H<Msg>, field: FieldParts, options: ClassOption = {}) =>
   field.label(
     h.label.class(cn(
-      "text-[13px] leading-snug font-medium data-[disabled]:opacity-50 data-[invalid]:text-destructive",
+      "text-sm leading-snug font-semibold data-[disabled]:opacity-50 data-[invalid]:text-destructive",
       options.class
     ))
   )
@@ -44,7 +44,7 @@ export const FieldLabel = <Msg>(h: Html.H<Msg>, field: FieldParts, options: Clas
 export const FieldLegend = <Msg>(h: Html.H<Msg>, field: FieldParts, options: ClassOption = {}) =>
   field.legend(
     h.div.class(cn(
-      "text-[13px] leading-snug font-medium data-[disabled]:opacity-50 data-[invalid]:text-destructive",
+      "text-sm leading-snug font-semibold data-[disabled]:opacity-50 data-[invalid]:text-destructive",
       options.class
     ))
   )

@@ -28,7 +28,7 @@ const popupSizes = {
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */
 export const SelectLabel = <Msg>(h: Html.H<Msg>, select: SelectParts, options: ClassOption = {}) =>
-  select.label(h.div.class(cn("mb-1.5 cursor-default text-[13px] leading-snug font-medium", options.class)))
+  select.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.class)))
 
 /** The button that opens the popup. Put `SelectValue` and `SelectIcon` inside. */
 export const SelectTrigger = <Msg>(

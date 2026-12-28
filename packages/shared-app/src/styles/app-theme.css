@@ -1,5 +1,6 @@
-:root,
+[data-theme="app"],
 .ns-light {
+  color-scheme: light;
   --background: #f2f2f2;
   --foreground: #202020;
   --card: #ffffff;
@@ -26,8 +27,9 @@
   --shadow-color: #18181a;
 }
 
-.dark,
+[data-theme="app"].dark,
 .ns-dark {
+  color-scheme: dark;
   --background: #0e0e0e;
   --foreground: #eeeeee;
   --card: #1a1a1a;
