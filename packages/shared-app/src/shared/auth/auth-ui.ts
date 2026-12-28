@@ -204,7 +204,7 @@ export const AuthPasswordField = <Msg>(
               Input(h, {
                 onUpdate: ({ value }) => options.onInput(value),
                 props: { value: options.value },
-                size: "touch",
+                size: "grouped",
               })
             )
             .attrs({

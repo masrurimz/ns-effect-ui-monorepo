@@ -384,7 +384,7 @@ const QuickAdd = (h: Html.H<TasksPageMessage>, title: string) =>
           onUpdate: ({ value }) =>
             TasksPageMessageSchema.UpdatedQuickTitle({ value }),
           props: { value: title },
-          size: "touch",
+          size: "grouped",
         })
           .id("quick-add-input")
           .attrs({

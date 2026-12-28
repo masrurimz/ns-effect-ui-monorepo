@@ -23,7 +23,7 @@ export const SearchField = <Msg>(
   const input = Input(h, {
     onUpdate: ({ value }) => options.onInput(value),
     props: { value: options.value },
-    size: "touch",
+    size: "grouped",
   }).attrs({
     "aria-label": options.label,
     placeholder: options.label,
