@@ -15,8 +15,9 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import * as Virtualizer from "effect/ui/Virtualizer";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
+import type { NativeLayoutView } from "./layout-pass.ts";
 import { withVirtualListMounts } from "./virtual-list-mounts.ts";
 
 type MountRunner = Exclude<
@@ -25,6 +26,7 @@ type MountRunner = Exclude<
 >;
 
 interface Fake extends TestMasonView.TestMasonView {
+  android?: NativeLayoutView;
   parent: Fake | null;
   scrollTop: number;
   scrollLeft: number;
@@ -525,6 +527,91 @@ describe("VirtualList on MasonHost", () => {
           yield* waitForCondition(root, () => viewport.scrollTop === 2800);
 
           expect(relativeY(must(byKey(root, "row-50")), viewport)).toBe(before);
+        })
+      )
+  );
+
+  it.effect(
+    "waits for Android to finish a layout pass before it moves the scroll",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* run() {
+          interface PreDraw {
+            readonly onPreDraw: () => boolean;
+          }
+
+          const waiting = new Set<PreDraw>();
+
+          class OnPreDrawListener {
+            readonly onPreDraw: () => boolean;
+
+            constructor(listener: PreDraw) {
+              this.onPreDraw = listener.onPreDraw;
+            }
+          }
+
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              // oxlint-disable-next-line landmines/no-test-doubles -- the android global exists only on a device
+              vi.stubGlobal("android", {
+                view: { ViewTreeObserver: { OnPreDrawListener } },
+              });
+            }),
+            () =>
+              Effect.sync(() => {
+                vi.unstubAllGlobals();
+              })
+          );
+
+          const root = makeFake("scroll");
+
+          const mounted = yield* mountScreen(root, false);
+
+          yield* waitForCondition(root, () => indicesOf(root).includes(50));
+
+          const viewport = must(viewportOf(root));
+
+          viewport.scrollTop = 2000;
+
+          yield* waitForCondition(
+            root,
+            () => byKey(root, "row-50") !== undefined
+          );
+
+          let laying = true;
+
+          viewport.android = {
+            getViewTreeObserver: () => ({
+              addOnPreDrawListener: (listener) => {
+                waiting.add(listener);
+              },
+              isAlive: () => true,
+              removeOnPreDrawListener: (listener) => {
+                waiting.delete(listener);
+              },
+            }),
+            isInLayout: () => laying,
+          };
+
+          mounted.send(ScreenMessage.Prepended({ count: 20 }));
+
+          yield* waitForCondition(root, () => viewport.scrollTop !== 2000);
+
+          expect(viewport.scrollTop).toBe(2000);
+
+          expect(waiting.size).toBe(1);
+
+          laying = false;
+
+          for (const listener of waiting) {
+            listener.onPreDraw();
+          }
+
+          yield* waitForCondition(root, () => viewport.scrollTop === 2800);
+
+          expect(viewport.scrollTop).toBe(2800);
+
+          expect(waiting.size).toBe(0);
         })
       )
   );

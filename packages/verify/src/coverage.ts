@@ -39,7 +39,7 @@ export const coverage: readonly Entry[] = [
     id: "native-virtual-list",
     rule: "The native list mount renders a window of rows, lands key jumps, and keeps the on-screen row in place when rows are added above it.",
     sawFail:
-      "Jumps sent on animation frames alone never landed, and a key jump followed by a prepend lost its row, before their fixes.",
+      "Jumps sent on animation frames alone never landed, and a key jump followed by a prepend lost its row, before their fixes. The Android benchmark failed prepend-keeps-row in every run on main until the list waited for the layout pass to end, and the layout pass test scrolls to 2800 instead of staying at 2000 without that wait.",
   },
   {
     check: {
