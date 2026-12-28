@@ -23,9 +23,9 @@ export const pickerSurface = (input: PickerCompactInput): PickerSurfaceKind =>
   isCompact(input) ? "sheet" : "popover";
 
 const looks = {
-  edge: "ep-sheet -mx-4 rounded-t-[28px] bg-card px-4 pt-2 text-card-foreground shadow-sm",
+  edge: "ep-sheet -mx-4 rounded-t-[28px] bg-popover px-4 pt-2 text-popover-foreground shadow-float",
   inset:
-    "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[32px] bg-card px-3 pt-2 pb-5 text-card-foreground shadow-sm",
+    "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-sheet border border-border bg-popover px-3 pt-2 pb-5 text-popover-foreground shadow-float",
 } as const;
 
 export const sheetDialogClass = (edgeToEdge: boolean): string =>

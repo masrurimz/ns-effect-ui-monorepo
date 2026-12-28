@@ -171,7 +171,7 @@ const TaskRow = (
         ? deleteButton
         : h.span
             .class(
-              "flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+              "flex shrink-0 items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100"
             )
             .children(deleteButton)
     );
@@ -558,7 +558,7 @@ export const UndoToast = (
         ? null
         : h.div
             .class(
-              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-2xl bg-foreground pe-2 ps-4 text-sm text-background shadow-lg"
+              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-lg bg-foreground pe-2 ps-4 text-sm text-background shadow-float"
             )
             .children(
               h.span

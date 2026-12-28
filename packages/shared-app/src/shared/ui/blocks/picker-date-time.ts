@@ -253,7 +253,7 @@ export interface PickerDateTimeOptions<Msg> {
 
 const tallDayClass =
   "inline-grid h-11 min-h-11 w-11 max-w-full place-items-center rounded-full p-0 text-sm text-foreground tabular-nums " +
-  "transition-colors duration-150 hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
+  "transition-colors duration-fast hover:bg-accent focus-visible:relative focus-visible:outline-offset-1 " +
   "not-data-[selected]:data-[today]:font-semibold not-data-[selected]:data-[today]:border not-data-[selected]:data-[today]:border-foreground " +
   "not-data-[selected]:data-[outside-month]:text-muted-foreground not-data-[selected]:data-[outside-month]:opacity-55 " +
   "data-[selected]:bg-brand data-[selected]:text-brand-foreground data-[selected]:hover:bg-brand " +

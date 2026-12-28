@@ -14,7 +14,7 @@ interface ClassOption {
 const popup =
   "max-h-[var(--available-height)] max-w-[min(320px,var(--available-width))] min-w-[200px] origin-[var(--transform-origin)] " +
   "overflow-y-auto rounded-lg border bg-popover p-1 text-[13px] leading-snug text-foreground shadow-float outline-none " +
-  "transition-[opacity,scale] duration-150 ease-out data-[nested]:min-w-[150px] " +
+  "transition-[opacity,scale] duration-fast ease-out data-[nested]:min-w-[150px] " +
   "data-[starting-style]:scale-95 data-[starting-style]:opacity-0 " +
   "data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:duration-100 " +
   "data-[instant]:transition-none"
@@ -68,7 +68,7 @@ export const MenuTrigger = <Msg>(
 export const MenuChevron = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span.attr("aria-hidden", "true").class(cn(
     "mr-0.5 ml-1 size-1.5 -translate-y-px rotate-45 border-r-[1.5px] border-b-[1.5px] border-current opacity-60",
-    "transition-[rotate,translate] duration-150 group-data-[popup-open]:translate-y-0.5 group-data-[popup-open]:rotate-[225deg]",
+    "transition-[rotate,translate] duration-fast group-data-[popup-open]:translate-y-0.5 group-data-[popup-open]:rotate-[225deg]",
     options.class
   ))
 

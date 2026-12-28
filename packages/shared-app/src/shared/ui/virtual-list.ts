@@ -61,7 +61,7 @@ export const VirtualListTableBody = <Msg>(h: Html.H<Msg>, virtualList: VirtualLi
 
 export const VirtualListTableRow = <Msg>(h: Html.H<Msg>, virtualList: VirtualListParts, options: ItemOptions) =>
   virtualList.item({
-    element: h.tr.key(options.key).class(cn("transition-colors duration-150 hover:bg-accent/60", options.class)),
+    element: h.tr.key(options.key).class(cn("transition-colors duration-fast hover:bg-accent/60", options.class)),
     index: options.index
   })
 

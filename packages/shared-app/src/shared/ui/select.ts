@@ -23,7 +23,7 @@ const popupSizes = {
   sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
   default: "text-[13px]",
   lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
-  touch: "bg-card text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-md [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
+  touch: "text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-md [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
 } as const
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */
@@ -42,7 +42,7 @@ export const SelectTrigger = <Msg>(
     h.button.on("mousedown", () => undefined, { preventDefault: "always" }).class(cn(
       "inline-flex items-center justify-between gap-2 rounded-md border border-input bg-background text-start",
       "leading-none whitespace-nowrap text-foreground shadow-sm select-none",
-      "transition-colors duration-150 hover:bg-accent data-[popup-open]:bg-accent",
+      "transition-colors duration-fast hover:bg-accent data-[popup-open]:bg-accent",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:bg-background",
       "data-[readonly]:cursor-default data-[readonly]:bg-muted",
       triggerSizes[options.size ?? "default"],
@@ -89,7 +89,7 @@ export const SelectPopup = <Msg>(
       "relative box-border max-w-[var(--available-width)] min-w-[max(var(--anchor-width),10rem)] overflow-y-auto",
       "rounded-lg border bg-popover p-1 text-foreground shadow-float outline-none",
       "max-h-[min(var(--available-height),20rem)] data-[side=none]:max-h-none",
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150",
+      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:opacity-0 data-[ending-style]:opacity-0",
       "not-data-[side=none]:data-[starting-style]:scale-95 not-data-[side=none]:data-[ending-style]:scale-95",
       "data-[side=none]:[scrollbar-width:none]",
@@ -147,7 +147,7 @@ export const SelectItemIndicator = <Msg>(
 export const SelectItemCheckbox = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span.attr("aria-hidden", "true").class(cn(
     "grid size-[15px] shrink-0 place-items-center rounded-xs border border-input bg-background transition-colors",
-    "duration-150 in-data-[selected]:border-brand in-data-[selected]:bg-brand",
+    "duration-fast in-data-[selected]:border-brand in-data-[selected]:bg-brand",
     "in-data-[selected]:before:mb-0.5 in-data-[selected]:before:h-2 in-data-[selected]:before:w-1",
     "in-data-[selected]:before:rotate-45 in-data-[selected]:before:border-r-[1.5px]",
     "in-data-[selected]:before:border-b-[1.5px] in-data-[selected]:before:border-brand-foreground",

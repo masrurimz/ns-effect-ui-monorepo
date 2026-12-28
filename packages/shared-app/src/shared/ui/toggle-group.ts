@@ -35,7 +35,7 @@ export const ToggleGroupRoot = <Msg>(
 const item =
   "inline-flex h-8.5 min-w-8.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent " +
   "bg-transparent px-2 text-[13px] leading-none font-medium whitespace-nowrap text-foreground select-none " +
-  "transition-colors duration-150 hover:bg-muted hover:text-muted-foreground focus-visible:relative focus-visible:z-10 " +
+  "transition-colors duration-fast hover:bg-muted hover:text-muted-foreground focus-visible:relative focus-visible:z-10 " +
   "data-[pressed]:bg-brand-soft data-[pressed]:text-brand-soft-foreground " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-[15px] [&_svg]:shrink-0 " +
   "group-data-[size=sm]/toggle-group:h-7 group-data-[size=sm]/toggle-group:min-w-7 " +

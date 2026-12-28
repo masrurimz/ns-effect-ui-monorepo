@@ -13,7 +13,7 @@ interface ClassOption {
 }
 
 const iconButton =
-  "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 " +
+  "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-fast " +
   "hover:bg-accent hover:text-foreground data-[disabled]:pointer-events-none [&_svg]:size-3.5"
 
 /** The text above the input, or above the trigger with `inputInPopup`. */
@@ -31,7 +31,7 @@ export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts,
   combobox.inputGroup(
     h.div.class(cn(
       "flex min-h-8.5 w-60 items-center rounded-md border border-input bg-background pr-1 shadow-sm",
-      "transition-[border-color,box-shadow] duration-150",
+      "transition-[border-color,box-shadow] duration-fast",
       "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
       options.size === "touch" ? touchGroup : undefined,
@@ -70,7 +70,7 @@ export const ComboboxButton = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opt
     h.button.class(cn(
       "inline-flex h-8.5 w-56 items-center justify-between gap-2 rounded-md border border-input bg-background",
       "pr-2 pl-3 text-start text-[13px] whitespace-nowrap text-foreground shadow-sm select-none",
-      "transition-colors duration-150 hover:bg-accent data-[popup-open]:bg-accent",
+      "transition-colors duration-fast hover:bg-accent data-[popup-open]:bg-accent",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-3.5",
       options.class
     ))
@@ -114,7 +114,7 @@ export const ComboboxChipRemove = <Msg>(
     element: h.button
       .attr("aria-label", options.label)
       .class(cn(
-        "grid size-5 place-items-center rounded-xs text-current opacity-60 transition-opacity duration-150",
+        "grid size-5 place-items-center rounded-xs text-current opacity-60 transition-opacity duration-fast",
         "hover:opacity-100 [&_svg]:size-3",
         options.class
       )),
@@ -132,7 +132,7 @@ export const ComboboxPopup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
       "max-w-[var(--available-width)] overflow-hidden rounded-lg border bg-popover text-[13px] text-foreground",
       "shadow-float outline-none",
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150",
+      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       options.class

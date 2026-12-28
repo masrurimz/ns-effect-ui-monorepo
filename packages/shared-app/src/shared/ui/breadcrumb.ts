@@ -25,7 +25,7 @@ export const BreadcrumbLink = <Msg>(h: Html.H<Msg>, options: ClassOption & { rea
   h.a
     .class(cn(
       "inline-flex min-w-0 items-center gap-1.5 rounded-xs text-muted-foreground no-underline outline-none",
-      "transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
+      "transition-colors duration-fast hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
       options.class
     ))
     .attr("href", options.href)

@@ -4,7 +4,7 @@ import { cn } from "#lib/cn"
 const base =
   "inline-flex h-8.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-3.5 " +
   "text-[13px] leading-none font-medium whitespace-nowrap no-underline select-none " +
-  "transition-[background-color,border-color,color,opacity] duration-150 active:translate-y-px " +
+  "transition-[background-color,border-color,color,opacity] duration-fast active:translate-y-px " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-[15px] [&_svg]:shrink-0 " +
   "data-[loading]:before:size-3 data-[loading]:before:animate-spin data-[loading]:before:rounded-full " +
   "data-[loading]:before:border-2 data-[loading]:before:border-current data-[loading]:before:border-r-transparent"
@@ -39,7 +39,7 @@ const sizes = {
   "touch-option": "h-12 rounded-xl px-4 text-base leading-snug [&_svg]:size-4",
   "touch-inline": "h-auto min-h-11 rounded-lg px-0 text-base leading-snug font-normal",
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
-  fab: "size-14 rounded-full shadow-lg px-0 [&_svg]:size-6",
+  fab: "size-14 rounded-full shadow-float px-0 [&_svg]:size-6",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
   "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"

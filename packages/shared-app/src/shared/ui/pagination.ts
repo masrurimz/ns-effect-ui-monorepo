@@ -8,7 +8,7 @@ interface ClassOption {
 const base =
   "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent font-medium " +
   "whitespace-nowrap text-foreground no-underline tabular-nums outline-none select-none " +
-  "transition-[background-color,border-color,color,opacity] duration-150 hover:bg-accent " +
+  "transition-[background-color,border-color,color,opacity] duration-fast hover:bg-accent " +
   "focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:border-ring " +
   "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 " +
   "aria-[current=page]:bg-brand aria-[current=page]:text-brand-foreground aria-[current=page]:hover:bg-brand/90 " +

@@ -5,7 +5,7 @@ import { cn } from "#lib/cn"
 
 type CollapsibleParts = Component.Headless.Parts<typeof Collapsible>
 
-const triggerBase = "text-[13px] font-medium transition-colors duration-150 " +
+const triggerBase = "text-[13px] font-medium transition-colors duration-fast " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-[15px] [&_svg]:shrink-0"
 
 const triggerVariants = {

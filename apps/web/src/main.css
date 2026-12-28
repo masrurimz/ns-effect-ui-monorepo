@@ -11,16 +11,16 @@
 
   dialog.ep-sheet {
     top: auto;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
+    bottom: var(--overlay-inset);
+    left: var(--overlay-inset);
+    right: var(--overlay-inset);
     margin-top: 0;
     margin-bottom: 0;
     transform: translateY(var(--swipe-movement-y, 0px));
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.32);
+    background: var(--scrim);
   }
 
   @media (prefers-reduced-motion: reduce) {

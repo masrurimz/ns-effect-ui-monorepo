@@ -44,7 +44,7 @@ export const OTPFieldInput = <Msg>(
   otpField.input({
     element: (options.element ?? h.input).class(cn(
       "rounded-md border border-input bg-background p-0 text-center font-medium text-foreground caret-brand tabular-nums shadow-sm outline-none",
-      "transition-[border-color,box-shadow] duration-150 focus:border-ring focus:ring-3 focus:ring-ring/20",
+      "transition-[border-color,box-shadow] duration-fast focus:border-ring focus:ring-3 focus:ring-ring/20",
       "aria-invalid:border-destructive aria-invalid:focus:ring-destructive/20",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
       sizes[options.size ?? "default"],

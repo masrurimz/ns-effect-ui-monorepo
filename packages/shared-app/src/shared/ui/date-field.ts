@@ -7,7 +7,7 @@ import { cn } from "#lib/cn"
 export type DateFieldParts = Pick<Component.Headless.Parts<typeof DateField>, "input" | "pattern">
 
 const base = "h-8.5 w-44 min-w-0 rounded-md border border-input bg-background px-3 text-[13px] text-foreground " +
-  "tabular-nums shadow-sm outline-none transition-[border-color,box-shadow] duration-150 " +
+  "tabular-nums shadow-sm outline-none transition-[border-color,box-shadow] duration-fast " +
   "placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 " +
   "data-[invalid]:border-destructive data-[invalid]:focus-visible:ring-destructive/25 " +
   "data-[readonly]:bg-muted data-[readonly]:shadow-none " +

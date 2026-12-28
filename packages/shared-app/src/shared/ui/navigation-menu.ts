@@ -49,7 +49,7 @@ export const NavigationMenuItem = <Msg>(
 
 const itemClasses = cn(
   "flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap text-muted-foreground no-underline",
-  "outline-none transition-colors duration-150 hover:bg-accent hover:text-accent-foreground",
+  "outline-none transition-colors duration-fast hover:bg-accent hover:text-accent-foreground",
   "focus-visible:ring-2 focus-visible:ring-ring",
   "group-data-[orientation=vertical]/navigation-menu:w-full",
   "[&_svg]:size-[15px] [&_svg]:shrink-0"
@@ -80,7 +80,7 @@ export const NavigationMenuTrigger = <Msg>(
 export const NavigationMenuChevron = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span.attr("aria-hidden", "true").class(cn(
     "ml-0.5 size-1.5 shrink-0 translate-y-[-1px] rotate-45 border-r-[1.5px] border-b-[1.5px] border-current opacity-60",
-    "transition-transform duration-150 group-data-[popup-open]/navigation-menu-trigger:translate-y-[1px]",
+    "transition-transform duration-fast group-data-[popup-open]/navigation-menu-trigger:translate-y-[1px]",
     "group-data-[popup-open]/navigation-menu-trigger:rotate-[225deg]",
     "group-data-[orientation=vertical]/navigation-menu:ml-auto group-data-[orientation=vertical]/navigation-menu:-rotate-45",
     "group-data-[orientation=vertical]/navigation-menu:translate-y-0",
@@ -118,7 +118,7 @@ export const NavigationMenuPanelLink = <Msg>(
     element: h.a
       .class(cn(
         "flex flex-col gap-0.5 rounded-md p-3 text-[13px] leading-snug font-medium text-foreground no-underline",
-        "outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent",
+        "outline-none transition-colors duration-fast hover:bg-accent focus-visible:bg-accent",
         "data-[active]:bg-brand-wash",
         "[&_p]:m-0 [&_p]:text-xs [&_p]:font-normal [&_p]:text-muted-foreground",
         options.class
@@ -139,7 +139,7 @@ export const NavigationMenuPositioner = <Msg>(
   options: ClassOption = {}
 ) =>
   navigationMenu.positioner(h.div.class(cn(
-    "z-50 transition-[left,top] duration-150 ease-out data-[instant]:duration-0",
+    "z-50 transition-[left,top] duration-fast ease-out data-[instant]:duration-0",
     options.class
   )))
 
@@ -148,7 +148,7 @@ export const NavigationMenuPopup = <Msg>(h: Html.H<Msg>, navigationMenu: Navigat
   navigationMenu.popup(h.div.class(cn(
     "relative origin-[var(--transform-origin)] rounded-lg border bg-popover text-foreground shadow-float",
     "h-[var(--popup-height,auto)] w-[var(--popup-width,auto)]",
-    "transition-[opacity,scale,width,height] duration-150 ease-out",
+    "transition-[opacity,scale,width,height] duration-fast ease-out",
     "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
     "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
     options.class
@@ -165,8 +165,8 @@ export const NavigationMenuViewport = <Msg>(
 ) =>
   navigationMenu.viewport(h.div.class(cn(
     "relative h-full overflow-hidden rounded-[inherit]",
-    "[&>[data-current]]:transition-[opacity,translate] [&>[data-current]]:duration-150",
-    "[&>[data-previous]]:transition-[opacity,translate] [&>[data-previous]]:duration-150",
+    "[&>[data-current]]:transition-[opacity,translate] [&>[data-current]]:duration-fast",
+    "[&>[data-previous]]:transition-[opacity,translate] [&>[data-previous]]:duration-fast",
     "[&>[data-current][data-starting-style]]:opacity-0 [&>[data-previous][data-ending-style]]:opacity-0",
     "data-[activation-direction=right]:[&>[data-current][data-starting-style]]:translate-x-8",
     "data-[activation-direction=left]:[&>[data-current][data-starting-style]]:-translate-x-8",

@@ -13,12 +13,12 @@ interface ClassOption {
 }
 
 const iconButton =
-  "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 " +
+  "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-fast " +
   "hover:bg-accent hover:text-foreground data-[disabled]:pointer-events-none [&_svg]:size-3.5"
 
 const inputGroups = {
   default: "min-h-8.5 w-64 rounded-md border border-input bg-background pr-1 shadow-sm " +
-    "transition-[border-color,box-shadow] duration-150 " +
+    "transition-[border-color,box-shadow] duration-fast " +
     "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
   command: "h-10 w-full border-b pr-2"
 } as const
@@ -87,7 +87,7 @@ export const AutocompletePopup = <Msg>(h: Html.H<Msg>, autocomplete: Autocomplet
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
       "max-w-[var(--available-width)] overflow-hidden rounded-lg border bg-popover text-[13px] text-foreground",
       "shadow-float outline-none",
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150",
+      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       options.class

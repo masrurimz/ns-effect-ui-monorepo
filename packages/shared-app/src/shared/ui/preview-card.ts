@@ -32,7 +32,7 @@ export const PreviewCardLink = <Msg>(
     element: h.a
       .class(cn(
         "rounded-xs font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-4",
-        "transition-colors duration-150 hover:decoration-foreground data-[popup-open]:decoration-foreground",
+        "transition-colors duration-fast hover:decoration-foreground data-[popup-open]:decoration-foreground",
         options.class
       ))
       .attrs({ href: options.href, id: options.id }),
@@ -53,7 +53,7 @@ export const PreviewCardPopup = <Msg>(
     h.div.class(cn(
       "relative flex origin-[var(--transform-origin)] flex-col gap-1.5 rounded-lg border bg-popover p-4 text-[13px]",
       "leading-normal text-foreground shadow-float outline-none",
-      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-150 ease-out",
+      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-fast ease-out",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[instant]:duration-0",
@@ -86,8 +86,8 @@ export const PreviewCardViewport = <Msg>(h: Html.H<Msg>, previewCard: PreviewCar
       "relative",
       "[&>[data-current]]:flex [&>[data-current]]:flex-col [&>[data-current]]:gap-1.5",
       "[&>[data-previous]]:flex [&>[data-previous]]:flex-col [&>[data-previous]]:gap-1.5",
-      "[&>[data-current]]:transition-opacity [&>[data-current]]:duration-200",
-      "[&>[data-previous]]:transition-opacity [&>[data-previous]]:duration-200",
+      "[&>[data-current]]:transition-opacity [&>[data-current]]:duration-slow",
+      "[&>[data-previous]]:transition-opacity [&>[data-previous]]:duration-slow",
       "[&>[data-current][data-starting-style]]:opacity-0 [&>[data-previous][data-ending-style]]:opacity-0",
       options.class
     ))

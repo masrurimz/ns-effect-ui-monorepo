@@ -17,7 +17,7 @@ export const CheckboxRoot = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, optio
   checkbox.root(
     h.button.class(cn(
       "inline-grid size-4 shrink-0 place-items-center rounded-xs border border-input bg-background p-0 " +
-        "text-brand-foreground shadow-sm transition-colors duration-150 hover:border-muted-foreground " +
+        "text-brand-foreground shadow-sm transition-colors duration-fast hover:border-muted-foreground " +
         "data-[checked]:border-brand data-[checked]:bg-brand " +
         "data-[indeterminate]:border-brand data-[indeterminate]:bg-brand " +
         "data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",

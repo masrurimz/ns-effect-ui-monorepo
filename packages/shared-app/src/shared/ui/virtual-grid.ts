@@ -64,7 +64,7 @@ export const VirtualGridRow = <Msg>(h: Html.H<Msg>, virtualGrid: VirtualGridPart
   virtualGrid.row({
     element: h.div
       .key(options.key ?? String(options.index))
-      .class(cn("border-b border-border/60 transition-colors duration-150 hover:bg-accent/60", options.class)),
+      .class(cn("border-b border-border/60 transition-colors duration-fast hover:bg-accent/60", options.class)),
     index: options.index
   })
 

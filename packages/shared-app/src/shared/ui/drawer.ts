@@ -49,8 +49,8 @@ export const DrawerBackdrop = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options
   drawer.backdrop(
     h.div.class(cn(
       options.contained === true ? "absolute" : "fixed",
-      "inset-0 bg-[color-mix(in_oklab,var(--shadow-color)_45%,transparent)]",
-      "opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300",
+      "inset-0 bg-scrim",
+      "opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-slow",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[swiping]:duration-0",
       options.class
     ))
@@ -82,7 +82,7 @@ export const DrawerPopup = <Msg>(
       "translate-x-[var(--drawer-swipe-movement-x)]",
       "translate-y-[calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y))]",
       "scale-[calc(1-0.04*var(--nested-drawers))] data-[nested-drawer-open]:brightness-95",
-      "transition-[translate,scale,filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      "transition-[translate,scale,filter] duration-slow ease-[cubic-bezier(0.32,0.72,0,1)]",
       "data-[ending-style]:duration-[calc(var(--drawer-swipe-strength)*300ms)]",
       "after:pointer-events-none after:absolute after:bg-inherit",
       edges[drawer.swipeDirection],
@@ -133,7 +133,7 @@ export const DrawerIndent = <Msg>(h: Html.H<Msg>, drawerProvider: DrawerProvider
   drawerProvider.indent(
     h.div.class(cn(
       "relative h-full origin-top bg-background",
-      "transition-[scale,translate,border-radius] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      "transition-[scale,translate,border-radius] duration-slow ease-[cubic-bezier(0.32,0.72,0,1)]",
       "data-[active]:translate-y-[calc(10px*(1-var(--drawer-swipe-progress)))]",
       "data-[active]:scale-[calc(0.94+0.06*var(--drawer-swipe-progress))] data-[active]:rounded-xl",
       options.class

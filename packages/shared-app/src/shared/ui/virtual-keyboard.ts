@@ -24,7 +24,7 @@ export const KeyboardBar = <Msg>(h: Html.H<Msg>, options: Options<Msg> = {}) =>
   h.div
     .class(cn(
       "fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-40 flex items-center gap-2 border-t bg-background px-3 py-2.5",
-      "pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-float transition-[bottom] duration-150",
+      "pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-float transition-[bottom] duration-fast",
       options.class
     ))
     .onMount(track(options))
@@ -36,5 +36,5 @@ export const KeyboardBar = <Msg>(h: Html.H<Msg>, options: Options<Msg> = {}) =>
  */
 export const KeyboardInset = <Msg>(h: Html.H<Msg>, options: Options<Msg> = {}) =>
   h.div
-    .class(cn("pb-[var(--keyboard-inset,0px)] transition-[padding] duration-150", options.class))
+    .class(cn("pb-[var(--keyboard-inset,0px)] transition-[padding] duration-fast", options.class))
     .onMount(track(options))

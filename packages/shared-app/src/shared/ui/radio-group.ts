@@ -36,7 +36,7 @@ export const RadioGroupRadio = <Msg>(
   radioGroup.radio({
     element: h.button.class(cn(
       "inline-grid size-4 shrink-0 place-items-center rounded-full border border-input bg-background p-0 shadow-sm " +
-        "transition-colors duration-150 hover:border-muted-foreground data-[checked]:border-brand " +
+        "transition-colors duration-fast hover:border-muted-foreground data-[checked]:border-brand " +
         "data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
         "group-aria-[invalid=true]/radio-group:border-destructive",
       options.class
@@ -52,7 +52,7 @@ export const RadioGroupIndicator = <Msg>(
 ) =>
   radioGroup.indicator({
     element: h.span.class(cn(
-      "size-2 rounded-full bg-brand transition-[scale] duration-150 " +
+      "size-2 rounded-full bg-brand transition-[scale] duration-fast " +
         "data-[starting-style]:scale-0 data-[ending-style]:scale-0",
       options.class
     )),

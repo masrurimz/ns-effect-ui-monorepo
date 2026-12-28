@@ -37,7 +37,7 @@ export const AccordionItemRoot = <Msg>(h: Html.H<Msg>, item: AccordionItemParts,
       "border-b group-data-[variant=card]/accordion:last:border-b-0 " +
         "group-data-[variant=separated]/accordion:rounded-md group-data-[variant=separated]/accordion:border " +
         "group-data-[variant=separated]/accordion:bg-card group-data-[variant=separated]/accordion:transition-colors " +
-        "group-data-[variant=separated]/accordion:duration-150 " +
+        "group-data-[variant=separated]/accordion:duration-fast " +
         "group-data-[variant=separated]/accordion:data-[open]:border-brand " +
         "group-data-[variant=separated]/accordion:data-[open]:bg-brand-wash",
       options.class

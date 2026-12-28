@@ -24,7 +24,7 @@ export type DialogSize = keyof typeof sizes
 export const DialogBackdrop = <Msg>(h: Html.H<Msg>, dialog: DialogParts, options: ClassOption = {}) =>
   dialog.backdrop(
     h.div.class(cn(
-      "fixed inset-0 bg-[color-mix(in_oklab,var(--shadow-color)_45%,transparent)] transition-opacity duration-200",
+      "fixed inset-0 bg-scrim transition-opacity duration-slow",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
       options.class
     ))
@@ -54,7 +54,7 @@ export const DialogPopup = <Msg>(
     h.div.class(cn(
       "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-lg border bg-popover p-6 text-sm",
       "text-foreground shadow-float outline-none",
-      "transition-[opacity,scale,translate,filter] duration-200 ease-out",
+      "transition-[opacity,scale,translate,filter] duration-slow ease-out",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[nested-dialog-open]:-translate-y-[calc(14px*var(--nested-dialogs))]",
@@ -98,7 +98,7 @@ export const DialogCloseIcon = <Msg>(
     h.button
       .class(cn(
         "absolute top-3.5 right-3.5 grid size-7 place-items-center rounded-sm text-muted-foreground",
-        "transition-colors duration-150 hover:bg-accent hover:text-foreground",
+        "transition-colors duration-fast hover:bg-accent hover:text-foreground",
         options.class
       ))
       .attr("aria-label", options.label ?? "Close")
