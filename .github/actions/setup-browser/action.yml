@@ -1,0 +1,20 @@
+name: Setup browser
+description: Point the web checks at one browser engine. Chromium is the runner's own Chrome. Firefox and WebKit are the builds Playwright ships.
+inputs:
+  engine:
+    description: chromium, firefox or webkit
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ENGINE: ${{ inputs.engine }}
+      working-directory: packages/verify
+      run: |
+        echo "VERIFY_ENGINE=$ENGINE" >> "$GITHUB_ENV"
+        if [ "$ENGINE" = chromium ]; then
+          echo "VERIFY_BROWSER=/usr/bin/google-chrome" >> "$GITHUB_ENV"
+        else
+          bunx playwright-core install --with-deps "$ENGINE"
+        fi

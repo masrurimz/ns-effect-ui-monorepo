@@ -58,31 +58,41 @@ jobs:
 
   journeys:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-browser
+        with:
+          engine: ${{ matrix.engine }}
       - run: bun run proof --journeys --run ci
-        env:
-          VERIFY_BROWSER: /usr/bin/google-chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: journeys
+          name: journeys-${{ matrix.engine }}
           path: artifacts/verify/ci/
           if-no-files-found: error
 
   sweep:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-browser
+        with:
+          engine: ${{ matrix.engine }}
       - run: bun run proof web-adaptive-sweep --run sweep
-        env:
-          VERIFY_BROWSER: /usr/bin/google-chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: sweep
+          name: sweep-${{ matrix.engine }}
           path: artifacts/verify/
           if-no-files-found: error
 

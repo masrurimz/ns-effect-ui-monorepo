@@ -1,14 +1,7 @@
-import { existsSync } from "node:fs";
-
-import { chromium } from "playwright-core";
 import type { Locator } from "playwright-core";
 
+import { launchBrowser, waitForSettledAnimations } from "../browser.ts";
 import type { Driver, RunPorts, TargetValue } from "../journey.ts";
-
-const fail = (message: string): never => {
-  console.error(message);
-  process.exit(1);
-};
 
 const locatorCentres = async (locator: Locator): Promise<number[]> => {
   const boxes = await Promise.all(
@@ -27,17 +20,7 @@ export const createWebDriver = async ({
 }: RunPorts): Promise<Driver> => {
   const base = `http://127.0.0.1:${webPort}`;
 
-  const executablePath = process.env.VERIFY_BROWSER;
-
-  if (executablePath === undefined && !existsSync(chromium.executablePath())) {
-    fail(
-      "No Playwright Chromium. Set VERIFY_BROWSER=/usr/bin/chromium or run: bunx playwright-core install chromium"
-    );
-  }
-
-  const browser = await chromium.launch(
-    executablePath === undefined ? {} : { executablePath }
-  );
+  const browser = await launchBrowser();
 
   const page = await browser.newPage({
     timezoneId: "Asia/Jakarta",
@@ -102,6 +85,8 @@ export const createWebDriver = async ({
       const headers = page.locator('table[role="grid"] thead th');
 
       await headers.first().waitFor({ state: "visible", timeout: 10_000 });
+
+      await waitForSettledAnimations(page);
 
       const days = page
         .locator('table[role="grid"] tbody tr')
