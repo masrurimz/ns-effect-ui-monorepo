@@ -9,6 +9,9 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Virtualizer from "effect/ui/Virtualizer";
 
+import { beforeNextDraw } from "./layout-pass.ts";
+import type { NativeLayoutView } from "./layout-pass.ts";
+
 type Runner = Exclude<
   NonNullable<MasonHost.MakeHostOptions["runsMounts"]>,
   boolean
@@ -34,6 +37,7 @@ interface Point {
 }
 
 interface View {
+  readonly android?: NativeLayoutView;
   readonly parent: View | null;
   readonly style: { readonly overflowY?: string; readonly overflowX?: string };
   readonly cssType?: string;
@@ -150,7 +154,12 @@ export const trackVirtualList = (
     const schedule = () => {
       if (!scheduled) {
         scheduled = true;
-        queueMicrotask(sync);
+
+        if (scroller.android?.isInLayout() === true) {
+          beforeNextDraw(scroller.android, sync);
+        } else {
+          queueMicrotask(sync);
+        }
       }
     };
 
