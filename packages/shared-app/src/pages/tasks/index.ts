@@ -8,12 +8,4 @@ export { ToggleTaskCommand } from "./ui/toggle-task.ts";
 
 export { UndoWindow } from "./ui/undo-window.ts";
 
-export { TasksPage, TasksPageNoDeps } from "./ui/tasks-page.ts";
-
-export type {
-  TasksPageEvent,
-  TasksPageModel,
-  TasksPageProps,
-} from "./ui/tasks-page.ts";
-
-export type { TasksPageMessage } from "./ui/tasks-page-message.ts";
+export { TasksPageNoDeps } from "./ui/tasks-page.ts";

@@ -1,7 +1,7 @@
 import * as Arr from "effect/Array";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Check } from "lucide";
 
@@ -31,8 +31,6 @@ export const AccountPageModelSchema = Schema.Struct({
   notice: Schema.String,
 });
 
-export type AccountPageModel = typeof AccountPageModelSchema.Type;
-
 export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
   RequestedTasks: {},
@@ -40,8 +38,6 @@ export const AccountEventsSchema = UiSchema.TaggedEnum({
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
 });
-
-export type AccountPageEvent = typeof AccountEventsSchema.Type;
 
 export const AccountMessageSchema = UiSchema.TaggedEnum({
   ClickedMembers: {},
@@ -326,9 +322,3 @@ export const AccountPageNoDeps = Html.component({
     );
   },
 });
-
-export const AccountPage = AccountPageNoDeps.pipe(
-  Component.provide(SignOut.layer),
-  Component.provide(ResendVerification.layer),
-  Component.provide(SwitchWorkspace.layer)
-);

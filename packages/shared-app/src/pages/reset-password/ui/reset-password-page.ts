@@ -1,7 +1,7 @@
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
@@ -20,8 +20,6 @@ export const ResetPasswordPagePropsSchema = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 });
 
-export type ResetPasswordPageProps = typeof ResetPasswordPagePropsSchema.Type;
-
 export const ResetPasswordPageModelSchema = Schema.Struct({
   busy: Schema.Boolean,
   error: Schema.String,
@@ -30,15 +28,11 @@ export const ResetPasswordPageModelSchema = Schema.Struct({
   showPassword: Schema.Boolean,
 });
 
-export type ResetPasswordPageModel = typeof ResetPasswordPageModelSchema.Type;
-
 export const ResetPasswordEventsSchema = UiSchema.TaggedEnum({
   PasswordReset: {},
   RequestedForgotPassword: {},
   RequestedSignIn: {},
 });
-
-export type ResetPasswordPageEvent = typeof ResetPasswordEventsSchema.Type;
 
 export const ResetPasswordMessageSchema = UiSchema.TaggedEnum({
   ClickedForgot: {},
@@ -49,8 +43,6 @@ export const ResetPasswordMessageSchema = UiSchema.TaggedEnum({
   ResetSucceeded: {},
   TogglePasswordVisibility: {},
 });
-
-export type ResetPasswordPageMessage = typeof ResetPasswordMessageSchema.Type;
 
 export const ResetPasswordPageNoDeps = Html.component({
   events: ResetPasswordEventsSchema,
@@ -190,7 +182,3 @@ export const ResetPasswordPageNoDeps = Html.component({
     );
   },
 });
-
-export const ResetPasswordPage = ResetPasswordPageNoDeps.pipe(
-  Component.provide(ResetPassword.layer)
-);

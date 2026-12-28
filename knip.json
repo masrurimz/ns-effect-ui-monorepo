@@ -38,14 +38,17 @@
       ],
       "project": [
         "src/**/*.{ts,css}"
+      ],
+      "ignoreDependencies": [
+        "tailwindcss"
       ]
     },
     "apps/mobile": {
       "entry": [
-        "src/app.css",
         "nativescript.config.ts",
         "vite.config.mts",
-        "test-stubs/**/*.ts"
+        "test-stubs/**/*.ts",
+        "src/app.css"
       ],
       "project": [
         "src/**/*.{ts,css}",
@@ -83,7 +86,7 @@
         "src/shared/ui/*.ts"
       ],
       "project": [
-        "src/**/*.ts"
+        "src/**/*.{ts,css}"
       ]
     },
     "packages/db": {

@@ -393,10 +393,6 @@ export const Access = {
 
 export { canDecision as can } from "./decide.ts";
 
-export { decide } from "./decide.ts";
-
 export { formatTrace } from "./decide.ts";
 
 export { secondPassDecision as secondPassDecisionForModel } from "./decide.ts";
-
-export type { SubjectValue } from "./decide.ts";

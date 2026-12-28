@@ -4,7 +4,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
@@ -54,8 +54,6 @@ export type MembersPageModel = typeof MembersPageModelSchema.Type;
 export const MembersEventsSchema = UiSchema.TaggedEnum({
   RequestedClose: {},
 });
-
-export type MembersPageEvent = typeof MembersEventsSchema.Type;
 
 export const MembersMessageSchema = UiSchema.TaggedEnum({
   ClickedBack: {},
@@ -406,9 +404,3 @@ export const MembersPageNoDeps = Html.component({
     );
   },
 });
-
-export const MembersPage = MembersPageNoDeps.pipe(
-  Component.provide(InviteMember.layer),
-  Component.provide(RevokeInvite.layer),
-  Component.provide(FetchSnapshot.layer)
-);

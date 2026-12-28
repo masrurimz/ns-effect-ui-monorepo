@@ -206,29 +206,6 @@ export const formatDueAt = (
   ).format(date);
 };
 
-export const DueRowSpan = <Msg>(
-  h: Html.H<Msg>,
-  dueAt: DateTime.Utc | null | undefined,
-  timeZone: string,
-  locale?: string,
-  options?: { readonly trailing?: boolean | undefined }
-) => {
-  const text =
-    dueAt === null || dueAt === undefined
-      ? null
-      : formatDueAt(dueAt, timeZone, locale);
-
-  return text === null
-    ? null
-    : h.span
-        .class(
-          options?.trailing === true
-            ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums"
-            : "min-w-0 shrink-0 whitespace-nowrap text-xs text-muted-foreground"
-        )
-        .children(h.span.class("sr-only").children("Due "), text);
-};
-
 export interface PickerDateTimeOptions<Msg> {
   readonly draftDate: DateTime.Utc | null;
   readonly draftMonth: DateTime.Utc;

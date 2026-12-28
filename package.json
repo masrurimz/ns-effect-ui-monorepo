@@ -25,7 +25,7 @@
   "scripts": {
     "init": "bun run scripts/init.ts",
     "postinstall": "effect-tsgo patch --typescript",
-    "lint": "oxlint && steiger packages/shared-app/src --fail-on-warnings",
+    "lint": "oxlint && steiger packages/shared-app/src --fail-on-warnings && knip --no-progress",
     "fmt": "bun fmt --no-script --check .",
     "fmt:write": "bun fmt --no-script .",
     "typecheck": "bun run --sequential --filter '*' check && tsc --noEmit -p scripts",
@@ -58,7 +58,7 @@
     "effect": "^4.2.2"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.79.0",
+    "@effect/tsgo": "0.80.0",
     "@effect/vitest": "^4.2.2",
     "@feature-sliced/steiger-plugin": "0.9.0",
     "@interfere/landmines": "0.5.0",
