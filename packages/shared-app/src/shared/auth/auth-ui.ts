@@ -198,39 +198,41 @@ export const AuthPasswordField = <Msg>(
                 variant: "link",
               }).children(options.labelAsideText)
         ),
-        InputGroup(h, { size: "field" }).children(
-          field
-            .control(
-              Input(h, {
-                onUpdate: ({ value }) => options.onInput(value),
-                props: { value: options.value },
-                size: "grouped",
-              })
-            )
-            .attrs({
-              autocomplete: options.autocomplete,
-              name: options.name,
-              placeholder: options.placeholder,
-              type: options.showPassword ? "text" : "password",
-            }),
-          Button(h, {
-            onPress: options.onToggleVisibility,
-            size: "touch-icon",
-            variant: "ghost",
-          })
-            .id(`${options.id}-toggle`)
-            .attr(
-              "aria-label",
-              options.showPassword ? "Hide password" : "Show password"
-            )
-            .attr("aria-pressed", options.showPassword ? "true" : "false")
-            .children(
-              LucideIcon(h, {
-                class: "size-5 shrink-0",
-                icon: options.showPassword ? EyeOff : Eye,
-              })
-            )
-        ),
+        InputGroup(h, { size: "field" })
+          .attr("data-invalid", (options.error ?? "") === "" ? undefined : "")
+          .children(
+            field
+              .control(
+                Input(h, {
+                  onUpdate: ({ value }) => options.onInput(value),
+                  props: { value: options.value },
+                  size: "grouped",
+                })
+              )
+              .attrs({
+                autocomplete: options.autocomplete,
+                name: options.name,
+                placeholder: options.placeholder,
+                type: options.showPassword ? "text" : "password",
+              }),
+            Button(h, {
+              onPress: options.onToggleVisibility,
+              size: "touch-icon",
+              variant: "ghost",
+            })
+              .id(`${options.id}-toggle`)
+              .attr(
+                "aria-label",
+                options.showPassword ? "Hide password" : "Show password"
+              )
+              .attr("aria-pressed", options.showPassword ? "true" : "false")
+              .children(
+                LucideIcon(h, {
+                  class: "size-5 shrink-0",
+                  icon: options.showPassword ? EyeOff : Eye,
+                })
+              )
+          ),
         below
       );
     },

@@ -57,18 +57,18 @@ export interface RowTextOptions {
 
 export const RowText = <Msg>(h: Html.H<Msg>, options: RowTextOptions) =>
   h.div
-    .class("flex min-w-0 flex-1 flex-col text-start")
+    .class("flex min-w-0 grow basis-32 flex-col text-start")
     .children(
       h.p
         .class(
-          "m-0 min-h-0 truncate text-base leading-snug font-semibold text-foreground"
+          "m-0 min-h-0 wrap-anywhere text-base leading-snug font-semibold text-foreground"
         )
         .children(options.title),
       options.detail === null
         ? null
         : h.p
             .class(
-              "m-0 min-h-0 truncate text-sm leading-5 text-muted-foreground"
+              "m-0 min-h-0 wrap-anywhere text-sm leading-5 text-muted-foreground"
             )
             .children(options.detail)
     );

@@ -314,7 +314,7 @@ export const PickerDateTime = <Msg>(
       class: "w-full",
       variant: "ghost",
     }).children(
-      h.div.class("flex min-h-9 items-center gap-1 ps-2").children(
+      h.div.class("flex min-h-9 flex-wrap items-center gap-1 ps-2").children(
         CalendarHeading(h, parts, { variant: "start" }),
         h.div.class("ms-auto flex flex-row items-center").children(
           CalendarPrevious(h, parts, {

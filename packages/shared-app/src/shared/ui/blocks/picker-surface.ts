@@ -127,15 +127,13 @@ export const SheetHeader = <Msg>(
             .attr("aria-hidden", "true")
         ),
       h.div
-        .class("relative flex h-12 flex-row items-center justify-between")
+        .class("flex min-h-12 flex-row items-center justify-between gap-1")
         .children(
           options.onClose === undefined
             ? h.span.class("size-11 shrink-0")
             : SheetCloseButton(h, options.onClose),
           h.h2
-            .class(
-              "absolute inset-x-12 truncate text-center text-lg leading-6 font-semibold"
-            )
+            .class("min-w-0 flex-1 text-center text-lg leading-6 font-semibold")
             .children(options.label),
           options.trailing ?? h.span.class("size-11 shrink-0")
         )

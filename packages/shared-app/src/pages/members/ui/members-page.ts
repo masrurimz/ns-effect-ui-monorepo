@@ -138,7 +138,9 @@ const MembersCard = (
     Arr.flatMap(members, (member, index) => [
       index === 0 ? null : GroupedSeparator(h),
       h.div
-        .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+        .class(
+          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+        )
         .children(
           RowText(h, {
             detail: member.name === member.email ? null : member.email,
@@ -159,7 +161,9 @@ const PendingCard = (
     Arr.flatMap(pending, (invite, index) => [
       index === 0 ? null : GroupedSeparator(h),
       h.div
-        .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+        .class(
+          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+        )
         .children(
           RowText(h, {
             detail: roleLabel(invite.roleKey),
