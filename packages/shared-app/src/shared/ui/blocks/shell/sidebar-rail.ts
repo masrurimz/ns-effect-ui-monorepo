@@ -83,7 +83,7 @@ const RailLeafLink = <Msg, Page = string>(
       .class(
         compact
           ? `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
-          : `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          : `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined)
       .attr("aria-label", compact ? leaf.label : undefined),
@@ -97,7 +97,7 @@ const RailLeafLink = <Msg, Page = string>(
       .class(
         compact
           ? "sr-only"
-          : "relative min-h-0 max-w-full truncate tracking-tight"
+          : "relative min-h-0 max-w-full truncate tracking-tighter"
       )
       .children(leaf.label)
   );
@@ -164,7 +164,7 @@ const RailStack = <Msg, Page = string>(
           })
         )
     : h.span
-        .class("relative block w-16 shrink-0")
+        .class("relative block w-18 shrink-0")
         .style({ height: `${54 + bands.length * 25}px` })
         .children(
           ...Arr.map(bands, (band, index) =>
@@ -186,12 +186,14 @@ const RailStack = <Msg, Page = string>(
           ),
           h.span
             .class(
-              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-md bg-nav-3 px-1 text-nav-foreground [view-transition-name:rail-stack-top]"
+              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-md bg-nav-3 text-nav-foreground [view-transition-name:rail-stack-top]"
             )
             .children(
               LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
               h.span
-                .class("min-h-0 max-w-full truncate text-caption font-bold")
+                .class(
+                  "min-h-0 max-w-full truncate text-caption font-bold tracking-tighter"
+                )
                 .children(current.label)
             )
         );
