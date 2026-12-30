@@ -13,7 +13,7 @@ import { Switch } from "#ui/switch";
 import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
 import type { WorkspacesView } from "../../../shared/api/index.ts";
-import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
+import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import type { SessionUser } from "../../../shared/auth/index.ts";
 import { FetchSnapshot } from "../../../shared/device/index.ts";
 import {
@@ -39,7 +39,7 @@ export type AccountSection = typeof AccountSectionSchema.Type;
 
 export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
-  SignedOut: {},
+  RequestedSignOut: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
 });
@@ -51,7 +51,6 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
   ClickedWorkspace: { tenantId: Schema.String },
   ResendFailed: {},
   ResendSucceeded: {},
-  SignOutSucceeded: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
   WorkspaceSwitched: {},
@@ -235,15 +234,7 @@ export const AccountPageNoDeps = Html.component({
             )
           );
     },
-    ClickedSignOut: ($) =>
-      $.run(
-        SignOut.make({}).pipe(
-          Command.match({
-            onFailure: () => AccountMessageSchema.SignOutSucceeded(),
-            onSuccess: () => AccountMessageSchema.SignOutSucceeded(),
-          })
-        )
-      ),
+    ClickedSignOut: ($) => $.emit(AccountEventsSchema.RequestedSignOut()),
     ClickedMembers: ($) => $.emit(AccountEventsSchema.RequestedMembers()),
     ClickedWorkspace: ($, { tenantId }) => {
       const current = AsyncResult.isSuccess($.queries.workspaces)
@@ -266,7 +257,7 @@ export const AccountPageNoDeps = Html.component({
     ResendFailed: ($) =>
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
-    SignOutSucceeded: ($) => $.emit(AccountEventsSchema.SignedOut()),
+
     ToggledCompactMode: ($, { checked }) =>
       $.emit(AccountEventsSchema.ToggledCompactMode({ checked })),
     ToggledHaptics: ($, { checked }) =>
