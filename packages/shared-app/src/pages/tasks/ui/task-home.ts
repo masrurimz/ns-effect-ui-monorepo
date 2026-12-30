@@ -150,7 +150,7 @@ const TaskRow = (
           h.span
             .attr("data-done", String(task.done))
             .class(
-              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-border bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-input bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
             .children(
               task.done
