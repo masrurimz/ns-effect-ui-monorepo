@@ -83,9 +83,7 @@ const TaskDue = (
       h.span.class("sr-only").children("Due "),
       label.day === null
         ? null
-        : h.span.children(
-            label.time === "" ? label.day : `${label.day}, `
-          ),
+        : h.span.children(label.time === "" ? label.day : `${label.day}, `),
       label.time === "" ? null : h.span.children(label.time)
     );
 
