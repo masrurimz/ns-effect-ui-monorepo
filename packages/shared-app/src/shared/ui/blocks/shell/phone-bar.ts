@@ -102,9 +102,8 @@ export const PhoneBar = <Msg>(
   const newButton =
     options.showNewTask && !options.formOnly
       ? Button(h, {
-          class: "h-14.5 w-15 shrink-0 flex-col gap-0.5",
           onPress: messages.onNewTask,
-          size: "touch",
+          size: "phone-action",
         })
           .id("new-task-btn")
           .attr("aria-label", "New task details")
