@@ -223,7 +223,7 @@ describe("search groups", () => {
       {
         current: true,
         name: "Studio Ruang",
-        hue: "hue-indigo",
+        hue: "hue-violet",
         role: "Chair",
         tenantId: "tenant-1",
       },
@@ -281,7 +281,7 @@ describe("workspace options and user", () => {
       {
         current: false,
         name: "Studio Ruang",
-        hue: "hue-indigo",
+        hue: "hue-violet",
         role: "Chair",
         tenantId: "tenant-1",
       },
