@@ -92,11 +92,11 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     mode === "bar" && phoneBar !== null && !options.keyboardOpen;
 
   const panelKinds = {
-    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background @container",
+    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background",
     barWithPlace:
-      "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background @container",
+      "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background",
     framed:
-      "relative mt-2 me-2 mb-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background @container",
+      "relative mt-2 me-2 mb-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background",
   } as const;
 
   let panelKind: keyof typeof panelKinds = "framed";

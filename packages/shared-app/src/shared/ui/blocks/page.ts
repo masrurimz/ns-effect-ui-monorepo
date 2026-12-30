@@ -53,7 +53,7 @@ export const Page = <Msg, Action>(
     .id("main-content")
     .class(
       cn(
-        "bg-background text-foreground mx-auto flex w-full min-w-0 flex-col gap-5.5 px-4 pt-3.5 pb-16 sm:px-6 sm:pt-6.5 @min-[860px]:gap-6 @min-[860px]:px-9 @min-[860px]:pt-7.5",
+        "bg-background text-foreground mx-auto flex w-full min-w-0 flex-col gap-5.5 px-4 pt-3.5 pb-16 sm:px-6 sm:pt-6.5 lg:gap-6 lg:px-9 lg:pt-7.5",
         narrow || options?.wide === true ? "max-w-265" : "max-w-180",
         narrow && "[&>*]:max-w-180"
       )
