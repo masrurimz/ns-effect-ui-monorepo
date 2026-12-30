@@ -22,7 +22,7 @@ const variants = {
   field: "bg-card/62 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--border)_55%,transparent)] hover:bg-card hover:shadow-[inset_0_0_0_1px_var(--border)] active:scale-100",
   muted: "text-muted-foreground hover:bg-accent hover:text-foreground",
   bare: "justify-start gap-3 text-left whitespace-normal active:scale-100",
-  option: "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal hover:bg-brand-wash active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
+  option: "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal hover:bg-accent active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
   "option-destructive": "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal text-destructive hover:bg-destructive/10 active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-destructive/10 aria-selected:bg-destructive/10 data-[selected]:bg-destructive/10"
 } as const
 

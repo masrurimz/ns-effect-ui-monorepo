@@ -2,13 +2,13 @@ import * as Hash from "effect/Hash";
 
 const elsewhereHues = [
   "hue-blue",
-  "hue-violet",
-  "hue-plum",
   "hue-honey",
+  "hue-indigo",
+  "hue-plum",
   "hue-slate",
 ] as const;
 
-const ownHue = "hue-indigo";
+const ownHue = "hue-violet";
 
 export const hueClasses = [ownHue, ...elsewhereHues] as const;
 

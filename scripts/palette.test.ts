@@ -5,8 +5,10 @@ import * as Arr from "effect/Array";
 
 import { hueClasses } from "../packages/shared-app/src/shared/lib/hue.ts";
 import {
+  appHue,
   chartDefaultsPath,
   hueNames,
+  neutralRoles,
   renderChartDefaults,
   oklchToHex,
   paletteFor,
@@ -81,6 +83,12 @@ const distance = (a: string, b: string, sight: keyof typeof sights) => {
   return Math.hypot(
     ...(from ?? []).map((value, index) => value - (to?.[index] ?? 0))
   );
+};
+
+const chromaOf = (hex: string): number => {
+  const [, a, b] = oklab(linear(hex));
+
+  return Math.hypot(a ?? 0, b ?? 0);
 };
 
 const tones = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
@@ -184,5 +192,86 @@ it("darkens each menu level towards the current page", () => {
     );
 
     expect(steps).toEqual(steps.toSorted((a, b) => b - a));
+
+    const dark = paletteFor(hue, "dark");
+
+    const darkSteps = Arr.map(
+      ["frame", "nav-1", "nav-2", "nav-3"] as const,
+      (role) => luminance(dark[role])
+    );
+
+    expect(darkSteps).toEqual(darkSteps.toSorted((a, b) => a - b));
   }
+});
+
+it("steps the menu levels evenly, colour rising with depth", () => {
+  const failures = Arr.flatMap(hueNames, (hue) =>
+    Arr.flatMap(["light", "dark"] as const, (mode) => {
+      const palette = paletteFor(hue, mode);
+
+      const steps = Arr.map(
+        ["nav-1", "nav-2", "nav-3"] as const,
+        (role) => palette[role]
+      );
+
+      const lights = Arr.map(steps, (hex) => oklab(linear(hex))[0] ?? 0);
+
+      const firstGap = Math.abs((lights[0] ?? 0) - (lights[1] ?? 0));
+
+      const secondGap = Math.abs((lights[1] ?? 0) - (lights[2] ?? 0));
+
+      const chromas = Arr.map(steps, chromaOf);
+
+      return [
+        ...(Math.abs(firstGap - secondGap) <= 0.005
+          ? []
+          : [`${hue} ${mode} gaps ${firstGap} vs ${secondGap}`]),
+        ...((chromas[0] ?? 0) < (chromas[1] ?? 0) &&
+        (chromas[1] ?? 0) < (chromas[2] ?? 0)
+          ? []
+          : [`${hue} ${mode} chroma ${chromas.join(",")}`]),
+      ];
+    })
+  );
+
+  expect(failures).toEqual([]);
+});
+
+it("keeps neutrals a trace of the hue", () => {
+  expect(appHue).toBe("violet");
+  expect(hueNames).toEqual([
+    "blue",
+    "honey",
+    "indigo",
+    "plum",
+    "slate",
+    "violet",
+  ]);
+
+  const slateBrand = chromaOf(paletteFor("slate", "light").brand);
+
+  const failures = Arr.flatMap(hueNames, (hue) =>
+    Arr.flatMap(["light", "dark"] as const, (mode) => {
+      const palette = paletteFor(hue, mode);
+
+      return [
+        ...Arr.flatMap(neutralRoles, (role) => {
+          const chroma = chromaOf(palette[role]);
+
+          return chroma <= 0.021 ? [] : [`${hue} ${mode} ${role}: ${chroma}`];
+        }),
+        ...(mode === "dark"
+          ? []
+          : Arr.flatMap(neutralRoles, (role) => {
+              const chroma = chromaOf(palette[role]);
+
+              return chroma <= slateBrand + 0.001
+                ? []
+                : [`slate light ${role}: ${chroma} over brand ${slateBrand}`];
+            })),
+      ];
+    })
+  );
+
+  expect(failures).toEqual([]);
 });

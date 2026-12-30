@@ -15,7 +15,7 @@ export const chartDefaultsPath = fileURLToPath(
   )
 );
 
-export const appHue = "indigo";
+export const appHue = "violet";
 
 const hues = {
   blue: [245, 0.13],
@@ -32,29 +32,37 @@ export const hueNames = Rec.keys(hues);
 
 export type Mode = "dark" | "light";
 
+const neutrals = {
+  accent: { dark: [0.32, 0.009], light: [0.93, 0.006] },
+  background: { dark: [0.198, 0.005], light: [0.97, 0.003] },
+  border: { dark: [0.31, 0.004], light: [0.905, 0.004] },
+  card: { dark: [0.25, 0.005], light: [1, 0] },
+  foreground: { dark: [0.95, 0.002], light: [0.21, 0.006] },
+  frame: { dark: [0.15, 0.006], light: [0.935, 0.006] },
+  input: { dark: [0.6, 0.006], light: [0.62, 0.006] },
+  muted: { dark: [0.3, 0.007], light: [0.918, 0.006] },
+  "muted-foreground": { dark: [0.78, 0.008], light: [0.45, 0.008] },
+  popover: { dark: [0.27, 0.006], light: [1, 0] },
+  secondary: { dark: [0.33, 0.008], light: [0.918, 0.006] },
+} as const;
+
+const navSteps = {
+  "nav-1": { dark: [0.215, 0.133], light: [0.91, 0.12] },
+  "nav-2": { dark: [0.28, 0.3], light: [0.882, 0.267] },
+  "nav-3": { dark: [0.345, 0.467], light: [0.854, 0.44] },
+} as const;
+
+export const neutralRoles: readonly PaletteRole[] = Rec.keys(neutrals);
+
 const roles = {
-  accent: { dark: [0.33, 0.14], light: [0.925, 0.12] },
-  background: { dark: [0.198, 0.07], light: [0.965, 0.032] },
-  border: { dark: [0.31, 0.03], light: [0.9, 0.03] },
   brand: { dark: [0.81, 0.85], light: [0.45, 1] },
   "brand-foreground": { dark: [0.23, 0.45], light: [1, 0] },
   "brand-soft": { dark: [0.335, 0.28], light: [0.915, 0.27] },
   "brand-soft-foreground": { dark: [0.86, 0.75], light: [0.39, 0.9] },
   "brand-wash": { dark: [0.25, 0.14], light: [0.955, 0.1] },
-  card: { dark: [0.25, 0.07], light: [1, 0] },
-  foreground: { dark: [0.95, 0.02], light: [0.21, 0.05] },
-  frame: { dark: [0.15, 0.09], light: [0.928, 0.095] },
-  input: { dark: [0.6, 0.05], light: [0.62, 0.04] },
   lit: { dark: [0.62, 0.9], light: [0.64, 1] },
-  muted: { dark: [0.3, 0.08], light: [0.9, 0.14] },
-  "muted-foreground": { dark: [0.78, 0.08], light: [0.44, 0.1] },
-  "nav-1": { dark: [0.21, 0.18], light: [0.908, 0.2] },
-  "nav-2": { dark: [0.265, 0.3], light: [0.888, 0.31] },
-  "nav-3": { dark: [0.355, 0.46], light: [0.848, 0.46] },
   "nav-foreground": { dark: [0.96, 0.12], light: [0.24, 0.6] },
-  popover: { dark: [0.27, 0.08], light: [1, 0] },
   ring: { dark: [0.81, 0.85], light: [0.45, 1] },
-  secondary: { dark: [0.36, 0.12], light: [0.9, 0.14] },
 } as const;
 
 const series = {
@@ -110,7 +118,9 @@ export const oklchToHex = (
 
 export type PaletteRole =
   | keyof typeof aliases
+  | keyof typeof navSteps
   | keyof typeof roles
+  | keyof typeof neutrals
   | keyof typeof series;
 
 export const paletteFor = (name: HueName, mode: Mode) => {
@@ -120,12 +130,22 @@ export const paletteFor = (name: HueName, mode: Mode) => {
     oklchToHex(role[mode][0], role[mode][1] * chroma, hue)
   );
 
+  const plain = Rec.map(neutrals, (role) =>
+    oklchToHex(role[mode][0], role[mode][1], hue)
+  );
+
+  const nav = Rec.map(navSteps, (step) =>
+    oklchToHex(step[mode][0], step[mode][1] * chroma, hue)
+  );
+
+  const merged = { ...plain, ...base, ...nav };
+
   return {
-    ...base,
+    ...merged,
     ...Rec.map(series, (tone) =>
       oklchToHex(tone[mode][0], tone[mode][1], tone[mode][2])
     ),
-    ...Rec.map(aliases, (source) => base[source]),
+    ...Rec.map(aliases, (source) => merged[source]),
   } satisfies Record<PaletteRole, string>;
 };
 

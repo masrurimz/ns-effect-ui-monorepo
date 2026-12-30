@@ -13,10 +13,12 @@ const tenants = [
   "tenant-h",
 ];
 
+const pool = ["hue-blue", "hue-honey", "hue-indigo", "hue-plum", "hue-slate"];
+
 describe("hueClassFor", () => {
   it("keeps a person's own workspace in the app colour", () => {
     for (const tenantId of tenants) {
-      expect(hueClassFor({ roleKey: "chair", tenantId })).toBe("hue-indigo");
+      expect(hueClassFor({ roleKey: "chair", tenantId })).toBe("hue-violet");
     }
   });
 
@@ -24,7 +26,7 @@ describe("hueClassFor", () => {
     for (const tenantId of tenants) {
       const hue = hueClassFor({ roleKey: "member", tenantId });
 
-      expect(hue).not.toBe("hue-indigo");
+      expect(pool).toContain(hue);
 
       expect(hueClassFor({ roleKey: "officer", tenantId })).toBe(hue);
     }
@@ -32,9 +34,9 @@ describe("hueClassFor", () => {
 
   it("shows the app colour until the role is known", () => {
     for (const tenantId of tenants) {
-      expect(hueClassFor({ roleKey: null, tenantId })).toBe("hue-indigo");
+      expect(hueClassFor({ roleKey: null, tenantId })).toBe("hue-violet");
     }
 
-    expect(hueClassFor({ roleKey: null, tenantId: null })).toBe("hue-indigo");
+    expect(hueClassFor({ roleKey: null, tenantId: null })).toBe("hue-violet");
   });
 });
