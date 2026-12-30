@@ -844,12 +844,6 @@
   }
 }
 
-[data-edge="off"] .scroll-edge-fade-run,
-[data-edge="off"] .scroll-edge-fade-run-top {
-  animation: none;
-  opacity: 0;
-}
-
 @utility scrim-in {
   animation: scrim-in var(--motion-scrim) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }

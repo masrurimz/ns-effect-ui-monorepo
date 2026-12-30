@@ -62,20 +62,10 @@ interface ScrollRect {
 }
 
 interface ScrollableNode {
-  readonly addEventListener?:
-    | ((type: string, listener: () => void) => void)
-    | undefined;
-  readonly clientHeight?: number | undefined;
-  readonly firstElementChild?: Element | null | undefined;
   readonly getBoundingClientRect?: (() => ScrollRect) | undefined;
-  readonly parentElement?:
-    | { readonly dataset?: DOMStringMap | undefined }
-    | null
-    | undefined;
   readonly querySelector?: (
     selector: string
   ) => { readonly getBoundingClientRect: () => ScrollRect } | null | undefined;
-  readonly scrollHeight?: number | undefined;
   scrollTop?: number | undefined;
 }
 
@@ -101,57 +91,6 @@ const scrollCurrentIntoView = (node: ScrollableNode): void => {
   }
 };
 
-const updateScrollEdges = (node: ScrollableNode): void => {
-  const scope = node.parentElement;
-
-  if (
-    scope === null ||
-    scope === undefined ||
-    node.scrollHeight === undefined ||
-    node.clientHeight === undefined
-  ) {
-    return;
-  }
-
-  if (scope.dataset !== undefined) {
-    scope.dataset.edge =
-      node.scrollHeight > node.clientHeight + 1 ? "on" : "off";
-  }
-};
-
-const edgeWatched = new WeakSet<object>();
-
-const edgeObservers = new WeakMap<object, ResizeObserver>();
-
-const watchScrollEdges = (node: ScrollableNode & Element): void => {
-  updateScrollEdges(node);
-
-  if (!edgeWatched.has(node)) {
-    edgeWatched.add(node);
-    node.addEventListener?.("scroll", () => {
-      updateScrollEdges(node);
-    });
-  }
-
-  if (typeof ResizeObserver === "undefined") {
-    return;
-  }
-
-  let observer = edgeObservers.get(node);
-
-  if (observer === undefined) {
-    observer = new ResizeObserver(() => {
-      updateScrollEdges(node);
-    });
-    edgeObservers.set(node, observer);
-    observer.observe(node);
-  }
-
-  if (node.firstElementChild !== null && node.firstElementChild !== undefined) {
-    observer.observe(node.firstElementChild);
-  }
-};
-
 export const ScrollCurrentIntoView = Mount.make(
   "ScrollCurrentIntoView",
   { args: { current: Schema.NullOr(Schema.String) } },
@@ -159,7 +98,6 @@ export const ScrollCurrentIntoView = Mount.make(
     Stream.runForEach(changes, () =>
       Effect.sync(() => {
         scrollCurrentIntoView(node);
-        watchScrollEdges(node);
       })
     ).pipe(Effect.as(Component.noop))
 );
@@ -994,7 +932,6 @@ export const SidebarOpen = <Msg>(
       searchRow,
       backRow,
       h.div
-        .attr("data-edge", "off")
         .class("edge-scroll-scope relative flex min-h-0 flex-1 flex-col")
         .children(
           h.div
@@ -1146,7 +1083,6 @@ export const SidebarRail = <Msg>(
           })
         ),
       h.div
-        .attr("data-edge", "off")
         .class("edge-scroll-scope relative flex min-h-0 w-full flex-1 flex-col")
         .children(
           h.div
