@@ -267,7 +267,7 @@ const TaskRow = (
             .attr("data-done", String(task.done))
             .attr("data-task-circle", task.id)
             .class(
-              "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border-2 border-input bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
             .children(
               task.done
