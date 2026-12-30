@@ -5,6 +5,7 @@ import core from "ultracite/oxlint/core";
 import landmines from "ultracite/oxlint/landmines";
 
 import { kitContracts, kitOptionsIndex } from "./scripts/kit-contracts.ts";
+import { lineCaps, modelFieldCaps } from "./scripts/line-caps.ts";
 
 export default defineConfig({
   extends: [
@@ -62,6 +63,26 @@ export default defineConfig({
   overrides: [
     {
       files: [
+        "**/*.{test,spec,test-d,spec-d}.{ts,tsx,mts,cts}",
+        "**/__tests__/**/*.{ts,tsx,mts,cts}",
+      ],
+      rules: { "max-lines": "off" },
+    },
+    ...Object.entries(lineCaps).map(([file, max]) => ({
+      files: [file],
+      rules: {
+        "max-lines": [
+          "error",
+          { max, skipBlankLines: true, skipComments: true },
+        ] as const,
+      },
+    })),
+    ...Object.entries(modelFieldCaps).map(([file, max]) => ({
+      files: [file],
+      rules: { "views/max-model-fields": ["error", max] as const },
+    })),
+    {
+      files: [
         "**/*.{test,spec,test-d,spec-d}.{mts,cts,mjs,cjs}",
         "**/__tests__/**/*.{mts,cts,mjs,cjs}",
       ],
@@ -103,6 +124,10 @@ export default defineConfig({
     "landmines/colocated-tests": "off",
     "landmines/no-explicit-return-types": "off",
     "landmines/test-dir-only-cross-functional": "off",
+    "max-lines": [
+      "error",
+      { max: 500, skipBlankLines: true, skipComments: true },
+    ],
     "oxc/no-accumulating-spread": "error",
     "rat-stack-patterns/acquire-release-constructs-in-acquire-body": "error",
     "rat-stack-patterns/no-module-level-mutable-state": "error",
@@ -110,6 +135,7 @@ export default defineConfig({
     "unicorn/filename-case": ["error", { case: "kebabCase" }],
     "unicorn/no-array-method-this-argument": "off",
     "unicorn/throw-new-error": "off",
+    "views/max-model-fields": ["error", 12],
     "views/match-query-result": "error",
   },
 });
