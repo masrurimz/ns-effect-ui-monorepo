@@ -117,13 +117,13 @@ const TabLink = <Msg, Page>(
   );
 
   return link.children(
-    current
-      ? h.span
-          .attr("aria-hidden", "true")
-          .class(
-            "absolute inset-0 rounded-full bg-brand-soft [view-transition-name:phonebar-selected]"
-          )
-      : null,
+    h.span
+      .attr("aria-hidden", "true")
+      .class(
+        current
+          ? "absolute inset-0 rounded-full bg-brand-soft [view-transition-name:phonebar-selected]"
+          : "absolute inset-0"
+      ),
     LucideIcon(h, { class: "relative size-5 shrink-0", icon }),
     h.span.class("relative min-h-0 w-full min-w-0 truncate").children(label)
   );
