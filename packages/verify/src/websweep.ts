@@ -369,16 +369,16 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
 const settleAnimations = async (page: Page): Promise<void> => {
   await page.evaluate(async () => {
-    const frames = Promise.withResolvers<void>();
+    const frames = Promise.withResolvers<null>();
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        frames.resolve();
+        frames.resolve(null);
       });
     });
     await frames.promise;
 
-    for (let attempt = 0; attempt < 50; attempt += 1) {
+    const settleOnce = async (attempt: number): Promise<void> => {
       const running = document
         .getAnimations()
         .filter(
@@ -388,12 +388,15 @@ const settleAnimations = async (page: Page): Promise<void> => {
             animation.playState === "running"
         );
 
-      if (running.length === 0) {
-        return null;
+      if (running.length === 0 || attempt >= 50) {
+        return;
       }
 
       await Promise.allSettled(running.map((animation) => animation.finished));
-    }
+      await settleOnce(attempt + 1);
+    };
+
+    await settleOnce(0);
 
     return null;
   });
