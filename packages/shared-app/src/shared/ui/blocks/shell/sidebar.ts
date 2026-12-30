@@ -515,7 +515,7 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `relative flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -530,7 +530,9 @@ const RailLeafLink = <Msg>(
           )
       : null,
     LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
-    h.span.class("relative min-h-0 max-w-full truncate").children(leaf.label)
+    h.span
+      .class("relative min-h-0 max-w-full truncate tracking-tight")
+      .children(leaf.label)
   );
 };
 
@@ -821,7 +823,7 @@ export const SidebarOpen = <Msg>(
                   popover
                     .popup(
                       h.div.class(
-                        "relative flex w-72 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                        "relative flex w-61.5 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
                       )
                     )
                     .attr("aria-label", "Workspaces")
@@ -1053,7 +1055,7 @@ export const SidebarRail = <Msg>(
   return h.nav
     .attr("aria-label", options.kind)
     .class(
-      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 ps-2.5 pe-2 py-2"}`
+      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 px-1 py-2"}`
     )
     .children(
       Button(h, {
