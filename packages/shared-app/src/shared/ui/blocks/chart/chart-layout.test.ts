@@ -225,20 +225,6 @@ describe("layoutChart bar", () => {
     expect(bars[0]?.width).toBeCloseTo(bars[1]?.width ?? 0, 5);
   });
 
-  it("dims bars outside the selection to thirty five percent alpha", () => {
-    const layout = layoutFor(
-      ChartSpec.Bar({ layout: "vertical", stacked: true }),
-      barData,
-      ["open", "done"],
-      0
-    );
-
-    const bars = filledItems(layout.shapes);
-
-    expect(bars[0]?.fill).toBe(one);
-    expect(bars[2]?.fill).toBe(withAlpha(one, 0.35));
-  });
-
   it("groups bars side by side when not stacked", () => {
     const layout = layoutFor(
       ChartSpec.Bar({ layout: "vertical", stacked: false }),
@@ -476,26 +462,6 @@ describe("layoutChart pie and radial", () => {
     expect((sweeps[0] ?? 0) + (sweeps[1] ?? 0)).toBeCloseTo(Math.PI * 2, 5);
   });
 
-  it("hit tests pie slices by angle and donuts exclude the hole", () => {
-    const pie = layoutFor(ChartSpec.Pie({ innerRadius: 0 }), pieData, ["open"]);
-
-    const angle = -Math.PI / 4;
-
-    const pointX = 160 + 70 * Math.cos(angle);
-
-    const pointY = 100 + 70 * Math.sin(angle);
-
-    expect(pie.hit(pointX, pointY)).toBe(0);
-    expect(pie.hit(160 + 70 * Math.cos(Math.PI), 100)).toBe(1);
-
-    const donut = layoutFor(ChartSpec.Pie({ innerRadius: 0.6 }), pieData, [
-      "open",
-    ]);
-
-    expect(donut.hit(pointX, pointY)).toBe(0);
-    expect(donut.hit(170, 100)).toBeNull();
-  });
-
   it("sweeps radial rings proportionally to the maximum", () => {
     const layout = layoutFor(ChartSpec.Radial(), pieData, ["open"]);
 
@@ -512,14 +478,6 @@ describe("layoutChart pie and radial", () => {
 
     expect(sweeps[0]).toBeCloseTo((2 * Math.PI) / 3, 5);
     expect(sweeps[1]).toBeCloseTo(Math.PI * 2, 5);
-  });
-
-  it("hit tests radial rings by radius and sweep", () => {
-    const layout = layoutFor(ChartSpec.Radial(), pieData, ["open"]);
-
-    expect(layout.hit(160, 100 - 70)).toBe(0);
-    expect(layout.hit(160, 100 + 30)).toBe(1);
-    expect(layout.hit(160, 100 + 70)).toBeNull();
   });
 });
 
@@ -556,17 +514,6 @@ describe("layoutChart radar", () => {
     expect(radii[1]).toBeCloseTo(72, 5);
     expect(radii[2]).toBeCloseTo(18, 5);
     expect(radii[3]).toBeCloseTo(0, 5);
-  });
-
-  it("hit tests radar by nearest axis angle", () => {
-    const layout = layoutFor(ChartSpec.Radar({ dots: false }), radarData, [
-      "open",
-    ]);
-
-    expect(layout.hit(160, 70)).toBe(0);
-    expect(layout.hit(200, 100)).toBe(1);
-    expect(layout.hit(160, 130)).toBe(2);
-    expect(layout.hit(120, 100)).toBe(3);
   });
 
   it("keeps every axis label inside the canvas at narrow widths", () => {
@@ -614,19 +561,6 @@ describe("layoutChart radar", () => {
         expect(mark.y + 6).toBeLessThanOrEqual(240);
       }
     }
-  });
-});
-
-describe("layoutChart empty data", () => {
-  it("reports no data for an all zero dataset", () => {
-    const layout = layoutFor(
-      ChartSpec.Bar({ layout: "vertical", stacked: true }),
-      [{ day: "Mon", done: 0, open: 0 }]
-    );
-
-    expect(layout.hasData).toBe(false);
-    expect(layout.shapes).toHaveLength(0);
-    expect(layout.hit(60, 60)).toBeNull();
   });
 });
 

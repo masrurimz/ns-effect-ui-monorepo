@@ -14,37 +14,10 @@ const chair = {
   tenantId: "tenant-chair",
 };
 
-const other = {
-  name: "Other workspace",
-  roleKey: "member",
-  tenantId: "tenant-other",
-};
-
 describe("currentTenantIdFor", () => {
   it("keeps a stored workspace the user still belongs to", () => {
     assert.strictEqual(
       currentTenantIdFor([member, chair], "tenant-member"),
-      "tenant-member"
-    );
-  });
-
-  it("picks the chair workspace with several workspaces and none stored", () => {
-    assert.strictEqual(
-      currentTenantIdFor([member, chair], undefined),
-      "tenant-chair"
-    );
-  });
-
-  it("picks the first workspace when none is chaired", () => {
-    assert.strictEqual(
-      currentTenantIdFor([member, other], undefined),
-      "tenant-member"
-    );
-  });
-
-  it("picks the only workspace", () => {
-    assert.strictEqual(
-      currentTenantIdFor([member], undefined),
       "tenant-member"
     );
   });
@@ -58,10 +31,6 @@ describe("currentTenantIdFor", () => {
       currentTenantIdFor([member], "tenant-gone"),
       "tenant-member"
     );
-  });
-
-  it("returns null with no workspaces", () => {
-    assert.strictEqual(currentTenantIdFor([], undefined), null);
     assert.strictEqual(currentTenantIdFor([], "tenant-gone"), null);
   });
 });

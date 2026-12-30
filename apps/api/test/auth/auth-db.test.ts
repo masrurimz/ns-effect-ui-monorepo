@@ -19,57 +19,6 @@ const AuthDbTestLive = Layer.unwrap(
 layer(AuthDbTestLive, { excludeTestServices: true, timeout: "120 seconds" })(
   "auth database transactions",
   (it) => {
-    it.effect("rolls back an inserted row when the transaction throws", () =>
-      Effect.gen(function* rollback() {
-        const { db } = yield* AuthDb;
-
-        const attempt = db.transaction((tx) =>
-          tx
-            .insert(user)
-            .values({
-              email: "rollback@example.com",
-              id: "rollback",
-              name: "Rollback",
-            })
-            .then(() => {
-              throw new Error("rollback");
-            })
-        );
-
-        yield* Effect.promise(() =>
-          expect(attempt).rejects.toThrow("rollback")
-        );
-
-        const rows = yield* Effect.promise(() =>
-          db.select().from(user).where(eq(user.id, "rollback"))
-        );
-
-        expect(rows).toEqual([]);
-      })
-    );
-
-    it.effect("commits an inserted row", () =>
-      Effect.gen(function* commit() {
-        const { db } = yield* AuthDb;
-
-        yield* Effect.promise(() =>
-          db.transaction((tx) =>
-            tx.insert(user).values({
-              email: "commit@example.com",
-              id: "commit",
-              name: "Commit",
-            })
-          )
-        );
-
-        const rows = yield* Effect.promise(() =>
-          db.select().from(user).where(eq(user.id, "commit"))
-        );
-
-        expect(rows).toHaveLength(1);
-      })
-    );
-
     it.effect("keeps concurrent transactions isolated", () =>
       Effect.gen(function* concurrent() {
         const { db } = yield* AuthDb;

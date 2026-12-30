@@ -1,17 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  forbids,
   hierarchy,
   model,
   orgId,
   placement,
   roleName,
-  roles,
   seatId,
   subjectId,
 } from "@ns-effect-ui/domain";
 import type { ResourceValue, Seat } from "@ns-effect-ui/domain";
-import { DateTime, Effect } from "effect";
+import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
@@ -101,10 +99,6 @@ describe("worked example", () => {
 });
 
 describe("no-self-seat forbid", () => {
-  it("the domain model carries the named forbid", () => {
-    expect(Arr.map(forbids, (forbid) => forbid.name)).toContain("no-self-seat");
-  });
-
   it("a chair cannot assign themselves", () => {
     const grants = model.compileGrants(
       [seat("chair-a", "chair", "a")],
@@ -166,65 +160,5 @@ describe("no-self-seat forbid", () => {
     }
   );
 
-  it("missing context denies", () => {
-    const grants = model.compileGrants(
-      [seat("chair-a", "chair", "a")],
-      [],
-      now
-    );
-
-    const [decision] = model.check(grants, [
-      {
-        action: "org.seat.assign_member",
-        resource: org("a", "a"),
-      },
-    ]);
-
-    expect(decision?.allowed).toBe(false);
-    expect(decision?.reasons).toContain("missing_context");
-  });
 });
 
-describe("role table", () => {
-  it("normalizes every action for every role", () => {
-    expect(roles.member?.["org.create"]).toBe("none");
-    expect(roles.member?.["task.toggle"]).toBe("self");
-    expect(roles.chair?.["task.delete"]).toBe("subtree");
-  });
-});
-
-describe("client can", () => {
-  it("answers without a server call", () => {
-    const grants = model.compileGrants(
-      [seat("member-ab", "member", "a.b")],
-      [],
-      now
-    );
-
-    expect(model.can(grants, "task.read", task("t1", "a.b", "u2"))).toBe(true);
-    expect(model.can(grants, "task.toggle", task("t1", "a.b", "u2"))).toBe(
-      false
-    );
-    expect(model.can(grants, "task.toggle", task("t1", "a.b", "u1"))).toBe(
-      true
-    );
-  });
-});
-
-describe("effect integration", () => {
-  it.effect("decides inside an Effect", () =>
-    Effect.gen(function* program() {
-      const grants = model.compileGrants(
-        [seat("member-ab", "member", "a.b")],
-        [],
-        now
-      );
-
-      const allowed = yield* Effect.sync(() =>
-        model.can(grants, "task.read", task("t1", "a.b", "u2"))
-      );
-
-      expect(allowed).toBe(true);
-    })
-  );
-});

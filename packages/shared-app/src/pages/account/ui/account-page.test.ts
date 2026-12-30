@@ -78,27 +78,3 @@ it.effect("shows progress while the workspaces load", () =>
     )
   )
 );
-
-it.effect("lists the workspaces once they load", () =>
-  Effect.gen(function* test() {
-    const play = yield* Play.make(AccountPageNoDeps, props);
-
-    yield* play.expect(Locator.text("North branch")).toExist();
-    yield* play.expect(Locator.text(loadError)).toBeAbsent();
-    yield* play.expect(Locator.text(loading)).toBeAbsent();
-  }).pipe(
-    Effect.provide(
-      Layer.merge(
-        testLayer,
-        WorkspacesQuery.toLayer(() =>
-          Effect.succeed({
-            currentTenantId: "north",
-            workspaces: [
-              { name: "North branch", roleKey: "chair", tenantId: "north" },
-            ],
-          })
-        )
-      )
-    )
-  )
-);

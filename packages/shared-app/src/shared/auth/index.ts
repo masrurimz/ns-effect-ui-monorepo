@@ -3,12 +3,8 @@ export { AuthClient } from "./auth-client.ts";
 export {
   AuthFailure,
   AuthFailureReasonSchema,
-  ExpiredCodeReasonSchema,
   InvalidCodeReasonSchema,
   NetworkReasonSchema,
-  RateLimitedReasonSchema,
-  RejectedReasonSchema,
-  TooManyAttemptsReasonSchema,
   UnauthorizedReasonSchema,
 } from "./auth-failure.ts";
 

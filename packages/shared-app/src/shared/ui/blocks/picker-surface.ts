@@ -28,9 +28,6 @@ const looks = {
     "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-sheet border border-border bg-popover px-3 pt-2 pb-5 text-popover-foreground shadow-float",
 } as const;
 
-export const sheetDialogClass = (edgeToEdge: boolean): string =>
-  edgeToEdge ? looks.edge : looks.inset;
-
 export interface SheetDialogOptions<Msg> {
   readonly edgeToEdge?: boolean | undefined;
   readonly insetBottom?: number | undefined;

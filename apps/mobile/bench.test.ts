@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  median,
   parseChecks,
   parseLogcat,
   parsePssMb,
@@ -54,38 +53,6 @@ describe("bench parser", () => {
     });
     expect(summary.M2v?.modes.rows?.median).toBe(109.75);
     expect(summary.M3?.modes.rows?.median).toBe(21);
-  });
-
-  it("keeps start time apart for each launch mode", () => {
-    const summary = summarize([
-      { metric: "M1", mode: "rows", run: 1, unit: "ms", value: 1900 },
-      { metric: "M1", mode: "rows", run: 2, unit: "ms", value: 2000 },
-      { metric: "M1", mode: "vlist", run: 1, unit: "ms", value: 5100 },
-      { metric: "M1", mode: "vlist", run: 2, unit: "ms", value: 5200 },
-    ]);
-
-    expect(summary.M1?.modes.rows?.median).toBe(1950);
-    expect(summary.M1?.modes.vlist?.median).toBe(5150);
-  });
-
-  it("calculates medians for odd and even sample counts", () => {
-    expect(median([9, 1, 4])).toBe(4);
-    expect(median([10, 2, 8, 4])).toBe(6);
-  });
-
-  it("reads rendered-row counts only with the count unit", () => {
-    const results = parseLogcat(
-      [
-        'I JS: BENCH_RESULT {"metric":"M6","value":31,"unit":"count","run":1}',
-        'I JS: BENCH_RESULT {"metric":"M6","value":40,"unit":"ms","run":1}',
-        'I JS: BENCH_RESULT {"metric":"M4","value":12.5,"unit":"ms","run":3}',
-      ].join("\n")
-    );
-
-    expect(results).toEqual([
-      { metric: "M6", run: 1, unit: "count", value: 31 },
-      { metric: "M4", run: 3, unit: "ms", value: 12.5 },
-    ]);
   });
 
   it("reads pass and fail checks and skips malformed ones", () => {

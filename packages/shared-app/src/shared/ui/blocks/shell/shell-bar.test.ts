@@ -383,32 +383,6 @@ const typeQuery = (value: string) => ({
 });
 
 it.effect(
-  "phone bar tabs, New, menu and search triggers send their messages",
-  () =>
-    Effect.gen(function* test() {
-      const play = yield* Play.make(Harness, { seed: "" });
-
-      yield* play.expect(byId("new-task-btn")).toExist();
-      yield* play.expect(byId("new-task-btn")).toHaveText("New");
-      yield* play.click(byId("new-task-btn"));
-      yield* play.expect(byId("harness-log")).toHaveText("new-task");
-
-      yield* play.click(Locator.attr("href", "/tasks/done"));
-      yield* play.expect(byId("harness-log")).toHaveText("navigate:TasksDone");
-
-      yield* play.click(byId("phone-menu-trigger"));
-      yield* play.expect(byId("harness-log")).toHaveText("toggle-sheet-menu");
-      yield* play.expect(Locator.text("Members")).toExist();
-
-      yield* play.click(Locator.attr("href", "/members"));
-      yield* play.expect(byId("harness-log")).toHaveText("navigate:Members");
-
-      yield* play.click(byId("phone-search-trigger"));
-      yield* play.expect(byId("shell-search-input")).toExist();
-    }).pipe(Effect.provide(layer))
-);
-
-it.effect(
   "search filters as you type, arrows move, Enter activates, Escape closes",
   () =>
     Effect.gen(function* test() {

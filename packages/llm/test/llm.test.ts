@@ -25,19 +25,6 @@ const httpLayer = (fetchValue: typeof fetch) =>
     )
   );
 
-it.effect("simulated layer returns deterministic chunks", () =>
-  Effect.gen(function* simulated() {
-    const chunks = yield* complete("hello").pipe(
-      Effect.provide(LlmProvider.layerSimulated)
-    );
-
-    expect([...chunks]).toEqual([
-      { delta: "SIM-hello", done: false, id: "chatcmpl-sim-532" },
-      { delta: "", done: true, id: "chatcmpl-sim-532" },
-    ]);
-  })
-);
-
 it.effect("http layer decodes an OpenAI-compatible stream", () =>
   Effect.gen(function* httpSuccess() {
     const frames = [

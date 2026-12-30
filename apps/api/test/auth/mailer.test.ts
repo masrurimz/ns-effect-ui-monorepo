@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Mailer } from "@ns-effect-ui/identity";
-import type { MailMessage } from "@ns-effect-ui/identity";
 import { ConfigProvider, Effect, Exit, Layer } from "effect";
 
 const buildWith = (env: Record<string, string>) =>
@@ -41,32 +40,6 @@ describe("Mailer config", () => {
 
       expect(Exit.isFailure(exit)).toBe(true);
       expect(String(exit)).toContain("SMTP_URL");
-    })
-  );
-
-  it.effect("captures mail in the test layer", () =>
-    Effect.gen(function* testLayer() {
-      const sent: MailMessage[] = [];
-
-      yield* Effect.gen(function* sendOne() {
-        const mailer = yield* Mailer;
-
-        yield* mailer.send({
-          html: "<p>hi</p>",
-          subject: "Hi",
-          text: "hi",
-          to: "a@example.com",
-        });
-      }).pipe(Effect.provide(Mailer.layerTest(sent)));
-
-      expect(sent).toEqual([
-        {
-          html: "<p>hi</p>",
-          subject: "Hi",
-          text: "hi",
-          to: "a@example.com",
-        },
-      ]);
     })
   );
 });

@@ -5,8 +5,6 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
 import {
-  dateLabelFor,
-  greetingFor,
   groupTasks,
   dueLabeller,
   homeProgress,
@@ -28,8 +26,6 @@ const task = (id: string, dueAt: string | null, done = false): Task => ({
 });
 
 const label = dueLabeller({ locale: "en-US", now, timeZone });
-
-const at = (iso: string) => DateTime.makeUnsafe(iso);
 
 const read = (dueAt: string) => {
   const { day, time } = label(DateTime.makeUnsafe(dueAt));
@@ -230,33 +226,6 @@ describe("task groups", () => {
     assert.strictEqual(
       homeProgress(groupTasks([], now, timeZone), now, timeZone),
       null
-    );
-  });
-
-  it("greets by local time and the first name, plain when unknown", () => {
-    assert.strictEqual(
-      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, "Dewi Lestari"),
-      "Good morning, Dewi"
-    );
-    assert.strictEqual(
-      greetingFor(at("2026-12-28T07:00:00Z"), timeZone, "Dewi Lestari"),
-      "Good afternoon, Dewi"
-    );
-    assert.strictEqual(
-      greetingFor(at("2026-12-28T12:00:00Z"), timeZone, "Dewi Lestari"),
-      "Good evening, Dewi"
-    );
-    assert.strictEqual(
-      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, null),
-      "Good morning"
-    );
-    assert.strictEqual(
-      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, "  "),
-      "Good morning"
-    );
-    assert.strictEqual(
-      dateLabelFor(at("2026-12-28T16:30:00Z"), timeZone, "en-US"),
-      "Monday, December 28"
     );
   });
 

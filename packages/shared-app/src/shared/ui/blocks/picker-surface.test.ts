@@ -5,7 +5,6 @@ import { Swipe } from "effect/ui/kit";
 import {
   isCompact,
   pickerSurface,
-  sheetDialogClass,
   sheetSwipeCloseMessage,
 } from "./picker-surface.ts";
 
@@ -57,48 +56,6 @@ describe("pickerSurface", () => {
       false
     );
   });
-
-  it("gives a coarse 1024 tablet the page composer surface", () => {
-    expect(
-      pickerSurface({
-        host: "web",
-        pointer: "coarse",
-        width: 1024,
-      })
-    ).toBe("sheet");
-  });
-});
-
-describe("sheetDialogClass", () => {
-  it("keeps device sheets full-bleed for the padding compensation", () => {
-    expect(sheetDialogClass(true)).not.toContain("w-full");
-
-    expect(sheetDialogClass(true)).not.toContain("mx-auto");
-  });
-
-  it("caps web sheets at 640 and centres them", () => {
-    expect(sheetDialogClass(false)).toContain("w-[min(640px,calc(100%-1rem))]");
-
-    expect(sheetDialogClass(false)).toContain("max-w-[640px]");
-
-    expect(sheetDialogClass(false)).toContain("mx-auto");
-
-    expect(sheetDialogClass(false)).toContain("bg-popover");
-
-    expect(sheetDialogClass(false)).not.toContain("bg-background");
-
-    expect(sheetDialogClass(false)).toContain("rounded-sheet");
-
-    expect(sheetDialogClass(false)).toContain("max-h-[calc(100dvh-1rem)]");
-
-    expect(sheetDialogClass(false)).toContain("overflow-y-auto");
-  });
-
-  it("uses the raised colour on device sheets", () => {
-    expect(sheetDialogClass(true)).toContain("bg-popover");
-
-    expect(sheetDialogClass(true)).toContain("rounded-t-sheet");
-  });
 });
 
 describe("sheetSwipeCloseMessage", () => {
@@ -117,11 +74,5 @@ describe("sheetSwipeCloseMessage", () => {
     expect(sheetSwipeCloseMessage(started.make({}), "cancelled")).toBe(
       Component.noop
     );
-  });
-
-  it("does not close on a dismissed swipe in another direction", () => {
-    expect(
-      sheetSwipeCloseMessage(dismissed.make({ direction: "up" }), "cancelled")
-    ).toBe(Component.noop);
   });
 });

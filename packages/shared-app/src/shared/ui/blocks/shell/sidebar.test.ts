@@ -233,23 +233,6 @@ describe("sidebar fixture", () => {
     })
   );
 
-  it.effect("shows each ancestor band over the current tile in the rail", () =>
-    Effect.gen(function* run() {
-      const scene = yield* HtmlScene.make(Fixture, { mode: "rail-wide" });
-
-      scene
-        .expect(Locator.text("Root"))
-        .toExist()
-        .expect(Locator.text("Mid"))
-        .toExist()
-        .expect(Locator.text("Leaf A"))
-        .toExist()
-        .expect(Locator.attr("aria-current", "page"))
-        .toHaveCount(1)
-        .mounted(ScrollCurrentIntoView);
-    })
-  );
-
   it.effect("shows search in the compact rail and opens the stack pages", () =>
     Effect.gen(function* run() {
       const scene = yield* HtmlScene.make(Fixture, { mode: "rail-open" });

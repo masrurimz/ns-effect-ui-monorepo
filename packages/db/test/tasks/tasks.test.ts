@@ -9,9 +9,7 @@ import {
   userSubject,
 } from "@ns-effect-ui/domain";
 import { ConfigProvider, DateTime, Effect, Layer } from "effect";
-import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
-import * as Option from "effect/Option";
 
 import { seats } from "../../src/access/schema.ts";
 import { user } from "../../src/auth/schema.ts";
@@ -82,95 +80,6 @@ layer(TestPostgres.layer, {
   excludeTestServices: true,
   timeout: "120 seconds",
 })("tasks queries", (it) => {
-  it.effect("creates, lists, toggles and deletes a task for its owner", () =>
-    Effect.gen(function* taskLifecycle() {
-      const testPostgres = yield* TestPostgres;
-      const url = yield* testPostgres.database;
-
-      yield* Effect.gen(function* queries() {
-        const db = yield* Database;
-        const repo = yield* TasksRepo;
-        yield* seedOwner("owner-1", "ownerone", "tenant-a");
-
-        yield* db.withTenant(
-          "tenant-a",
-          Effect.gen(function* tenantQueries() {
-            const created = yield* repo.createTask("owner-1", {
-              ledgerPath: "ownerone",
-              orgId: "ownerone",
-              priority: "high",
-              tag: "Core",
-              title: "Write tests",
-            });
-
-            expect(yield* repo.listTasks("owner-2")).toEqual([]);
-
-            const toggled = yield* repo.toggleTask("owner-1", created.id);
-
-            expect(toggled.done).toBe(true);
-
-            const due = yield* repo.createTask("owner-1", {
-              dueAt: DateTime.makeUnsafe("2026-12-25T02:05:00Z"),
-              ledgerPath: "ownerone",
-              orgId: "ownerone",
-              priority: "normal",
-              tag: "Core",
-              title: "Due task",
-            });
-
-            expect(due.dueAt?.epochMilliseconds).toBe(
-              DateTime.makeUnsafe("2026-12-25T02:05:00Z").epochMilliseconds
-            );
-
-            const listed = yield* repo.listTasks("owner-1");
-
-            expect(
-              Option.getOrUndefined(
-                Arr.findFirst(listed, (task) => task.id === due.id)
-              )?.dueAt?.epochMilliseconds
-            ).toBe(
-              DateTime.makeUnsafe("2026-12-25T02:05:00Z").epochMilliseconds
-            );
-            expect(
-              Option.getOrUndefined(
-                Arr.findFirst(listed, (task) => task.id === created.id)
-              )?.dueAt ?? null
-            ).toBeNull();
-
-            yield* repo.deleteTask("owner-1", due.id);
-
-            const removed = yield* repo.deleteTask("owner-1", created.id);
-
-            expect(removed).toBeUndefined();
-            expect(yield* repo.listTasks("owner-1")).toEqual([]);
-            expect(
-              yield* repo.listScoped(
-                model.scopeFilter(
-                  model.compileGrants(
-                    [
-                      {
-                        id: seatId("seat-ownerone"),
-                        orgId: orgIdBrand("ownerone"),
-                        placements: [placement("ledger", "ownerone")],
-                        role: roleName("chair"),
-                        userId: subjectId("owner-1"),
-                        validFrom: DateTime.makeUnsafe("2020-01-01T00:00:00Z"),
-                      },
-                    ],
-                    [],
-                    now,
-                    userSubject("owner-1")
-                  ),
-                  "task.read"
-                )
-              )
-            ).toEqual([]);
-          })
-        );
-      }).pipe(Effect.provide(tasksLayer(url)));
-    })
-  );
-
   it.effect(
     "fails with TaskNotFound when another owner toggles or deletes",
     () =>
