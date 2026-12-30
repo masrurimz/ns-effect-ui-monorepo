@@ -23,7 +23,7 @@ const popupSizes = {
   sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
   default: "text-[13px]",
   lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
-  touch: "text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-md [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
+  touch: "text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-sm [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
 } as const
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */
@@ -88,7 +88,7 @@ export const SelectPopup = <Msg>(
   select.popup(
     h.div.class(cn(
       "relative box-border max-w-[var(--available-width)] min-w-[max(var(--anchor-width),10rem)] overflow-y-auto",
-      "rounded-lg border bg-popover p-1 text-foreground shadow-float outline-none",
+      "rounded-xl border bg-popover p-1.5 text-foreground shadow-float ring-1 ring-border/60 outline-none",
       "max-h-[min(var(--available-height),20rem)] data-[side=none]:max-h-none",
       "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:opacity-0 data-[ending-style]:opacity-0",
@@ -105,7 +105,7 @@ export const SelectPopup = <Msg>(
 export const SelectList = <Msg>(h: Html.H<Msg>, select: SelectParts, options: ClassOption = {}) =>
   select.list(
     h.div.attr("data-slot", "select-list").class(
-      cn("min-h-0 flex-1 overflow-y-auto p-1 outline-none [scrollbar-width:none]", options.class)
+      cn("min-h-0 flex-1 overflow-y-auto p-1.5 outline-none [scrollbar-width:none]", options.class)
     )
   )
 

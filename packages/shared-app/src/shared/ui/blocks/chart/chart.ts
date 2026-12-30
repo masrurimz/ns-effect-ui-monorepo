@@ -256,7 +256,7 @@ export const Chart = Html.component({
                         .id(`${h.props.id}-tooltip`)
                         .attr("role", "status")
                         .class(
-                          "rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-float"
+                          "rounded-xl border border-border bg-popover px-2.5 py-1.5 text-xs shadow-float ring-1 ring-border/60"
                         )
                         .children(
                           h.p

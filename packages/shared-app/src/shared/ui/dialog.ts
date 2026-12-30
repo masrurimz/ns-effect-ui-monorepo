@@ -52,8 +52,8 @@ export const DialogPopup = <Msg>(
 ) =>
   dialog.popup(
     h.div.class(cn(
-      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-lg border bg-popover p-6 text-sm",
-      "text-foreground shadow-float outline-none",
+      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl border bg-popover p-6 text-sm",
+      "text-foreground shadow-float ring-1 ring-border/60 outline-none",
       "transition-[opacity,scale,translate,filter] duration-slow ease-out",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
@@ -69,10 +69,10 @@ export const DialogHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn("flex flex-col gap-1.5 pr-6", options.class))
 
 export const DialogTitle = <Msg>(h: Html.H<Msg>, dialog: DialogParts, options: ClassOption = {}) =>
-  dialog.title(h.h2.class(cn("m-0 border-0 p-0 text-[16px] leading-snug font-semibold tracking-tight", options.class)))
+  dialog.title(h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.class)))
 
 export const DialogDescription = <Msg>(h: Html.H<Msg>, dialog: DialogParts, options: ClassOption = {}) =>
-  dialog.description(h.p.class(cn("m-0 text-[13px] leading-normal text-muted-foreground", options.class)))
+  dialog.description(h.p.class(cn("m-0 text-detail text-muted-foreground", options.class)))
 
 /** The content between the header and the footer. `scrollable` lets it scroll when the dialog is taller than the screen. */
 export const DialogBody = <Msg>(
@@ -80,7 +80,7 @@ export const DialogBody = <Msg>(
   options: ClassOption & { readonly scrollable?: boolean | undefined } = {}
 ) =>
   h.div.class(cn(
-    "flex flex-col gap-3 text-[13px]",
+    "flex flex-col gap-3 text-body",
     options.scrollable === true && "-mx-6 min-h-0 overflow-y-auto border-y px-6 py-4 text-muted-foreground",
     options.class
   ))

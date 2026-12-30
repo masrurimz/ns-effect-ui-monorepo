@@ -17,9 +17,9 @@ const iconButton =
   "hover:bg-accent hover:text-foreground data-[disabled]:pointer-events-none [&_svg]:size-3.5"
 
 const inputGroups = {
-  default: "min-h-8.5 w-64 rounded-md border border-input bg-background pr-1 shadow-sm " +
+  default: "min-h-9.5 w-64 rounded-md border border-input bg-card pr-1 " +
     "transition-[border-color,box-shadow] duration-fast " +
-    "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
+    "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   command: "h-10 w-full border-b pr-2"
 } as const
 
@@ -85,7 +85,7 @@ export const AutocompletePopup = <Msg>(h: Html.H<Msg>, autocomplete: Autocomplet
   autocomplete.popup(
     h.div.class(cn(
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
-      "max-w-[var(--available-width)] overflow-hidden rounded-lg border bg-popover text-[13px] text-foreground",
+        "max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-sm text-foreground shadow-float ring-1 ring-border/60",
       "shadow-float outline-none",
       "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
@@ -157,7 +157,7 @@ export const AutocompleteStatus = <Msg>(h: Html.H<Msg>, autocomplete: Autocomple
 /** The card of an `inline` autocomplete: a command palette with the input on top and the list below. */
 export const AutocompletePanel = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn(
-    "flex max-h-80 w-88 max-w-full flex-col overflow-hidden rounded-lg border bg-popover text-foreground shadow-sm",
+    "flex max-h-80 w-88 max-w-full flex-col overflow-hidden rounded-xl border bg-popover text-foreground shadow-float ring-1 ring-border/60",
     options.class
   ))
 

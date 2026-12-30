@@ -24,7 +24,7 @@ const touchGroup = "h-13 min-h-13 w-full rounded-md border-input bg-card px-0 pe
 
 const touchInput = "h-full px-3 text-base"
 
-const touchItem = "h-9 min-h-9 rounded-md px-2 py-0 text-sm data-[selected]:font-semibold"
+const touchItem = "h-9 min-h-9 rounded-sm px-2 py-0 text-sm data-[selected]:font-semibold"
 
 /** The bordered box around the input and its buttons. The popup is placed against it. */
 export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
@@ -132,8 +132,8 @@ export const ComboboxPopup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
   combobox.popup(
     h.div.class(cn(
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
-      "max-w-[var(--available-width)] overflow-hidden rounded-lg border bg-popover text-[13px] text-foreground",
-      "shadow-float outline-none",
+      "max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-sm text-foreground",
+      "shadow-float ring-1 ring-border/60 outline-none",
       "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
       "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
@@ -154,7 +154,7 @@ export const ComboboxSearchInput = <Msg>(
         h.input
           .attrs({ placeholder: options.placeholder, "aria-label": options.placeholder })
           .class(
-            "h-9 min-w-0 flex-1 bg-transparent px-2 text-[13px] text-foreground outline-none " +
+            "h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none " +
               "placeholder:text-muted-foreground"
           )
       )
@@ -163,7 +163,7 @@ export const ComboboxSearchInput = <Msg>(
 /** The scrolling list of options. */
 export const ComboboxList = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.list(
-    h.div.class(cn("min-h-0 flex-1 scroll-py-1 overflow-y-auto p-1 outline-none data-[empty]:p-0", options.class))
+    h.div.class(cn("min-h-0 flex-1 scroll-py-1.5 overflow-y-auto p-1.5 outline-none data-[empty]:p-0", options.class))
   )
 
 /** One option. Put its label and a `ComboboxItemIndicator` inside. */
