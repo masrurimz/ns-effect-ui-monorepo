@@ -81,8 +81,12 @@ const TaskDue = (
     .class(dueLooks[options.swipe ? "swipe" : "hover"])
     .children(
       h.span.class("sr-only").children("Due "),
-      label.day === null ? null : h.span.children(`${label.day}, `),
-      h.span.children(label.time)
+      label.day === null
+        ? null
+        : h.span.children(
+            label.time === "" ? label.day : `${label.day}, `
+          ),
+      label.time === "" ? null : h.span.children(label.time)
     );
 
 const rowLooks = {

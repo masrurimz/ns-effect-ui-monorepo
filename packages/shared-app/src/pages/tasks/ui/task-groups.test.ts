@@ -91,18 +91,9 @@ describe("task groups", () => {
       "Yesterday",
       "9:00 AM",
     ]);
-    assert.deepStrictEqual(read("2026-12-28T17:00:00Z"), [
-      "Tomorrow",
-      "12:00 AM",
-    ]);
-    assert.deepStrictEqual(read("2026-12-25T02:05:00Z"), [
-      "Fri, Dec 25",
-      "9:05 AM",
-    ]);
-    assert.deepStrictEqual(read("2027-01-04T02:00:00Z"), [
-      "Jan 4, 2027",
-      "9:00 AM",
-    ]);
+    assert.deepStrictEqual(read("2026-12-28T17:00:00Z"), ["Tomorrow", ""]);
+    assert.deepStrictEqual(read("2026-12-25T02:05:00Z"), ["Fri", "9:05 AM"]);
+    assert.deepStrictEqual(read("2027-01-04T02:00:00Z"), ["Jan 4", ""]);
   });
 
   it("filters grouped tasks to each view", () => {
