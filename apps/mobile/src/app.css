@@ -5,6 +5,7 @@
 @import "../../../packages/shared-app/src/styles/tokens.css";
 @import "../../../packages/shared-app/src/styles/themes.css";
 @import "../../../packages/shared-app/src/styles/app-theme.css";
+@import "../../../packages/shared-app/src/styles/palettes.css";
 
 @source '../../../packages/shared-app/src';
 @source '.';

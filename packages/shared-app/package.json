@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./app-theme.css": "./src/styles/app-theme.css",
+    "./palettes.css": "./src/styles/palettes.css",
     "./tailwind.css": "./src/styles/tailwind.css"
   },
   "scripts": {
