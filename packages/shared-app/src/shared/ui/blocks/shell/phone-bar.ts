@@ -235,7 +235,10 @@ export const PhoneBar = <Msg>(
   if (options.place.tile === "workspace") {
     placeTile = WorkspaceTile(h, { name: options.place.current, size: "xs" });
   } else if (options.place.tile === "user") {
-    placeTile = UserTile(h, { size: "xs", user: options.user });
+    placeTile = UserTile(h, {
+      size: "xs",
+      user: { ...options.user, unverified: false },
+    });
   }
 
   const place = options.formOnly

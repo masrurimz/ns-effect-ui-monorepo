@@ -827,6 +827,8 @@
 }
 
 @utility scroll-edge-fade-run {
+  opacity: 0;
+
   @supports (animation-timeline: --edge-scroll) {
     animation: edge-fade-to-end linear both;
     animation-timeline: --edge-scroll;
@@ -834,10 +836,18 @@
 }
 
 @utility scroll-edge-fade-run-top {
+  opacity: 0;
+
   @supports (animation-timeline: --edge-scroll) {
     animation: edge-fade-from-start linear both;
     animation-timeline: --edge-scroll;
   }
+}
+
+[data-edge="off"] .scroll-edge-fade-run,
+[data-edge="off"] .scroll-edge-fade-run-top {
+  animation: none;
+  opacity: 0;
 }
 
 @utility scrim-in {
@@ -845,7 +855,11 @@
 }
 
 @keyframes edge-fade-to-end {
-  to {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
     opacity: 0;
   }
 }

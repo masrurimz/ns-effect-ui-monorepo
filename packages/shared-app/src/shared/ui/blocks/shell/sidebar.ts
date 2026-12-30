@@ -62,10 +62,20 @@ interface ScrollRect {
 }
 
 interface ScrollableNode {
+  readonly addEventListener?:
+    | ((type: string, listener: () => void) => void)
+    | undefined;
+  readonly clientHeight?: number | undefined;
+  readonly firstElementChild?: Element | null | undefined;
   readonly getBoundingClientRect?: (() => ScrollRect) | undefined;
+  readonly parentElement?:
+    | { readonly dataset?: DOMStringMap | undefined }
+    | null
+    | undefined;
   readonly querySelector?: (
     selector: string
   ) => { readonly getBoundingClientRect: () => ScrollRect } | null | undefined;
+  readonly scrollHeight?: number | undefined;
   scrollTop?: number | undefined;
 }
 
@@ -91,6 +101,57 @@ const scrollCurrentIntoView = (node: ScrollableNode): void => {
   }
 };
 
+const updateScrollEdges = (node: ScrollableNode): void => {
+  const scope = node.parentElement;
+
+  if (
+    scope === null ||
+    scope === undefined ||
+    node.scrollHeight === undefined ||
+    node.clientHeight === undefined
+  ) {
+    return;
+  }
+
+  if (scope.dataset !== undefined) {
+    scope.dataset.edge =
+      node.scrollHeight > node.clientHeight + 1 ? "on" : "off";
+  }
+};
+
+const edgeWatched = new WeakSet<object>();
+
+const edgeObservers = new WeakMap<object, ResizeObserver>();
+
+const watchScrollEdges = (node: ScrollableNode & Element): void => {
+  updateScrollEdges(node);
+
+  if (!edgeWatched.has(node)) {
+    edgeWatched.add(node);
+    node.addEventListener?.("scroll", () => {
+      updateScrollEdges(node);
+    });
+  }
+
+  if (typeof ResizeObserver === "undefined") {
+    return;
+  }
+
+  let observer = edgeObservers.get(node);
+
+  if (observer === undefined) {
+    observer = new ResizeObserver(() => {
+      updateScrollEdges(node);
+    });
+    edgeObservers.set(node, observer);
+    observer.observe(node);
+  }
+
+  if (node.firstElementChild !== null && node.firstElementChild !== undefined) {
+    observer.observe(node.firstElementChild);
+  }
+};
+
 export const ScrollCurrentIntoView = Mount.make(
   "ScrollCurrentIntoView",
   { args: { current: Schema.NullOr(Schema.String) } },
@@ -98,6 +159,7 @@ export const ScrollCurrentIntoView = Mount.make(
     Stream.runForEach(changes, () =>
       Effect.sync(() => {
         scrollCurrentIntoView(node);
+        watchScrollEdges(node);
       })
     ).pipe(Effect.as(Component.noop))
 );
@@ -515,7 +577,7 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `relative flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -530,7 +592,9 @@ const RailLeafLink = <Msg>(
           )
       : null,
     LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
-    h.span.class("relative min-h-0 max-w-full truncate").children(leaf.label)
+    h.span
+      .class("relative min-h-0 max-w-full truncate tracking-tight")
+      .children(leaf.label)
   );
 };
 
@@ -821,7 +885,7 @@ export const SidebarOpen = <Msg>(
                   popover
                     .popup(
                       h.div.class(
-                        "relative flex w-72 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                        "relative flex w-61.5 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
                       )
                     )
                     .attr("aria-label", "Workspaces")
@@ -930,6 +994,7 @@ export const SidebarOpen = <Msg>(
       searchRow,
       backRow,
       h.div
+        .attr("data-edge", "off")
         .class("edge-scroll-scope relative flex min-h-0 flex-1 flex-col")
         .children(
           h.div
@@ -1053,7 +1118,7 @@ export const SidebarRail = <Msg>(
   return h.nav
     .attr("aria-label", options.kind)
     .class(
-      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 ps-2.5 pe-2 py-2"}`
+      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 px-1 py-2"}`
     )
     .children(
       Button(h, {
@@ -1081,6 +1146,7 @@ export const SidebarRail = <Msg>(
           })
         ),
       h.div
+        .attr("data-edge", "off")
         .class("edge-scroll-scope relative flex min-h-0 w-full flex-1 flex-col")
         .children(
           h.div

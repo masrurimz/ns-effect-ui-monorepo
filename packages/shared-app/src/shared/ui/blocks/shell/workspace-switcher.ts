@@ -55,7 +55,7 @@ export const UserTile = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "bg-secondary text-secondary-foreground relative grid shrink-0 place-items-center rounded-full font-bold",
+        "bg-brand-soft text-brand-soft-foreground relative grid shrink-0 place-items-center rounded-full font-bold",
         tileSizes[options.size ?? "md"]
       )
     )
@@ -65,8 +65,8 @@ export const UserTile = <Msg>(
         ? h.span
             .class(
               options.size === "xs"
-                ? "absolute -top-0.75 -end-0.75 size-2 rounded-full bg-attention ring-2 ring-background"
-                : "absolute -top-px -end-px size-2.5 rounded-full bg-attention ring-2 ring-background"
+                ? "absolute top-0 end-0 size-2 rounded-full bg-attention"
+                : "absolute top-0 end-0 size-2.5 rounded-full bg-attention"
             )
             .attr("aria-hidden", "true")
         : null
