@@ -18,7 +18,8 @@ import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
 import { SignInPageNoDeps } from "../pages/sign-in/index.ts";
 import { SignUpPageNoDeps } from "../pages/sign-up/index.ts";
 import {
-  FlushPendingDelete,
+  FlushThenSignOut,
+  FlushThenSwitch,
   PendingDelete,
   PendingDeleteMessageSchema,
   TasksPageNoDeps,
@@ -26,13 +27,12 @@ import {
 import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import type { AccessApiFailure, WorkspacesView } from "../shared/api/index.ts";
-import { SwitchWorkspace, WorkspacesQuery } from "../shared/api/index.ts";
+import { WorkspacesQuery } from "../shared/api/index.ts";
 import type { AuthFailure, SessionUser } from "../shared/auth/index.ts";
 import {
   CurrentUserQuery,
   RefreshCurrentUser,
   SessionQuery,
-  SignOut,
 } from "../shared/auth/index.ts";
 import {
   FocusById,
@@ -217,48 +217,24 @@ const needsNameStep = (
   user.value !== null &&
   Str.trim(user.value.name) === "";
 
-const switchWorkspaceCommand = (tenantId: string) =>
-  SwitchWorkspace.make({ tenantId }).pipe(
+const flushThenSwitch = (pendingDeleteId: string | null, tenantId: string) =>
+  FlushThenSwitch.make({ pendingDeleteId, tenantId }).pipe(
     Command.match({
       onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
       onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
     })
   );
 
-const flushPendingDelete = (
-  id: string,
-  action: "sign-out" | "switch",
-  tenantId: string | null
-) => {
-  const matched = FlushPendingDelete.make({ action, id, tenantId }).pipe(
-    Command.match({
-      onFailure: () =>
-        action === "switch"
-          ? AppMessageSchema.WorkspaceSwitchFailed()
-          : AppMessageSchema.FailedTask({
-              reason: "Could not sign out. Try again.",
-            }),
-      onSuccess: () =>
-        action === "switch"
-          ? AppMessageSchema.WorkspaceSwitched()
-          : AppMessageSchema.SignedOut(),
-    })
-  );
-
-  return action === "switch"
-    ? matched
-    : matched.pipe(Command.afterRefetch("5 seconds"));
-};
-
-const signOutCommand = () =>
-  SignOut.make({}).pipe(
+const flushThenSignOut = (pendingDeleteId: string | null) =>
+  FlushThenSignOut.make({ pendingDeleteId }).pipe(
     Command.match({
       onFailure: () =>
         AppMessageSchema.FailedTask({
           reason: "Could not sign out. Try again.",
         }),
       onSuccess: () => AppMessageSchema.SignedOut(),
-    })
+    }),
+    Command.afterRefetch("5 seconds")
   );
 
 const without = (id: string) => (ids: readonly string[]) =>
@@ -989,14 +965,12 @@ const AppRoot = Html.component({
       $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
 
     RequestedSignOut: ($) => {
-      const pending = $.reads.pendingDelete.undoTask;
+      const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
 
-      return pending === null
-        ? $.run(signOutCommand())
-        : $.send(
-            PendingDelete,
-            PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
-          ).run(flushPendingDelete(pending.id, "sign-out", null));
+      return $.send(
+        PendingDelete,
+        PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
+      ).run(flushThenSignOut(pendingDeleteId));
     },
 
     RequestedSignUp: ($) =>
@@ -1165,34 +1139,30 @@ const AppRoot = Html.component({
       }
 
       if (item.kind === "sign-out") {
-        const pending = $.reads.pendingDelete.undoTask;
+        const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
 
-        return pending === null
-          ? $.evolve(closedOverlays).run(signOutCommand())
-          : $.evolve(closedOverlays)
-              .send(
-                PendingDelete,
-                PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
-              )
-              .run(flushPendingDelete(pending.id, "sign-out", null));
+        return $.evolve(closedOverlays)
+          .send(
+            PendingDelete,
+            PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
+          )
+          .run(flushThenSignOut(pendingDeleteId));
       }
 
       if (item.kind === "workspace" && item.tenantId !== null) {
-        const pending = $.reads.pendingDelete.undoTask;
+        const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
 
         const step = $.evolve({
           ...closedOverlays,
           workspaceFailed: false,
         });
 
-        return pending === null
-          ? step.run(switchWorkspaceCommand(item.tenantId))
-          : step
-              .send(
-                PendingDelete,
-                PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
-              )
-              .run(flushPendingDelete(pending.id, "switch", item.tenantId));
+        return step
+          .send(
+            PendingDelete,
+            PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
+          )
+          .run(flushThenSwitch(pendingDeleteId, item.tenantId));
       }
 
       const navigation = item.page === null ? null : pushPage(item.page);
@@ -1297,18 +1267,16 @@ const AppRoot = Html.component({
       ),
 
     WorkspaceSwitchRequested: ($, { tenantId }) => {
-      const pending = $.reads.pendingDelete.undoTask;
+      const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
 
       const step = $.evolve({ workspaceFailed: false });
 
-      return pending === null
-        ? step.run(switchWorkspaceCommand(tenantId))
-        : step
-            .send(
-              PendingDelete,
-              PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
-            )
-            .run(flushPendingDelete(pending.id, "switch", tenantId));
+      return step
+        .send(
+          PendingDelete,
+          PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
+        )
+        .run(flushThenSwitch(pendingDeleteId, tenantId));
     },
 
     WorkspaceSwitched: ($) => {

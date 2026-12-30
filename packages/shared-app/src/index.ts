@@ -8,7 +8,8 @@ import { ResetPassword } from "./pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
-  FlushPendingDelete,
+  FlushThenSignOut,
+  FlushThenSwitch,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
@@ -173,5 +174,6 @@ const sharedDomainLayers = Layer.mergeAll(
 
 export const SharedDomainLayer = Layer.mergeAll(
   sharedDomainLayers,
-  FlushPendingDelete.layer.pipe(Layer.provide(sharedDomainLayers))
+  FlushThenSwitch.layer.pipe(Layer.provide(sharedDomainLayers)),
+  FlushThenSignOut.layer.pipe(Layer.provide(sharedDomainLayers))
 ).pipe(Layer.provideMerge(AccessClient.layer));

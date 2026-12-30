@@ -8,16 +8,9 @@ import {
   MembersQuery,
   PendingInvitesQuery,
   SwitchWorkspace,
-  TasksQuery,
-  TasksTag,
   WorkspacesQuery,
 } from "../../../shared/api/index.ts";
-import {
-  AuthFailure,
-  CurrentUserQuery,
-  SessionQuery,
-  SignOut,
-} from "../../../shared/auth/index.ts";
+import { AuthFailure } from "../../../shared/auth/index.ts";
 import { TriggerHaptic } from "../../../shared/device/index.ts";
 import { DeleteTaskCommand } from "./delete-task.ts";
 import { UndoWindow } from "./undo-window.ts";
@@ -35,7 +28,7 @@ export const PendingDeleteMessageSchema = UiSchema.TaggedEnum({
   DeletedTask: { id: Schema.String, title: Schema.String },
   DeleteFailed: { id: Schema.String },
   DeleteSucceeded: { id: Schema.String },
-  FlushStarted: { id: Schema.String },
+  FlushStarted: { id: Schema.NullOr(Schema.String) },
   RemovePending: {},
   UndoRequested: {},
   UndoWindowEnded: { id: Schema.String },
@@ -53,54 +46,29 @@ const removeTaskNow = (id: string) =>
     Command.afterRefetch("5 seconds")
   );
 
-export class FlushPendingDelete extends Command.Service<FlushPendingDelete>()(
-  "app/FlushPendingDelete",
+export class FlushThenSwitch extends Command.Service<FlushThenSwitch>()(
+  "app/FlushThenSwitch",
   {
     args: {
-      action: Schema.Literals(["sign-out", "switch"]),
-      id: Schema.String,
-      tenantId: Schema.NullOr(Schema.String),
+      pendingDeleteId: Schema.NullOr(Schema.String),
+      tenantId: Schema.String,
     },
     error: Schema.Union([AccessApiFailure, AuthFailure]),
-    invalidates: ({ action }) =>
-      action === "switch"
-        ? [WorkspacesQuery, MembersQuery, PendingInvitesQuery]
-        : [
-            CurrentUserQuery,
-            SessionQuery,
-            TasksQuery,
-            TasksTag,
-            WorkspacesQuery,
-            MembersQuery,
-            PendingInvitesQuery,
-          ],
+    invalidates: () => [WorkspacesQuery, MembersQuery, PendingInvitesQuery],
   }
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* build() {
       const deleteTask = yield* DeleteTaskCommand;
       const switchWorkspace = yield* SwitchWorkspace;
-      const signOut = yield* SignOut;
 
-      return ({
-        action,
-        id,
-        tenantId,
-      }: {
-        readonly action: "sign-out" | "switch";
-        readonly id: string;
-        readonly tenantId: string | null;
-      }) =>
-        Effect.gen(function* flush() {
-          yield* deleteTask({ id }).pipe(Effect.ignore);
-
-          if (action === "switch") {
-            if (tenantId !== null) {
-              yield* switchWorkspace({ tenantId });
-            }
-          } else {
-            yield* signOut({});
+      return ({ pendingDeleteId, tenantId }) =>
+        Effect.gen(function* flushThenSwitch() {
+          if (pendingDeleteId !== null) {
+            yield* deleteTask({ id: pendingDeleteId }).pipe(Effect.ignore);
           }
+
+          yield* switchWorkspace({ tenantId });
         });
     })
   );

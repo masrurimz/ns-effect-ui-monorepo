@@ -23,7 +23,8 @@ import { ResetPassword } from "../pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
-  FlushPendingDelete,
+  FlushThenSignOut,
+  FlushThenSwitch,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
@@ -668,7 +669,8 @@ const makeAppTestLayer = (options?: {
 
   const withFlush = Layer.mergeAll(
     domain,
-    FlushPendingDelete.layer.pipe(Layer.provide(domain))
+    FlushThenSwitch.layer.pipe(Layer.provide(domain)),
+    FlushThenSignOut.layer.pipe(Layer.provide(domain))
   );
 
   return Layer.mergeAll(
