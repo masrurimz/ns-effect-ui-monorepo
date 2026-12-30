@@ -2,10 +2,10 @@ import type { Html } from "effect/ui/html";
 
 import { cn } from "#lib/cn";
 
-export interface PageOptions<Action = never> {
+export interface PageOptions<Action = never, Subtitle = Action> {
   readonly action?: Action | undefined;
   readonly eyebrow?: string | undefined;
-  readonly subtitle?: Action | undefined;
+  readonly subtitle?: Subtitle | undefined;
   readonly title?: string | undefined;
   readonly wide?: boolean | undefined;
 }
@@ -13,9 +13,9 @@ export interface PageOptions<Action = never> {
 const isActionElement = <Msg>(value: unknown): value is Html.Element<Msg> =>
   typeof value === "object" && value !== null;
 
-export const Page = <Msg, Action>(
+export const Page = <Msg, Action, Subtitle = Action>(
   h: Html.H<Msg>,
-  options?: PageOptions<Action>
+  options?: PageOptions<Action, Subtitle>
 ) => {
   const action = isActionElement<Msg>(options?.action)
     ? options.action
