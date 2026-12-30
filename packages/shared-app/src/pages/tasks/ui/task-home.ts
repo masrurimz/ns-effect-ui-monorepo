@@ -66,7 +66,7 @@ const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
     );
 };
 
-export const cssMs = (value: string): number => parseFloat(value) || 0;
+export const cssMs = (value: string): number => Number.parseFloat(value) || 0;
 
 const tokenMs = (name: string): number =>
   cssMs(
@@ -154,18 +154,16 @@ const burstDone = (node: Element): void => {
     return;
   }
 
-  const id = node.getAttribute("data-task-circle");
+  const id = (node as HTMLElement).dataset.taskCircle;
   const doc = node.ownerDocument;
 
-  if (id === null || doc.body === null) {
+  if (id === undefined || doc.body === null) {
     return;
   }
 
   const findDone = (): Element | null =>
-    Array.from(doc.querySelectorAll("[data-task-circle]")).find(
-      (el) =>
-        el.getAttribute("data-task-circle") === id &&
-        el.getAttribute("data-done") === "true"
+    [...doc.querySelectorAll<HTMLElement>("[data-task-circle]")].find(
+      (el) => el.dataset.taskCircle === id && el.dataset.done === "true"
     ) ?? null;
 
   const ready = findDone();
@@ -175,12 +173,15 @@ const burstDone = (node: Element): void => {
     return;
   }
 
-  function stop(): void {
+  let observer: MutationObserver;
+  let deadline: ReturnType<typeof setTimeout>;
+
+  const stop = (): void => {
     observer.disconnect();
     clearTimeout(deadline);
-  }
+  };
 
-  const observer = new MutationObserver(() => {
+  observer = new MutationObserver(() => {
     const doneNode = findDone();
 
     if (doneNode !== null) {
@@ -189,7 +190,7 @@ const burstDone = (node: Element): void => {
     }
   });
 
-  const deadline = setTimeout(stop, 1200);
+  deadline = setTimeout(stop, 1200);
 
   observer.observe(doc.body, { childList: true, subtree: true });
 };

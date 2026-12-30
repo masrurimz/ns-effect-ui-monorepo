@@ -129,6 +129,20 @@ const goTo = (href: string) =>
     yield* router.navigate(href);
   });
 
+const burstDoneLayer = (burstLog: string[] | undefined) =>
+  burstLog === undefined
+    ? BurstDoneCommand.layer
+    : BurstDoneCommand.toLayer(
+        Effect.gen(function* build() {
+          yield* Effect.void;
+
+          return ({ id }: { readonly id: string }) =>
+            Effect.sync(() => {
+              burstLog.push(id);
+            });
+        })
+      );
+
 const authenticateLayer = (options?: {
   readonly failAuthentication?: boolean;
   readonly signUpNames?: string[];
@@ -415,18 +429,7 @@ const makeAppTestLayer = (options?: {
     AcceptInvite.layer,
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
-    options?.burstLog !== undefined
-      ? BurstDoneCommand.toLayer(
-          Effect.gen(function* build() {
-            yield* Effect.void;
-
-            return ({ id }: { readonly id: string }) =>
-              Effect.sync(() => {
-                options.burstLog?.push(id);
-              });
-          })
-        )
-      : BurstDoneCommand.layer,
+    burstDoneLayer(options?.burstLog),
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
     RefreshTasksCommand.layer
@@ -1583,6 +1586,11 @@ layer(
 
 const burstLog: string[] = [];
 
+const circleT3 = (done: string) =>
+  Locator.attr("data-task-circle", "t-3").pipe(
+    Locator.and(Locator.attr("data-done", done))
+  );
+
 layer(makeAppTestLayer({ burstLog }), { buildPerTest: true })(
   "Shared sample app task finish burst",
   (it) => {
@@ -1593,22 +1601,24 @@ layer(makeAppTestLayer({ burstLog }), { buildPerTest: true })(
 
         yield* signIn(play);
         yield* goTo("/tasks/all");
-        const circleT3 = (done: string) =>
-          Locator.attr("data-task-circle", "t-3").pipe(
-            Locator.and(Locator.attr("data-done", done))
-          );
 
         yield* play.expect(circleT3("false")).toExist();
+
         assert.deepStrictEqual(burstLog, []);
 
         yield* play.click(circleT3("false"));
+
         assert.deepStrictEqual(burstLog, ["t-3"]);
+
         yield* play.expect(circleT3("false")).toBeAbsent();
 
         yield* goTo("/tasks/done");
+
         yield* play.expect(circleT3("true")).toExist();
         yield* play.click(circleT3("true"));
+
         assert.deepStrictEqual(burstLog, ["t-3"]);
+
         yield* play.expect(circleT3("true")).toBeAbsent();
       })
     );
