@@ -5,10 +5,48 @@ import { Button } from "#ui/button";
 
 import { LucideIcon } from "./lucide-icon.ts";
 
-export const Page = <Msg>(h: Html.H<Msg>) =>
-  h.main.class(
-    "mx-auto flex w-full max-w-md min-w-0 flex-col gap-7 bg-background p-4 pb-24 text-foreground md:pt-12"
-  );
+export interface PageOptions<Msg> {
+  readonly action?:
+    | Html.Element<Msg, never, Html.Events, HTMLElement, string>
+    | undefined;
+  readonly eyebrow?: string | undefined;
+  readonly title?: string | undefined;
+  readonly wide?: boolean | undefined;
+}
+
+export const Page = <Msg>(h: Html.H<Msg>, options?: PageOptions<Msg>) => {
+  const header =
+    options?.title === undefined
+      ? null
+      : h.div
+          .class("flex flex-wrap items-start justify-between gap-3")
+          .children(
+            h.div
+              .class("min-w-0")
+              .children(
+                options.eyebrow === undefined
+                  ? null
+                  : h.p
+                      .class(
+                        "m-0 mb-1 text-[13px] leading-4 font-medium text-muted-foreground"
+                      )
+                      .children(options.eyebrow),
+                h.h1
+                  .class(
+                    "m-0 text-[28px] leading-[34px] font-bold tracking-tight text-foreground"
+                  )
+                  .children(options.title)
+              ),
+            options.action ?? null
+          );
+
+  return h.main
+    .id("main-content")
+    .class(
+      `mx-auto flex w-full min-w-0 flex-col gap-6 bg-background px-4 pt-5 pb-16 text-foreground sm:px-6 md:px-8 md:pt-7 ${options?.wide === true ? "max-w-[920px]" : "max-w-[680px]"}`
+    )
+    .children(header === null ? [] : [header]);
+};
 
 export interface BackButtonOptions<Msg> {
   readonly id?: string | undefined;
@@ -33,7 +71,7 @@ export const BackButton = <Msg>(
 
 export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
   h.h1
-    .class("m-0 text-3xl leading-9 font-semibold tracking-tight")
+    .class("m-0 text-[28px] leading-[34px] font-bold tracking-tight")
     .children(title);
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
