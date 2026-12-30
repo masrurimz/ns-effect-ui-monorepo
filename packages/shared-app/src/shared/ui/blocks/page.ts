@@ -31,7 +31,7 @@ export const Page = <Msg, Action>(
           .class("flex min-h-11 flex-wrap items-center justify-between gap-3")
           .children(
             h.div
-              .class("min-w-0")
+              .class("min-w-0 flex-1")
               .children(
                 options.eyebrow === undefined
                   ? null

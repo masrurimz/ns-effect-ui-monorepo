@@ -627,7 +627,7 @@ const RailStack = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: "shrink-0",
+              class: "shrink-0 rounded-none",
               size: "bare-tile",
               variant: "bare",
             })

@@ -96,7 +96,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     barWithPlace:
       "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background @container",
     framed:
-      "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background @container",
+      "relative mt-2 me-2 mb-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background @container",
   } as const;
 
   let panelKind: keyof typeof panelKinds = "framed";

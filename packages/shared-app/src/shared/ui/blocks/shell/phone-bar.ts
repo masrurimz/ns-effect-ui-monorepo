@@ -209,7 +209,7 @@ export const PhoneBar = <Msg>(
       ? null
       : h.span
           .attr("aria-hidden", "true")
-          .class("shrink-0 text-sm text-muted-foreground")
+          .class("self-center shrink-0 text-sm leading-none text-muted-foreground")
           .children("/");
 
   const placeName = h.span
