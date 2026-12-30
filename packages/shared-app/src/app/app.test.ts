@@ -292,6 +292,7 @@ const makeAppTestLayer = (options?: {
   readonly failFirstTasksFetch?: boolean;
   readonly failPasswordReset?: boolean;
   readonly initialUrl?: string;
+  readonly inviteEmails?: string[];
   readonly members?: {
     readonly assignableRoles: readonly string[];
     readonly canInvite: boolean;
@@ -404,38 +405,53 @@ const makeAppTestLayer = (options?: {
     membersQueryLayer(options),
     PendingInvitesQuery.layer,
     workspaceSwitchLayer(options),
-    options?.failFirstInvite === true
+    options?.inviteEmails !== undefined
       ? InviteMember.toLayer(
-          Effect.gen(function* buildFailingInvite() {
-            const attempts = yield* Ref.make(0);
+          Effect.gen(function* buildRecordingInvite() {
+            const client = yield* AccessClient;
+            const emails = options.inviteEmails ?? [];
 
             return (input: {
               readonly email: string;
               readonly roleKey: string;
             }) =>
-              Effect.gen(function* runInvite() {
-                const attempt = yield* Ref.updateAndGet(
-                  attempts,
-                  Num.increment
-                );
-
-                if (attempt === 1) {
-                  return yield* new AccessApiFailure({
-                    code: "forbidden",
-                    message: "You are not allowed to do that.",
-                  });
-                }
-
-                return {
-                  email: input.email,
-                  expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
-                  id: "test-invite",
-                  roleKey: input.roleKey,
-                };
-              });
+              Effect.sync(() => {
+                emails.push(input.email);
+              }).pipe(Effect.andThen(client.createInvite(input)));
           })
         )
-      : InviteMember.layer,
+      : options?.failFirstInvite === true
+        ? InviteMember.toLayer(
+            Effect.gen(function* buildFailingInvite() {
+              const attempts = yield* Ref.make(0);
+
+              return (input: {
+                readonly email: string;
+                readonly roleKey: string;
+              }) =>
+                Effect.gen(function* runInvite() {
+                  const attempt = yield* Ref.updateAndGet(
+                    attempts,
+                    Num.increment
+                  );
+
+                  if (attempt === 1) {
+                    return yield* new AccessApiFailure({
+                      code: "forbidden",
+                      message: "You are not allowed to do that.",
+                    });
+                  }
+
+                  return {
+                    email: input.email,
+                    expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+                    id: "test-invite",
+                    roleKey: input.roleKey,
+                  };
+                });
+            })
+          )
+        : InviteMember.layer,
     options?.failFirstRevoke === true
       ? RevokeInvite.toLayer(
           Effect.gen(function* buildFailingRevoke() {
@@ -1723,6 +1739,59 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
     );
   }
 );
+
+const sentInviteEmails: string[] = [];
+
+layer(makeAppTestLayer({ inviteEmails: sentInviteEmails }), {
+  buildPerTest: true,
+})("Shared sample app panel state", (it) => {
+  it.effect(
+    "keeps a typed invite email when the floating sidebar opens and the phone rotates",
+    () =>
+      Effect.gen(function* test() {
+        sentInviteEmails.length = 0;
+        viewport.emit(tabletViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/members");
+        yield* play.expect(byId("invite-email-input")).toExist();
+        yield* fireInput(play, "invite-email-input", "person@example.com");
+        yield* play.click(Locator.attr("aria-label", "Open sidebar"));
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toBeAbsent();
+        yield* play.expect(byId("invite-email-input")).toExist();
+        yield* play.fire(byId("shell-search-trigger"), "keydown", {
+          code: "Escape",
+          key: "Escape",
+        });
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        assert.strictEqual(play.root.model()?.sidebarOverOpen, false);
+        viewport.emit(phoneViewport);
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toExist();
+        viewport.emit({
+          height: 390,
+          isNative: false,
+          pointerCoarse: false,
+          width: 844,
+        });
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.fire(Locator.tag("form"), "submit", {
+          entries: [["email", "person@example.com"]],
+          fields: { email: "person@example.com" },
+        });
+        yield* play.expect(Locator.text("Invite sent.")).toExist();
+        assert.deepStrictEqual(sentInviteEmails, ["person@example.com"]);
+      })
+  );
+});
 
 layer(
   makeAppTestLayer({

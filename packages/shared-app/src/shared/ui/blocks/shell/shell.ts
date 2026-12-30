@@ -106,6 +106,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
   }
 
   const panel = h.div
+    .key("shell-panel")
     .id("shell-panel")
     .attr("inert", mode === "over" ? "" : undefined)
     .class(cn(panelKinds[panelKind], "[view-transition-name:shell-panel]"))
