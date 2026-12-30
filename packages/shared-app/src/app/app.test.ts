@@ -440,6 +440,8 @@ const deleteTaskLayerFor = (options?: {
               onSuccess: () => Effect.void,
             })
           );
+
+          return yield* Effect.void;
         });
     })
   );
