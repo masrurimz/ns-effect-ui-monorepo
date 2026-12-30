@@ -2,6 +2,8 @@ import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
 import { Check } from "lucide";
 
+import { cn } from "#lib/cn";
+import type { HueClass } from "#lib/hue";
 import { hueClassFor } from "#lib/hue";
 import { Button } from "#ui/button";
 
@@ -9,6 +11,17 @@ import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog, SheetHeader } from "../picker-surface.ts";
 import type { ShellUser, ShellWorkspaceOption } from "./shell-types.ts";
 import { initialsFor } from "./shell-types.ts";
+
+const hueLooks: Record<HueClass, string> = {
+  "hue-blue": "hue-blue",
+  "hue-green": "hue-green",
+  "hue-honey": "hue-honey",
+  "hue-indigo": "hue-indigo",
+  "hue-plum": "hue-plum",
+  "hue-slate": "hue-slate",
+  "hue-teal": "hue-teal",
+  "hue-violet": "hue-violet",
+};
 
 export const WorkspaceTile = <Msg>(
   h: Html.H<Msg>,
@@ -21,7 +34,13 @@ export const WorkspaceTile = <Msg>(
   h.span
     .attr("aria-hidden", "true")
     .class(
-      `grid shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground ${options.tenantId === undefined ? "" : hueClassFor(options.tenantId)} ${options.small === true ? "size-8 text-xs" : "size-9"}`
+      cn(
+        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-xl text-sm font-bold",
+        options.small === true ? "size-8 text-xs" : "size-9",
+        options.tenantId === undefined
+          ? null
+          : hueLooks[hueClassFor(options.tenantId)]
+      )
     )
     .children(initialsFor(options.name));
 

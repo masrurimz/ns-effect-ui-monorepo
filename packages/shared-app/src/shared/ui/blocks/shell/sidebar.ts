@@ -1,6 +1,11 @@
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import { Popover } from "effect/ui/kit";
 import {
   ArrowUp,
   ChevronRight,
@@ -13,6 +18,7 @@ import {
 import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 import { Kbd } from "#ui/kbd";
+import { PopoverPositioner } from "#ui/popover";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import type {
@@ -38,7 +44,77 @@ const toneLooks = {
   none: "",
 } as const;
 
-const primaryClick =
+const pressLook =
+  "transition-transform duration-fast motion-reduce:transition-none active:translate-y-px motion-reduce:active:translate-y-0";
+
+interface ScrollRect {
+  readonly bottom: number;
+  readonly top: number;
+}
+
+interface ScrollableNode {
+  readonly getBoundingClientRect?: (() => ScrollRect) | undefined;
+  readonly querySelector?: (
+    selector: string
+  ) => { readonly getBoundingClientRect: () => ScrollRect } | null | undefined;
+  scrollTop?: number | undefined;
+}
+
+const scrollCurrentIntoView = (node: ScrollableNode): void => {
+  const current = node.querySelector?.('[aria-current="page"]');
+  const box = node.getBoundingClientRect?.();
+
+  if (
+    current === undefined ||
+    current === null ||
+    box === undefined ||
+    node.scrollTop === undefined
+  ) {
+    return;
+  }
+
+  const rect = current.getBoundingClientRect();
+
+  if (rect.top < box.top) {
+    node.scrollTop -= box.top - rect.top;
+  } else if (rect.bottom > box.bottom) {
+    node.scrollTop += rect.bottom - box.bottom;
+  }
+};
+
+const ScrollCurrentIntoView = Mount.make(
+  "ScrollCurrentIntoView",
+  { args: { current: Schema.NullOr(Schema.String) } },
+  (node: ScrollableNode & Element, _args, changes) =>
+    Stream.runForEach(changes, () =>
+      Effect.sync(() => {
+        scrollCurrentIntoView(node);
+      })
+    ).pipe(Effect.as(Component.noop))
+);
+
+const ignoreSettled = (): undefined => undefined;
+
+const currentLeafIdOf = (groups: readonly ShellGroup[]): string | null => {
+  const found = Arr.findFirst(
+    Arr.flatMap(groups, (group) => group.items),
+    (node) => node.current
+  );
+
+  return Option.isNone(found) ? null : currentLeafIdOfNode(found.value);
+};
+
+const currentLeafIdOfNode = (node: ShellNode): string | null => {
+  if (!isShellBranch(node)) {
+    return node.id;
+  }
+
+  const found = Arr.findFirst(node.children, (child) => child.current);
+
+  return Option.isNone(found) ? null : currentLeafIdOfNode(found.value);
+};
+
+export const primaryClick =
   <Msg>(toMessage: (page: string) => Msg, page: string) =>
   (payload: Html.ClickPayload): Msg | undefined =>
     payload.button === 0 &&
@@ -49,7 +125,7 @@ const primaryClick =
       ? toMessage(page)
       : undefined;
 
-const navLinkAttrs = <Msg>(
+export const navLinkAttrs = <Msg>(
   element: Html.Element<Msg, never, Html.Events, HTMLAnchorElement, "a">,
   options: {
     readonly href: string;
@@ -76,7 +152,7 @@ export const LeafLink = <Msg>(
   const { leaf } = options;
 
   const classes = cn(
-    "flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline",
+    `flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline ${pressLook}`,
     options.touchTargets ? "min-h-11" : "min-h-10",
     leaf.current
       ? "bg-nav-3 text-nav-foreground font-semibold"
@@ -109,14 +185,13 @@ export const BranchRow = <Msg>(
 ) => {
   const { branch } = options;
 
-  const linkLook = `flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-2 pe-10 ps-2.5 text-sm no-underline ${options.touchTargets ? "min-h-11" : "min-h-10"} ${branch.current ? "font-semibold" : "text-foreground hover:bg-accent"}`;
+  const linkLook = `flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-2 pe-10 ps-2.5 text-sm no-underline ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-10"} ${branch.current ? "font-semibold" : "text-foreground hover:bg-accent"}`;
 
-  const link = navLinkAttrs(
-    h.a
-      .class(linkLook)
-      .attr("aria-current", branch.current ? "page" : undefined),
-    { href: branch.href, messages: options.messages, page: branch.openPage }
-  ).children(
+  const link = navLinkAttrs(h.a.class(linkLook), {
+    href: branch.href,
+    messages: options.messages,
+    page: branch.openPage,
+  }).children(
     LucideIcon(h, {
       class: `size-4.5 shrink-0 ${branch.current ? "" : "text-muted-foreground"}`,
       icon: branch.icon,
@@ -136,7 +211,7 @@ export const BranchRow = <Msg>(
     )
     .children(
       LucideIcon(h, {
-        class: `size-4 shrink-0 transition-transform ${branch.expanded ? "rotate-90" : ""}`,
+        class: `size-4 shrink-0 transition-transform motion-reduce:transition-none ${branch.expanded ? "rotate-90" : ""}`,
         icon: ChevronRight,
       })
     );
@@ -281,7 +356,7 @@ const RailLeafLink = <Msg>(
     const link = navLinkAttrs(
       h.a
         .class(
-          `grid size-11 shrink-0 place-items-center rounded-xl no-underline ${leaf.current ? "bg-nav-3 text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          `grid size-11 shrink-0 place-items-center rounded-xl no-underline ${pressLook} ${leaf.current ? "bg-nav-3 text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
         .attr("aria-current", leaf.current ? "page" : undefined)
         .attr("aria-label", leaf.label),
@@ -297,7 +372,7 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `flex min-h-14 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-tight no-underline ${options.touchTargets ? "" : "min-h-13"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `flex min-h-14 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-tight no-underline ${pressLook} ${options.touchTargets ? "" : "min-h-13"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -332,26 +407,32 @@ const RailStack = <Msg>(
     });
   }
 
-  const farTone = Option.getOrElse(Arr.get(branch.behind, 0), () => null);
+  const farTone =
+    branch.behind.length > 1
+      ? Option.getOrElse(Arr.get(branch.behind, 0), () => null)
+      : null;
 
   const nearTone =
-    branch.behind.length > 1
-      ? Option.getOrElse(Arr.get(branch.behind, 1), () => null)
-      : farTone;
+    branch.behind.length > 0
+      ? Option.getOrElse(
+          Arr.get(branch.behind, branch.behind.length - 1),
+          () => null
+        )
+      : null;
 
   const layers = [
-    ...(branch.behind.length > 1 && farTone !== null
-      ? [
+    ...(farTone === null
+      ? []
+      : [
           h.span
             .attr("aria-hidden", "true")
             .class(
               cn(
-                "absolute start-2 end-2 -top-3 h-2.5 rounded-t-xl",
+                "absolute inset-x-0 -top-12 h-full rounded-xl",
                 toneLooks[farTone]
               )
             ),
-        ]
-      : []),
+        ]),
     ...(nearTone === null
       ? []
       : [
@@ -359,7 +440,7 @@ const RailStack = <Msg>(
             .attr("aria-hidden", "true")
             .class(
               cn(
-                "absolute start-1 end-1 -top-1.5 h-2.5 rounded-t-xl",
+                "absolute inset-x-0 -top-6 h-full rounded-xl",
                 toneLooks[nearTone]
               )
             ),
@@ -375,80 +456,99 @@ const RailStack = <Msg>(
           LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon })
         )
     : h.span
-        .class(
-          "relative flex min-h-14 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-nav-3 px-1 py-1.5 text-nav-foreground"
-        )
+        .class("relative flex w-16 shrink-0 flex-col items-center")
         .children(
-          LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
+          ...layers,
+          ...(branch.behind.length === 0
+            ? []
+            : [
+                h.span
+                  .class(
+                    "relative min-h-0 max-w-full truncate px-1 pb-1 text-xs leading-4 font-semibold text-nav-foreground"
+                  )
+                  .children(branch.label),
+              ]),
           h.span
             .class(
-              "min-h-0 max-w-full truncate text-xs leading-tight font-semibold"
+              "relative flex min-h-14 w-16 flex-col items-center justify-center gap-1 rounded-xl bg-nav-3 px-1 py-1.5 text-nav-foreground"
             )
-            .children(current.label)
+            .children(
+              LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
+              h.span
+                .class(
+                  "min-h-0 max-w-full truncate text-xs leading-tight font-semibold"
+                )
+                .children(current.label)
+            )
         );
 
-  const button = Button(h, {
-    class: "mt-2 shrink-0",
-    onPress: options.messages.onOpenRailStack(branch.id),
-    variant: "bare",
-  })
-    .attr("aria-expanded", open ? "true" : "false")
-    .attr("aria-haspopup", "true")
-    .attr("aria-label", `${branch.label} pages`)
-    .children(...layers, tile);
+  const rows = Arr.map(collectLeaves(branch), (leaf) =>
+    navLinkAttrs(
+      h.a
+        .class(
+          `flex min-w-0 items-center gap-2 rounded-lg px-2 text-sm no-underline ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        )
+        .attr("aria-current", leaf.current ? "page" : undefined),
+      { href: leaf.href, messages: options.messages, page: leaf.page }
+    ).children(
+      LucideIcon(h, {
+        class: `size-4 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
+        icon: leaf.icon,
+      }),
+      h.span.class("min-h-0 min-w-0 flex-1 truncate").children(leaf.label)
+    )
+  );
 
-  const panel = open
-    ? [
-        h.div.class("fixed inset-0 z-30").children(
-          Button(h, {
-            class: "h-full w-full",
-            onPress: options.messages.onCloseRailStack,
-            variant: "bare",
-          }).attr("aria-label", "Close pages list")
-        ),
-        h.div
-          .attr("role", "group")
-          .attr("aria-label", `${branch.label} pages`)
-          .class(
-            "absolute start-full top-0 z-40 ms-2 w-52 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-float"
-          )
-          .children(
-            h.p
-              .class(
-                "m-0 px-2 pt-1 pb-1.5 text-xs leading-4 font-semibold text-muted-foreground"
-              )
-              .children(branch.label),
-            ...Arr.map(collectLeaves(branch), (leaf) => {
-              const row = navLinkAttrs(
-                h.a
-                  .class(
-                    `flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-2 text-sm no-underline ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
-                  )
-                  .attr("aria-current", leaf.current ? "page" : undefined),
-                {
-                  href: leaf.href,
-                  messages: options.messages,
-                  page: leaf.page,
-                }
-              ).children(
-                LucideIcon(h, {
-                  class: `size-4 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
-                  icon: leaf.icon,
-                }),
-                h.span
-                  .class("min-h-0 min-w-0 flex-1 truncate")
-                  .children(leaf.label)
-              );
-
-              return row;
+  return Popover(h, {
+    onEmit: {
+      RequestedClose: () => options.messages.onCloseRailStack,
+      RequestedOpen: () => options.messages.onOpenRailStack(branch.id),
+      Settled: ignoreSettled,
+    },
+    props: {
+      align: "start",
+      open,
+      side: "inline-end",
+      sideOffset: 8,
+      topLayer: true,
+    },
+    view: (popover) =>
+      h.div.class("relative flex flex-col items-center").children(
+        popover
+          .trigger({
+            element: Button(h, {
+              class: "mt-2 shrink-0 justify-center",
+              variant: "bare",
             })
-          ),
-      ]
-    : [];
-
-  return h.div
-    .class("relative flex flex-col items-center")
-    .children(button, ...panel);
+              .id(`shell-rail-stack-${branch.id}`)
+              .attr("aria-label", `${branch.label} pages`),
+            openOnHover: true,
+          })
+          .children(tile),
+        popover
+          .portal(h.div)
+          ?.children(
+            PopoverPositioner(h, popover).children(
+              popover
+                .popup(
+                  h.div.class(
+                    "relative flex w-52 origin-[var(--transform-origin)] flex-col gap-0.5 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                  )
+                )
+                .children(
+                  popover
+                    .title(
+                      h.h2.class(
+                        "m-0 px-2 pt-1 pb-1.5 text-xs leading-4 font-semibold text-muted-foreground"
+                      )
+                    )
+                    .children(branch.label),
+                  ...rows
+                )
+            )
+          )
+      ),
+  });
 };
 
 const RailNode = <Msg>(
@@ -471,6 +571,7 @@ export interface SidebarOpenOptions<Msg> {
   readonly kind: string;
   readonly messages: ShellMessages<Msg>;
   readonly name: string;
+  readonly searchHint?: string | undefined;
   readonly showToggle: boolean;
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile: "user" | "workspace";
@@ -486,63 +587,84 @@ export const SidebarOpen = <Msg>(
 ) => {
   const { messages } = options;
 
-  let workspaceExpanded: "false" | "true" | undefined;
+  const workspaceTile =
+    options.tile === "user"
+      ? UserTile(h, { user: options.user })
+      : WorkspaceTile(h, {
+          name: options.name,
+          tenantId: currentTenantId(options.switcher.workspaces),
+        });
 
-  if (!options.workspaceAsButton) {
-    workspaceExpanded = options.workspaceOpen ? "true" : "false";
-  }
-
-  const workspaceTrigger = Button(h, {
-    class: "min-h-11 w-full min-w-0 flex-1 shrink-0 justify-start",
-    onPress: messages.onOpenWorkspaceSwitcher,
-    variant: "ghost",
-  })
-    .attr("aria-expanded", workspaceExpanded)
-    .attr("aria-label", options.name)
+  const workspaceText = h.span
+    .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
     .children(
-      options.tile === "user"
-        ? UserTile(h, { user: options.user })
-        : WorkspaceTile(h, {
-            name: options.name,
-            tenantId: currentTenantId(options.switcher.workspaces),
-          }),
       h.span
-        .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
-        .children(
-          h.span
-            .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
-            .children(options.kind),
-          h.span
-            .class("min-h-0 truncate text-sm leading-5 font-semibold")
-            .children(options.name)
-        )
+        .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
+        .children(options.kind),
+      h.span
+        .class("min-h-0 truncate text-sm leading-5 font-semibold")
+        .children(options.name)
     );
 
-  const switcherPanel =
-    options.workspaceOpen && !options.workspaceAsButton
-      ? [
-          h.div.class("fixed inset-0 z-30").children(
-            Button(h, {
-              class: "h-full w-full",
-              onPress: messages.onCloseWorkspaceSwitcher,
-              variant: "bare",
-            }).attr("aria-label", "Close workspaces")
-          ),
-          h.div
-            .class(
-              "absolute start-0 top-full z-40 mt-1 w-72 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-float"
-            )
-            .children(
-              SwitcherContent(h, {
-                failed: options.switcher.failed,
-                onOpenAccount: options.switcher.onOpenAccount,
-                onSwitch: options.switcher.onSwitch,
-                user: options.switcher.user,
-                workspaces: options.switcher.workspaces,
+  const switcherContent = SwitcherContent(h, {
+    failed: options.switcher.failed,
+    onOpenAccount: options.switcher.onOpenAccount,
+    onSwitch: options.switcher.onSwitch,
+    user: options.switcher.user,
+    workspaces: options.switcher.workspaces,
+  });
+
+  const workspaceControl = options.workspaceAsButton
+    ? Button(h, {
+        class: "min-h-11 w-full min-w-0 flex-1 shrink-0 justify-start",
+        onPress: messages.onOpenWorkspaceSwitcher,
+        variant: "ghost",
+      })
+        .id("shell-workspace-trigger")
+        .attr("aria-label", options.name)
+        .children(workspaceTile, workspaceText)
+    : Popover(h, {
+        onEmit: {
+          RequestedClose: () => messages.onCloseWorkspaceSwitcher,
+          RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
+          Settled: ignoreSettled,
+        },
+        props: {
+          align: "start",
+          open: options.workspaceOpen,
+          side: "bottom",
+          sideOffset: 4,
+          topLayer: true,
+        },
+        view: (popover) =>
+          h.div.class("flex min-w-0 flex-1").children(
+            popover
+              .trigger({
+                element: Button(h, {
+                  class:
+                    "min-h-11 w-full min-w-0 flex-1 shrink-0 justify-start",
+                  variant: "ghost",
+                })
+                  .id("shell-workspace-trigger")
+                  .attr("aria-label", options.name),
               })
-            ),
-        ]
-      : [];
+              .children(workspaceTile, workspaceText),
+            popover
+              .portal(h.div)
+              ?.children(
+                PopoverPositioner(h, popover).children(
+                  popover
+                    .popup(
+                      h.div.class(
+                        "relative flex w-72 origin-[var(--transform-origin)] flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                      )
+                    )
+                    .attr("aria-label", "Workspaces")
+                    .children(switcherContent)
+                )
+              )
+          ),
+      });
 
   const searchRow = Button(h, {
     class: "min-h-11 w-full shrink-0 justify-start",
@@ -558,7 +680,9 @@ export const SidebarOpen = <Msg>(
       h.span
         .class("min-h-0 flex-1 truncate text-start")
         .children("Search or jump to"),
-      Kbd(h).attr("aria-hidden", "true").children("Ctrl K")
+      Kbd(h)
+        .attr("aria-hidden", "true")
+        .children(options.searchHint ?? "Ctrl K")
     );
 
   const backRow =
@@ -567,7 +691,7 @@ export const SidebarOpen = <Msg>(
       : navLinkAttrs(
           h.a
             .class(
-              "flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground"
+              `flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground ${pressLook}`
             )
             .attr("aria-label", options.back.label),
           {
@@ -585,7 +709,7 @@ export const SidebarOpen = <Msg>(
   const footerLink = navLinkAttrs(
     h.a
       .class(
-        "flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 no-underline hover:bg-accent"
+        `flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 no-underline hover:bg-accent ${pressLook}`
       )
       .attr("aria-label", "Account"),
     { href: options.accountHref, messages, page: "Account" }
@@ -617,14 +741,15 @@ export const SidebarOpen = <Msg>(
       "flex h-full w-full flex-col gap-2 overflow-hidden bg-frame px-2 py-2 text-foreground"
     )
     .children(
-      h.div.class("relative flex shrink-0 items-center gap-1").children(
-        workspaceTrigger,
+      h.div.class("flex shrink-0 items-center gap-1").children(
+        workspaceControl,
         options.showToggle
           ? Button(h, {
               onPress: messages.onToggleSidebar,
               size: options.touchTargets ? "touch-icon-sm" : "icon",
               variant: "ghost",
             })
+              .id("shell-sidebar-toggle")
               .attr("aria-label", "Close sidebar")
               .children(
                 LucideIcon(h, {
@@ -632,13 +757,15 @@ export const SidebarOpen = <Msg>(
                   icon: PanelLeftClose,
                 })
               )
-          : null,
-        ...switcherPanel
+          : null
       ),
       searchRow,
       backRow,
       h.div
         .class("flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto")
+        .onMount(
+          ScrollCurrentIntoView({ current: currentLeafIdOf(options.groups) })
+        )
         .children(
           ShellTree(h, {
             groups: options.groups,
@@ -660,6 +787,7 @@ export interface SidebarRailOptions<Msg> {
   readonly name: string;
   readonly railStackOpenId: string | null;
   readonly switcher: SwitcherContentOptions<Msg>;
+  readonly tile?: "user" | "workspace" | undefined;
   readonly touchTargets: boolean;
   readonly user: ShellUser;
   readonly workspaceOpen: boolean;
@@ -671,30 +799,64 @@ export const SidebarRail = <Msg>(
 ) => {
   const { compact, messages } = options;
 
-  const switcherPanel = options.workspaceOpen
-    ? [
-        h.div.class("fixed inset-0 z-30").children(
-          Button(h, {
-            class: "h-full w-full",
-            onPress: messages.onCloseWorkspaceSwitcher,
-            variant: "bare",
-          }).attr("aria-label", "Close workspaces")
-        ),
-        h.div
-          .class(
-            "absolute start-full top-0 z-40 ms-2 w-72 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-float"
-          )
-          .children(
-            SwitcherContent(h, {
-              failed: options.switcher.failed,
-              onOpenAccount: options.switcher.onOpenAccount,
-              onSwitch: options.switcher.onSwitch,
-              user: options.switcher.user,
-              workspaces: options.switcher.workspaces,
+  const headerTile =
+    options.tile === "user"
+      ? UserTile(h, { small: compact, user: options.user })
+      : WorkspaceTile(h, {
+          name: options.name,
+          small: compact,
+          tenantId: currentTenantId(options.switcher.workspaces),
+        });
+
+  const switcherContent = SwitcherContent(h, {
+    failed: options.switcher.failed,
+    onOpenAccount: options.switcher.onOpenAccount,
+    onSwitch: options.switcher.onSwitch,
+    user: options.switcher.user,
+    workspaces: options.switcher.workspaces,
+  });
+
+  const workspaceControl = Popover(h, {
+    onEmit: {
+      RequestedClose: () => messages.onCloseWorkspaceSwitcher,
+      RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
+      Settled: ignoreSettled,
+    },
+    props: {
+      align: "start",
+      open: options.workspaceOpen,
+      side: "inline-end",
+      sideOffset: 8,
+      topLayer: true,
+    },
+    view: (popover) =>
+      h.div.class("flex shrink-0 flex-col items-center").children(
+        popover
+          .trigger({
+            element: Button(h, {
+              class: "shrink-0 justify-center",
+              variant: "bare",
             })
-          ),
-      ]
-    : [];
+              .id("shell-workspace-trigger")
+              .attr("aria-label", options.name),
+          })
+          .children(headerTile),
+        popover
+          .portal(h.div)
+          ?.children(
+            PopoverPositioner(h, popover).children(
+              popover
+                .popup(
+                  h.div.class(
+                    "relative flex w-72 origin-[var(--transform-origin)] flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                  )
+                )
+                .attr("aria-label", "Workspaces")
+                .children(switcherContent)
+            )
+          )
+      ),
+  });
 
   const footerLink = navLinkAttrs(
     h.a
@@ -709,32 +871,17 @@ export const SidebarRail = <Msg>(
       `flex h-full shrink-0 flex-col items-center gap-1 overflow-hidden bg-frame py-2 text-foreground ${compact ? "w-16 px-1" : "w-20 px-2"}`
     )
     .children(
-      h.div.class("relative flex shrink-0 flex-col items-center").children(
-        Button(h, {
-          class: "shrink-0",
-          onPress: messages.onOpenWorkspaceSwitcher,
-          variant: "bare",
-        })
-          .attr("aria-expanded", options.workspaceOpen ? "true" : "false")
-          .attr("aria-label", options.name)
-          .children(
-            WorkspaceTile(h, {
-              name: options.name,
-              small: compact,
-              tenantId: currentTenantId(options.switcher.workspaces),
-            })
-          ),
-        ...switcherPanel
-      ),
       Button(h, {
         onPress: messages.onToggleSidebar,
         size: options.touchTargets ? "touch-icon" : "icon",
         variant: "ghost",
       })
+        .id("shell-sidebar-toggle")
         .attr("aria-label", "Open sidebar")
         .children(
           LucideIcon(h, { class: "size-5 shrink-0", icon: PanelLeftOpen })
         ),
+      workspaceControl,
       Button(h, {
         onPress: messages.onOpenSearch("shell-search-trigger"),
         size: options.touchTargets ? "touch-icon" : "icon",
@@ -751,6 +898,9 @@ export const SidebarRail = <Msg>(
       h.div
         .class(
           "flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+        )
+        .onMount(
+          ScrollCurrentIntoView({ current: currentLeafIdOf(options.groups) })
         )
         .children(
           ...Arr.flatMap(options.groups, (group) =>
@@ -793,7 +943,7 @@ export const CompactStrip = <Msg>(
         navLinkAttrs(
           h.a
             .class(
-              `flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm no-underline ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground"}`
+              `flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground"}`
             )
             .attr("aria-current", leaf.current ? "page" : undefined),
           { href: leaf.href, messages: options.messages, page: leaf.page }
