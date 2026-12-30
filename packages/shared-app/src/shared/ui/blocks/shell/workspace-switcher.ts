@@ -60,7 +60,7 @@ export const UserTile = <Msg>(
       )
     )
     .children(
-      options.user.initials,
+      h.span.children(options.user.initials),
       options.user.unverified
         ? h.span
             .class(
