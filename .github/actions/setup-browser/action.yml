@@ -16,5 +16,9 @@ runs:
         if [ "$ENGINE" = chromium ]; then
           echo "VERIFY_BROWSER=/usr/bin/google-chrome" >> "$GITHUB_ENV"
         else
-          bunx playwright-core install --with-deps "$ENGINE"
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 180 bunx playwright-core install --with-deps "$ENGINE" && exit 0
+            echo "::warning::Installing $ENGINE failed or stalled on attempt $attempt"
+          done
+          exit 1
         fi
