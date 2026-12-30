@@ -1,3 +1,4 @@
+import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
 import { ChevronsUpDown } from "lucide";
 
@@ -5,7 +6,13 @@ import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog } from "../picker-surface.ts";
-import type { ShellGroup, ShellMessages, ShellUser } from "./shell-types.ts";
+import { isShellBranch } from "./shell-types.ts";
+import type {
+  ShellGroup,
+  ShellMessages,
+  ShellNode,
+  ShellUser,
+} from "./shell-types.ts";
 import { ShellTree } from "./sidebar.ts";
 import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
 
@@ -19,6 +26,15 @@ export interface MenuSheetOptions<Msg> {
   readonly tile: "user" | "workspace";
   readonly user: ShellUser;
 }
+
+const nodeWithoutCurrent = (node: ShellNode): ShellNode =>
+  isShellBranch(node)
+    ? {
+        ...node,
+        children: Arr.map(node.children, nodeWithoutCurrent),
+        current: false,
+      }
+    : { ...node, current: false };
 
 export const MenuSheet = <Msg>(
   h: Html.H<Msg>,
@@ -64,7 +80,12 @@ export const MenuSheet = <Msg>(
             })
           ),
         ShellTree(h, {
-          groups: options.groups,
+          groups: options.open
+            ? options.groups
+            : Arr.map(options.groups, (group) => ({
+                ...group,
+                items: Arr.map(group.items, nodeWithoutCurrent),
+              })),
           messages: options.messages,
           touchTargets: true,
         })
