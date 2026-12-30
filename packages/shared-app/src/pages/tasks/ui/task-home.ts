@@ -103,6 +103,7 @@ const TaskRow = (
   { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
 ) => {
   const justFinished = task.done && justFinishedTaskId === task.id;
+
   const due =
     task.dueAt === null || task.dueAt === undefined
       ? null
@@ -159,7 +160,7 @@ const TaskRow = (
                       .key(`done-dot-${index}`)
                       .attr("data-task-done-dot", "")
                       .class(
-                        "pointer-events-none absolute top-1/2 left-1/2 size-1.75 rounded-full bg-primary"
+                        "pointer-events-none absolute top-1/2 start-1/2 size-1.75 rounded-full bg-primary"
                       )
                   )
                 : null

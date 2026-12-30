@@ -254,8 +254,8 @@
 
 [data-just-finished="true"] > svg {
   animation: task-done-tick var(--motion-slide)
-    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1))
-    var(--motion-tick-delay) both;
+    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) var(--motion-tick-delay)
+    both;
 }
 
 [data-just-finished="true"] ~ [data-task-done-dot] {
