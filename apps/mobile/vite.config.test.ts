@@ -41,7 +41,7 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
     expect(result.css).not.toMatch(
       /::view-transition|animation-timeline|linear\(0,/u
     );
-    expect(result.css).not.toMatch(/var\(\s*--ease-[\w-]+\s*,/u);
+    expect(result.css).not.toMatch(/animation[\w-]*:[^;]*(?:var|theme)\(/u);
     expect(result.css).not.toMatch(/font-weight:[^;]*\b\d(?!00\b)\d{2}\b/u);
     expect(result.css).not.toMatch(/opacity:\s*[\d.]+%/u);
   });

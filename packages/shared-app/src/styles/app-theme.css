@@ -12,20 +12,6 @@
   --radius-action: 18px;
   --radius-action-squircle: 26px;
   --overlay-inset: 8px;
-  --motion-fast: 150ms;
-  --motion-slow: 240ms;
-  --motion-scrim: 180ms;
-  --motion-press: 240ms;
-  --motion-grow: 240ms;
-  --motion-page: 240ms;
-  --motion-switch: 280ms;
-  --motion-sidebar: 320ms;
-  --motion-sheet: 380ms;
-  --motion-slide: 420ms;
-  --motion-bar: 460ms;
-  --motion-done: 620ms;
-  --motion-burst: 520ms;
-  --motion-tick-delay: 90ms;
   --press-scale: 0.97;
   --press-scale-action: 0.92;
   --press-scale-icon: 0.88;
@@ -59,7 +45,8 @@
 }
 
 [data-phonebar-tabs] > * {
-  animation: level-tab-in var(--motion-switch) var(--ease-out-soft) both;
+  animation: level-tab-in --theme(--motion-switch inline)
+    --theme(--ease-out-soft inline) both;
 }
 
 [data-phonebar-tabs] > *:nth-child(2) {
@@ -79,16 +66,18 @@
 }
 
 [data-just-finished="true"] {
-  animation: task-done-circle var(--motion-done) var(--ease-slide) both;
+  animation: task-done-circle --theme(--motion-done inline)
+    --theme(--ease-slide inline) both;
 }
 
 [data-just-finished="true"] > svg {
-  animation: task-done-tick var(--motion-slide) var(--ease-slide)
-    var(--motion-tick-delay) both;
+  animation: task-done-tick --theme(--motion-slide inline)
+    --theme(--ease-slide inline) --theme(--motion-tick-delay inline) both;
 }
 
 [data-just-finished="true"] ~ [data-task-done-dot] {
-  animation: task-done-dot var(--motion-burst) var(--ease-burst) both;
+  animation: task-done-dot --theme(--motion-burst inline)
+    --theme(--ease-burst inline) both;
 }
 
 [data-just-finished="true"] ~ [data-task-done-dot="0"] {
@@ -208,6 +197,21 @@
 }
 
 @theme static {
+  --motion-fast: 150ms;
+  --motion-slow: 240ms;
+  --motion-scrim: 180ms;
+  --motion-press: 240ms;
+  --motion-grow: 240ms;
+  --motion-page: 240ms;
+  --motion-switch: 280ms;
+  --motion-sidebar: 320ms;
+  --motion-sheet: 380ms;
+  --motion-slide: 420ms;
+  --motion-bar: 460ms;
+  --motion-done: 620ms;
+  --motion-burst: 520ms;
+  --motion-tick-delay: 90ms;
+
   --ease-burst: cubic-bezier(0.1, 0.8, 0.3, 1);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-press: cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -218,6 +222,8 @@
 }
 
 @theme inline {
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-spin: spin 1s linear infinite;
   --grid-template-columns-label-value: minmax(0, 1fr) 7rem;
   --color-scrim: var(--scrim);
   --radius-modal: var(--radius-modal);
@@ -411,7 +417,8 @@
 }
 
 @utility scrim-in {
-  animation: scrim-in var(--motion-scrim) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: scrim-in --theme(--motion-scrim inline)
+    cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes scrim-in {

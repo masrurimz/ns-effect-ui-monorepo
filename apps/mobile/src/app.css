@@ -28,7 +28,8 @@ ActionBar {
 
 /* The phone has no view transitions, so a new page plays its own entrance. */
 #main-content {
-  animation: page-rise-in var(--motion-page) var(--ease-out-soft) both;
+  animation: page-rise-in --theme(--motion-page inline)
+    --theme(--ease-out-soft inline) both;
 }
 
 TabView {
