@@ -122,7 +122,9 @@ export const paletteFor = (name: HueName, mode: Mode) => {
 
   return {
     ...base,
-    ...Rec.map(series, (tone) => oklchToHex(...tone[mode])),
+    ...Rec.map(series, (tone) =>
+      oklchToHex(tone[mode][0], tone[mode][1], tone[mode][2])
+    ),
     ...Rec.map(aliases, (source) => base[source]),
   } satisfies Record<PaletteRole, string>;
 };
