@@ -4,10 +4,7 @@ import { UiSchema } from "effect/ui";
 import { TimeOfDay } from "effect/ui/kit";
 
 export const TasksPageMessageSchema = UiSchema.TaggedEnum({
-  ClickedOpenAccount: {},
-  ClickedOpenCharts: {},
   ClickedOpenComposer: {},
-  ClickedToggleDone: {},
   ClickedUndo: {},
   ClickedSyncFeed: {},
   CommittedDraftDueDate: {
@@ -17,7 +14,6 @@ export const TasksPageMessageSchema = UiSchema.TaggedEnum({
   },
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
-  FailedQuickAdd: { title: Schema.String },
   FailedTask: { reason: Schema.String },
   KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },
   PickedDraftTag: { value: Schema.String },
@@ -37,14 +33,12 @@ export const TasksPageMessageSchema = UiSchema.TaggedEnum({
   RequestedOpenTag: {},
   SelectedDraftPriority: { priority: PrioritySchema },
   SubmittedComposer: {},
-  SubmittedQuickAdd: {},
   ToggledTask: { id: Schema.String },
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
   UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
   UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
-  UpdatedQuickTitle: { value: Schema.String },
   UpdatedTagQuery: { value: Schema.String },
   UpdatedTask: {},
 });
