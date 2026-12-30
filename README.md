@@ -76,7 +76,7 @@ A missing or unknown `MAIL_TRANSPORT` stops the server at startup with an error 
 
 ## MCP and LLM
 
-The API serves MCP at `POST /mcp`. A user signs in with the same Better Auth bearer token as the REST and RPC routes, and an agent signs in with its own credential. The tools are `tasks.list`, `tasks.create`, `tasks.toggle`, and `tasks.delete`. They call the same handlers and `Access` checks as the HTTP routes. An agent's writes may wait for a human approval.
+The API serves MCP at `POST /mcp`. A user signs in with the same Better Auth bearer token as the REST and RPC routes (the signed value in the `set-auth-token` response header, not the `token` in the body), and an agent signs in with its own credential. The tools are `tasks.list`, `tasks.create`, `tasks.toggle`, and `tasks.delete`. They call the same handlers and `Access` checks as the HTTP routes. An agent's writes may wait for a human approval.
 
 `packages/llm` exposes `LlmProvider.complete(prompt)`, which returns a stream of `{ id, delta, done }` chunks. `LlmProvider.layerSimulated` is the deterministic layer used in tests. `LlmProvider.layerHttp(baseUrl)` posts to an OpenAI-compatible `/v1/chat/completions` endpoint with `stream: true` and decodes the server-sent events.
 

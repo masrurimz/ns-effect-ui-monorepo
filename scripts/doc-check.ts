@@ -101,17 +101,17 @@ export const signUpAndCreateTask = async (
   origin: string,
   title: string
 ): Promise<void> => {
-  const { token } = await read(
-    Schema.Struct({ token: Schema.String }),
-    "Sign-up",
-    await request(origin, "/api/auth/sign-up/email", {
-      body: {
-        email: "doc-check@example.com",
-        name: "Doc check",
-        password: "doc-check-password",
-      },
-    })
-  );
+  const signUp = await request(origin, "/api/auth/sign-up/email", {
+    body: {
+      email: "doc-check@example.com",
+      name: "Doc check",
+      password: "doc-check-password",
+    },
+  });
+
+  const token =
+    signUp.headers.get("set-auth-token") ??
+    fail(`Sign-up answered ${signUp.status} with no set-auth-token header`);
 
   await read(
     Schema.Struct({ id: Schema.String }),

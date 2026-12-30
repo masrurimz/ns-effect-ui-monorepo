@@ -37,7 +37,7 @@ Constraints that shape this (from the networking audit):
 
 - NativeScript 9.1 fetch has no response stream, no WebSocket and no cookie jar.
 - So the client uses `RpcClient.layerProtocolHttp` with `RpcSerialization.json`. No ndjson, no socket RPC.
-- Auth uses the Better Auth `bearer()` plugin on every platform. The token is stored in secure storage on mobile and in `localStorage` on web. One auth path, no cookie path.
+- Auth uses the Better Auth `bearer()` plugin on every platform. The server only accepts the signed token from the `set-auth-token` response header. The token is stored in secure storage on mobile and in `localStorage` on web. One auth path, no cookie path.
 - iOS needs an ATS local-networking exception for the dev server. Android is already configured.
 
 MCP runs in the same process on `/mcp` and calls handlers through `HttpApiClient` on loopback, like effect-worker-mono.
