@@ -1,5 +1,6 @@
 [
   { "do": "goto", "path": "/" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Create an account" },
   { "do": "fill", "label": "Name", "value": "Invite Owner" },
   { "do": "fill", "label": "Email", "value": "invite-owner@example.com" },
@@ -51,6 +52,7 @@
     "text": "You're invited as a member. This invite is for invitee@example.com."
   },
   { "do": "shot", "name": "02-invite-signed-out" },
+  { "do": "click", "text": "Use a password" },
   { "do": "fill", "label": "Name", "value": "Invitee" },
   { "do": "fill", "label": "Password", "value": "invitee-password-123" },
   { "do": "click", "text": "Create account and join" },
@@ -103,6 +105,7 @@
   { "do": "click", "text": "Sign out" },
   { "do": "expect", "label": "Email" },
   { "do": "fill", "label": "Email", "value": "invite-owner@example.com" },
+  { "do": "click", "text": "Use a password" },
   { "do": "fill", "label": "Password", "value": "owner-password-123" },
   { "do": "click", "label": "Sign in" },
   { "do": "expect", "text": "Invitee shared task" },

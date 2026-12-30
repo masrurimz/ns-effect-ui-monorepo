@@ -108,12 +108,16 @@ const MailpitListSchema = Schema.Struct({
 });
 
 const MailpitMessageSchema = Schema.Struct({
+  Created: Schema.optional(Schema.String),
   HTML: Schema.String,
   ID: Schema.String,
+  Subject: Schema.optional(Schema.String),
   Text: Schema.String,
 });
 
-const findMailLink = async (needle: string): Promise<string | undefined> => {
+type MailpitMessage = typeof MailpitMessageSchema.Type;
+
+const mailDetails = async (): Promise<readonly MailpitMessage[]> => {
   const listResponse = await fetch(
     `http://127.0.0.1:${state.mailPort}/api/v1/messages`
   );
@@ -123,7 +127,7 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
   );
 
   if (Exit.isFailure(listExit)) {
-    return undefined;
+    return [];
   }
 
   const details = await Promise.all(
@@ -140,14 +144,18 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
     })
   );
 
+  return details.filter(
+    (message): message is MailpitMessage => message !== undefined
+  );
+};
+
+const findMailLink = async (needle: string): Promise<string | undefined> => {
+  const details = await mailDetails();
+
   const escaped = needle.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const pattern = new RegExp(`https?://[^\\s"'<]+${escaped}[^\\s"'<]*`, "u");
 
   for (const message of details) {
-    if (message === undefined) {
-      continue;
-    }
-
     const haystack = `${message.Text}\n${message.HTML}`;
     const match = pattern.exec(haystack);
 
@@ -159,6 +167,73 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
   }
 
   return undefined;
+};
+
+const codeInMail = (message: MailpitMessage): string | undefined => {
+  const subjectCode = /^(?<code>\d{6}) /u.exec(message.Subject ?? "");
+
+  if (subjectCode?.groups?.code !== undefined) {
+    return subjectCode.groups.code;
+  }
+
+  const textCode = /\b(?<code>\d{6})\b/u.exec(message.Text);
+
+  return textCode?.groups?.code;
+};
+
+const newestCodeMail = (
+  messages: readonly MailpitMessage[],
+  needle: string,
+  notBefore: number
+): string | undefined => {
+  const matching = messages.filter((message) => {
+    const created = Date.parse(message.Created ?? "");
+
+    return (
+      (Number.isNaN(created) || created >= notBefore) &&
+      `${message.Subject ?? ""}\n${message.Text}\n${message.HTML}`.includes(
+        needle
+      )
+    );
+  });
+
+  const [newest] = matching.toSorted((a, b) =>
+    (b.Created ?? "").localeCompare(a.Created ?? "")
+  );
+
+  return newest === undefined ? undefined : codeInMail(newest);
+};
+
+const findMailCode = async (
+  needle: string,
+  notBefore: number
+): Promise<string | undefined> =>
+  newestCodeMail(await mailDetails(), needle, notBefore);
+
+const mailCodeTarget = async (
+  needle: string,
+  attempts: number,
+  notBefore: number
+): Promise<string> => {
+  let found: string | undefined;
+
+  try {
+    found = await findMailCode(needle, notBefore);
+  } catch {
+    found = undefined;
+  }
+
+  if (found !== undefined) {
+    return found;
+  }
+
+  if (attempts >= 60) {
+    throw new Error(`no mail code containing ${needle} within 30s`);
+  }
+
+  await Bun.sleep(500);
+
+  return await mailCodeTarget(needle, attempts + 1, notBefore);
 };
 
 const mailTarget = async (
@@ -178,6 +253,16 @@ const mailTarget = async (
   await Bun.sleep(500);
 
   return await mailTarget(needle, attempts + 1);
+};
+
+const sqlStep = async (query: string, equals: string): Promise<string> => {
+  const value = await sqlValue(query);
+
+  if (value !== equals) {
+    throw new Error(`sql returned "${value}", want "${equals}"`);
+  }
+
+  return `sql "${value}"`;
 };
 
 const driver = await createDriver(state);
@@ -255,13 +340,7 @@ const perform = async (step: StepValue): Promise<string> => {
     }
 
     case "sql": {
-      const value = await sqlValue(step.query);
-
-      if (value !== step.equals) {
-        throw new Error(`sql returned "${value}", want "${step.equals}"`);
-      }
-
-      return `sql "${value}"`;
+      return await sqlStep(step.query, step.equals);
     }
 
     case "mail": {
@@ -270,6 +349,12 @@ const perform = async (step: StepValue): Promise<string> => {
       await driver.goto(target);
 
       return `mail link ${target.split("?")[0]}`;
+    }
+
+    case "mailcode": {
+      const code = await mailCodeTarget(step.path, 0, Date.now() - 2000);
+
+      return await driver.mailCode(code);
     }
 
     case "shot": {

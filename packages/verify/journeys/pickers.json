@@ -1,6 +1,7 @@
 [
   { "do": "goto", "path": "/" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },
+  { "do": "click", "text": "Use a password" },
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
   { "do": "click", "label": "Sign in" },
   { "do": "expect", "label": "New task details" },

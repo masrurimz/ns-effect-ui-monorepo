@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -20,7 +21,8 @@ import {
   UndoWindow,
 } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import { SessionQuery } from "../shared/auth/index.ts";
+import { CurrentUserQuery, SessionQuery } from "../shared/auth/index.ts";
+import type { AuthFailure } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
 import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
 import { AppRoute } from "./routes.ts";
@@ -91,6 +93,15 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
 
 export type AppMessage = typeof AppMessageSchema.Type;
 
+const needsNameStep = (
+  signedIn: boolean,
+  user: AsyncResult.AsyncResult<{ readonly name: string } | null, AuthFailure>
+): boolean =>
+  signedIn &&
+  AsyncResult.isSuccess(user) &&
+  user.value !== null &&
+  Str.trim(user.value.name) === "";
+
 const removeTask = (id: string) =>
   DeleteTaskCommand.make({ id }).pipe(
     Command.match({
@@ -109,6 +120,10 @@ export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
   queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
     session: {
       args: () => ({ cycle: 0 }),
       query: SessionQuery,
@@ -352,6 +367,8 @@ export const App = Html.component({
       onSuccess: ({ value }) => value,
     });
 
+    const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
+
     let body;
     let showsTasks = false;
 
@@ -392,6 +409,16 @@ export const App = Html.component({
       });
     } else if (signedIn === null) {
       body = null;
+    } else if (needsName) {
+      body = SignInPageNoDeps(h, {
+        key: "sign-in",
+        onEmit: {
+          Authenticated: () => AppMessageSchema.Authenticated(),
+          RequestedForgotPassword: () =>
+            AppMessageSchema.RequestedForgotPassword(),
+          RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
+        },
+      });
     } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
       body = SignUpPageNoDeps(h, {
         key: "sign-up",

@@ -29,9 +29,12 @@ export class TokenStore extends Context.Service<
   TokenStore,
   TokenStoreService
 >()("shared/TokenStore") {
-  static readonly layerTest = (initialTenant?: string) =>
+  static readonly layerTest = (initialTenant?: string, initialToken?: string) =>
     Layer.sync(TokenStore, () => {
-      let token: Option.Option<Redacted.Redacted> = Option.none();
+      let token: Option.Option<Redacted.Redacted> =
+        initialToken === undefined
+          ? Option.none()
+          : Option.some(Redacted.make(initialToken));
 
       let tenant: Option.Option<Redacted.Redacted> =
         initialTenant === undefined

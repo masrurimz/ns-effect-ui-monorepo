@@ -36,6 +36,7 @@ export const Step = Schema.Union([
   }),
   Schema.Struct({ do: Schema.Literal("shot"), name: Schema.String }),
   Schema.Struct({ do: Schema.Literal("mail"), path: Schema.String }),
+  Schema.Struct({ do: Schema.Literal("mailcode"), path: Schema.String }),
 ]);
 
 export type TargetValue = typeof Target.Type;
@@ -56,6 +57,7 @@ export interface Driver {
   readonly goto: (path: string) => Promise<void>;
   readonly reload: () => Promise<void>;
   readonly click: (target: TargetValue) => Promise<void>;
+  readonly mailCode: (code: string) => Promise<string>;
   readonly fill: (target: TargetValue, value: string) => Promise<void>;
   readonly expect: (
     target: TargetValue,

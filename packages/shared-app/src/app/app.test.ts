@@ -7,6 +7,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -41,7 +42,11 @@ import {
   Authenticate,
   CurrentUserQuery,
   NetworkReasonSchema,
+  RefreshCurrentUser,
+  RequestCode,
   SessionQuery,
+  SetName,
+  SignInWithCode,
   SignOut,
   TokenStore,
   UnauthorizedReasonSchema,
@@ -98,6 +103,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
       inputType: "insertText",
       value: "user@example.com",
     });
+    yield* play.click(Locator.text("Use a password"));
     yield* play.fire(byId("password-input"), "input", {
       checked: false,
       composing: false,
@@ -170,13 +176,50 @@ const authenticateLayer = (options?: {
   return Authenticate.layer;
 };
 
+const confirmedByLinkLayer = Layer.effect(
+  AuthClient,
+  Effect.gen(function* buildConfirmedByLink() {
+    const client = yield* AuthClient;
+
+    const confirmed = yield* Ref.make(false);
+
+    return AuthClient.of({
+      ...client,
+      getSessionUser: Effect.gen(function* getSessionUser() {
+        const user = yield* client.getSessionUser;
+
+        const emailVerified = yield* Ref.get(confirmed);
+
+        return Option.map(user, (current) => ({ ...current, emailVerified }));
+      }),
+      verifyEmail: () =>
+        Effect.gen(function* confirmLate() {
+          yield* Effect.sleep("400 millis");
+          yield* Ref.set(confirmed, true);
+        }),
+    });
+  })
+).pipe(Layer.provide(AuthClient.layerTest()));
+
 const authClientLayer = (options?: {
+  readonly confirmsByLink?: boolean;
   readonly testUserEmail?: string;
   readonly unverifiedUser?: boolean;
 }) =>
-  AuthClient.layerTest(
-    options?.testUserEmail,
-    options?.unverifiedUser !== true
+  options?.confirmsByLink === true
+    ? confirmedByLinkLayer
+    : AuthClient.layerTest(
+        options?.testUserEmail,
+        options?.unverifiedUser !== true
+      );
+
+const tokenStoreLayer = (options?: {
+  readonly confirmsByLink?: boolean;
+  readonly staleTenantId?: string;
+}) =>
+  TokenStore.layerTest(
+    options?.staleTenantId,
+    options?.confirmsByLink === true ? "test-token" : undefined
   );
 
 const membersQueryLayer = (options?: {
@@ -218,6 +261,7 @@ const membersQueryLayer = (options?: {
 };
 
 const makeAppTestLayer = (options?: {
+  readonly confirmsByLink?: boolean;
   readonly delayMembersMs?: number;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
@@ -308,6 +352,9 @@ const makeAppTestLayer = (options?: {
         )
       : TasksQuery.layer,
     authenticateLayer(options),
+    RequestCode.layer,
+    SignInWithCode.layer,
+    SetName.layer,
     options?.failPasswordReset === true
       ? RequestPasswordReset.toLayer(() =>
           Effect.fail(
@@ -385,6 +432,7 @@ const makeAppTestLayer = (options?: {
       : RevokeInvite.layer,
     AcceptInvite.layer,
     CurrentUserQuery.layer,
+    RefreshCurrentUser.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
@@ -403,7 +451,7 @@ const makeAppTestLayer = (options?: {
       ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
     ),
     Layer.provide(authClientLayer(options)),
-    Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
+    Layer.provide(tokenStoreLayer(options)),
     Layer.provide(platform)
   );
 
@@ -441,6 +489,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* play.expect(byId("email-input")).toExist();
+        yield* play.click(Locator.text("Use a password"));
         yield* play.expect(byId("password-input")).toExist();
         yield* play.expect(byId("submit-auth-btn")).toHaveText("Sign in");
       })
@@ -685,6 +734,7 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
           inputType: "insertText",
           value: "user@example.com",
         });
+        yield* play.click(Locator.text("Use a password"));
         yield* play.fire(byId("password-input"), "input", {
           checked: false,
           composing: false,
@@ -722,6 +772,7 @@ layer(makeAppTestLayer({ failPasswordReset: true }))(
         Effect.gen(function* test() {
           const play = yield* Play.make(App, Router.props(AppRoute));
 
+          yield* play.click(Locator.text("Use a password"));
           yield* play.click(Locator.text("Forgot password?"));
           yield* fireInput(play, "forgot-email-input", "user@example.com");
           yield* play.fire(Locator.tag("form"), "submit", {
@@ -748,6 +799,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
       recordedSignUpNames.length = 0;
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* play.expect(byId("name-input")).toExist();
       yield* fireInput(play, "name-input", "  Dewi Lestari  ");
@@ -775,6 +827,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* fireInput(play, "email-input", "dewi@example.com");
       yield* fireInput(play, "password-input", "password-123");
@@ -807,6 +860,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* play.expect(byId("name-input")).toExist();
       yield* play.click(Locator.text("Sign in"));
@@ -819,6 +873,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* fireInput(play, "password-input", "password-123");
       yield* play
         .expect(byId("password-input"))
@@ -846,6 +901,7 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* fireInput(play, "email-input", "user@example.com");
+        yield* play.click(Locator.text("Use a password"));
         yield* fireInput(play, "password-input", "wrong-password-123");
         yield* play.fire(Locator.tag("form"), "submit", {
           entries: [
@@ -889,6 +945,7 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
 
+        yield* play.click(Locator.text("Use a password"));
         yield* play.fire(Locator.tag("form"), "submit", {
           entries: [
             ["email", ""],
@@ -932,6 +989,7 @@ layer(
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(byId("invite-use-password-btn"));
       yield* play.expect(byId("invite-auth-btn")).toExist();
       yield* play.click(byId("invite-mode-btn"));
       yield* play.expect(byId("invite-email-input")).toExist();
@@ -1078,6 +1136,27 @@ layer(
         .expect(Locator.text("Could not load members. Reload the page."))
         .toExist();
       yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+    })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    confirmsByLink: true,
+    initialUrl: "/verify-email?token=test-token",
+  }),
+  { buildPerTest: true }
+)("Shared sample app confirming an email while signed in", (it) => {
+  it.effect("drops the not verified notice after the link confirms it", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* TestClock.adjust("400 millis");
+      yield* play.expect(Locator.text("Your email is verified.")).toExist();
+      yield* play.click(Locator.text("Continue to sign in"));
+      yield* play.click(byId("open-account-btn"));
+      yield* play.expect(Locator.text("Test User")).toExist();
+      yield* play.expect(Locator.text("Email not verified")).toBeAbsent();
     })
   );
 });

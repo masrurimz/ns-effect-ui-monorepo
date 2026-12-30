@@ -5,6 +5,7 @@
     "equals": "1"
   },
   { "do": "goto", "path": "/" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Create an account" },
   { "do": "fill", "label": "Name", "value": "Other User" },
   { "do": "fill", "label": "Email", "value": "other@example.com" },

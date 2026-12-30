@@ -6,9 +6,33 @@ import type {
   PgRemoteQueryResultHKT,
   PgRemoteSession,
 } from "drizzle-orm/pg-proxy";
-import type { Effect } from "effect";
+import { Cause, Effect, Exit, Option, Schema } from "effect";
+import type { Context } from "effect";
 
 export type Run = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
+
+const SqlReason = Schema.Struct({
+  reason: Schema.Struct({ cause: Schema.Unknown }),
+});
+
+export const runSquashed =
+  (context: Context.Context<never>): Run =>
+  (effect) =>
+    Effect.runPromiseExitWith(context)(effect).then((exit) => {
+      if (Exit.isSuccess(exit)) {
+        return exit.value;
+      }
+
+      const error: unknown = Cause.squash(exit.cause);
+
+      const parsed = Option.getOrUndefined(
+        Effect.runSync(
+          Schema.decodeUnknownEffect(SqlReason)(error).pipe(Effect.option)
+        )
+      );
+
+      throw parsed?.reason.cause ?? error;
+    });
 
 export type Transaction = PgAsyncTransaction<PgRemoteQueryResultHKT>;
 
