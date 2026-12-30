@@ -5,6 +5,7 @@ import { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 import { Context, Effect, Layer } from "effect";
 
 import { createSession } from "./auth-session.ts";
+import { runSquashed } from "./auth-transaction.ts";
 import type { Run } from "./auth-transaction.ts";
 
 export class AuthDb extends Context.Service<
@@ -32,9 +33,7 @@ export const AuthDbLive = Layer.effect(
     const pgClient = yield* PgClient.PgClient;
     const context = yield* Effect.context();
 
-    const db = createTransactionalDb(pgClient, (effect) =>
-      Effect.runPromiseWith(context)(effect)
-    );
+    const db = createTransactionalDb(pgClient, runSquashed(context));
 
     return AuthDb.of({ db });
   })

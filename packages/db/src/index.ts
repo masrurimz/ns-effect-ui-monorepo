@@ -39,6 +39,7 @@ export {
   roleOverrides,
   seats,
   session,
+  signInCodeSends,
   tasks,
   user,
   verification,

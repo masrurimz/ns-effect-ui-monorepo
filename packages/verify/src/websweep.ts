@@ -1819,6 +1819,8 @@ const runCoarseCell = async (
 
     await page.getByLabel("Email").fill("websweep@example.com");
 
+    await page.getByText("Use a password", { exact: true }).click();
+
     await page
       .getByLabel("Password", { exact: true })
       .fill("verify-password-123");
@@ -2070,6 +2072,8 @@ page.on("pageerror", (error) => {
 
 try {
   await page.goto(base);
+
+  await page.getByText("Use a password", { exact: true }).click();
 
   await page
     .getByText("Create an account", { exact: true })

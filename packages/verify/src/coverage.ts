@@ -335,4 +335,19 @@ export const coverage: readonly Entry[] = [
     sawFail:
       "With the verified status expected as Verified! the journey failed at step 24 waiting for that text, after the real Mailpit verification link and the created task passed. Measured during development on a fresh stack.",
   },
+  {
+    check: { kind: "journey", needs: [] },
+    covers: [
+      "packages/shared-app/src/pages/sign-in/**",
+      "packages/shared-app/src/pages/invite/**",
+      "packages/shared-app/src/shared/auth/**",
+      "packages/verify/src/drive.ts",
+      "packages/verify/src/journey.ts",
+      "packages/verify/src/drivers/**",
+    ],
+    id: "email-code",
+    rule: "A new person signs in by a six-digit email code, gives a name, signs out, and signs in again by code with no name step; one wrong code is refused with a plain message and the right code still works. Answers never reveal whether an address has an account.",
+    sawFail:
+      "With the name-step title expected as 'What is your name?' the journey failed at step 11 waiting for that text, after the real Mailpit code signed the new person in. Measured on a fresh stack; restored and verified.",
+  },
 ];

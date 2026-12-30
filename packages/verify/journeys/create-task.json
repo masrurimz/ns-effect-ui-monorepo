@@ -1,5 +1,6 @@
 [
   { "do": "goto", "path": "/" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Create an account" },
   { "do": "fill", "label": "Name", "value": "Verify User" },
   { "do": "fill", "label": "Email", "value": "verify@example.com" },

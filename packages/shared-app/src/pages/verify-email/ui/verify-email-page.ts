@@ -1,11 +1,11 @@
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
 
-import { AuthLayout } from "../../../shared/auth/index.ts";
+import { AuthLayout, RefreshCurrentUser } from "../../../shared/auth/index.ts";
 import { VerifyEmailQuery } from "./verify-email-query.ts";
 
 export const VerifyEmailPagePropsSchema = Schema.Struct({
@@ -37,7 +37,10 @@ export const VerifyEmailPageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: {
-    ClickedSignIn: ($) => $.emit(VerifyEmailEventsSchema.RequestedSignIn()),
+    ClickedSignIn: ($) =>
+      $.emit(VerifyEmailEventsSchema.RequestedSignIn()).run(
+        RefreshCurrentUser.make().pipe(Command.asNoop)
+      ),
   },
   view(h) {
     const result = h.queries.verification;

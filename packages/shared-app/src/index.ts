@@ -24,7 +24,10 @@ import {
   Authenticate,
   CurrentUserQuery,
   RefreshCurrentUser,
+  RequestCode,
   SessionQuery,
+  SetName,
+  SignInWithCode,
   SignOut,
 } from "./shared/auth/index.ts";
 import {
@@ -75,6 +78,8 @@ export { AuthClient } from "./shared/auth/auth-client.ts";
 export type {
   AuthClientService,
   AuthCredentials,
+  CodeSignInInput,
+  CodeSignInResult,
   SignUpCredentials,
 } from "./shared/auth/auth-client.ts";
 
@@ -90,6 +95,12 @@ export { decodeStoredToken, TokenStore } from "./shared/auth/token-store.ts";
 export type { TokenStoreService } from "./shared/auth/token-store.ts";
 
 export { Authenticate } from "./shared/auth/index.ts";
+
+export { RequestCode } from "./shared/auth/index.ts";
+
+export { SetName } from "./shared/auth/index.ts";
+
+export { SignInWithCode } from "./shared/auth/index.ts";
 
 export { SessionQuery } from "./shared/auth/index.ts";
 
@@ -139,6 +150,9 @@ export const SharedDomainLayer = Layer.mergeAll(
   PendingInvitesQuery.layer,
   SwitchWorkspace.layer,
   Authenticate.layer,
+  RequestCode.layer,
+  SignInWithCode.layer,
+  SetName.layer,
   RequestPasswordReset.layer,
   ResetPassword.layer,
   ResendVerification.layer,

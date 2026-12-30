@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
@@ -193,7 +194,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
-  ReturnedAfterRefresh: {},
   ReturnedToSignIn: {},
   SignedOut: {},
 });
@@ -223,6 +223,15 @@ const isTaskRoute = Predicate.some([
   Predicate.isTagged("TasksToday"),
   Predicate.isTagged("TasksUpcoming"),
 ]);
+
+const needsNameStep = (
+  signedIn: boolean,
+  user: AsyncResult.AsyncResult<{ readonly name: string } | null, AuthFailure>
+): boolean =>
+  signedIn &&
+  AsyncResult.isSuccess(user) &&
+  user.value !== null &&
+  Str.trim(user.value.name) === "";
 
 const removeTask = (id: string) =>
   DeleteTaskCommand.make({ id }).pipe(
@@ -655,7 +664,8 @@ const pageBodyFor = (
   h: Html.H<AppMessage>,
   model: AppModel,
   signedIn: boolean | null,
-  shellMode: ShellMode
+  shellMode: ShellMode,
+  needsName: boolean
 ) => {
   let body;
   let inShell = false;
@@ -698,6 +708,16 @@ const pageBodyFor = (
     });
   } else if (signedIn === null) {
     body = null;
+  } else if (needsName) {
+    body = SignInPageNoDeps(h, {
+      key: "sign-in",
+      onEmit: {
+        Authenticated: () => AppMessageSchema.Authenticated(),
+        RequestedForgotPassword: () =>
+          AppMessageSchema.RequestedForgotPassword(),
+        RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
+      },
+    });
   } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
     body = SignUpPageNoDeps(h, {
       key: "sign-up",
@@ -1087,16 +1107,9 @@ export const App = Html.component({
 
     ReturnedToSignIn: ($) =>
       $.run(
-        RefreshCurrentUser.make({}).pipe(
-          Command.match({
-            onFailure: () => AppMessageSchema.ReturnedAfterRefresh(),
-            onSuccess: () => AppMessageSchema.ReturnedAfterRefresh(),
-          })
-        )
+        RefreshCurrentUser.make().pipe(Command.asNoop),
+        AppNavigation.SignIn.replace().pipe(Command.asNoop)
       ),
-
-    ReturnedAfterRefresh: ($) =>
-      $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     SignedOut: ($) =>
       $.evolve({ syncCycle: (c) => c + 1 }).run(
@@ -1384,7 +1397,9 @@ export const App = Html.component({
     const sessionLoading = AsyncResult.isInitial(h.queries.session);
     const shellMode = shellModeFor(modeInputOf(model));
 
-    const page = pageBodyFor(h, model, signedIn, shellMode);
+    const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
+
+    const page = pageBodyFor(h, model, signedIn, shellMode, needsName);
 
     const { body } = page;
 
