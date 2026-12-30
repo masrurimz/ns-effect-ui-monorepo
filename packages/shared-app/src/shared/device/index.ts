@@ -32,5 +32,3 @@ export {
   watchKeyboard,
   watchKeyboardShortcuts,
 } from "./keyboard.ts";
-
-export type { KeyboardShortcut } from "./keyboard.ts";
