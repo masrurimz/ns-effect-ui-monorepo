@@ -12,7 +12,7 @@ import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   AuthFailureReasonSchema,
   AuthFieldError,
-  AuthMark,
+  AuthLayout,
   AuthPasswordField,
   AuthTextField,
   Authenticate,
@@ -22,8 +22,9 @@ import {
   SessionQuery,
   SignOut,
   authFailureErrors,
+  emailLooksValid,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle, roleLabel } from "../../../shared/ui/blocks/index.ts";
+import { roleLabel } from "../../../shared/ui/blocks/index.ts";
 import { AcceptInvite } from "./accept-invite.ts";
 import { InvitePreviewQuery } from "./invite-preview-query.ts";
 
@@ -148,41 +149,59 @@ const inviteBodyText = (input: {
   return checkingInvite;
 };
 
-const InviteHeader = (
-  h: Html.H<InvitePageMessage>,
-  preview: InvitePreview | null,
-  bodyText: string
-) => {
-  if (preview?.status === "pending") {
-    const role = Str.toLowerCase(roleLabel(preview.roleKey));
-    const article = /^[aeiou]/u.test(role) ? "an" : "a";
+interface InviteLayoutInput {
+  readonly model: InvitePageModel;
+  readonly pending: boolean;
+  readonly preview: InvitePreview | null;
+  readonly showAccept: boolean;
+  readonly showAuth: boolean;
+}
 
-    return h.div
-      .class("flex flex-col gap-2")
-      .children(
-        h.h1
-          .class("m-0 text-3xl leading-9 font-semibold tracking-tight")
-          .children(`Join ${preview.workspaceName}`),
-        h.p
-          .class("text-base text-muted-foreground")
-          .children(
-            `You're invited as ${article} ${role}. This invite is for `,
-            h.b.class("font-semibold text-foreground").children(preview.email),
-            "."
-          )
-      );
+const inviteLayout = (input: InviteLayoutInput) => {
+  if (!input.pending || input.preview === null) {
+    return { detail: null, progress: 0, title: "Workspace invite" };
   }
 
-  return h.div
-    .class("flex flex-col gap-2")
-    .children(
-      PageTitle(h, "Workspace invite"),
-      h.p
-        .id("invite-status")
-        .attr("role", "status")
-        .class("text-base text-muted-foreground")
-        .children(bodyText)
-    );
+  const role = Str.toLowerCase(roleLabel(input.preview.roleKey));
+
+  const article = /^[aeiou]/u.test(role) ? "an" : "a";
+
+  const detail = `You're invited as ${article} ${role}. This invite is for ${input.preview.email}.`;
+
+  if (input.showAccept) {
+    return {
+      detail,
+      progress: 3,
+      title: `Join ${input.preview.workspaceName}`,
+    };
+  }
+
+  if (!input.showAuth) {
+    return {
+      detail,
+      progress: 0,
+      title: `Join ${input.preview.workspaceName}`,
+    };
+  }
+
+  if (input.model.mode === "sign-up") {
+    return {
+      detail,
+      progress:
+        2 +
+        (Str.trim(input.model.name) === "" ? 0 : 2) +
+        (input.model.password.length >= MIN_PASSWORD_LENGTH ? 2 : 0),
+      title: `Join ${input.preview.workspaceName}`,
+    };
+  }
+
+  return {
+    detail,
+    progress:
+      (emailLooksValid(input.model.email) ? 3 : 0) +
+      (input.model.password === "" ? 0 : 3),
+    title: `Join ${input.preview.workspaceName}`,
+  };
 };
 
 const authSubmitLabel = (model: InvitePageModel) => {
@@ -486,14 +505,28 @@ export const InvitePageNoDeps = Html.component({
 
     const settled = !pending && bodyText !== checkingInvite;
 
-    return Page(h).children(
-      AuthMark(h, settled ? "warn" : "brand"),
-      h.div.class("flex flex-col gap-5").children(
-        InviteHeader(h, pending ? preview : null, bodyText),
+    const layout = inviteLayout({
+      model,
+      pending,
+      preview,
+      showAccept: sections.showAccept,
+      showAuth: sections.showAuth,
+    });
+
+    return AuthLayout(h, {
+      detail: layout.detail,
+      progress: layout.progress,
+      title: layout.title,
+      children: [
+        h.p
+          .id("invite-status")
+          .attr("role", "status")
+          .class("text-base text-muted-foreground")
+          .children(pending ? "" : bodyText),
         sections.showAuth && preview !== null
           ? InviteAuthCard(h, model)
           : h.span.class("hidden"),
-        sections.showMismatch
+        ...(sections.showMismatch
           ? [
               h.p
                 .id("invite-mismatch")
@@ -510,7 +543,7 @@ export const InvitePageNoDeps = Html.component({
                 .id("invite-sign-out-btn")
                 .children("Sign out"),
             ]
-          : h.span.class("hidden"),
+          : [h.span.class("hidden")]),
         sections.showAccept
           ? Button(h, {
               class: "w-full",
@@ -529,8 +562,8 @@ export const InvitePageNoDeps = Html.component({
               .class("text-sm text-destructive")
               .children(model.acceptError)
           : h.span.class("hidden"),
-        InviteExit(h, settled, signedIn)
-      )
-    );
+        InviteExit(h, settled, signedIn),
+      ],
+    });
   },
 });

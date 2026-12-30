@@ -9,15 +9,15 @@ import { Button } from "#ui/button";
 import {
   AuthFailureReasonSchema,
   AuthFieldError,
-  AuthMark,
+  AuthLayout,
   AuthPasswordField,
   AuthTextField,
   Authenticate,
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
   authFailureErrors,
+  emailLooksValid,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 
 export const SignUpPagePropsSchema = Schema.Struct({});
 
@@ -133,10 +133,14 @@ export const SignUpPageNoDeps = Html.component({
       $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
-    return Page(h).children(
-      AuthMark(h, "brand"),
-      h.div.class("flex flex-col gap-5").children(
-        PageTitle(h, "Create your account"),
+    return AuthLayout(h, {
+      detail: null,
+      progress:
+        (Str.trim(model.name) === "" ? 0 : 2) +
+        (emailLooksValid(model.email) ? 2 : 0) +
+        (Redacted.value(model.password).length >= MIN_PASSWORD_LENGTH ? 2 : 0),
+      title: "Create your account",
+      children: [
         h.form
           .class("flex flex-col gap-5")
           .on("submit", SignUpPageMessageSchema.ClickedAuthenticate())
@@ -204,8 +208,8 @@ export const SignUpPageNoDeps = Html.component({
             size: "touch-link",
             variant: "link",
           }).children("Sign in")
-        )
-      )
-    );
+        ),
+      ],
+    });
   },
 });

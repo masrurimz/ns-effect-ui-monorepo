@@ -8,12 +8,11 @@ import { Button } from "#ui/button";
 
 import {
   AuthFailureReasonSchema,
-  AuthMark,
+  AuthLayout,
   AuthPasswordField,
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
 } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
 import { ResetPassword } from "./reset-password.ts";
 
 export const ResetPasswordPagePropsSchema = Schema.Struct({
@@ -108,21 +107,14 @@ export const ResetPasswordPageNoDeps = Html.component({
     const { token } = h.props;
 
     if (token === null || token === "" || model.linkDead) {
-      return Page(h).children(
-        AuthMark(h, "warn"),
-        h.div.class("flex flex-col gap-5").children(
-          h.div
-            .class("flex flex-col gap-2")
-            .children(
-              PageTitle(h, "This link no longer works"),
-              h.p
-                .class("text-base text-muted-foreground")
-                .children(
-                  token === null || token === ""
-                    ? "This link is missing its reset token. We can send a new one."
-                    : "It has expired or was already used. We can send a new one."
-                )
-            ),
+      return AuthLayout(h, {
+        detail:
+          token === null || token === ""
+            ? "This link is missing its reset token. We can send a new one."
+            : "It has expired or was already used. We can send a new one.",
+        progress: 0,
+        title: "This link no longer works",
+        children: [
           Button(h, {
             class: "w-full",
             onPress: ResetPasswordMessageSchema.ClickedForgot(),
@@ -132,22 +124,17 @@ export const ResetPasswordPageNoDeps = Html.component({
             onPress: ResetPasswordMessageSchema.ClickedSignIn(),
             size: "touch-link",
             variant: "link",
-          }).children("Back to sign in")
-        )
-      );
+          }).children("Back to sign in"),
+        ],
+      });
     }
 
-    return Page(h).children(
-      AuthMark(h, "brand"),
-      h.div.class("flex flex-col gap-5").children(
-        h.div
-          .class("flex flex-col gap-2")
-          .children(
-            PageTitle(h, "Choose a new password"),
-            h.p
-              .class("text-base text-muted-foreground")
-              .children("You'll be signed out on your other devices.")
-          ),
+    return AuthLayout(h, {
+      detail: "You'll be signed out on your other devices.",
+      progress:
+        Redacted.value(model.password).length >= MIN_PASSWORD_LENGTH ? 6 : 0,
+      title: "Choose a new password",
+      children: [
         h.form
           .class("flex flex-col gap-5")
           .on("submit", ResetPasswordMessageSchema.ClickedSubmit())
@@ -177,8 +164,8 @@ export const ResetPasswordPageNoDeps = Html.component({
               .id("submit-reset-btn")
               .attr("aria-busy", model.busy ? "true" : "false")
               .children(model.busy ? "Saving…" : "Save password")
-          )
-      )
-    );
+          ),
+      ],
+    });
   },
 });
