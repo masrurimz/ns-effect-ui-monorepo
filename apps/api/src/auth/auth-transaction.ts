@@ -1,4 +1,5 @@
 import type { PgClient } from "@effect/sql-pg";
+import { APIError } from "better-auth/api";
 import type { EmptyRelations } from "drizzle-orm";
 import type { PgDialect, PgTransactionConfig } from "drizzle-orm/pg-core";
 import { PgAsyncTransaction } from "drizzle-orm/pg-core/async";
@@ -13,6 +14,12 @@ export type Run = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
 
 const SqlReason = Schema.Struct({
   reason: Schema.Struct({ cause: Schema.Unknown }),
+});
+
+const PgErrorBody = Schema.Struct({
+  cause: Schema.optional(Schema.Unknown),
+  code: Schema.optional(Schema.String),
+  message: Schema.optional(Schema.String),
 });
 
 export const runSquashed =
@@ -31,7 +38,41 @@ export const runSquashed =
         )
       );
 
-      throw parsed?.reason.cause ?? error;
+      const cause = parsed?.reason.cause ?? error;
+
+      let level: unknown = cause;
+      let trigger = false;
+
+      for (let depth = 0; depth < 5 && level !== undefined; depth += 1) {
+        const pgError = Option.getOrUndefined(
+          Effect.runSync(
+            Schema.decodeUnknownEffect(PgErrorBody)(level).pipe(Effect.option)
+          )
+        );
+
+        if (pgError === undefined) {
+          break;
+        }
+
+        if (
+          pgError.code === "23514" &&
+          pgError.message === "no credential account for unverified user"
+        ) {
+          trigger = true;
+          break;
+        }
+
+        level = pgError.cause;
+      }
+
+      if (trigger) {
+        throw new APIError("UNAUTHORIZED", {
+          code: "SESSION_CREDENTIAL_GONE",
+          message: "Session revoked",
+        });
+      }
+
+      throw cause;
     });
 
 export type Transaction = PgAsyncTransaction<PgRemoteQueryResultHKT>;

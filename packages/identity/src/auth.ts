@@ -22,6 +22,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { and, eq } from "drizzle-orm";
 import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 import {
+  Cause,
   Config,
   Context,
   Deferred,
@@ -112,13 +113,30 @@ export const makeAuth = (config: {
   const schema = { account, session, user, verification };
   const { origin } = new URL(config.baseURL);
 
+  const CodedMailCause = Schema.Struct({
+    cause: Schema.Struct({ code: Schema.optional(Schema.String) }),
+  });
+
   const sendMail = (message: MailMessage, kind: string) =>
     Effect.runPromise(
       Effect.gen(function* deliver() {
         const exit = yield* Effect.exit(config.mailer.send(message));
 
         if (Exit.isFailure(exit)) {
-          yield* Effect.logError("Mail delivery failed", { kind });
+          const failure = Cause.squash(exit.cause);
+
+          const decoded = Option.getOrUndefined(
+            yield* Schema.decodeUnknownEffect(CodedMailCause)(failure).pipe(
+              Effect.option
+            )
+          );
+
+          const rawCode = decoded?.cause.code ?? "unknown";
+          const code = /^[A-Za-z0-9_-]{1,64}$/u.test(rawCode)
+            ? rawCode
+            : "unknown";
+
+          yield* Effect.logError("Mail delivery failed", { code, kind });
         }
       })
     );
@@ -428,7 +446,15 @@ export const makeAuth = (config: {
 
               if (sent > 10) {
                 yield* releaseSendLock(ctx.request);
-                blocked = Response.json({ success: true });
+
+                const body = yield* Schema.encodeEffect(
+                  Schema.fromJsonString(Schema.Unknown)
+                )({ success: true });
+
+                blocked = new Response(body, {
+                  headers: { "content-type": "application/json" },
+                  status: 200,
+                });
               }
             } else if (
               ctx.path === "/sign-in/email-otp" &&
@@ -524,6 +550,7 @@ export const makeAuth = (config: {
         )
       ),
     },
+    onAPIError: { throw: true },
     rateLimit: rateLimitOptions,
     plugins: [
       bearer(),

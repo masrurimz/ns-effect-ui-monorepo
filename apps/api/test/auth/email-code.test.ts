@@ -8,7 +8,7 @@ import {
   verification,
 } from "@ns-effect-ui/db";
 import { eq } from "drizzle-orm";
-import { ConfigProvider, DateTime, Effect, Schema } from "effect";
+import { ConfigProvider, DateTime, Deferred, Effect, Fiber, Schema } from "effect";
 import * as Arr from "effect/Array";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as Option from "effect/Option";
@@ -45,7 +45,11 @@ const postAuth = Effect.fn("postAuth")(function* postAuth(
 
   const response = yield* HttpClient.execute(withAuth);
 
-  return { status: response.status, text: yield* response.text };
+  return {
+    contentType: response.headers["content-type"] ?? "",
+    status: response.status,
+    text: yield* response.text,
+  };
 });
 
 const getAuth = Effect.fn("getAuth")(function* getAuth(
@@ -128,7 +132,8 @@ const renameTable = Effect.fn("renameTable")(function* renameTable(
       ConfigProvider.ConfigProvider,
       ConfigProvider.fromEnv({
         env: {
-          DATABASE_MIGRATE_URL: databaseUrl.replace(
+          DATABASE_MIGRATE_URL: Str.replace(
+            databaseUrl,
             "ns_app:apppass",
             "postgres:postgres"
           ),
@@ -138,6 +143,41 @@ const renameTable = Effect.fn("renameTable")(function* renameTable(
     )
   );
 });
+
+const deleteCredentialWhileHeld = Effect.fn("deleteCredentialWhileHeld")(
+  function* deleteCredentialWhileHeld(
+    databaseUrl: string,
+    userId: string,
+    started: Deferred.Deferred<void>,
+    release: Deferred.Deferred<void>
+  ) {
+    return yield* Effect.gen(function* holdRow() {
+      const db = yield* Database;
+
+      yield* db.withTenant(
+        "credential-hold",
+        Effect.gen(function* locked() {
+          yield* db.execute(
+            sql`SELECT id FROM account WHERE user_id = ${userId} AND provider_id = 'credential' FOR UPDATE`
+          );
+
+          yield* Deferred.succeed(started, undefined);
+          yield* Deferred.await(release);
+
+          yield* db.execute(
+            sql`DELETE FROM account WHERE user_id = ${userId} AND provider_id = 'credential'`
+          );
+        })
+      );
+    }).pipe(
+      Effect.provide(Database.layer),
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnv({ env: { DATABASE_URL: databaseUrl } })
+      )
+    );
+  }
+);
 
 const expireSendLimits = Effect.fn("expireSendLimits")(
   function* expireSendLimits(databaseUrl: string) {
@@ -672,6 +712,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           const api = yield* TestApi;
           let surviving = 0;
           let passwordOk = 0;
+          let serverErrors = 0;
 
           for (let round = 0; round < 12; round += 1) {
             const email = `race-code-${round}@example.com`;
@@ -701,6 +742,10 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
               results,
               (reply) => reply.status === 200
             ).length;
+            serverErrors += Arr.filter(
+              Arr.drop(results, 1),
+              (reply) => reply.status >= 500
+            ).length;
 
             const codeBody = yield* Schema.decodeUnknownEffect(
               OtpSignInResponse
@@ -721,7 +766,45 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           }
 
           expect(passwordOk).toBeGreaterThan(0);
+          expect(serverErrors).toBe(0);
           expect(surviving).toBe(0);
+        })
+    );
+
+    it.effect(
+      "answers 401 when a sign-in loses the takeover race in the database",
+      () =>
+        Effect.gen(function* triggerStatus() {
+          clearTestMails();
+          const api = yield* TestApi;
+          const email = "code-trigger-status@example.com";
+          const { userId } = yield* signUp(email);
+
+          const started = yield* Deferred.make<void>();
+          const release = yield* Deferred.make<void>();
+
+          const holder = yield* Effect.forkChild(
+            deleteCredentialWhileHeld(api.databaseUrl, userId, started, release)
+          );
+
+          yield* Deferred.await(started);
+
+          const attempt = yield* Effect.forkChild(
+            postAuth("/sign-in/email", { email, password: "password-123" })
+          );
+
+          yield* Effect.sleep("750 millis");
+          yield* Deferred.succeed(release, undefined);
+
+          const result = yield* Fiber.join(attempt);
+
+          yield* Fiber.join(holder);
+
+          expect(result.status).toBe(401);
+
+          const rows = yield* sessionsForUser(api.databaseUrl, userId);
+
+          expect(rows).toHaveLength(1);
         })
     );
 
@@ -764,6 +847,8 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         expect(sent.status).toBe(200);
         expect(output).toContain("Mail delivery failed");
         expect(output).toContain("sign-in-code");
+        expect(output).toContain("ECONNREFUSED");
+        expect(output).not.toContain("smtp down");
         expect(output).not.toContain(email);
         expect(output).not.toMatch(/\d{6} is your App sign-in code/u);
         expect(testMails).toHaveLength(0);
@@ -957,6 +1042,29 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           yield* Effect.sleep("200 millis");
 
           expect(testMails).toHaveLength(1);
+        })
+    );
+
+    it.effect(
+      "answers over-cap sends exactly like normal sends",
+      () =>
+        Effect.gen(function* overCapAnswer() {
+          clearTestMails();
+          const email = "code-overcap-answer@example.com";
+
+          const first = yield* requestCode(email);
+
+          expect(first.status).toBe(200);
+
+          for (let send = 0; send < 9; send += 1) {
+            yield* requestCode(email);
+          }
+
+          const overCap = yield* requestCode(email);
+
+          expect(overCap.status).toBe(first.status);
+          expect(overCap.text).toBe(first.text);
+          expect(overCap.contentType).toBe(first.contentType);
         })
     );
 

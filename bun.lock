@@ -41,6 +41,7 @@
         "@ns-effect-ui/db": "workspace:*",
         "@ns-effect-ui/domain": "workspace:*",
         "@ns-effect-ui/identity": "workspace:*",
+        "better-auth": "1.7.32",
         "drizzle-orm": "catalog:",
         "effect": "catalog:",
       },

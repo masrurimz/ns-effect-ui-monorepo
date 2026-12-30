@@ -45,7 +45,13 @@ const testMailer = Layer.succeed(
     send: (message) =>
       Effect.suspend(() => {
         if (mailOutage.down) {
-          return Effect.fail(new MailError({ cause: new Error("smtp down") }));
+          return Effect.fail(
+            new MailError({
+              cause: Object.assign(new Error("smtp down"), {
+                code: "ECONNREFUSED",
+              }),
+            })
+          );
         }
 
         testMails.push(message);
