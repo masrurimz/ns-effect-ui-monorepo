@@ -1,0 +1,5 @@
+import { chromium } from "/home/zahid/work/labs/ns-effect-ui/packages/verify/node_modules/playwright-core";
+const d = import.meta.dir, b = await chromium.launch({ executablePath: "/usr/bin/chromium" });
+for (const [W, H] of [[320, 640], [390, 844]]) { const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 }); await p.goto(`file://${d}/index.html?theme=light#/home`); await p.getByRole("checkbox").first().click(); await p.locator(".toast").waitFor(); await p.waitForTimeout(500);
+ const r = await p.evaluate(() => { const t = document.querySelector(".toast")!.getBoundingClientRect(), k = document.querySelector(".dock")!.getBoundingClientRect(); return { toastBottom: t.bottom, barTop: k.top - 10 }; }); console.log(r.toastBottom <= r.barTop ? "ok" : "FAIL", "undo clears the bar", W, JSON.stringify(r)); await p.close(); }
+await b.close();

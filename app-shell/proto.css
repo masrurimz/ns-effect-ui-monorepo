@@ -196,32 +196,33 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 @media(min-width:600px) and (max-width:1023px){[data-nav=rail] .side .branch .it{min-height:44px}}
 .pop .opt[aria-current]{background:var(--tone);color:var(--on-tone);font-weight:640}
 
-/* closed sidebar, marks: quiet icons, one mark per page inside the section you are in */
-.rm[data-os].calm[data-nav=rail]{--sw:84px}
-.rm[data-nav=rail] .tree{padding-top:2px}.rm[data-nav=rail] .tree li{width:46px;border-radius:15px;position:relative}
-.rm[data-nav=rail] .side .tree .it{width:46px;min-height:44px;border-radius:15px;color:var(--muted)}.rm[data-nav=rail] .side .tree .it:hover{background:none}
-.rm[data-nav=rail] .tree li:hover:not(:has([aria-current])),.rm[data-nav=rail] .tree li.lit:not(:has([aria-current])){background:var(--hover)}.rm[data-nav=rail] .tree li:hover .it,.rm[data-nav=rail] .tree li.lit .it{color:var(--ink)}
-.rm[data-nav=rail] .side .it .grow{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.rm[data-os].calm[data-nav=rail] .tree .mark{background:var(--card);border-radius:15px;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgb(20 24 22/.06)}
-.rm[data-os].calm[data-nav=rail] .side .tree li .it[aria-current]{color:var(--brand)}
-.rm[data-nav=rail] .side .tree .it .bdg.hot{left:26px;top:4px}
+/* one hue, three steps. The page you are on is strongest, its parents are lighter. Lightness is fixed, so contrast holds for every colour */
+:root,.tint{--s1:oklch(.903 calc(var(--c)*.15) var(--h));--s2:oklch(.878 calc(var(--c)*.23) var(--h));--s3:oklch(.8 calc(var(--c)*.62) var(--h));--on-s:oklch(.24 calc(var(--c)*.6) var(--h))}
+.dark,.dark .tint{--s1:oklch(.205 calc(var(--c)*.13) var(--h));--s2:oklch(.26 calc(var(--c)*.21) var(--h));--s3:oklch(.42 calc(var(--c)*.62) var(--h));--on-s:oklch(.96 calc(var(--c)*.12) var(--h))}
+.u0{--s:var(--s3)}.u1{--s:var(--s2)}.u2{--s:var(--s1)}
+/* open sidebar and phone menu: the open section is a layer, the group inside it the next one */
+.side .tree li:is(.u1,.u2):has(>.branch),.menu .tree li:is(.u1,.u2):has(>.branch){background:var(--s);border-radius:var(--r-sel,12px)}
+html:not(.rm) .tree li:is(.u1,.u2)>.branch{margin:0!important;padding:0}html:not(.rm) .tree li:is(.u1,.u2)>.branch:before{display:none}
+html:not(.rm) .tree li:is(.u1,.u2)>.branch>li>.ir>.it{padding-left:42px}html:not(.rm) .tree .branch .branch>li>.ir>.it{padding-left:56px!important}
+[data-os].calm .tree .mark{background:var(--s3);z-index:1}.tree .it,.tree .tg{z-index:2}[data-os].calm .side .tree .it[aria-current],[data-os].calm .menu .tree .it[aria-current]{color:var(--on-s)}[data-os].calm .tree .it[aria-current] svg.i{color:inherit}
+[data-os].calm .tree .it[aria-current] .bdg:not(.hot){color:inherit;background:color-mix(in oklab,var(--on-s) 10%,transparent)}
+/* phone bar: size, place and tabs are the original. Only the row under it takes the sidebar's tone, and the page rounds off above it */
+[data-os].calm .views .mark2{background:var(--s3)}[data-os].calm .views [aria-current]{color:var(--on-s)}
+.dock .crumb.glass{background:var(--canvas);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dock .crumb:before{content:"";position:absolute;pointer-events:none;left:0;right:0;top:-21.5px;height:22px;background:radial-gradient(circle at 100% 0,transparent 21.5px,var(--canvas) 22px) left/22px 100% no-repeat,radial-gradient(circle at 0 0,transparent 21.5px,var(--canvas) 22px) right/22px 100% no-repeat}
+/* closed sidebar: same tile as before, its parents show behind it */
 .mks{display:none}
-.rm[data-nav=rail] .tree ul{display:flex;flex-direction:column;align-items:center}
-.rm[data-nav=rail] .tree .mark{display:none}.rm[data-nav=rail] .side{padding-inline:0!important}.rm[data-nav=rail] .side .tree{width:100%;margin-inline:0;padding-inline:0}
-.rm[data-nav=rail] .tree li:has(.mks){width:68px;margin-block:6px;border-radius:34px;background:none}
-.rm[data-nav=rail] li:has(.mks)>.ir{display:none}
-.rm[data-nav=rail] .mks{--w:68px;--p:29px;position:relative;display:block;width:var(--w);height:calc(var(--w) + (var(--n) - 1)*var(--p));border-radius:34px;color:var(--ink)}
-.ly{position:absolute;left:0;right:0;top:calc(var(--k)*var(--p));bottom:0;border-radius:34px;display:flex;flex-direction:column;align-items:center;padding-top:10px;background:color-mix(in oklab,var(--brand) calc(var(--up)*11%),var(--card));box-shadow:0 0 0 .5px color-mix(in oklab,var(--brand) 22%,transparent),0 -3px 8px -3px color-mix(in oklab,var(--brand) 26%,transparent);transition:transform .3s cubic-bezier(.3,1.35,.5,1)}
-.ly .wh{max-width:53px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:15px;font-weight:580}
-.ly:has(.fi){padding-top:14px;gap:5px;box-shadow:0 0 0 .5px color-mix(in oklab,var(--brand) 18%,transparent),0 -3px 9px -3px color-mix(in oklab,var(--brand) 30%,transparent),0 5px 14px -7px rgb(20 24 22/.35)}
-.ly:has(.fi) .wh{font-weight:680;color:var(--brand)}.fi{display:grid;place-items:center;height:22px;color:var(--brand)}.fi .i{width:21px;height:21px}
-.dark .ly{background:color-mix(in oklab,var(--brand) calc(7% + var(--up)*15%),var(--card));box-shadow:0 0 0 .5px rgb(255 255 255/.2),0 -4px 10px -3px rgb(0 0 0/.55)}
-.mks .bdg.hot{position:absolute;top:-4px;left:auto;right:-1px;z-index:2;min-width:16px;height:16px;line-height:16px;font-size:10px;padding:0 4px;box-shadow:0 0 0 2px var(--canvas)}
-li:hover>.mks .ly,li.lit>.mks .ly{transform:translateY(calc(var(--up)*-2px))}
-.mks:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-@media(forced-colors:active){.ly{border:1px solid CanvasText}}
+.rm[data-nav=rail] .side .tree{margin-inline:-7px;padding-inline:7px;width:auto;align-self:stretch}
+.rm[data-nav=rail] .tree .mark,.rm[data-nav=rail] li:has(.mks)>.ir{display:none}
+.rm[data-nav=rail] .mks{--p:25px;position:relative;display:block;width:64px;height:calc(54px + (var(--n) - 1)*var(--p));margin-inline:auto;color:var(--on-s)}
+.ly{position:absolute;left:0;right:0;top:calc(var(--k)*var(--p));bottom:0;border-radius:var(--r-sel,12px);display:flex;flex-direction:column;align-items:center;padding-top:6px;background:var(--s);transition:transform .22s cubic-bezier(.2,.9,.25,1)}
+.ly .wh{max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:14px;font-weight:560}
+.ly.u0{padding:0;justify-content:center;gap:3px}.ly.u0 .wh{font-weight:680}.fi{display:grid}.fi .i{width:21px;height:21px}
+.mks .bdg.hot{position:absolute;top:-5px;right:-3px;left:auto;z-index:2;min-width:16px;height:16px;line-height:16px;font-size:10px;padding:0 4px;box-shadow:0 0 0 2px var(--canvas)}
+.mks:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--r-sel,12px)}
 .dark .blm{background:color-mix(in oklab,var(--card) 90%,#fff);box-shadow:0 0 0 1px rgb(255 255 255/.12),0 18px 44px -10px rgb(0 0 0/.8)}
-.rm .ch{max-width:620px}
+.blm button[aria-current]{background:var(--s3)!important;color:var(--on-s)!important}
+@media(forced-colors:active){.ly{border:1px solid CanvasText}}
 .blm{position:fixed;z-index:20;min-width:196px;padding:8px;border-radius:18px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 2px 6px rgb(20 24 22/.06),0 18px 44px -14px rgb(20 24 22/.32);font-size:14px;display:flex;flex-direction:column;gap:1px}
 .blm:before{content:"";position:absolute;left:-14px;top:0;bottom:0;width:16px}
 .blm p{padding:6px 12px 7px;font-weight:660;font-size:14px;line-height:20px;letter-spacing:-.005em}
