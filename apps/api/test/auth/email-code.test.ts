@@ -994,6 +994,28 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
       })
     );
 
+    it.effect("counts look-alike letters against the real mailbox cap", () =>
+      Effect.gen(function* lookAlikeCap() {
+        clearTestMails();
+        const email = "code-lookalike@example.com";
+        const lookAlike = "code-loo\u212Aali\u212Ae@example.com";
+
+        for (let send = 0; send < 10; send += 1) {
+          const reply = yield* requestCode(email);
+
+          expect(reply.status).toBe(200);
+        }
+
+        const extra = yield* requestCode(lookAlike);
+
+        expect(extra.status).toBe(200);
+
+        yield* Effect.sleep("200 millis");
+
+        expect(testMails).toHaveLength(10);
+      })
+    );
+
     it.effect(
       "releases the send lock at once when the counter fails",
       () =>

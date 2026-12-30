@@ -427,7 +427,7 @@ export const makeAuth = (config: {
               ctx.path === "/email-otp/send-verification-otp" &&
               parsed?.type === "sign-in" &&
               parsed.email !== undefined &&
-              emailPattern.test(parsed.email)
+              emailPattern.test(Str.toLowerCase(parsed.email))
             ) {
               const normalized = Str.toLowerCase(parsed.email);
 
