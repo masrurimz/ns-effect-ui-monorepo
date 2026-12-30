@@ -113,7 +113,9 @@ const ProfileCard = (
         user === null
           ? RowText(h, { detail: null, title: pending })
           : h.div
-              .class("flex min-w-0 flex-1 flex-row flex-wrap items-center gap-3")
+              .class(
+                "flex min-w-0 flex-1 flex-row flex-wrap items-center gap-3"
+              )
               .children(
                 h.div
                   .class(
