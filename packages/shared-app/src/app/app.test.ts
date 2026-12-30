@@ -2011,6 +2011,31 @@ layer(
   );
 });
 
+layer(makeAppTestLayer({ delayTasksMs: 2000 }), { buildPerTest: true })(
+  "Shared sample app task tick refetch",
+  (it) => {
+    it.effect("keeps the other rows while tasks refetch after a tick", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* TestClock.adjust("2 seconds");
+        yield* play.expect(dialogTask).toExist();
+        yield* play.click(Locator.attr("data-task-circle", "t-3"));
+        yield* play.expect(byId("tasks-loading")).toBeAbsent();
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toExist();
+        yield* TestClock.adjust("2 seconds");
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toExist();
+      })
+    );
+  }
+);
+
 const pendingDeleteLog: string[] = [];
 
 const switchWorkspaceFromSidebar = (

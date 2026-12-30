@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Command, Head, Router, UiSchema } from "effect/ui";
@@ -89,6 +90,7 @@ export const AppModelSchema = Schema.Struct({
   branchClosedIds: Schema.Array(Schema.String),
   branchOpenIds: Schema.Array(Schema.String),
   compactMode: Schema.Boolean,
+  currentTenantId: Schema.NullOr(Schema.String),
   draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
@@ -301,55 +303,25 @@ const navTravel = (model: AppModel, to: AppPage): string | null =>
   model.reducedMotion ? null : travelType(spaces, pageOf(model.route._tag), to);
 
 const pushPage = (page: string) => {
-  switch (page) {
-    case "Account": {
-      return AppNavigation.Account.push().pipe(Command.asNoop);
-    }
+  const pushes = {
+    Account: () => AppNavigation.Account.push(),
+    AccountSettings: () => AppNavigation.AccountSettings.push(),
+    AccountWorkspaces: () => AppNavigation.AccountWorkspaces.push(),
+    Charts: () => AppNavigation.Charts.push(),
+    Home: () => AppNavigation.Home.push(),
+    Members: () => AppNavigation.Members.push(),
+    NewTask: () => AppNavigation.NewTask.push(),
+    TasksAll: () => AppNavigation.TasksAll.push(),
+    TasksDone: () => AppNavigation.TasksDone.push(),
+    TasksToday: () => AppNavigation.TasksToday.push(),
+    TasksUpcoming: () => AppNavigation.TasksUpcoming.push(),
+  };
 
-    case "AccountSettings": {
-      return AppNavigation.AccountSettings.push().pipe(Command.asNoop);
-    }
+  const entry = Option.getOrUndefined(
+    Arr.findFirst(Rec.toEntries(pushes), ([name]) => name === page)
+  );
 
-    case "AccountWorkspaces": {
-      return AppNavigation.AccountWorkspaces.push().pipe(Command.asNoop);
-    }
-
-    case "Charts": {
-      return AppNavigation.Charts.push().pipe(Command.asNoop);
-    }
-
-    case "Home": {
-      return AppNavigation.Home.push().pipe(Command.asNoop);
-    }
-
-    case "Members": {
-      return AppNavigation.Members.push().pipe(Command.asNoop);
-    }
-
-    case "NewTask": {
-      return AppNavigation.NewTask.push().pipe(Command.asNoop);
-    }
-
-    case "TasksAll": {
-      return AppNavigation.TasksAll.push().pipe(Command.asNoop);
-    }
-
-    case "TasksDone": {
-      return AppNavigation.TasksDone.push().pipe(Command.asNoop);
-    }
-
-    case "TasksToday": {
-      return AppNavigation.TasksToday.push().pipe(Command.asNoop);
-    }
-
-    case "TasksUpcoming": {
-      return AppNavigation.TasksUpcoming.push().pipe(Command.asNoop);
-    }
-
-    default: {
-      return null;
-    }
-  }
+  return entry === undefined ? null : entry[1]().pipe(Command.asNoop);
 };
 
 const bareRouteTags = new Set<RouteTag>([
@@ -726,7 +698,8 @@ const pageBodyFor = (
   model: AppModel,
   signedIn: boolean | null,
   shellMode: ShellMode,
-  needsName: boolean
+  needsName: boolean,
+  tenantId: string | null
 ) => {
   let body;
   let inShell = false;
@@ -870,6 +843,7 @@ const pageBodyFor = (
         syncCycle: model.syncCycle,
         tagOpen: model.tagOpen,
         taskError: model.taskError,
+        tenantId,
         undoTitle: model.undoTask?.title ?? null,
         view: taskViews[model.route._tag] ?? "home",
       },
@@ -924,6 +898,7 @@ export const App = Html.component({
     branchClosedIds: [],
     branchOpenIds: [],
     compactMode: false,
+    currentTenantId: null,
     ...emptyDraft,
     hapticsEnabled: true,
     hiddenTaskIds: [],
@@ -1216,9 +1191,11 @@ export const App = Html.component({
       ),
 
     SignedOut: ($) =>
-      $.evolve({ syncCycle: (c) => c + 1, taskError: "" }).run(
-        AppNavigation.SignIn.replace().pipe(Command.asNoop)
-      ),
+      $.evolve({
+        currentTenantId: null,
+        syncCycle: (c) => c + 1,
+        taskError: "",
+      }).run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     BranchToggled: ($, { branchId }) => {
       const resolved = Option.getOrUndefined(
@@ -1387,18 +1364,20 @@ export const App = Html.component({
       if (item.kind === "workspace" && item.tenantId !== null) {
         const { undoTask } = $.model;
 
+        const step = $.evolve({
+          ...closedOverlays,
+          currentTenantId: item.tenantId,
+          workspaceFailed: false,
+        });
+
         return undoTask === null
-          ? $.evolve({ ...closedOverlays, workspaceFailed: false }).run(
-              switchWorkspaceCommand(item.tenantId)
-            )
-          : $.evolve({
-              ...closedOverlays,
-              undoTask: null,
-              workspaceFailed: false,
-            }).run(
-              Command.interrupt(UndoWindow),
-              flushPendingDelete(undoTask.id, "switch", item.tenantId)
-            );
+          ? step.run(switchWorkspaceCommand(item.tenantId))
+          : step
+              .evolve({ undoTask: null })
+              .run(
+                Command.interrupt(UndoWindow),
+                flushPendingDelete(undoTask.id, "switch", item.tenantId)
+              );
       }
 
       const navigation = item.page === null ? null : pushPage(item.page);
@@ -1495,7 +1474,7 @@ export const App = Html.component({
       }),
 
     WorkspaceSwitchFailed: ($) =>
-      $.evolve({ workspaceFailed: true }).run(
+      $.evolve({ currentTenantId: null, workspaceFailed: true }).run(
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
           style: "warning",
@@ -1505,14 +1484,19 @@ export const App = Html.component({
     WorkspaceSwitchRequested: ($, { tenantId }) => {
       const { undoTask } = $.model;
 
+      const step = $.evolve({
+        currentTenantId: tenantId,
+        workspaceFailed: false,
+      });
+
       return undoTask === null
-        ? $.evolve({ workspaceFailed: false }).run(
-            switchWorkspaceCommand(tenantId)
-          )
-        : $.evolve({ undoTask: null, workspaceFailed: false }).run(
-            Command.interrupt(UndoWindow),
-            flushPendingDelete(undoTask.id, "switch", tenantId)
-          );
+        ? step.run(switchWorkspaceCommand(tenantId))
+        : step
+            .evolve({ undoTask: null })
+            .run(
+              Command.interrupt(UndoWindow),
+              flushPendingDelete(undoTask.id, "switch", tenantId)
+            );
     },
 
     WorkspaceSwitched: ($) => {
@@ -1547,7 +1531,22 @@ export const App = Html.component({
 
     const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
 
-    const page = pageBodyFor(h, model, signedIn, shellMode, needsName);
+    const tenantId =
+      model.currentTenantId ??
+      AsyncResult.match(h.queries.workspaces, {
+        onFailure: () => "",
+        onInitial: () => null,
+        onSuccess: ({ value }) => value.currentTenantId ?? "",
+      });
+
+    const page = pageBodyFor(
+      h,
+      model,
+      signedIn,
+      shellMode,
+      needsName,
+      tenantId
+    );
 
     const { body } = page;
 

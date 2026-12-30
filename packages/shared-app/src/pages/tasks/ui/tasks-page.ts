@@ -64,6 +64,7 @@ export const TasksPagePropsSchema = Schema.Struct({
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
+  tenantId: Schema.NullOr(Schema.String),
   undoTitle: Schema.NullOr(Schema.String),
   view: TaskViewSchema,
 });
@@ -174,7 +175,9 @@ export const TasksPageNoDeps = Html.component({
       query: FetchSnapshot,
     },
     tasks: {
-      args: () => ({}),
+      args: ({ props }) =>
+        props.tenantId === null ? undefined : { tenantId: props.tenantId },
+      dropPrevious: true,
       query: TasksQuery,
     },
   },
@@ -344,34 +347,16 @@ export const TasksPageNoDeps = Html.component({
     UpdatedTask: ($) => $.emit(TasksPageEventsSchema.UpdatedTask()),
   },
   view: (h, model) => {
-    const taskList = AsyncResult.match(h.queries.tasks, {
-      onFailure: () => ({
-        error: "Tasks could not be loaded.",
-        failed: true,
-        items: [],
-        loaded: false,
-      }),
-      onInitial: () => ({
-        error: h.props.taskError,
-        failed: false,
-        items: [],
-        loaded: false,
-      }),
-      onSuccess: ({ value, waiting }) =>
-        waiting
-          ? {
-              error: h.props.taskError,
-              failed: false,
-              items: [],
-              loaded: false,
-            }
-          : {
-              error: h.props.taskError,
-              failed: false,
-              items: value,
-              loaded: true,
-            },
-    });
+    const tasksResult = h.queries.tasks;
+    const tasksFailed = AsyncResult.isFailure(tasksResult);
+    const tasksLoaded = AsyncResult.isSuccess(tasksResult);
+
+    const taskList = {
+      error: tasksFailed ? "Tasks could not be loaded." : h.props.taskError,
+      failed: tasksFailed,
+      items: tasksLoaded ? tasksResult.value : [],
+      loaded: tasksLoaded,
+    };
 
     const hidden = new Set(h.props.hiddenTaskIds);
     const tasks = Arr.filter(taskList.items, (task) => !hidden.has(task.id));
@@ -393,8 +378,7 @@ export const TasksPageNoDeps = Html.component({
 
     const now = DateTime.nowUnsafe();
 
-    const tasksLoading =
-      !taskList.loaded && AsyncResult.isWaiting(h.queries.tasks);
+    const tasksLoading = !taskList.loaded && !taskList.failed;
 
     const userName = AsyncResult.match(h.queries.currentUser, {
       onFailure: () => null,

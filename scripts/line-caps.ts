@@ -12,14 +12,14 @@ export const lineCaps = {
   "packages/shared-app/src/pages/tasks/ui/tasks-page.ts": 603,
   "packages/shared-app/src/shared/auth/auth-client.ts": 540,
   "packages/shared-app/src/shared/ui/blocks/chart/chart-layout.ts": 1228,
-  "packages/shared-app/src/shared/ui/blocks/shell/sidebar.ts": 1048,
+  "packages/shared-app/src/shared/ui/blocks/shell/sidebar.ts": 1014,
   "packages/verify/src/drivers/android.ts": 657,
-  "packages/verify/src/websweep.ts": 1921,
+  "packages/verify/src/websweep.ts": 1966,
   "scripts/oxlint-plugin-patterns.ts": 534,
 } as const;
 
 export const modelFieldCaps = {
-  "packages/shared-app/src/app/app.ts": 34,
+  "packages/shared-app/src/app/app.ts": 35,
   "packages/shared-app/src/pages/invite/ui/invite-page.ts": 17,
   "packages/shared-app/src/pages/sign-in/ui/sign-in-page.ts": 15,
 } as const;
