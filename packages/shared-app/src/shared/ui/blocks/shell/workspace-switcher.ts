@@ -14,12 +14,10 @@ import { initialsFor } from "./shell-types.ts";
 
 const hueLooks: Record<HueClass, string> = {
   "hue-blue": "hue-blue",
-  "hue-green": "hue-green",
   "hue-honey": "hue-honey",
   "hue-indigo": "hue-indigo",
   "hue-plum": "hue-plum",
   "hue-slate": "hue-slate",
-  "hue-teal": "hue-teal",
   "hue-violet": "hue-violet",
 };
 
