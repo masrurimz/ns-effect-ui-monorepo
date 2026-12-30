@@ -1404,6 +1404,27 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
       })
     );
 
+    it.effect("names only the current level in the phone path", () =>
+      Effect.gen(function* test() {
+        viewport.emit(phoneViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/tasks/today");
+        yield* play.expect(Locator.attr("aria-label", "Tasks menu")).toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Up to Workspace"))
+          .toExist();
+        yield* goTo("/account");
+        yield* play
+          .expect(Locator.attr("aria-label", "Your account menu"))
+          .toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Up to Test User"))
+          .toExist();
+      })
+    );
+
     it.effect("keeps the page on Back", () =>
       Effect.gen(function* test() {
         viewport.emit(desktopViewport);
