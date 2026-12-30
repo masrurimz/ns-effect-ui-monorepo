@@ -1,0 +1,23 @@
+# App shell prototypes
+
+Throwaway designs, kept so any round can be reopened. Nothing here ships. This branch shares no history with `main` and is never merged.
+
+Open `app-shell/index.html` in a browser. It is one file and needs no server. Pictures are in `app-shell/pictures/`.
+
+| Round | Tag | What it tried |
+|---|---|---|
+| 1 | `app-shell-r1` | Floating tabs, flat sidebar, sign-in by email code |
+| 2 | `app-shell-r2` | Bottom bar with two levels, workspace colour, petals |
+| 3 | `app-shell-r3` | Calmer surfaces, one sign-in for any app |
+| 4 | `app-shell-r4` | Sidebar that closes, tablet and landscape, one accent per platform |
+
+To bring a round back:
+
+```sh
+git fetch origin tag app-shell-r2
+git show app-shell-r2:app-shell/index.html > /tmp/r2.html
+```
+
+Round 4 address options: `?os=apple|android|windows|linux`, `?side=closed`, `?theme=dark`, `?colour=0` to `7`, `?app=clinic|shop|plain`, and `?in=0` for sign-in.
+
+`build.ts` makes `index.html` from `proto.css` and `proto.js`. `shots.ts` captures and checks every screen. Both import packages from `~/work/labs/ns-effect-ui`.

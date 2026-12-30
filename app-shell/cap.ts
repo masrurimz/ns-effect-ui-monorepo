@@ -1,5 +1,8 @@
 import { chromium } from "/home/zahid/work/labs/ns-effect-ui/packages/verify/node_modules/playwright-core";
 const d = import.meta.dir, b = await chromium.launch({ executablePath: "/usr/bin/chromium" });
-for (const [n, w, qs, h] of [["b-home",390,"look=bold","home"],["b-tasks",390,"look=bold","tasks/today"],["home",390,"","home"],["tasks",390,"","tasks/today"],["dark",390,"theme=dark&colour=2","home"],["desk",1280,"","tasks/today"],["deskh",1280,"colour=2","home"],...["acme","clinic","shop","plain"].map((a) => [`a-${a}`,390,`in=0&code=482&email=dewi@example.com&app=${a}`,"code"])] as any) {
-  const p = await b.newPage({ viewport: { width: w, height: w === 390 ? 844 : 800 }, deviceScaleFactor: w === 390 ? 1.5 : 1.2 }); await p.goto(`file://${d}/index.html?shot&${qs.includes("theme") ? qs : `theme=light&${qs}`}#/${h}`); await p.waitForTimeout(900); await p.screenshot({ path: `${d}/out/z-${n}.png` }); await p.close(); }
+// the finishing moment, frame by frame
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); await p.goto(`file://${d}/index.html?os=apple&theme=light#/home`); await p.addStyleTag({ content: ".lab{display:none}" }); await p.waitForTimeout(500);
+const clip = { x: 0, y: 116, width: 390, height: 400 }; await p.screenshot({ path: `${d}/out/joy-0.png`, clip });
+await p.getByRole("checkbox", { name: "Draft the invoice" }).click(); await p.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
+for (const [k, t] of [[1, 90], [2, 200], [3, 700]]) { await p.evaluate((t) => document.getAnimations().forEach((a) => { a.currentTime = t; }), t); await p.screenshot({ path: `${d}/out/joy-${k}.png`, clip }); }
 await b.close();

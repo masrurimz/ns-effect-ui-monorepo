@@ -12,14 +12,16 @@ const SHAPES = [[6, .1], [4, .13], [8, .065], [3, .07], [12, .04], [5, .1]];
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
 const outline = (k, R = 48) => { if (k === "o") return "M50 2A48 48 0 1 1 49.9 2Z"; if (k === "sq") return "M32 2H68A30 30 0 0 1 98 32V68A30 30 0 0 1 68 98H32A30 30 0 0 1 2 68V32A30 30 0 0 1 32 2Z"; const [n, a] = SHAPES[k % SHAPES.length]; return "M" + Array.from({ length: 180 }, (_, t) => { const w = (t / 180) * 2 * Math.PI, r = R * (1 + a * Math.cos(n * w)) / (1 + a); return `${(50 + r * Math.sin(w)).toFixed(1)} ${(50 - r * Math.cos(w)).toFixed(1)}`; }).join("L") + "Z"; };
 const tint = (k) => `--h:${COLOURS[k][1]};--c:${COLOURS[k][2]}`;
-const shape = (o, cls = "", vt = "") => `<span class="sh tint ${cls}" style="${tint(o.colour)}${vt ? `;view-transition-name:${vt}` : ""}" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="${outline(LOOK ? (/\bme\b/.test(cls) ? "o" : "sq") : o.shape)}"/></svg><span>${o.ini}</span></span>`;
+const shape = (o, cls = "", vt = "") => `<span class="sh tint ${cls}" style="${tint(o.colour)}${vt ? `;view-transition-name:${vt}` : ""}" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="${outline(LOOK ? (/\bme\b/.test(cls) ? "o" : OS === "android" ? o.shape : "sq") : o.shape)}"/></svg><span>${o.ini}</span></span>`;
 const ini = (n) => n.split(/[ .@]/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 const who = (name, key = name) => ({ ini: ini(name), colour: hash(key) % COLOURS.length, shape: hash(key + "s") % SHAPES.length });
 const petals = (n, full, size = 1) => Array.from({ length: n }, (_, k) => { const sp = 360 / n, rx = Math.min(24, 118 / n) * size; return `<g style="transform:rotate(${k * sp}deg)"><ellipse class="${k < full ? "p1 full" : "p0"}" cx="0" cy="-30" rx="${rx}" ry="21"/></g>`; }).join("");
 
 // six parts that fill as the code is typed. The app picks the drawing, the behaviour is shared.
 const art = (full) => ART === "petals" ? petals(6, full) : Array.from({ length: 6 }, (_, k) => { const c = k < full ? "p1 full" : "p0"; if (ART === "bars") return `<rect class="${c}" x="${-47 + k * 16}" y="${26 - [22, 34, 28, 46, 40, 58][k]}" width="13" height="${[22, 34, 28, 46, 40, 58][k]}" rx="3.5"/>`; if (ART === "none") return ""; const a = (d) => { const t = (d * Math.PI) / 180; return `${(40 * Math.sin(t)).toFixed(2)} ${(-40 * Math.cos(t)).toFixed(2)}`; }; return `<path class="${c}" d="M${a(k * 60 + 11)}A40 40 0 0 1 ${a(k * 60 + 49)}"/>`; }).join("");
+let stored = ""; try { stored = localStorage.side || ""; } catch {}
 const S = {
+  closed: q.has("side") ? q.get("side") === "closed" : stored === "closed", over: q.has("over"),
   in: q.get("in") !== "0", email: q.get("email") || "", code: q.get("code") || "", err: q.get("err") || "", open: q.get("open") || "", undo: null, dense: false, sent: "", ws: 0, want: "", flip: q.has("flip"), bar: q.get("bar") || "row", find: "", at: 0, bloom: false,
   spaces: [{ name: "Studio Ruang", role: "Chair", ini: "SR", colour: +(q.get("colour") ?? 0), shape: 0 }, { name: "Rumah Lestari", role: "Member", ini: "RL", colour: 5, shape: 1 }],
   tasks: [["Send the venue deposit", "High · Events", "Overdue", "Sat, 7:15 AM"], ["Draft the invoice for Studio Ruang", "Finance", "Today", "3:00 PM"], ["Call the plumber", "Home", "Today", "5:00 PM"], ["Water the plants", "Home", "Today", "8:00 AM", 1], ["Confirm the caterer", "Events", "Today", "9:00 AM", 1], ["Book train tickets to Bandung", "Travel", "Upcoming", "Tomorrow"], ["Review the March budget with Sari before the board meeting", "Low · Finance", "Upcoming", "Jan 2"], ["Read the lease", "General", "No date", ""]].map((t, id) => ({ id, t: t[0], m: t[1], g: t[2], d: t[3], done: !!t[4] })),
@@ -38,17 +40,22 @@ const NAV = [
 const AUTH = ["sign-in", "code", "password", "name", "invite"];
 const raw = () => location.hash.replace(/^#\/?/, "") || "home";
 const at = (r = raw()) => { const [s, v] = r.split("/"), sec = NAV.find((n) => n.id === (s === "new" ? "tasks" : s)) || NAV[0]; const view = sec.views.find((x) => x[0] === v) || sec.views[0] || null; return { sec, view, path: view ? `${sec.id}/${view[0]}` : sec.id }; };
-const go = (r) => { S.open = ""; S.err = ""; S.flip = false; S.find = ""; const n = NAV.find((x) => x.id === r); const to = n?.views[0] ? `${r}/${n.views[0][0]}` : r; if (raw() === to) render(); else location.hash = "/" + to; };
-const desk = () => innerWidth >= 1024;
+const go = (r) => { S.open = ""; S.over = false; S.err = ""; S.flip = false; S.find = ""; const n = NAV.find((x) => x.id === r); const to = n?.views[0] ? `${r}/${n.views[0][0]}` : r; if (raw() === to) render(); else location.hash = "/" + to; };
+const desk = () => innerWidth >= 600;
+// bar under 600. Above it the sidebar is open, or a rail of icons. On a tablet or a phone on its side, opening it floats it over the page.
+const roomy = () => innerWidth >= 1024 && innerHeight >= 480;
+const nav = () => !desk() ? "bar" : roomy() ? (S.closed ? "rail" : "open") : S.over ? "over" : "rail";
+const toggleSide = () => { if (roomy()) { S.closed = !S.closed; try { localStorage.side = S.closed ? "closed" : "open"; } catch {} } else S.over = !S.over; S.focus = '[data-a="side"]'; render(); };
+const UA = navigator.userAgent, OS = q.get("os") || (/Android/.test(UA) ? "android" : /iPhone|iPad|Mac/.test(UA) ? "apple" : /Windows/.test(UA) ? "windows" : "linux");
 
 // ---- pages
 const ws = () => S.spaces[S.ws];
 const head = (title, sub, right = "") => `<header class="top"><div class="grow"><h1>${title}</h1>${sub ? `<p class="lead">${sub}</p>` : ""}</div>${right}</header>`;
-const taskRow = (t) => `<div class="row tk ${t.done ? "done" : ""}"><button class="ck" role="checkbox" aria-checked="${t.done}" aria-label="${t.t}" data-a="done:${t.id}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${outline(LOOK ? "o" : ws().shape)}"/></svg>${t.done ? i("Check") : ""}</button><div class="grow"><b>${t.t}</b><small>${t.m}</small></div><span class="due num ${t.g === "Overdue" && !t.done ? "late" : ""}">${t.d}</span></div>`;
+const taskRow = (t) => `<div class="row tk ${t.done ? "done" : ""}"><button class="ck" role="checkbox" aria-checked="${t.done}" aria-label="${t.t}" data-a="done:${t.id}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${outline(LOOK && !t.done ? "o" : ws().shape)}"/></svg>${t.done ? i("Check") : ""}</button><div class="grow"><b>${t.t}</b><small>${t.m}</small></div><span class="due num ${t.g === "Overdue" && !t.done ? "late" : ""}">${t.d}</span></div>`;
 const group = (g, l) => l.length ? `<section class="sec"><h2 class="${g === "Overdue" ? "late" : ""}">${g}<span class="num">${l.length}</span></h2><div class="card">${l.map(taskRow).join("")}</div></section>` : "";
 const empty = (t, s) => `<div class="card" style="padding:36px 24px;text-align:center"><b style="font-size:16px">${t}</b><p class="muted" style="margin-top:4px">${s}</p></div>`;
 const day = () => { const l = S.tasks.filter((t) => t.g === "Today" || t.g === "Overdue"), d = l.filter((t) => t.done).length; return [d, l.length]; };
-const hero = () => { const [d, n] = day(), left = n - d; return `<section class="hero"><svg viewBox="-55 -55 110 110" role="img" aria-label="${d} of ${n} done today">${petals(n, d)}</svg><div><b>${left ? `${left} left for today` : "Today is done"}</b><p>${d} of ${n} done. Each petal is one task.</p></div></section>`; };
+const hero = () => { const [d, n] = day(), left = n - d; return `<section class="hero" style="--p:${Math.round((d / n) * 100)}%"><svg viewBox="-55 -55 110 110" role="img" aria-label="${d} of ${n} done today">${petals(n, d)}</svg><div><b>${left ? `${left} left for today` : "Today is done"}</b><p>${d} of ${n} done. Each petal is one task.</p></div></section>`; };
 const chart = (t, s, svg, leg) => `<section class="card ch"><h2>${t}</h2><p class="muted">${s}</p>${svg}<div class="leg">${leg.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div></section>`;
 const D = [[186, 80], [305, 200], [237, 120], [73, 190], [209, 130], [214, 140]], M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], DM = [["var(--brand)", "Desktop"], ["var(--c2)", "Mobile"]];
 const grid = (inner) => `<svg viewBox="0 0 420 206" role="img" aria-label="Desktop and mobile visitors by month">${[0, 200, 400, 600].map((v) => `<path d="M34 ${180 - v * .28}H416" stroke="var(--line)"/><text x="28" y="${184 - v * .28}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`).join("")}${M.map((m, k) => `<text x="${65 + k * 63}" y="198" text-anchor="middle" font-size="11" fill="var(--muted)">${m}</text>`).join("")}${inner}</svg>`;
@@ -88,10 +95,10 @@ const dock = () => {
 const it = (to, label, icon, on, cur, n = "") => `<li><button class="it ${on ? "on" : ""}" data-a="go:${to}" ${cur ? 'aria-current="page"' : ""}>${icon ? i(icon) : ""}<span class="grow trunc">${label}</span>${n !== "" ? `<span class="n num">${n}</span>` : ""}</button></li>`;
 const branch = (sec, view) => `<ul class="branch" aria-label="${sec.label} views">${sec.views.map(([id, l, , b]) => it(`${sec.id}/${id}`, l, "", false, view[0] === id, b || "")).join("")}</ul>`;
 const side = () => {
-  const { sec, view } = at();
-  return `<nav class="side" aria-label="Main"><i class="mark"></i><button class="ws" data-a="open:ws" aria-haspopup="dialog" aria-expanded="${S.open === "ws"}">${shape(ws(), "", desk() ? "ws" : "")}<span class="grow"><b class="trunc">${ws().name}</b><small>${ws().role}</small></span>${i("ChevronsUpDown")}</button><button class="find" data-a="open:find">${i("Search")}Search or jump to<kbd>${/Mac/.test(navigator.platform) ? "⌘" : "Ctrl "}K</kbd></button>
-<ul class="list">${NAV.slice(0, 4).map((n) => it(n.id, n.label, n.icon, n === sec, n === sec && !n.views.length, n.n && n !== sec ? n.n() : "") + (n === sec && n.views.length ? `<li>${branch(n, view)}</li>` : "")).join("")}</ul>
-<div class="foot">${sec.id === "account" ? branch(sec, view) : ""}<button class="ws" data-a="open:me" aria-haspopup="dialog" aria-expanded="${S.open === "me"}"><span class="dot">${shape(ME, "me", desk() ? "me" : "")}</span><span class="grow"><b class="trunc">${ME.name}</b><small class="trunc">Confirm your email</small></span>${i("ChevronsUpDown")}</button></div></nav>`;
+  const { sec, view } = at(), rail = nav() === "rail", key = OS === "apple" ? "⌘" : "Ctrl ", tip = rail ? "Open sidebar" : "Close sidebar";
+  return `${nav() === "over" ? '<div class="scrim over" data-a="side"></div>' : ""}<nav class="side glass" aria-label="Main"><i class="mark"></i><button class="ib tgl" data-a="side" aria-expanded="${!rail}" aria-label="${tip}" title="${tip} (${key}B)">${i("PanelLeft")}</button><button class="ws" data-a="open:ws" aria-haspopup="dialog" aria-expanded="${S.open === "ws"}">${shape(ws(), "", desk() ? "ws" : "")}<span class="grow"><b class="trunc">${ws().name}</b><small>${ws().role}</small></span>${i("ChevronsUpDown")}</button><button class="find" data-a="open:find">${i("Search")}<span class="grow">Search or jump to</span><kbd>${key}K</kbd></button>
+<ul class="list">${NAV.slice(0, 4).map((n) => it(n.id, n.label, n.icon, n === sec, n === sec && (rail || !n.views.length), n.n && n !== sec ? n.n() : "") + (n === sec && n.views.length && !rail ? `<li>${branch(n, view)}</li>` : "")).join("")}</ul>
+<div class="foot">${sec.id === "account" && !rail ? branch(sec, view) : ""}<button class="ws" data-a="open:me" aria-haspopup="dialog" aria-expanded="${S.open === "me"}"><span class="dot">${shape(ME, "me", desk() ? "me" : "")}</span><span class="grow"><b class="trunc">${ME.name}</b><small class="trunc">Confirm your email</small></span>${i("ChevronsUpDown")}</button></div></nav>`;
 };
 const results = () => {
   const s = S.find.toLowerCase(), hit = (t) => t.toLowerCase().includes(s);
@@ -101,8 +108,8 @@ const results = () => {
 };
 const overlay = () => {
   const scrim = (c = "") => `<div class="scrim ${c}" data-a="open:"></div>`, wl = S.spaces.map((s, k) => `<button class="opt" data-a="ws:${k}" ${k === S.ws ? 'aria-current="true"' : ""}>${shape(s)}<span class="grow"><b>${s.name}</b><small>${s.role}</small></span>${k === S.ws ? i("Check") : ""}</button>`).join("");
-  if (S.open === "ws") return scrim(desk() ? "clear" : "") + `<div role="dialog" aria-label="Switch workspace" ${desk() ? 'class="pop" style="left:10px;top:68px;width:272px;transform-origin:30px 0"' : 'class="sheet"'}><p class="lbl">Workspaces</p>${wl}</div>`;
-  if (S.open === "me") return scrim("clear") + `<div role="dialog" aria-label="Your account" class="pop" style="left:10px;bottom:70px;width:236px;transform-origin:30px 100%">${NAV[4].views.map((v) => `<button class="opt" data-a="go:account/${v[0]}">${i(v[2])}${v[1]}</button>`).join("")}<hr><button class="opt" data-a="out">${i("LogOut")}Sign out</button></div>`;
+  if (S.open === "ws") return scrim(desk() ? "clear" : "") + `<div role="dialog" aria-label="Switch workspace" ${desk() ? 'class="pop" style="left:${nav() === "rail" ? 84 : 14}px;top:${nav() === "rail" ? 12 : 72}px;width:272px;transform-origin:30px 0"' : 'class="sheet"'}><p class="lbl">Workspaces</p>${wl}</div>`;
+  if (S.open === "me") return scrim("clear") + `<div role="dialog" aria-label="Your account" class="pop" style="left:${nav() === "rail" ? 84 : 14}px;bottom:${nav() === "rail" ? 12 : 74}px;width:236px;transform-origin:30px 100%">${NAV[4].views.map((v) => `<button class="opt" data-a="go:account/${v[0]}">${i(v[2])}${v[1]}</button>`).join("")}<hr><button class="opt" data-a="out">${i("LogOut")}Sign out</button></div>`;
   if (S.open === "secs") return scrim("clear") + `<div role="menu" aria-label="Sections" class="pop" style="left:12px;bottom:116px;width:228px;transform-origin:60px 100%">${NAV.map((n) => `<button class="opt ${n === at().sec ? "at" : ""}" role="menuitem" data-a="go:${n.id}">${i(n.icon)}<b>${n.label}</b></button>`).join("")}</div>`;
   if (S.open === "find") return scrim() + `<div role="dialog" aria-modal="true" aria-label="Search" class="${desk() ? "pal" : "sheet"}"><div class="pin">${i("Search")}<input id="fi" role="combobox" aria-expanded="true" aria-controls="fr" aria-activedescendant="o${S.at}" aria-label="Search or jump to" placeholder="Search or jump to" autocomplete="off" value="${S.find}"><button class="ib phone" style="width:44px;margin-right:-12px" aria-label="Close" data-a="open:">${i("X")}</button></div><div class="res" id="fr" role="listbox" aria-label="Results">${results()}</div></div>`;
   return "";
@@ -127,14 +134,20 @@ const settle = () => {
       const name = $("#cn"); if (deep && name && was.label) { const n = name.getBoundingClientRect(); name.animate([{ transform: `translate(${was.label.left - n.left}px,${was.label.top - n.top}px) scale(.79)`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], { duration: 460, easing: SPRING }); }
     }
   }
-  const sc = $(".side"); if (sc && sc.offsetWidth) { now.mark = seat(sc, sc.querySelector("[aria-current=page]"), mark); slide(mark, was.mark, now.mark, 380); }
+  const sc = $(".side"); if (sc && mark && sc.offsetWidth) { const at2 = [...sc.querySelectorAll("[aria-current=page]")].find((x) => x.offsetWidth); now.mark = seat(sc, at2, mark); if (!at2) mark.style.width = 0; if (was.nav === nav()) slide(mark, was.mark, now.mark, 380); }
+  const vs = $(".views"); if (vs) { now.vs = seat(vs, vs.querySelector("[aria-current]"), $(".mark2")); if (was.sec === at().sec.id) slide($(".mark2"), was.vs, now.vs, 380); }
+  now.nav = nav(); const cols = getComputedStyle($(".shell") || document.body).gridTemplateColumns;
+  if (!calm && was.nav && was.nav !== now.nav) { if (roomy()) $(".shell").animate([{ gridTemplateColumns: was.cols }, { gridTemplateColumns: cols }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }); else if (now.nav === "over") sc.animate([{ transform: "translateX(-105%)" }, { transform: "none" }], { duration: 420, easing: SPRING }); sc?.querySelectorAll(".grow,kbd,.branch").forEach((x) => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 80, fill: "backwards" })); }
+  now.cols = cols;
   now.sec = at().sec.id; was = now;
 };
 const enterFrom = () => { if (!was.path || was.path === raw()) return ""; const a = at(was.path), b = at(); if (a.sec !== b.sec || !b.view) return "enter"; return b.sec.views.indexOf(b.view) > b.sec.views.indexOf(a.view) ? "enter from-r" : "enter from-l"; };
+// the views move into the page when the sidebar is only icons, so they are never more than one tap away
+const views = () => { const { sec, view } = at(); return nav() === "rail" && view ? `<div class="vw"><nav class="views" aria-label="${sec.label} views"><i class="mark2"></i>${sec.views.map(([id, l, ic, b]) => `<button data-a="go:${sec.id}/${id}" ${view[0] === id ? 'aria-current="page"' : ""}>${i(ic)}<span>${l}</span>${b ? `<span class="n num">${b}</span>` : ""}</button>`).join("")}</nav></div>` : ""; };
 const shell = () => {
   const r = raw(), { sec, view } = at();
   if (r === "new" && !desk()) return `<div class="shell"><main class="page">${form(false)}</main></div>`;
-  return `<div class="shell"><a class="skip" href="#main" data-a="skip">Skip to content</a>${side()}<main class="page" id="main" tabindex="-1"><div class="${enterFrom()}">${pages[sec.id](view?.[0])}</div></main>${dock()}${S.undo === null ? "" : `<div class="toast" role="status"><span class="grow trunc">Done: ${S.tasks[S.undo].t}</span><button data-a="undo">Undo</button></div>`}${r === "new" ? `<div class="scrim" data-a="go:tasks"></div>${form(true)}` : ""}${overlay()}</div>`;
+  return `<div class="shell"><a class="skip" href="#main" data-a="skip">Skip to content</a>${side()}<main class="page" id="main" tabindex="-1">${views()}<div class="${enterFrom()}">${pages[sec.id](view?.[0])}</div></main>${dock()}${S.undo === null ? "" : `<div class="toast" role="status"><span class="grow trunc">Done: ${S.tasks[S.undo].t}</span><button data-a="undo">Undo</button></div>`}${r === "new" ? `<div class="scrim" data-a="go:tasks"></div>${form(true)}` : ""}${overlay()}</div>`;
 };
 const skeleton = () => `<div class="shell" aria-busy="true"><div class="side">${`<div class="sk" style="height:44px;margin:6px 10px"></div>`}${[70, 50, 60, 64].map((w) => `<div class="sk" style="height:18px;margin:4px 12px;width:${w}%"></div>`).join("")}</div><main class="page"><div class="body"><div class="sk" style="height:34px;width:190px"></div><div class="sk" style="height:140px;border-radius:28px"></div>${[1, 2].map(() => `<div class="sk" style="height:128px;border-radius:20px"></div>`).join("")}<p role="status" class="sr">Loading</p></div></main></div>`;
 
@@ -157,12 +170,12 @@ const auth = (r) => {
   return `<div class="auth"><svg class="bloom ${ART} ${S.err && r === "code" ? "shake" : ""}" viewBox="-55 -55 110 110" aria-hidden="true"><g class="${S.bloom ? "all" : p ? "open" : "bud"}"><g style="transform:rotate(30deg)">${art(full)}</g></g></svg><p class="brandline">${APP}</p>${medal("out")}<main class="isle" style="view-transition-name:isle">${medal("in-card")}${f}</main></div>`;
 };
 const themeFor = (r) => (AUTH.includes(r) ? (LOOK ? HUE : person(r)?.colour ?? 0) : ws().colour);
-const lab = () => SHOT ? "" : `<div class="lab"><button data-a="lab" aria-expanded="${!!S.lab}">Prototype</button>${S.lab ? `<div>${[["Bar A: row", "bar:row", S.bar === "row"], ["Bar B: island", "bar:island", S.bar === "island"], ["Light or dark", "dark", 0], ["Loading", "go:loading", 0], ["Sign out", "out", 0], ["Invite link", "seeinvite", 0]].map(([l, a, y]) => `<button data-a="${a}" class="${y ? "y" : ""}">${l}</button>`).join("")}</div>` : ""}</div>`;
+const lab = () => SHOT ? "" : `<div class="lab"><button data-a="lab" aria-expanded="${!!S.lab}">Prototype</button>${S.lab ? `<div>${[["Bar A: row", "bar:row", S.bar === "row"], ["Bar B: island", "bar:island", S.bar === "island"], ["Light or dark", "dark", 0], ...["apple", "android", "windows", "linux"].map((o) => [o[0].toUpperCase() + o.slice(1), `os:${o}`, OS === o]), ["Loading", "go:loading", 0], ["Sign out", "out", 0], ["Invite link", "seeinvite", 0]].map(([l, a, y]) => `<button data-a="${a}" class="${y ? "y" : ""}">${l}</button>`).join("")}</div>` : ""}</div>`;
 function paint() {
   let r = raw(); if (r === "loading") { $("#app").innerHTML = skeleton() + lab(); was = {}; return; }
   if (!S.in && !AUTH.includes(r)) { S.want = r.split("/")[0]; if (S.want === "home") S.want = ""; r = "sign-in"; }
   if (S.in && AUTH.includes(r) && !S.bloom) r = "home";
-  const root = document.documentElement; root.style.cssText = tint(themeFor(r));
+  const root = document.documentElement; root.style.cssText = tint(themeFor(r)); root.dataset.nav = nav();
   const keep = document.activeElement?.dataset?.a || (document.activeElement?.id && "#" + document.activeElement.id), same = $("#app").dataset.r === r, y = $(".page")?.scrollTop;
   const lbl = $(".pill [aria-current] .tl")?.getBoundingClientRect(), tapped = S.tap && document.contains(S.tap) ? S.tap.querySelector(".tl")?.getBoundingClientRect() : null; if (was) { was.label = tapped || lbl; was.tabs = $(".pill")?.innerHTML; }
   $("#app").innerHTML = (AUTH.includes(r) ? auth(r) : shell()) + lab(); $("#app").dataset.r = r; S.tap = null;
@@ -181,6 +194,14 @@ function render() {
   big && !calm && document.startViewTransition ? document.startViewTransition(paint) : paint();
 }
 const enter = () => { S.bloom = true; paint(); setTimeout(() => { S.bloom = false; S.in = true; S.code = ""; const w = S.want; S.want = ""; go(w || "home"); }, calm ? 0 : 520); };
+// the one loud moment: finishing something. The circle springs open into the workspace shape and the day's next petal fills.
+const cheer = (id) => {
+  const ck = document.querySelector(`[data-a="done:${id}"]`); if (!ck) return;
+  ck.firstElementChild.animate([{ transform: "scale(.35) rotate(-70deg)" }, { transform: "none" }], { duration: 620, easing: SPRING });
+  ck.lastElementChild.animate([{ transform: "scale(0)" }, { transform: "none" }], { duration: 420, delay: 90, easing: SPRING, fill: "backwards" });
+  for (let k = 0; k < 6; k++) { const e = document.createElement("i"); e.className = "bit"; ck.append(e); const a = (k / 6) * 6.283 + .3; e.animate([{ transform: "translate(-50%,-50%) scale(1)", opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * 25}px),calc(-50% + ${Math.sin(a) * 25}px)) scale(.2)`, opacity: 0 }], { duration: 520, easing: "cubic-bezier(.1,.8,.3,1)" }).onfinish = () => e.remove(); }
+  document.querySelectorAll(".hero").forEach((h) => { const f = [...h.querySelectorAll(".full")].at(-1); f?.animate([{ transform: "scale(.3)" }, { transform: "none" }], { duration: 640, easing: SPRING }); });
+};
 const dark = () => document.documentElement.classList.toggle("dark");
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return; const [a, v] = b.dataset.a.split(/:(.*)/); S.tap = b;
@@ -189,8 +210,10 @@ document.addEventListener("click", (e) => {
   if (a === "ws") { S.ws = +v; S.open = ""; render(); }
   if (a === "colour") { ws().colour = +v; render(); }
   if (a === "flip") { S.flip = true; S.focus = ".pill [aria-current]"; render(); }
-  if (a === "done") { const t = S.tasks[+v]; t.done = !t.done; S.undo = t.done ? t.id : null; render(); }
+  if (a === "done") { const t = S.tasks[+v]; t.done = !t.done; S.undo = t.done ? t.id : null; render(); if (t.done && !calm) cheer(v); }
+  if (a === "side") { S.tap = null; toggleSide(); return; }
   if (a === "undo") { S.tasks[S.undo].done = false; S.undo = null; render(); }
+  if (a === "os") { q.set("os", v); location.search = q; }
   if (a === "dense") { S.dense = !S.dense; render(); }
   if (a === "dark") { dark(); S.open = ""; render(); }
   if (a === "resend") { S.sent = "Sent. Check your inbox."; render(); }
@@ -219,13 +242,15 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && S.in) { e.preventDefault(); S.open = S.open === "find" ? "" : "find"; S.find = ""; S.at = 0; render(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b" && S.in && desk()) { e.preventDefault(); toggleSide(); return; }
+  if (e.key === "Escape" && S.over && !S.open) { toggleSide(); return; }
   if (S.open === "find" && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); S.at = (S.at + (e.key === "ArrowDown" ? 1 : S.n - 1)) % S.n; $("#fr").innerHTML = results(); $("#fi").setAttribute("aria-activedescendant", "o" + S.at); $("#o" + S.at)?.scrollIntoView({ block: "nearest" }); return; }
   if (S.open === "find" && e.key === "Enter") { e.preventDefault(); $("#o" + S.at)?.click(); return; }
   if (S.open === "secs" && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); const l = [...document.querySelectorAll("[role=menuitem]")]; l[(l.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length].focus(); return; }
   if (e.key === "Escape") { if (S.open) { S.focus = `[data-a="open:${S.open}"]`; S.open = ""; render(); } else if (S.flip) { S.flip = false; render(); } else if (raw() === "new") go("tasks"); }
 });
-addEventListener("hashchange", render); let wd = desk(); addEventListener("resize", () => { if (desk() !== wd) { wd = desk(); was = {}; paint(); } else { was = {}; settle(); } });
-document.documentElement.classList.toggle("calm", LOOK);
+addEventListener("hashchange", render); let wd = nav() + roomy(); addEventListener("resize", () => { if (nav() + roomy() !== wd) { S.over = false; wd = nav() + roomy(); was = {}; paint(); } else { was = {}; settle(); } });
+document.documentElement.classList.toggle("calm", LOOK); document.documentElement.dataset.os = OS;
 if (q.get("theme") === "dark" || (!q.get("theme") && matchMedia("(prefers-color-scheme:dark)").matches)) document.documentElement.classList.add("dark");
 document.fonts.ready.then(() => { was = {}; if ($(".shell")) settle(); });
 render();
