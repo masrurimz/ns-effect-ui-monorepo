@@ -7,6 +7,7 @@ import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AccountPageNoDeps } from "../pages/account/index.ts";
+import type { AccountSection } from "../pages/account/index.ts";
 import { ChartsPage } from "../pages/charts/index.ts";
 import { ForgotPasswordPageNoDeps } from "../pages/forgot-password/index.ts";
 import { InvitePageNoDeps } from "../pages/invite/index.ts";
@@ -19,6 +20,7 @@ import {
   TasksPageNoDeps,
   UndoWindow,
 } from "../pages/tasks/index.ts";
+import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import { SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
@@ -91,6 +93,30 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
 
 export type AppMessage = typeof AppMessageSchema.Type;
 
+type RouteTag = (typeof AppRoute.Type)["_tag"];
+
+const taskViews: Partial<Readonly<Record<RouteTag, TaskView>>> = {
+  TasksAll: "all",
+  TasksDone: "done",
+  TasksToday: "today",
+  TasksUpcoming: "upcoming",
+};
+
+const accountSections: Partial<Readonly<Record<RouteTag, AccountSection>>> = {
+  Account: "profile",
+  AccountSettings: "settings",
+  AccountWorkspaces: "workspaces",
+};
+
+const isTaskRoute = Predicate.some([
+  Predicate.isTagged("Home"),
+  Predicate.isTagged("NewTask"),
+  Predicate.isTagged("TasksAll"),
+  Predicate.isTagged("TasksDone"),
+  Predicate.isTagged("TasksToday"),
+  Predicate.isTagged("TasksUpcoming"),
+]);
+
 const removeTask = (id: string) =>
   DeleteTaskCommand.make({ id }).pipe(
     Command.match({
@@ -153,9 +179,7 @@ export const App = Html.component({
     ChangedRoute: ($, { route }) => {
       const { undoTask } = $.model;
 
-      return undoTask === null ||
-        Predicate.isTagged("Tasks")(route) ||
-        Predicate.isTagged("NewTask")(route)
+      return undoTask === null || isTaskRoute(route)
         ? $.evolve({ route })
         : $.evolve({ route, undoTask: null }).run(
             Command.interrupt(UndoWindow),
@@ -196,7 +220,7 @@ export const App = Html.component({
         tagOpen: false,
         taskError: "",
       }).run(
-        AppNavigation.Tasks.replace().pipe(Command.asNoop),
+        AppNavigation.Home.replace().pipe(Command.asNoop),
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
           style: "success",
@@ -268,11 +292,11 @@ export const App = Html.component({
       $.evolve({ insetBottom: bottom, insetTop: top }),
 
     RequestedCloseInvite: ($) =>
-      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
 
     InviteAccepted: ($) =>
       $.evolve({ syncCycle: (c) => c + 1 }).run(
-        AppNavigation.Tasks.replace().pipe(Command.asNoop)
+        AppNavigation.Home.replace().pipe(Command.asNoop)
       ),
     PickedDraftTag: ($, { value }) =>
       $.evolve({ draftTag: value, tagOpen: false }),
@@ -281,13 +305,13 @@ export const App = Html.component({
       $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     RequestedCloseAccount: ($) =>
-      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
 
     RequestedCloseMembers: ($) =>
       $.run(AppNavigation.Account.replace().pipe(Command.asNoop)),
 
     RequestedCloseCharts: ($) =>
-      $.run(AppNavigation.Tasks.replace().pipe(Command.asNoop)),
+      $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
 
     RequestedForgotPassword: ($) =>
       $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
@@ -300,7 +324,7 @@ export const App = Html.component({
 
     RequestedCloseComposer: ($) =>
       $.run(
-        AppNavigation.Tasks.replace().pipe(Command.asNoop),
+        AppNavigation.Home.replace().pipe(Command.asNoop),
         TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
       ),
 
@@ -352,6 +376,7 @@ export const App = Html.component({
 
     let body;
     let showsTasks = false;
+    const accountSection = accountSections[model.route._tag];
 
     if (Predicate.isTagged("ResetPassword")(model.route)) {
       body = ResetPasswordPageNoDeps(h, {
@@ -406,7 +431,7 @@ export const App = Html.component({
           RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
         },
       });
-    } else if (Predicate.isTagged("Account")(model.route)) {
+    } else if (accountSection !== undefined) {
       body = AccountPageNoDeps(h, {
         key: "account",
         onEmit: {
@@ -421,6 +446,7 @@ export const App = Html.component({
         props: {
           compactMode: model.compactMode,
           hapticsEnabled: model.hapticsEnabled,
+          section: accountSection,
         },
       });
     } else if (Predicate.isTagged("Members")(model.route)) {
@@ -478,11 +504,13 @@ export const App = Html.component({
           hiddenTaskIds: model.hiddenTaskIds,
           insetBottom: model.insetBottom,
           insetTop: model.insetTop,
+          newInHeader: true,
           priorityOpen: model.priorityOpen,
           syncCycle: model.syncCycle,
           tagOpen: model.tagOpen,
           taskError: model.taskError,
           undoTitle: model.undoTask?.title ?? null,
+          view: taskViews[model.route._tag] ?? "home",
         },
       });
     }

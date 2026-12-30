@@ -31,6 +31,14 @@ export const AccountPageModelSchema = Schema.Struct({
   notice: Schema.String,
 });
 
+export const AccountSectionSchema = Schema.Literals([
+  "profile",
+  "settings",
+  "workspaces",
+]);
+
+export type AccountSection = typeof AccountSectionSchema.Type;
+
 export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
   RequestedTasks: {},
@@ -165,6 +173,7 @@ export const AccountPageNoDeps = Html.component({
   props: Schema.Struct({
     compactMode: Schema.Boolean,
     hapticsEnabled: Schema.Boolean,
+    section: AccountSectionSchema,
   }),
   queries: {
     currentUser: {

@@ -47,6 +47,16 @@ import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
+export const TaskViewSchema = Schema.Literals([
+  "all",
+  "done",
+  "home",
+  "today",
+  "upcoming",
+]);
+
+export type TaskView = typeof TaskViewSchema.Type;
+
 export const TasksPagePropsSchema = Schema.Struct({
   compactMode: Schema.Boolean,
   composerOpen: Schema.Boolean,
@@ -56,11 +66,13 @@ export const TasksPagePropsSchema = Schema.Struct({
   hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
+  newInHeader: Schema.Boolean,
   priorityOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
   undoTitle: Schema.NullOr(Schema.String),
+  view: TaskViewSchema,
 });
 
 export const TasksPageModelSchema = Schema.Struct({

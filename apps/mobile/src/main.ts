@@ -336,7 +336,7 @@ const handleActivityBackPressed = (
 
   const location = router.location();
 
-  if (location.index === 0 || Predicate.isTagged("Tasks")(location.route)) {
+  if (location.index === 0 || Predicate.isTagged("Home")(location.route)) {
     return;
   }
 
