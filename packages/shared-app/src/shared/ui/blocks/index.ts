@@ -10,14 +10,7 @@ export type { PickerSurfaceKind } from "./picker-surface.ts";
 
 export { TextField } from "./form-field.ts";
 
-export {
-  BackButton,
-  Page,
-  PageTitle,
-  RowText,
-  ScrollView,
-  SectionTitle,
-} from "./page.ts";
+export { Page, RowText, ScrollView, SectionTitle } from "./page.ts";
 
 export { roleLabel } from "./role-label.ts";
 

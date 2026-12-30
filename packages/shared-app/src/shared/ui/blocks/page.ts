@@ -1,10 +1,6 @@
 import type { Html } from "effect/ui/html";
-import { ChevronLeft } from "lucide";
 
 import { cn } from "#lib/cn";
-import { Button } from "#ui/button";
-
-import { LucideIcon } from "./lucide-icon.ts";
 
 export interface PageOptions<Action = never> {
   readonly action?: Action | undefined;
@@ -60,30 +56,6 @@ export const Page = <Msg, Action>(
     )
     .children(header === null ? [] : [header]);
 };
-
-export interface BackButtonOptions<Msg> {
-  readonly id?: string | undefined;
-  readonly label: string;
-  readonly onClick: Msg;
-}
-
-export const BackButton = <Msg>(
-  h: Html.H<Msg>,
-  options: BackButtonOptions<Msg>
-) => {
-  const button = Button(h, {
-    onPress: options.onClick,
-    size: "touch-icon",
-    variant: "surface",
-  })
-    .attr("aria-label", options.label)
-    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: ChevronLeft }));
-
-  return options.id === undefined ? button : button.id(options.id);
-};
-
-export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
-  h.h1.class("m-0 text-title").children(title);
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
   h.h2.class("m-0 text-bar-title").children(title);
