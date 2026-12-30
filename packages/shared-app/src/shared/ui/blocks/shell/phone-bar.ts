@@ -144,6 +144,7 @@ export const PhoneBar = <Msg>(
       ? null
       : h.nav
           .attr("aria-label", options.tabsLabel)
+          .attr("data-phonebar-tabs", "")
           .class(
             "glass pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1 [view-transition-name:phonebar]"
           )
