@@ -1301,7 +1301,7 @@ export const App = Html.component({
 
     OpenedRailStack: ($, { branchId }) =>
       $.evolve({
-        railStackOpenId: $.model.railStackOpenId === branchId ? null : branchId,
+        railStackOpenId: branchId,
         switcherOpen: false,
       }),
 

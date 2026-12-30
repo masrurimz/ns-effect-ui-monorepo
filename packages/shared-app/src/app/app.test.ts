@@ -1517,6 +1517,26 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
       })
     );
 
+    it.effect("keeps the rail menu open on a second press of its trigger", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/tasks/today");
+        yield* play.click(Locator.attr("aria-label", "Close sidebar"));
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.fire(byId("shell-rail-stack-tasks"), "pointerenter", {});
+        yield* TestClock.adjust("500 millis");
+        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
+        yield* play.click(byId("shell-rail-stack-tasks"));
+        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
+        yield* play.expect(Locator.text("Upcoming")).toExist();
+      })
+    );
+
     it.effect("shows the phone bar and opens its menu sheet", () =>
       Effect.gen(function* test() {
         viewport.emit(phoneViewport);
