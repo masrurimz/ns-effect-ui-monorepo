@@ -7,7 +7,7 @@ import { ApiClient } from "./api-client.ts";
 export const TasksTag = Query.Tag("app/tasks");
 
 export class TasksQuery extends UiRpc.QueryService<TasksQuery>()("app/Tasks", {
-  args: { tenantId: Schema.String },
+  args: { cycle: Schema.Finite },
   client: ApiClient,
   group: TasksRpc,
   request: () => ({}),

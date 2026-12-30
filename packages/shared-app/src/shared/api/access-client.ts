@@ -293,6 +293,7 @@ export class AccessClient extends Context.Service<
       readonly workspaces?:
         | readonly (typeof WorkspaceSummarySchema.Type)[]
         | undefined;
+      readonly workspacesDelayMs?: number | undefined;
       readonly workspacesFailTimes?: number | undefined;
     } = {}
   ) => {
@@ -332,14 +333,19 @@ export class AccessClient extends Context.Service<
         listWorkspaces: Effect.suspend(() => {
           workspacesCalls += 1;
 
-          return workspacesCalls <= (initial.workspacesFailTimes ?? 0)
-            ? Effect.fail(
-                new AccessApiFailure({
-                  code: "unauthorized",
-                  message: "Sign in required.",
-                })
-              )
-            : Effect.succeed(initial.workspaces ?? []);
+          const loaded =
+            workspacesCalls <= (initial.workspacesFailTimes ?? 0)
+              ? Effect.fail(
+                  new AccessApiFailure({
+                    code: "unauthorized",
+                    message: "Sign in required.",
+                  })
+                )
+              : Effect.succeed(initial.workspaces ?? []);
+
+          return initial.workspacesDelayMs === undefined
+            ? loaded
+            : loaded.pipe(Effect.delay(`${initial.workspacesDelayMs} millis`));
         }),
         previewInvite: () =>
           Effect.succeed({

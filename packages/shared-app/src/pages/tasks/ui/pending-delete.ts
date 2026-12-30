@@ -64,13 +64,7 @@ export class FlushPendingDelete extends Command.Service<FlushPendingDelete>()(
     error: Schema.Union([AccessApiFailure, AuthFailure]),
     invalidates: ({ action }) =>
       action === "switch"
-        ? [
-            TasksQuery,
-            TasksTag,
-            WorkspacesQuery,
-            MembersQuery,
-            PendingInvitesQuery,
-          ]
+        ? [WorkspacesQuery, MembersQuery, PendingInvitesQuery]
         : [
             CurrentUserQuery,
             SessionQuery,

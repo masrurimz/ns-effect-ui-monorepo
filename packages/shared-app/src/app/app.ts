@@ -90,7 +90,6 @@ export const AppModelSchema = Schema.Struct({
   branchClosedIds: Schema.Array(Schema.String),
   branchOpenIds: Schema.Array(Schema.String),
   compactMode: Schema.Boolean,
-  currentTenantId: Schema.NullOr(Schema.String),
   hapticsEnabled: Schema.Boolean,
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
@@ -113,6 +112,7 @@ export const AppModelSchema = Schema.Struct({
   viewportHeight: Schema.Finite,
   viewportNative: Schema.Boolean,
   viewportWidth: Schema.Finite,
+  workspaceCycle: Schema.Finite,
   workspaceFailed: Schema.Boolean,
 });
 
@@ -222,16 +222,15 @@ const switchWorkspaceCommand = (tenantId: string) =>
     Command.match({
       onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
       onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
-    }),
-    Command.afterRefetch("5 seconds")
+    })
   );
 
 const flushPendingDelete = (
   id: string,
   action: "sign-out" | "switch",
   tenantId: string | null
-) =>
-  FlushPendingDelete.make({ action, id, tenantId }).pipe(
+) => {
+  const matched = FlushPendingDelete.make({ action, id, tenantId }).pipe(
     Command.match({
       onFailure: () =>
         action === "switch"
@@ -243,9 +242,13 @@ const flushPendingDelete = (
         action === "switch"
           ? AppMessageSchema.WorkspaceSwitched()
           : AppMessageSchema.SignedOut(),
-    }),
-    Command.afterRefetch("5 seconds")
+    })
   );
+
+  return action === "switch"
+    ? matched
+    : matched.pipe(Command.afterRefetch("5 seconds"));
+};
 
 const signOutCommand = () =>
   SignOut.make({}).pipe(
@@ -661,8 +664,7 @@ const pageBodyFor = (
   model: AppModel,
   signedIn: boolean | null,
   shellMode: ShellMode,
-  needsName: boolean,
-  tenantId: string | null
+  needsName: boolean
 ) => {
   let body;
   let inShell = false;
@@ -785,8 +787,8 @@ const pageBodyFor = (
         newInHeader: shellMode !== "bar",
         syncCycle: model.syncCycle,
         taskError: model.taskError,
-        tenantId,
         view: taskViews[model.route._tag] ?? "home",
+        workspaceCycle: model.workspaceCycle,
       },
     });
   }
@@ -840,7 +842,6 @@ const AppRoot = Html.component({
     branchClosedIds: [],
     branchOpenIds: [],
     compactMode: false,
-    currentTenantId: null,
     hapticsEnabled: true,
     insetBottom: 0,
     insetTop: 0,
@@ -863,6 +864,7 @@ const AppRoot = Html.component({
     viewportHeight: nativeViewportState.height,
     viewportNative: nativeViewportState.isNative,
     viewportWidth: nativeViewportState.width,
+    workspaceCycle: 1,
     workspaceFailed: false,
   }),
   subscriptions: ({ model }) => [
@@ -973,9 +975,10 @@ const AppRoot = Html.component({
       $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
 
     InviteAccepted: ($) =>
-      $.evolve({ syncCycle: (c) => c + 1 }).run(
-        AppNavigation.Home.replace().pipe(Command.asNoop)
-      ),
+      $.evolve({
+        syncCycle: (c) => c + 1,
+        workspaceCycle: (c) => c + 1,
+      }).run(AppNavigation.Home.replace().pipe(Command.asNoop)),
     PasswordResetFinished: ($) =>
       $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
@@ -1023,9 +1026,9 @@ const AppRoot = Html.component({
 
     SignedOut: ($) =>
       $.evolve({
-        currentTenantId: null,
         syncCycle: (c) => c + 1,
         taskError: "",
+        workspaceCycle: (c) => c + 1,
       })
         .send(PendingDelete, PendingDeleteMessageSchema.Cleared())
         .run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
@@ -1179,7 +1182,6 @@ const AppRoot = Html.component({
 
         const step = $.evolve({
           ...closedOverlays,
-          currentTenantId: item.tenantId,
           workspaceFailed: false,
         });
 
@@ -1287,7 +1289,7 @@ const AppRoot = Html.component({
       }),
 
     WorkspaceSwitchFailed: ($) =>
-      $.evolve({ currentTenantId: null, workspaceFailed: true }).run(
+      $.evolve({ workspaceFailed: true }).run(
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
           style: "warning",
@@ -1297,10 +1299,7 @@ const AppRoot = Html.component({
     WorkspaceSwitchRequested: ($, { tenantId }) => {
       const pending = $.reads.pendingDelete.undoTask;
 
-      const step = $.evolve({
-        currentTenantId: tenantId,
-        workspaceFailed: false,
-      });
+      const step = $.evolve({ workspaceFailed: false });
 
       return pending === null
         ? step.run(switchWorkspaceCommand(tenantId))
@@ -1315,6 +1314,7 @@ const AppRoot = Html.component({
     WorkspaceSwitched: ($) => {
       const step = $.evolve({
         ...closedOverlays,
+        workspaceCycle: (c) => c + 1,
         workspaceFailed: false,
       })
         .send(PendingDelete, PendingDeleteMessageSchema.Cleared())
@@ -1346,22 +1346,7 @@ const AppRoot = Html.component({
 
     const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
 
-    const tenantId =
-      model.currentTenantId ??
-      AsyncResult.match(h.queries.workspaces, {
-        onFailure: () => "",
-        onInitial: () => null,
-        onSuccess: ({ value }) => value.currentTenantId ?? "",
-      });
-
-    const page = pageBodyFor(
-      h,
-      model,
-      signedIn,
-      shellMode,
-      needsName,
-      tenantId
-    );
+    const page = pageBodyFor(h, model, signedIn, shellMode, needsName);
 
     const { body } = page;
 

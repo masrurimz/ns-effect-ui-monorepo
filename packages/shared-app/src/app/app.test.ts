@@ -296,18 +296,64 @@ const membersQueryLayer = (options?: {
 };
 
 const workspaceSwitchLayer = (options?: {
+  readonly delaySwitchMs?: number;
   readonly failWorkspaceSwitch?: boolean;
-}) =>
-  options?.failWorkspaceSwitch === true
-    ? SwitchWorkspace.toLayer(() =>
-        Effect.fail(new AccessApiFailure({ code: "forbidden", message: "No." }))
-      )
-    : SwitchWorkspace.layer;
+}) => {
+  if (options?.failWorkspaceSwitch === true) {
+    return SwitchWorkspace.toLayer(() =>
+      Effect.fail(new AccessApiFailure({ code: "forbidden", message: "No." }))
+    );
+  }
+
+  if (options?.delaySwitchMs !== undefined) {
+    const delayMs = options.delaySwitchMs;
+
+    return SwitchWorkspace.toLayer(
+      Effect.gen(function* buildDelayedSwitch() {
+        const tokenStore = yield* TokenStore;
+
+        return ({ tenantId }: { readonly tenantId: string }) =>
+          Effect.sleep(`${delayMs} millis`).pipe(
+            Effect.andThen(
+              tokenStore.setTenant(Option.some(Redacted.make(tenantId)))
+            )
+          );
+      })
+    );
+  }
+
+  return SwitchWorkspace.layer;
+};
 
 const tasksQueryLayerFor = (options?: {
   readonly delayTasksMs?: number;
   readonly failFirstTasksFetch?: boolean;
+  readonly tasksFetchLog?: string[];
 }) => {
+  if (options?.tasksFetchLog !== undefined) {
+    const log = options.tasksFetchLog;
+
+    return TasksQuery.toLayer(
+      Effect.gen(function* buildRecordingTasks() {
+        const tokenStore = yield* TokenStore;
+
+        return () =>
+          Effect.gen(function* loadRecordingTasks() {
+            const tenant = yield* tokenStore.getTenant;
+
+            log.push(
+              Option.match(tenant, {
+                onNone: () => "none",
+                onSome: (value) => Redacted.value(value),
+              })
+            );
+
+            return Arr.map(initialTasks, (task) => ({ ...task }));
+          });
+      })
+    );
+  }
+
   if (options?.delayTasksMs !== undefined) {
     const delayMs = options.delayTasksMs;
 
@@ -405,13 +451,19 @@ const inviteMemberLayerFor = (options?: {
 
 const deleteTaskLayerFor = (options?: {
   readonly deleteLog?: string[];
+  readonly delayDeleteMs?: number;
   readonly failDeletes?: boolean;
 }) => {
-  if (options?.deleteLog === undefined) {
+  if (
+    options?.deleteLog === undefined &&
+    options?.delayDeleteMs === undefined &&
+    options?.failDeletes !== true
+  ) {
     return DeleteTaskCommand.layer;
   }
 
   const log = options.deleteLog;
+  const delayMs = options.delayDeleteMs;
   const failDeletes = options.failDeletes === true;
 
   return DeleteTaskCommand.toLayer(
@@ -424,12 +476,16 @@ const deleteTaskLayerFor = (options?: {
           const tenant = yield* tokenStore.getTenant;
           const token = yield* tokenStore.get;
 
-          log.push(
+          log?.push(
             `${Option.match(tenant, {
               onNone: () => "none",
               onSome: (value) => Redacted.value(value),
             })}|${Option.isSome(token)}`
           );
+
+          if (delayMs !== undefined) {
+            yield* Effect.sleep(`${delayMs} millis`);
+          }
 
           if (failDeletes) {
             return yield* new TaskNotFound({ id });
@@ -451,8 +507,11 @@ const deleteTaskLayerFor = (options?: {
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
   readonly deleteLog?: string[];
+  readonly delayDeleteMs?: number;
   readonly delayMembersMs?: number;
+  readonly delaySwitchMs?: number;
   readonly delayTasksMs?: number;
+  readonly delayWorkspacesMs?: number;
   readonly failDeletes?: boolean;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
@@ -484,6 +543,7 @@ const makeAppTestLayer = (options?: {
   readonly sidebarClosed?: boolean;
   readonly staleTenantId?: string;
   readonly signUpNames?: string[];
+  readonly tasksFetchLog?: string[];
   readonly testUserEmail?: string;
   readonly unverifiedUser?: boolean;
   readonly workspaces?: readonly {
@@ -588,6 +648,7 @@ const makeAppTestLayer = (options?: {
         pendingError: options?.pendingError,
         pendingInvites: options?.pendingInvites,
         workspaces: options?.workspaces ?? [],
+        workspacesDelayMs: options?.delayWorkspacesMs,
         workspacesFailTimes: options?.workspacesFailTimes,
       })
     ),
@@ -2198,6 +2259,87 @@ layer(
       assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
       assert.isTrue(yield* serverHas(dialogTitle));
       assert.strictEqual(play.root.model()?.taskError, "");
+    })
+  );
+});
+
+const switchFetchLog: string[] = [];
+
+layer(
+  makeAppTestLayer({
+    delayDeleteMs: 1000,
+    delaySwitchMs: 1000,
+    deleteLog: pendingDeleteLog,
+    staleTenantId: "tenant-1",
+    tasksFetchLog: switchFetchLog,
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app workspace switch key", (it) => {
+  it.effect(
+    "fetches no tasks with the old tenant after a switch is requested",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        switchFetchLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.expect(dialogTask).toExist();
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(byId("undo-delete-btn")).toExist();
+
+        const fetchesBeforeSwitch = switchFetchLog.length;
+        const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+        yield* play.click(
+          Locator.attr("aria-label", "Studio Ruang").pipe(
+            Locator.inside(workspaceNav)
+          )
+        );
+        yield* play.click(
+          Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+        );
+        yield* TestClock.adjust("3 seconds");
+        yield* play
+          .expect(
+            Locator.attr("aria-label", "Warga RT 05").pipe(
+              Locator.inside(workspaceNav)
+            )
+          )
+          .toExist();
+        assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+        assert.deepStrictEqual(switchFetchLog.slice(fetchesBeforeSwitch), [
+          "tenant-2",
+        ]);
+      })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    delayWorkspacesMs: 2000,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app first tasks load", (it) => {
+  it.effect("loads tasks without waiting for workspaces", () =>
+    Effect.gen(function* test() {
+      viewport.emit(desktopViewport);
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.expect(dialogTask).toExist();
+      yield* TestClock.adjust("2 seconds");
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Studio Ruang").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
     })
   );
 });

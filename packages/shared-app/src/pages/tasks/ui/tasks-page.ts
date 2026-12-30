@@ -38,8 +38,8 @@ export const TasksPagePropsSchema = Schema.Struct({
   newInHeader: Schema.Boolean,
   syncCycle: Schema.Finite,
   taskError: Schema.String,
-  tenantId: Schema.NullOr(Schema.String),
   view: TaskViewSchema,
+  workspaceCycle: Schema.Finite,
 });
 
 export const TasksPageModelSchema = Schema.Struct({
@@ -97,8 +97,7 @@ export const TasksPageNoDeps = Html.component({
       query: FetchSnapshot,
     },
     tasks: {
-      args: ({ props }) =>
-        props.tenantId === null ? undefined : { tenantId: props.tenantId },
+      args: ({ props }) => ({ cycle: props.workspaceCycle }),
       dropPrevious: true,
       query: TasksQuery,
     },
