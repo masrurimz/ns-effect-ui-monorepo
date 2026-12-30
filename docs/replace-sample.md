@@ -114,6 +114,6 @@ Check: `bun run proof`
 
 ## 8. Docs sweep
 
-Rename the sample references in `README.md`, `AGENTS.md`, `scripts/doc-check.ts` and the design notes under `docs/design-access.md` and `docs/design-fullstack.md`. Delete this guide, its link in `README.md` and `scripts/replace-sample.test.ts`, which fails once the sample files are gone. Finish with a grep for the sample entity name. Only historical migrations should still match.
+Rename the sample references in `README.md`, `AGENTS.md`, `scripts/doc-check.ts` and the design notes under `docs/design-access.md` and `docs/design-fullstack.md`. Delete this guide and its link in `README.md`. Finish with a grep for the sample entity name. Only historical migrations should still match.
 
 Check: `bun run check`

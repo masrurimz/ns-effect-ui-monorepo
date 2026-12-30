@@ -159,6 +159,4 @@ describe("no-self-seat forbid", () => {
       expect(unnamed?.reasons).toEqual(["missing_context"]);
     }
   );
-
 });
-

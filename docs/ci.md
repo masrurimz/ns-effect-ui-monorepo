@@ -16,11 +16,11 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 | `journeys` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof --journeys --run ci` with Docker. A pull request runs it in Chromium only. A push to `main` and a manual run also run it in Firefox and WebKit, the engine Safari uses. It starts an isolated web, API and Postgres stack and drives every browser journey. | `journeys-<engine>`, the `artifacts/verify/ci/` folder with `report.md`, screenshots and step logs |
 | `sweep` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof web-adaptive-sweep --run sweep`. It runs in Chromium only, except on a manual run, when it runs in all three engines. It visits each signed-in page at 390, 820 and 1440px in light mode and fails on sideways scroll, cut-off text or a covered button or link. | `sweep-<engine>`, the screenshots and `report.md` |
 | `web` | Installs with `bun install --frozen-lockfile`, then runs `bun run build:web`. | None |
-| `gate` | Fails unless every other job passed. It is the one check that `main` requires. `scripts/ci-gate.test.ts` fails when a new job is missing from its `needs` list. | None |
+| `gate` | Fails unless every other job passed. It gives one result for the whole run. Add each new job to its `needs` list. | None |
 
 ## Protect main
 
-`.github/rulesets/main.json` holds the rules for the default branch. It requires a pull request, a green `gate` and a branch that is up to date with `main`. It blocks force pushes and deletion, and nobody can bypass it. GitHub does not read the file by itself. Import it once for each new repo:
+`.github/rulesets/main.json` holds the rules for the default branch. It blocks force pushes and deletion, and nobody can bypass it. Direct pushes are allowed, so CI reports a broken commit only after it lands. GitHub does not read the file by itself. Import it once for each new repo:
 
 ```sh
 gh api --method POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/main.json
