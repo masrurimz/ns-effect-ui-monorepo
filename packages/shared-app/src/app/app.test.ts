@@ -127,6 +127,26 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
     });
   });
 
+const dispatchShortcut = (key: string): boolean => {
+  let prevented = false;
+  const event = Object.assign(new Event("keydown"), {
+    ctrlKey: true,
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+
+  Object.defineProperties(event, {
+    defaultPrevented: { value: false },
+    isComposing: { value: false },
+    key: { value: key },
+    repeat: { value: false },
+  });
+  globalThis.dispatchEvent(event);
+
+  return prevented;
+};
+
 const goTo = (href: string) =>
   Effect.gen(function* navigate() {
     const router = yield* Router.Router;
@@ -1706,6 +1726,42 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           yield* play.expect(byId("draft-title-input")).toExist();
           assert.strictEqual(play.root.model()?.draftTitle, "Keep me");
         })
+    );
+
+    it.effect(
+      "opens search from the window shortcut and remembers the desktop trigger",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(desktopViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          const prevented = dispatchShortcut("k");
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toExist();
+          assert.isTrue(prevented);
+          assert.strictEqual(
+            play.root.model()?.searchTriggerId,
+            "shell-search-trigger"
+          );
+        })
+    );
+
+    it.effect("ignores the window shortcuts while signed out", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* play.expect(byId("email-input")).toExist();
+        const preventedK = dispatchShortcut("k");
+        const preventedB = dispatchShortcut("b");
+        yield* signIn(play);
+        assert.isTrue(preventedK);
+        assert.isTrue(preventedB);
+        assert.strictEqual(play.root.model()?.searchOpen, false);
+        assert.strictEqual(play.root.model()?.sidebarClosed, false);
+      })
     );
 
     it.effect("toggles the sidebar by keyboard", () =>

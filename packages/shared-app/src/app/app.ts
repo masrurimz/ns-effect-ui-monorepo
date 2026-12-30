@@ -540,6 +540,24 @@ const phoneBarFor = (
   };
 };
 
+const shellShownFor = (
+  model: AppModel,
+  session: AsyncResult.AsyncResult<boolean, never>,
+  currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>
+): boolean => {
+  if (isBareAuthRoute(model.route)) {
+    return false;
+  }
+
+  const signedIn = AsyncResult.match(session, {
+    onFailure: () => false,
+    onInitial: () => null,
+    onSuccess: ({ value }) => value,
+  });
+
+  return signedIn === true && !needsNameStep(signedIn === true, currentUser);
+};
+
 const isBareAuthRoute = (route: typeof AppRoute.Type): boolean =>
   Predicate.isTagged("ResetPassword")(route) ||
   Predicate.isTagged("ForgotPassword")(route) ||
@@ -960,12 +978,7 @@ export const App = Html.component({
     ),
     watchKeyboardShortcuts((key) =>
       key === "k"
-        ? AppMessageSchema.OpenedSearch({
-            triggerId:
-              shellModeFor(modeInputOf(model)) === "bar"
-                ? "phone-search-trigger"
-                : "shell-search-trigger",
-          })
+        ? AppMessageSchema.OpenedSearch({ triggerId: "" })
         : AppMessageSchema.SidebarToggled()
     ),
     HtmlSubscription.onMediaQuery(
@@ -1305,7 +1318,15 @@ export const App = Html.component({
         switcherOpen: false,
       }),
 
-    OpenedSearch: ($, { triggerId }) => {
+    OpenedSearch: ($) => {
+      if (!shellShownFor($.model, $.queries.session, $.queries.currentUser)) {
+        return $.model;
+      }
+
+      const triggerId =
+        shellModeFor(modeInputOf($.model)) === "bar"
+          ? "phone-search-trigger"
+          : "shell-search-trigger";
       const view = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value
         : null;
@@ -1432,6 +1453,10 @@ export const App = Html.component({
     },
 
     SidebarToggled: ($) => {
+      if (!shellShownFor($.model, $.queries.session, $.queries.currentUser)) {
+        return $.model;
+      }
+
       const mode = shellModeFor(modeInputOf($.model));
 
       if (mode === "open") {

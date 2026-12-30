@@ -159,8 +159,10 @@ const shortcutListener =
     const key = Str.toLowerCase(event.key);
 
     if (key === "b") {
+      event.preventDefault();
       Queue.offerUnsafe(queue, "b");
     } else if (key === "k") {
+      event.preventDefault();
       Queue.offerUnsafe(queue, "k");
     }
   };
