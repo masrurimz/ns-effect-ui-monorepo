@@ -38,8 +38,12 @@ const makeDomain = (sessionEmail: string) =>
   );
 
 const htmlHostStub = Layer.succeed(Html.Host, {
-  blur: () => undefined,
-  focus: () => undefined,
+  blur: () => {
+    Effect.runSync(Effect.void);
+  },
+  focus: () => {
+    Effect.runSync(Effect.void);
+  },
   measure: () => ({
     bottom: 0,
     height: 0,
@@ -51,8 +55,12 @@ const htmlHostStub = Layer.succeed(Html.Host, {
     y: 0,
   }),
   requestSubmit: () => true,
-  scrollIntoView: () => undefined,
-  select: () => undefined,
+  scrollIntoView: () => {
+    Effect.runSync(Effect.void);
+  },
+  select: () => {
+    Effect.runSync(Effect.void);
+  },
   showPicker: () => false,
 });
 
@@ -110,7 +118,7 @@ it.effect("joins by code sent to the invited address", () =>
     yield* play.click(byId("invite-continue-btn"));
     yield* play.expect(byId("invite-code-input")).toExist();
 
-    for (const [index, digit] of [..."123456"].entries()) {
+    for (const [index, digit] of ["1", "2", "3", "4", "5", "6"].entries()) {
       yield* play.fire(
         byId(
           index === 0 ? "invite-code-input" : `invite-code-input-${index + 1}`

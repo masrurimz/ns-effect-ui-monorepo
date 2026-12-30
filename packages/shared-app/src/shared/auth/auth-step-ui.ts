@@ -107,14 +107,36 @@ export const codeVerifyErrorText = (
     Match.exhaustive
   );
 
+const firstInputIn = (node: Element): HTMLElement | null => {
+  for (let index = 0; index < node.children.length; index += 1) {
+    const child = node.children.item(index);
+
+    if (child === null) {
+      continue;
+    }
+
+    if (child instanceof HTMLElement && child.tagName === "INPUT") {
+      return child;
+    }
+
+    const nested = firstInputIn(child);
+
+    if (nested !== null) {
+      return nested;
+    }
+  }
+
+  return null;
+};
+
 const FocusFirstFieldMountFactory = Mount.make(
   "AuthStepFocusFirstField",
   { args: {} },
   (node: Element) =>
     Effect.sync(() => {
-      const input = node.querySelector("input");
+      const input = firstInputIn(node);
 
-      if (input instanceof HTMLElement) {
+      if (input !== null) {
         input.focus();
       }
     })
@@ -287,8 +309,7 @@ export const AuthAddressPill = <Msg>(
       options.onChange === undefined
         ? null
         : Button(h, {
-            class:
-              "-my-2.5 shrink-0 text-sm font-medium text-foreground underline underline-offset-4",
+            class: "-my-2.5 shrink-0",
             onPress: options.onChange,
             size: "touch-link",
             variant: "link",
@@ -333,22 +354,23 @@ export const AuthCodeField = <Msg>(
           Completed: () => options.onCompleted,
           Rejected: () => undefined,
         },
-        view: (otpField) =>
-          OTPFieldRoot(h, otpField)
-            .attr("aria-label", "Code")
-            .attr("aria-invalid", options.invalid ? "true" : undefined)
-            .children(
-              Arr.map([0, 1, 2, 3, 4, 5], (index) =>
-                OTPFieldInput(h, otpField, {
-                  class:
-                    "w-9 min-[420px]:w-11 data-[filled]:border-transparent data-[filled]:bg-brand-soft data-[filled]:text-brand-soft-foreground",
-                  element: h.input
-                    .attr("aria-label", `Code ${index + 1} of 6`)
-                    .attr("autofocus", index === 0 ? "" : undefined),
-                  index,
-                  size: "lg",
-                })
-              )
-            ),
+        view: (otpField) => {
+          const root = OTPFieldRoot(h, otpField).attr("aria-label", "Code");
+
+          const marked = options.invalid
+            ? root.attr("aria-invalid", "true")
+            : root;
+
+          return marked.children(
+            Arr.map([0, 1, 2, 3, 4, 5], (index) => {
+              const slot = OTPFieldInput(h, otpField, {
+                index,
+                size: "code",
+              }).attr("aria-label", `Code ${index + 1} of 6`);
+
+              return index === 0 ? slot.attr("autofocus", "") : slot;
+            })
+          );
+        },
       })
     );

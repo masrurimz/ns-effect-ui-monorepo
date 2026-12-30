@@ -418,7 +418,6 @@ const InviteCodeCard = (
     h.p.class("text-sm text-muted-foreground").children(
       "Nothing yet? Check spam or ",
       Button(h, {
-        class: "text-sm",
         onPress: InviteMessageSchema.ClickedResendCode(),
         props: { disabled: model.busy || model.resendIn > 0, type: "button" },
         size: "touch-link",
@@ -532,7 +531,11 @@ export const InvitePageNoDeps = Html.component({
     },
     AuthSucceeded: ($) =>
       $.evolve({ busy: false, formError: "", password: "", passwordError: "" }),
-    ChangedCode: ($, { value }) => $.evolve({ code: value, codeError: "" }),
+    ChangedCode: ($, { value }) =>
+      $.evolve({
+        code: value,
+        codeError: Redacted.value(value) === "" ? $.model.codeError : "",
+      }),
     ChangedEmail: ($, { value }) => $.evolve({ email: value, emailError: "" }),
     ChangedName: ($, { value }) => $.evolve({ name: value, nameError: "" }),
     ChangedPassword: ($, { value }) =>

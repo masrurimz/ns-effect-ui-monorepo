@@ -170,15 +170,15 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
 };
 
 const codeInMail = (message: MailpitMessage): string | undefined => {
-  const subjectCode = /^(\d{6}) /u.exec(message.Subject ?? "");
+  const subjectCode = /^(?<code>\d{6}) /u.exec(message.Subject ?? "");
 
-  if (subjectCode !== null) {
-    return subjectCode[1];
+  if (subjectCode?.groups?.code !== undefined) {
+    return subjectCode.groups.code;
   }
 
-  const textCode = /\b(\d{6})\b/u.exec(message.Text);
+  const textCode = /\b(?<code>\d{6})\b/u.exec(message.Text);
 
-  return textCode?.[1];
+  return textCode?.groups?.code;
 };
 
 const newestCodeMail = (
@@ -197,9 +197,9 @@ const newestCodeMail = (
     );
   });
 
-  const newest = [...matching].sort((a, b) =>
+  const [newest] = matching.toSorted((a, b) =>
     (b.Created ?? "").localeCompare(a.Created ?? "")
-  )[0];
+  );
 
   return newest === undefined ? undefined : codeInMail(newest);
 };
@@ -215,7 +215,13 @@ const mailCodeTarget = async (
   attempts: number,
   notBefore: number
 ): Promise<string> => {
-  const found = await findMailCode(needle, notBefore).catch(() => undefined);
+  let found: string | undefined;
+
+  try {
+    found = await findMailCode(needle, notBefore);
+  } catch {
+    found = undefined;
+  }
 
   if (found !== undefined) {
     return found;
@@ -247,6 +253,16 @@ const mailTarget = async (
   await Bun.sleep(500);
 
   return await mailTarget(needle, attempts + 1);
+};
+
+const sqlStep = async (query: string, equals: string): Promise<string> => {
+  const value = await sqlValue(query);
+
+  if (value !== equals) {
+    throw new Error(`sql returned "${value}", want "${equals}"`);
+  }
+
+  return `sql "${value}"`;
 };
 
 const driver = await createDriver(state);
@@ -324,13 +340,7 @@ const perform = async (step: StepValue): Promise<string> => {
     }
 
     case "sql": {
-      const value = await sqlValue(step.query);
-
-      if (value !== step.equals) {
-        throw new Error(`sql returned "${value}", want "${step.equals}"`);
-      }
-
-      return `sql "${value}"`;
+      return await sqlStep(step.query, step.equals);
     }
 
     case "mail": {

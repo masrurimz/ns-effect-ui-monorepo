@@ -129,8 +129,12 @@ const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
   );
 
 const htmlHostStub = Layer.succeed(Html.Host, {
-  blur: () => undefined,
-  focus: () => undefined,
+  blur: () => {
+    Effect.runSync(Effect.void);
+  },
+  focus: () => {
+    Effect.runSync(Effect.void);
+  },
   measure: () => ({
     bottom: 0,
     height: 0,
@@ -142,8 +146,12 @@ const htmlHostStub = Layer.succeed(Html.Host, {
     y: 0,
   }),
   requestSubmit: () => true,
-  scrollIntoView: () => undefined,
-  select: () => undefined,
+  scrollIntoView: () => {
+    Effect.runSync(Effect.void);
+  },
+  select: () => {
+    Effect.runSync(Effect.void);
+  },
   showPicker: () => false,
 });
 
@@ -188,9 +196,9 @@ const submitNameForm = (play: SignInPlay) =>
     fields: { name: "Dewi Lestari" },
   });
 
-const fillCode = (play: SignInPlay, code: string) =>
+const fillCode = (play: SignInPlay, digits: readonly string[]) =>
   Effect.gen(function* typeCode() {
-    for (const [index, digit] of [...code].entries()) {
+    for (const [index, digit] of digits.entries()) {
       yield* fireValue(
         play,
         index === 0 ? "code-input" : `code-input-${index + 1}`,
@@ -266,7 +274,7 @@ const codeFailureTest = (
   name: string,
   reason: AuthFailureReason,
   message: string
-) =>
+) => {
   it.effect(name, () => {
     const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
 
@@ -274,11 +282,13 @@ const codeFailureTest = (
       const play = yield* Play.make(SignInPageNoDeps, {});
 
       yield* toCodeStep(play);
-      yield* fillCode(play, "111111");
+      yield* fillCode(play, ["1", "1", "1", "1", "1", "1"]).pipe(Effect.exit);
+      yield* TestHost.expectProblem("InterruptedByRemount");
       yield* play.expect(Locator.text(message)).toExist();
       assert.isFalse(isAuthenticated(play));
     }).pipe(Effect.provide(makeLayer({ codeSignInReason: reason }, calls)));
   });
+};
 
 codeFailureTest(
   "clears a wrong code and says it is not right",
@@ -295,7 +305,8 @@ it.effect("a cleared code asks for the six digits again on submit", () => {
     const play = yield* Play.make(SignInPageNoDeps, {});
 
     yield* toCodeStep(play);
-    yield* fillCode(play, "111111");
+    yield* fillCode(play, ["1", "1", "1", "1", "1", "1"]).pipe(Effect.exit);
+    yield* TestHost.expectProblem("InterruptedByRemount");
     yield* play
       .expect(
         Locator.text("That code is not right. Check the code and try again.")
@@ -340,7 +351,7 @@ const requestFailureTest = (
   name: string,
   reason: AuthFailureReason,
   message: string
-) =>
+) => {
   it.effect(name, () => {
     const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
 
@@ -353,6 +364,7 @@ const requestFailureTest = (
       yield* play.expect(byId("code-input")).toBeAbsent();
     }).pipe(Effect.provide(makeLayer({ codeRequestReason: reason }, calls)));
   });
+};
 
 requestFailureTest(
   "says there is no connection when the code cannot be requested",
@@ -381,7 +393,7 @@ it.effect("signs an existing person in by code with no name step", () => {
     const play = yield* Play.make(SignInPageNoDeps, {});
 
     yield* toCodeStep(play);
-    yield* fillCode(play, "123456");
+    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
     yield* play.expect(byId("name-input")).toBeAbsent();
     assert.isTrue(isAuthenticated(play));
   }).pipe(Effect.provide(makeLayer({}, calls)));
@@ -394,7 +406,7 @@ it.effect("asks a new person for a name, then signs in", () => {
     const play = yield* Play.make(SignInPageNoDeps, {});
 
     yield* toCodeStep(play);
-    yield* fillCode(play, "123456");
+    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
     yield* play.expect(byId("name-input")).toExist();
     yield* submitNameForm(play);
     yield* play.expect(Locator.text("Enter your name.")).toExist();
@@ -412,7 +424,7 @@ it.effect("keeps a new person on the name step when saving fails", () => {
     const play = yield* Play.make(SignInPageNoDeps, {});
 
     yield* toCodeStep(play);
-    yield* fillCode(play, "123456");
+    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
     yield* play.expect(byId("name-input")).toExist();
     yield* fireValue(play, "name-input", "Dewi Lestari");
     yield* submitNameForm(play);

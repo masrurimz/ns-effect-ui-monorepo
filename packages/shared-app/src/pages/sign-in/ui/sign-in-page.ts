@@ -1,4 +1,5 @@
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -193,12 +194,13 @@ export const SignInPageNoDeps = Html.component({
 
       const email = Str.trim($.model.email);
 
-      const emailError =
-        email === ""
-          ? "Enter your email."
-          : emailLooksValid(email)
-            ? ""
-            : "Enter a valid email address.";
+      let emailError = "";
+
+      if (email === "") {
+        emailError = "Enter your email.";
+      } else if (!emailLooksValid(email)) {
+        emailError = "Enter a valid email address.";
+      }
 
       if (emailError !== "") {
         return $.evolve({ emailError, formError: "" });
@@ -314,7 +316,11 @@ export const SignInPageNoDeps = Html.component({
         resendIn: RESEND_SECONDS,
         step: "code" as const,
       }),
-    CodeUpdated: ($, { value }) => $.evolve({ code: value, codeError: "" }),
+    CodeUpdated: ($, { value }) =>
+      $.evolve({
+        code: value,
+        codeError: Redacted.value(value) === "" ? $.model.codeError : "",
+      }),
     CodeVerificationFailed: ($, { reason }) => {
       const failure = codeVerifyErrorText(reason);
 
@@ -344,20 +350,17 @@ export const SignInPageNoDeps = Html.component({
     NameSaveFailed: ($, { reason }) => {
       const errors = authFailureErrors(reason);
 
-      const text =
-        errors.formError !== ""
-          ? errors.formError
-          : errors.passwordError !== ""
-            ? errors.passwordError
-            : "We could not save your name. Try again.";
+      let text = "We could not save your name. Try again.";
 
-      return $.evolve({
-        busy: false,
-        nameError:
-          reason._tag === "Network"
-            ? "Cannot reach the server. Check your connection."
-            : text,
-      });
+      if (Predicate.isTagged("Network")(reason)) {
+        text = "Cannot reach the server. Check your connection.";
+      } else if (errors.formError !== "") {
+        text = errors.formError;
+      } else if (errors.passwordError !== "") {
+        text = errors.passwordError;
+      }
+
+      return $.evolve({ busy: false, nameError: text });
     },
     NameSaved: ($) => $.emit(SignInPageEventsSchema.Authenticated()),
     NameUpdated: ($, { value }) => $.evolve({ name: value, nameError: "" }),
@@ -476,7 +479,6 @@ export const SignInPageNoDeps = Html.component({
           h.p.class("text-sm text-muted-foreground").children(
             "Nothing yet? Check spam or ",
             Button(h, {
-              class: "text-sm",
               onPress: SignInPageMessageSchema.ClickedResendCode(),
               props: {
                 disabled: model.busy || model.resendIn > 0,
