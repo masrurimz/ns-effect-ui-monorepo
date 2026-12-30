@@ -142,6 +142,12 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
+    const pastInset = (info: RectInfo, rect: DOMRect, tag: string): boolean =>
+      !info.inPopover &&
+      !Object.hasOwn(fullBleed, tag) &&
+      !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
+      rect.right > viewportWidth - 16 + 0.5;
+
     for (const element of document.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
 
@@ -183,12 +189,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         overflow.push(info);
       }
 
-      if (
-        !Object.hasOwn(fullBleed, tag) &&
-        !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
-        rect.right > viewportWidth - 16 + 0.5 &&
-        offenders.length < 12
-      ) {
+      if (pastInset(info, rect, tag) && offenders.length < 12) {
         offenders.push(info);
       }
 
@@ -621,6 +622,58 @@ const assertPopup = async (
     sink,
     ok,
     `${width} ${selector}: popup not viewport-contained or not hit-testable`
+  );
+};
+
+const assertDuePopup = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  const verdict = await page.evaluate(() => {
+    const popup = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    const title = document.querySelector("#draft-title-input");
+
+    if (popup === undefined || dialog === null || title === null) {
+      return { beside: false, coversTitle: true, scrolls: true };
+    }
+
+    const p = popup.getBoundingClientRect();
+
+    const d = dialog.getBoundingClientRect();
+
+    const t = title.getBoundingClientRect();
+
+    const beside = p.left >= d.right - 24 || p.right <= d.left + 24;
+
+    const coversTitle =
+      p.left < t.right &&
+      t.left < p.right &&
+      p.top < t.bottom &&
+      t.top < p.bottom;
+
+    return {
+      beside,
+      coversTitle,
+      scrolls: popup.scrollHeight > popup.clientHeight + 1,
+    };
+  });
+
+  check(
+    sink,
+    !verdict.scrolls,
+    `${width}: due date popup content needs scrolling`
+  );
+
+  check(
+    sink,
+    !(verdict.beside && verdict.coversTitle),
+    `${width}: due date popup beside the dialog covers Title`
   );
 };
 
@@ -1069,6 +1122,8 @@ const runWidth = async (
         "#task-composer-dialog [aria-label='Due date Done']",
         page.getByLabel("Due date Done", { exact: true })
       );
+
+      await assertDuePopup(page, sink, width);
 
       await assertInsideDialog(
         page,
