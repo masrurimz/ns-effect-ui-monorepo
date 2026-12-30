@@ -315,11 +315,14 @@ export const BranchRow = <Msg>(
     branch.current ? "" : "text-foreground hover:bg-accent"
   );
 
-  const link = navLinkAttrs(h.a.class(linkLook), {
-    href: branch.href,
-    messages: options.messages,
-    page: branch.openPage,
-  }).children(
+  const link = navLinkAttrs(
+    h.a.class(linkLook).attr("aria-label", branch.label),
+    {
+      href: branch.href,
+      messages: options.messages,
+      page: branch.openPage,
+    }
+  ).children(
     child
       ? null
       : LucideIcon(h, {

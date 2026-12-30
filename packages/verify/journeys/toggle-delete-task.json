@@ -11,7 +11,7 @@
     "query": "SELECT done FROM tasks WHERE title = 'Verify the web journey'",
     "equals": "t"
   },
-  { "do": "click", "text": "Tasks" },
+  { "do": "click", "label": "Tasks" },
   { "do": "click", "text": "Done" },
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "shot", "name": "01-done-open" },
@@ -21,7 +21,7 @@
   { "do": "click", "text": "Undo" },
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "reload" },
-  { "do": "click", "text": "Tasks" },
+  { "do": "click", "label": "Tasks" },
   { "do": "click", "text": "Done" },
   { "do": "click", "label": "Delete Verify the web journey" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },

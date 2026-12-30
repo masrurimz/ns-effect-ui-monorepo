@@ -31,7 +31,7 @@
   { "do": "url", "path": "/" },
   { "do": "back" },
   { "do": "expect", "label": "New task details" },
-  { "do": "expect", "text": "New task", "gone": true },
+  { "do": "expect", "text": "Create task", "gone": true },
   { "do": "url", "path": "/" },
   { "do": "foreground" },
   { "do": "click", "text": "Charts" },
