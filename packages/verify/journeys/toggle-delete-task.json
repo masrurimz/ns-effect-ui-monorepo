@@ -12,7 +12,7 @@
     "equals": "t"
   },
   { "do": "click", "label": "Tasks" },
-  { "do": "click", "text": "Done" },
+  { "do": "click", "label": "Done" },
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "shot", "name": "01-done-open" },
   { "do": "click", "label": "Delete Verify the web journey" },
@@ -22,7 +22,7 @@
   { "do": "expect", "text": "Verify the web journey" },
   { "do": "reload" },
   { "do": "click", "label": "Tasks" },
-  { "do": "click", "text": "Done" },
+  { "do": "click", "label": "Done" },
   { "do": "click", "label": "Delete Verify the web journey" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },
   { "do": "expect", "text": "Undo", "gone": true },

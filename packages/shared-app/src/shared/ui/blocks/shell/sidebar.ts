@@ -253,7 +253,10 @@ export const LeafLink = <Msg>(
   );
 
   const link = navLinkAttrs(
-    h.a.class(classes).attr("aria-current", leaf.current ? "page" : undefined),
+    h.a
+      .class(classes)
+      .attr("aria-current", leaf.current ? "page" : undefined)
+      .attr("aria-label", leaf.label),
     { href: leaf.href, messages: options.messages, page: leaf.page }
   );
 
