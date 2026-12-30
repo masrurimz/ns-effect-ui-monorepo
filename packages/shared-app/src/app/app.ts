@@ -1461,9 +1461,7 @@ export const App = Html.component({
           return $.run(SetSidebarClosed.make({ closed: false }));
         }
 
-        const opened = $.evolve({ sidebarOverOpen: true }).run(
-          FocusById.make({ id: "shell-workspace-trigger" })
-        );
+        const opened = $.evolve({ sidebarOverOpen: true });
 
         return $.model.reducedMotion
           ? opened

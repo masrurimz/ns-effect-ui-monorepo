@@ -1,4 +1,6 @@
+import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
+import { Component, Mount } from "effect/ui";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -17,6 +19,48 @@ import { SidebarOpen, SidebarRail } from "./sidebar.ts";
 import type { SidebarOpenOptions, SidebarRailOptions } from "./sidebar.ts";
 import { WorkspaceSheet } from "./workspace-switcher.ts";
 import type { WorkspaceSheetOptions } from "./workspace-switcher.ts";
+
+const firstControlIn = (node: Element): HTMLElement | null => {
+  for (let index = 0; index < node.children.length; index += 1) {
+    const child = node.children.item(index);
+
+    if (child === null) {
+      continue;
+    }
+
+    if (
+      child instanceof HTMLElement &&
+      (child.tagName === "BUTTON" || child.tagName === "A")
+    ) {
+      return child;
+    }
+
+    const nested = firstControlIn(child);
+
+    if (nested !== null) {
+      return nested;
+    }
+  }
+
+  return null;
+};
+
+const FocusFirstControlMountFactory = Mount.make(
+  "ShellFocusFirstControl",
+  { args: {} },
+  (node: Element) =>
+    Effect.sync(() => {
+      const control = firstControlIn(node);
+
+      if (control !== null) {
+        control.focus();
+      }
+    })
+);
+
+const FocusFirstControlMount = FocusFirstControlMountFactory({}).pipe(
+  Mount.map(() => Component.noop)
+);
 
 export type { MenuSheetOptions } from "./menu-sheet.ts";
 
@@ -178,6 +222,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
             .class(
               "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float [view-transition-name:shell-sidebar]"
             )
+            .onMount(FocusFirstControlMount)
             .children(
               SidebarOpen(h, {
                 accountHref: openSidebar.accountHref,
