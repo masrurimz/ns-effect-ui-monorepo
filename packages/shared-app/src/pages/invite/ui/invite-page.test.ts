@@ -99,6 +99,28 @@ const fillCode = Effect.fn("fillCode")(function* fillCode(
   }
 });
 
+it.effect("swaps the form copy and fields when the mode changes", () =>
+  Effect.gen(function* test() {
+    const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });
+
+    yield* play.click(byId("invite-use-password-btn"));
+    yield* play.expect(byId("invite-name-input")).toExist();
+    yield* play.expect(byId("invite-email-input")).toBeAbsent();
+    yield* play.expect(Locator.text("Create account and join")).toExist();
+    yield* play.expect(Locator.text("Sign in to join")).toExist();
+
+    yield* play.click(byId("invite-mode-btn"));
+    yield* play.expect(byId("invite-name-input")).toBeAbsent();
+    yield* play.expect(byId("invite-email-input")).toExist();
+    yield* play.expect(Locator.text("Sign in and join")).toExist();
+    yield* play.expect(Locator.text("Create an account to join")).toExist();
+
+    yield* play.click(byId("invite-mode-btn"));
+    yield* play.expect(byId("invite-name-input")).toExist();
+    yield* play.expect(byId("invite-email-input")).toBeAbsent();
+  }).pipe(Effect.provide(testLayer))
+);
+
 it.effect("shows the mismatch after signing in on the invite page", () =>
   Effect.gen(function* test() {
     const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });

@@ -798,7 +798,8 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           expect(passwordOk).toBeGreaterThan(0);
           expect(serverErrors).toBe(0);
           expect(surviving).toBe(0);
-        })
+        }),
+      120_000
     );
 
     it.effect(

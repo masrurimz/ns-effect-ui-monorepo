@@ -146,7 +146,7 @@ const currentWorkspaceHeader = (
   };
 };
 
-const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
+const presentationForSnapshot = (snapshot: Snapshot | null) => {
   const isNative = snapshot?.isNative === true;
 
   const viewport = snapshot ?? browserViewport();
@@ -400,16 +400,35 @@ export const TasksPageNoDeps = Html.component({
     UpdatedTask: ($) => $.emit(TasksPageEventsSchema.UpdatedTask()),
   },
   view: (h, model) => {
-    const allTasks = AsyncResult.isSuccess(h.queries.tasks)
-      ? h.queries.tasks.value
-      : [];
+    const taskList = AsyncResult.match(h.queries.tasks, {
+      onFailure: () => ({
+        error: "Tasks could not be loaded.",
+        failed: true,
+        items: [],
+        loaded: false,
+      }),
+      onInitial: () => ({
+        error: h.props.taskError,
+        failed: false,
+        items: [],
+        loaded: false,
+      }),
+      onSuccess: ({ value }) => ({
+        error: h.props.taskError,
+        failed: false,
+        items: value,
+        loaded: true,
+      }),
+    });
 
     const hidden = new Set(h.props.hiddenTaskIds);
-    const tasks = Arr.filter(allTasks, (task) => !hidden.has(task.id));
+    const tasks = Arr.filter(taskList.items, (task) => !hidden.has(task.id));
 
-    const snapshot = AsyncResult.isSuccess(h.queries.snapshot)
-      ? h.queries.snapshot.value
-      : undefined;
+    const snapshot = AsyncResult.match(h.queries.snapshot, {
+      onFailure: () => null,
+      onInitial: () => null,
+      onSuccess: ({ value }) => value,
+    });
 
     const {
       locale,
@@ -423,27 +442,24 @@ export const TasksPageNoDeps = Html.component({
     const now = DateTime.nowUnsafe();
 
     const tasksLoading =
-      !AsyncResult.isSuccess(h.queries.tasks) &&
-      AsyncResult.isWaiting(h.queries.tasks);
+      !taskList.loaded && AsyncResult.isWaiting(h.queries.tasks);
 
-    const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
-      ? h.queries.workspaces.value
-      : null;
+    const workspacesView = AsyncResult.match(h.queries.workspaces, {
+      onFailure: () => null,
+      onInitial: () => null,
+      onSuccess: ({ value }) => value,
+    });
 
     const workspaceHeader = currentWorkspaceHeader(workspacesView);
 
-    const tasksError = AsyncResult.isFailure(h.queries.tasks)
-      ? "Tasks could not be loaded."
-      : h.props.taskError;
-
     const taskStatus = TaskStatus(h, {
-      failed: AsyncResult.isFailure(h.queries.tasks),
+      failed: taskList.failed,
       loading: tasksLoading,
-      message: tasksError,
+      message: taskList.error,
     });
 
     const tagItems = Arr.map(
-      [...new Set(Arr.map(allTasks, (task) => task.tag))],
+      [...new Set(Arr.map(taskList.items, (task) => task.tag))],
       (tag) => ({
         label: tag,
         value: tag,
@@ -673,7 +689,7 @@ export const TasksPageNoDeps = Html.component({
           compact: phoneComposer,
           compactRows: h.props.compactMode,
           doneOpen: model.doneOpen,
-          loaded: AsyncResult.isSuccess(h.queries.tasks),
+          loaded: taskList.loaded,
           locale,
           now,
           quickTitle: model.quickTitle,

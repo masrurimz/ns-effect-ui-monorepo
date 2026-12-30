@@ -253,18 +253,45 @@ const inviteLayout = (input: InviteLayoutInput) => {
   };
 };
 
-const authSubmitLabel = (model: InvitePageModel) => {
-  if (model.busy) {
-    return model.mode === "sign-in" ? "Signing in…" : "Creating account…";
+const authModes = {
+  "sign-in": {
+    busy: "Signing in…",
+    passwordAutocomplete: "current-password",
+    passwordPlaceholder: "Your password",
+    showLengthHint: false,
+    submit: "Sign in and join",
+    switchLabel: "Create an account to join",
+    switchPrompt: "New here? ",
+  },
+  "sign-up": {
+    busy: "Creating account…",
+    passwordAutocomplete: "new-password",
+    passwordPlaceholder: "Choose a password",
+    showLengthHint: true,
+    submit: "Create account and join",
+    switchLabel: "Sign in to join",
+    switchPrompt: "Have an account? ",
+  },
+} as const satisfies Record<
+  InvitePageModel["mode"],
+  {
+    readonly busy: string;
+    readonly passwordAutocomplete: string;
+    readonly passwordPlaceholder: string;
+    readonly showLengthHint: boolean;
+    readonly submit: string;
+    readonly switchLabel: string;
+    readonly switchPrompt: string;
   }
+>;
 
-  return model.mode === "sign-in"
-    ? "Sign in and join"
-    : "Create account and join";
-};
+const InviteAuthCard = (
+  h: Html.H<InvitePageMessage>,
+  model: InvitePageModel
+) => {
+  const mode = authModes[model.mode];
 
-const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
-  h.form
+  return h.form
     .class("flex flex-col gap-5")
     .on("submit", InviteMessageSchema.SubmittedAuth())
     .children(
@@ -292,26 +319,23 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
             value: model.email,
           }),
       AuthPasswordField(h, {
-        autocomplete:
-          model.mode === "sign-in" ? "current-password" : "new-password",
+        autocomplete: mode.passwordAutocomplete,
         error: model.passwordError,
         id: "invite-password-input",
         label: "Password",
         name: "password",
         onInput: (value) => InviteMessageSchema.ChangedPassword({ value }),
         onToggleVisibility: InviteMessageSchema.ToggledPasswordVisibility(),
-        placeholder:
-          model.mode === "sign-in" ? "Your password" : "Choose a password",
-        showLengthHint: model.mode === "sign-up",
+        placeholder: mode.passwordPlaceholder,
+        showLengthHint: mode.showLengthHint,
         showPassword: model.showPassword,
         value: model.password,
       }),
-      model.formError === ""
-        ? null
-        : AuthFieldError(h, {
-            id: "invite-form-error",
-            text: model.formError,
-          }),
+      model.formError !== "" &&
+        AuthFieldError(h, {
+          id: "invite-form-error",
+          text: model.formError,
+        }),
       Button(h, {
         class: "w-full",
         props: { disabled: model.busy, type: "submit" },
@@ -319,28 +343,17 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
       })
         .id("invite-auth-btn")
         .attr("aria-busy", model.busy ? "true" : "false")
-        .children(authSubmitLabel(model)),
-      model.mode === "sign-in"
-        ? h.p.class("text-center text-sm text-muted-foreground").children(
-            "New here? ",
-            Button(h, {
-              onPress: InviteMessageSchema.ClickedMode(),
-              size: "touch-link",
-              variant: "link",
-            })
-              .id("invite-mode-btn")
-              .children("Create an account to join")
-          )
-        : h.p.class("text-center text-sm text-muted-foreground").children(
-            "Have an account? ",
-            Button(h, {
-              onPress: InviteMessageSchema.ClickedMode(),
-              size: "touch-link",
-              variant: "link",
-            })
-              .id("invite-mode-btn")
-              .children("Sign in to join")
-          ),
+        .children(model.busy ? mode.busy : mode.submit),
+      h.p.class("text-center text-sm text-muted-foreground").children(
+        mode.switchPrompt,
+        Button(h, {
+          onPress: InviteMessageSchema.ClickedMode(),
+          size: "touch-link",
+          variant: "link",
+        })
+          .id("invite-mode-btn")
+          .children(mode.switchLabel)
+      ),
       h.div.class("flex justify-center").children(
         Button(h, {
           onPress: InviteMessageSchema.ClickedUseCode(),
@@ -351,6 +364,7 @@ const InviteAuthCard = (h: Html.H<InvitePageMessage>, model: InvitePageModel) =>
           .children("Use an email code")
       )
     );
+};
 
 const InviteCodeEmailCard = (
   h: Html.H<InvitePageMessage>,

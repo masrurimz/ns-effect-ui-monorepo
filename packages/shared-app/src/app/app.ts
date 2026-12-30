@@ -361,11 +361,13 @@ export const App = Html.component({
   },
 
   view: (h, model) => {
-    const signedIn = AsyncResult.isSuccess(h.queries.session)
-      ? h.queries.session.value
-      : false;
+    const signedIn = AsyncResult.match(h.queries.session, {
+      onFailure: () => false,
+      onInitial: () => null,
+      onSuccess: ({ value }) => value,
+    });
 
-    const needsName = needsNameStep(signedIn, h.queries.currentUser);
+    const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
 
     let body;
     let showsTasks = false;
@@ -405,6 +407,8 @@ export const App = Html.component({
         },
         props: { token: model.route.search.token ?? null },
       });
+    } else if (signedIn === null) {
+      body = null;
     } else if (needsName) {
       body = SignInPageNoDeps(h, {
         key: "sign-in",
