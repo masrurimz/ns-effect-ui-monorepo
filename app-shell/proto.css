@@ -130,6 +130,57 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 [data-os=windows][data-nav=open] .side,[data-os=linux][data-nav=open] .side,[data-os=android][data-nav=open] .side,[data-nav=over] .side{padding-right:10px}[data-os=windows] .page{margin:8px 0 0;border-radius:8px 0 0 0}[data-os=linux] .page{margin:0;border-radius:0;box-shadow:inset 1px 0 0 var(--line)}[data-os=linux] .mark{background:var(--hover);box-shadow:none}
 [data-os=apple] .page{margin:0;border-radius:0;box-shadow:none}[data-os=apple] .shell{background:var(--page)}[data-os=apple]:not([data-nav=over]) .side{margin:8px 0 8px 8px;border-radius:var(--r-over);background:var(--canvas);box-shadow:0 0 0 .5px var(--line),0 6px 22px -12px rgb(20 24 22/.25)}[data-os=apple][data-nav=open]{--sw:272px}[data-os=apple][data-nav=rail]{--sw:88px}}
 
+
+/* ---- round five. Depth is tone: every layer up is lighter, in light and in dark. 0 frame, 1 tray, 2 card, 3 open record, 4 floating */
+.calm,.calm .tint{--canvas:oklch(.928 calc(var(--c)*.095) var(--h));--page:oklch(.965 calc(var(--c)*.032) var(--h));--raise:#fff;--vivid:oklch(.92 calc(var(--c)*.36) var(--h));--track:oklch(.9 calc(var(--c)*.14) var(--h));--muted:oklch(.44 calc(var(--c)*.1) var(--h))}
+.calm.dark,.calm.dark .tint{--canvas:oklch(.15 calc(var(--c)*.09) var(--h));--page:oklch(.198 calc(var(--c)*.07) var(--h));--card:oklch(.25 calc(var(--c)*.07) var(--h));--raise:oklch(.3 calc(var(--c)*.08) var(--h));--track:oklch(.36 calc(var(--c)*.12) var(--h));--muted:oklch(.78 calc(var(--c)*.08) var(--h))}
+.calm .card,.calm .hero{box-shadow:none}.calm .pop,.calm .pal,.calm .dlg,.calm .sheet{background:var(--raise)}
+.pop,.pal,.dlg,.sheet{border:0}
+/* one button shape everywhere. It does something: squircle. It shows where you are: pill */
+:root{--r-btn:14px!important}[data-os=windows]{--r-btn:7px!important}[data-os=linux]{--r-btn:11px!important}
+[data-os].calm .btn,[data-os].calm .btn.full,[data-os].calm .btn:active,[data-os].calm .btn.full:active{border-radius:var(--r-btn)}
+[data-os].calm .act{width:60px;height:58px;border-radius:18px}[data-os].calm .act:active{border-radius:18px;transform:scale(.92)}
+@supports(corner-shape:squircle){:root{--r-btn:20px!important}[data-os=windows]{--r-btn:10px!important}[data-os=linux]{--r-btn:15px!important}.btn,.act,.sh.sq{corner-shape:squircle}[data-os].calm .act,[data-os].calm .act:active{border-radius:26px}}
+/* text slots: a small line above says where it belongs, a small line below says how it is going */
+.eb{display:block;font-size:12.5px;line-height:16px;font-weight:560;color:var(--muted)}.top .eb{margin-bottom:2px}.ws .eb{font-weight:500;font-size:12px}
+.bdg{flex:none;font-size:12px;line-height:20px;font-weight:580;padding:0 8px;border-radius:99px;background:var(--hover);color:var(--muted);white-space:nowrap}.bdg.today{background:var(--tone);color:var(--on-tone)}.bdg.hot{background:var(--brand);color:var(--on-brand);min-width:20px;padding:0 6px;text-align:center}.wd{width:9px;height:9px;border-radius:50%;background:#c2410c;flex:none;margin-right:5px}
+.sh.xs{width:26px;height:26px;font-size:9.5px}.sh.sm{width:30px;height:30px}
+/* sidebar: flat on the frame. The header and you stay put, only the list between them changes */
+.side,[data-os=apple]:not([data-nav=over]) .side{margin:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding:8px 8px 8px 10px!important;gap:8px;overflow:hidden;min-height:0;height:100%}
+.calm[data-nav=over] .side{background:var(--page)!important;border-radius:var(--r-over)!important;box-shadow:var(--float)!important;height:auto;padding:10px!important}
+[data-os].calm:not(.x){--sw:264px}[data-os].calm[data-nav=rail],[data-os].calm[data-nav=over]{--sw:80px}
+.ws{flex:none}.ws .eb+b{line-height:18px}.ws.here{background:var(--tone)}.ws.here b,.ws.here small{color:var(--on-tone)}.find{flex:none}
+.tree{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:12px;margin:0 -2px;padding:2px 2px 16px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
+.grp ul,ul.grp{display:flex;flex-direction:column;gap:2px}.gl{font-size:12.5px;line-height:16px;font-weight:600;color:var(--muted);padding:6px 12px 6px}
+.ir{position:relative;display:flex;align-items:center}.ir .it{flex:1;min-width:0}.it .ti{position:relative;display:grid}.it .grow{display:block}.it .grow .trunc{display:block}.it small{font-size:12px;line-height:15px;color:var(--muted);font-weight:450}.it.two{min-height:50px;padding-left:9px;gap:9px}.it.two .grow>span{line-height:18px}
+.ir:has(.tg) .it{padding-right:38px}.tg{position:absolute;right:2px;top:0;bottom:0;width:34px;display:grid;place-items:center;color:var(--muted);border-radius:10px}.tg:hover{color:var(--ink);background:var(--hover)}.tg svg.i{width:15px;height:15px;transition:transform .2s}.tg[aria-expanded=true] svg.i{transform:rotate(90deg)}
+.branch{margin:2px 0 4px 20px}.branch .branch{margin-left:12px;margin-bottom:2px}.branch .it{color:var(--ink);font-weight:480;padding-left:10px}.branch .it.on{font-weight:620}.branch .it[aria-current]{font-weight:640}
+.it.back{color:var(--muted);font-weight:540}
+[data-os].calm .mark{background:var(--tone);box-shadow:none;border-radius:var(--r-sel,12px)}[data-os].calm .it,[data-os].calm .ws,[data-os].calm .find{border-radius:var(--r-sel,12px)}[data-os=android],[data-os=apple]{--r-sel:14px}[data-os=windows]{--r-sel:6px}[data-os=linux]{--r-sel:10px}
+[data-os].calm .tree .it[aria-current]{color:var(--on-tone)}[data-os].calm .tree .it[aria-current] svg.i{color:inherit}
+[data-os=linux].calm .mark{background:var(--hover)}[data-os=linux].calm .tree .it[aria-current]{color:var(--ink)}
+/* rail */
+[data-nav=rail] .tree{align-items:center;gap:4px;width:100%;margin:0}[data-nav=rail] .side{gap:4px!important}[data-nav=rail] .grp ul,[data-nav=rail] ul.grp{gap:4px}[data-nav=rail] .side .it{flex:none}[data-nav=rail] .it .grow{max-width:64px}[data-nav=rail] .it .bdg.hot{position:absolute;left:calc(50% + 5px);top:5px;min-width:16px;height:16px;line-height:16px;font-size:10px;padding:0 4px}[data-nav=rail] .it .wd{position:absolute;left:calc(50% + 7px);top:7px;margin:0}[data-nav=rail] .side .eb{display:none}
+/* trays */
+@media(min-width:600px){[data-os].calm .shell{background:none}[data-os].calm .page{margin:8px 8px 8px 0;border-radius:var(--r-tray);box-shadow:none}[data-os].calm{--r-tray:24px}[data-os=windows].calm{--r-tray:10px}[data-os=linux].calm{--r-tray:14px}[data-os=windows].calm .page{margin:8px 0 0;border-radius:10px 0 0 0}
+.shell.has-pane{grid-template-columns:var(--sw) minmax(0,1fr) 380px}[data-os].calm .pane{margin:8px 8px 8px 0;border-radius:var(--r-tray);background:var(--card);overflow:auto;padding:24px}.pane.fresh{animation:fr .3s cubic-bezier(.2,.8,.2,1)}[data-os=windows].calm .has-pane .page{margin-right:8px;border-radius:10px 10px 0 0}}
+.dt{display:flex;flex-direction:column;gap:20px;align-items:flex-start}.dh{display:flex;gap:8px;width:100%;align-items:flex-start}.dh h1,.dh h2{flex:1;font-size:21px;line-height:27px;font-weight:670;letter-spacing:-.018em;padding-top:8px;text-wrap:balance}.dh .ib{margin:-2px -10px 0 0}.facts{width:100%}.fact{display:flex;min-height:44px;align-items:center;gap:12px;border-top:1px solid var(--line)}.fact:first-child{border:0}.fact span{width:84px;color:var(--muted)}.fact b{font-weight:560}.note p{margin-top:4px;line-height:21px;color:var(--muted)}.note>b{font-weight:620}
+.body>.dt{background:var(--card);border-radius:var(--r-card);padding:16px 18px 20px;max-width:720px}
+.op{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px}.op .grow{display:block}.tk:has(.op[aria-current]){background:var(--tone)}.tk:has(.op[aria-current]) small,.tk:has(.op[aria-current]) .due:not(.late){color:var(--on-tone)}.tk:hover:not(:has(.op[aria-current])){background:var(--hover)}.op:after{content:"";position:absolute;inset:0 0 0 52px}.op:focus-visible{outline:0}.op:focus-visible:after{outline:2px solid var(--brand);outline-offset:-3px;border-radius:12px}
+/* small page parts */
+@media(max-width:599px){.cols,.cols.even{display:flex;flex-direction:column;gap:22px}}
+.sx .dot:after{width:8px;height:8px;right:-3px;top:-3px;border-width:1.5px}.stk>.ch{max-width:560px}
+.stk{display:flex;flex-direction:column;gap:22px;max-width:720px}.narrow .top,.narrow .stk,.narrow>.card{max-width:720px;width:100%}.row .grow{display:block}.li-i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--track);color:var(--on-tone);flex:none}.board{display:flex;flex-direction:column;gap:22px}@container(min-width:700px){.board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}}.gt{flex:1;height:12px;position:relative;border-radius:9px;background:var(--track)}.gt i{position:absolute;top:0;bottom:0;border-radius:9px;background:var(--field)}.gt i.on{background:var(--brand)}
+.calm .hero .p0{fill:var(--track)!important}
+.vw{display:flex;gap:6px;align-items:center}.upb{color:var(--muted)}.views .bdg.hot{font-size:11px;line-height:18px;min-width:18px}
+/* phone: the place row is part of every screen */
+.dock .crumb{padding:8px 8px 0;gap:0}.crumb button.up{flex:0 99 auto;min-width:44px;padding:0 8px;color:var(--muted);font-weight:540}.crumb .up .trunc{min-width:0}.crumb .up svg.i,.crumb .nm svg.i{flex:none}.crumb button.nm{flex:0 1 auto;min-width:64px;padding:0 8px;gap:8px}.crumb span.nm{padding:0 8px}.crumb .end{margin-left:auto;display:flex;flex:none}.crumb button.sx{margin:0;width:44px;padding:0;justify-content:center}
+.tab .ti{position:relative;display:grid}.tab .badge{top:-5px;left:calc(100% - 6px)}.solo .crumb{padding-bottom:0}
+.sheet.menu{padding-inline:12px;gap:8px;max-height:calc(100% - 40px)}.menu .ws{min-height:56px}.menu .tree{flex:0 1 auto}.menu .it,.menu .branch .it{min-height:46px;font-size:15px}.menu .it.two{min-height:56px}.menu .tg{width:44px}.menu .ir:has(.tg) .it{padding-right:48px}
+@media(min-width:600px) and (max-width:1023px){.tg{width:44px}.ir:has(.tg) .it{padding-right:46px}}
+@media(max-height:479px) and (min-width:600px){[data-nav=rail] .side{padding:4px 4px 4px calc(4px + env(safe-area-inset-left))!important;gap:0!important}[data-os].calm[data-nav=rail]{--sw:calc(64px + env(safe-area-inset-left))}[data-nav=rail] .side .find{display:none}[data-nav=rail] .tree{gap:0;padding:0;-webkit-mask-image:none;mask-image:none;justify-content:center}[data-nav=rail] .tree ul{gap:0}[data-os].calm .page{border-radius:18px}}
+@media(forced-colors:active){.card,.pane,.page{border:1px solid CanvasText}}
+
 @media(prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){transition:none!important;animation:none!important}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.glass{background:var(--page);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(forced-colors:active){.blob,.mark{outline:2px solid Highlight}.glass{border:1px solid CanvasText}}

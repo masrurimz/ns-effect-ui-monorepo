@@ -10,6 +10,7 @@ Open `app-shell/index.html` in a browser. It is one file and needs no server. Pi
 | 2 | `app-shell-r2` | Bottom bar with two levels, workspace colour, petals |
 | 3 | `app-shell-r3` | Calmer surfaces, one sign-in for any app |
 | 4 | `app-shell-r4` | Sidebar that closes, tablet and landscape, one accent per platform |
+| 5 | `app-shell-r5` | Spaces that each have their own menu, three levels, layered surfaces, two-line sidebar rows, squircle New button |
 
 To bring a round back:
 
@@ -18,6 +19,6 @@ git fetch origin tag app-shell-r2
 git show app-shell-r2:app-shell/index.html > /tmp/r2.html
 ```
 
-Round 4 address options: `?os=apple|android|windows|linux`, `?side=closed`, `?theme=dark`, `?colour=0` to `7`, `?app=clinic|shop|plain`, and `?in=0` for sign-in.
+Address options from round 4 on: `?os=apple|android|windows|linux`, `?side=closed`, `?theme=dark`, `?colour=0` to `7`, `?app=clinic|shop|plain`, and `?in=0` for sign-in.
 
 `build.ts` makes `index.html` from `proto.css` and `proto.js`. `shots.ts` captures and checks every screen. Both import packages from `~/work/labs/ns-effect-ui`.
