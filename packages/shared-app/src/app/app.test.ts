@@ -23,6 +23,8 @@ import { ResetPassword } from "../pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  FlushThenSignOut,
+  FlushThenSwitch,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
@@ -63,11 +65,13 @@ import {
   makeTestKeyboard,
   makeTestViewport,
 } from "../shared/device/index.ts";
+import type { AppMessage, AppModel } from "./app-schema.ts";
 import { App } from "./app.ts";
-import type { AppMessage, AppModel } from "./app.ts";
 import { AppRoute } from "./routes.ts";
 
 const hapticsLog: HapticStyle[] = [];
+
+const focusLog: string[] = [];
 
 const keyboard = makeTestKeyboard();
 
@@ -295,18 +299,64 @@ const membersQueryLayer = (options?: {
 };
 
 const workspaceSwitchLayer = (options?: {
+  readonly delaySwitchMs?: number;
   readonly failWorkspaceSwitch?: boolean;
-}) =>
-  options?.failWorkspaceSwitch === true
-    ? SwitchWorkspace.toLayer(() =>
-        Effect.fail(new AccessApiFailure({ code: "forbidden", message: "No." }))
-      )
-    : SwitchWorkspace.layer;
+}) => {
+  if (options?.failWorkspaceSwitch === true) {
+    return SwitchWorkspace.toLayer(() =>
+      Effect.fail(new AccessApiFailure({ code: "forbidden", message: "No." }))
+    );
+  }
+
+  if (options?.delaySwitchMs !== undefined) {
+    const delayMs = options.delaySwitchMs;
+
+    return SwitchWorkspace.toLayer(
+      Effect.gen(function* buildDelayedSwitch() {
+        const tokenStore = yield* TokenStore;
+
+        return ({ tenantId }: { readonly tenantId: string }) =>
+          Effect.sleep(`${delayMs} millis`).pipe(
+            Effect.andThen(
+              tokenStore.setTenant(Option.some(Redacted.make(tenantId)))
+            )
+          );
+      })
+    );
+  }
+
+  return SwitchWorkspace.layer;
+};
 
 const tasksQueryLayerFor = (options?: {
   readonly delayTasksMs?: number;
   readonly failFirstTasksFetch?: boolean;
+  readonly tasksFetchLog?: string[];
 }) => {
+  if (options?.tasksFetchLog !== undefined) {
+    const log = options.tasksFetchLog;
+
+    return TasksQuery.toLayer(
+      Effect.gen(function* buildRecordingTasks() {
+        const tokenStore = yield* TokenStore;
+
+        return () =>
+          Effect.gen(function* loadRecordingTasks() {
+            const tenant = yield* tokenStore.getTenant;
+
+            log.push(
+              Option.match(tenant, {
+                onNone: () => "none",
+                onSome: (value) => Redacted.value(value),
+              })
+            );
+
+            return Arr.map(initialTasks, (task) => ({ ...task }));
+          });
+      })
+    );
+  }
+
   if (options?.delayTasksMs !== undefined) {
     const delayMs = options.delayTasksMs;
 
@@ -402,15 +452,71 @@ const inviteMemberLayerFor = (options?: {
   return InviteMember.layer;
 };
 
+const createTaskLayerFor = (options?: { readonly delayCreateMs?: number }) => {
+  if (options?.delayCreateMs === undefined) {
+    return CreateTaskCommand.layer;
+  }
+
+  const delayMs = options.delayCreateMs;
+
+  return CreateTaskCommand.toLayer(
+    Effect.gen(function* buildDelayedCreate() {
+      const client = yield* ApiClient;
+
+      return (input: {
+        readonly dueAt?: DateTime.Utc | null | undefined;
+        readonly priority: "high" | "low" | "normal";
+        readonly tag: string;
+        readonly title: string;
+      }) =>
+        Effect.sleep(`${delayMs} millis`).pipe(
+          Effect.andThen(
+            client["tasks.create"](
+              input.dueAt === undefined
+                ? {
+                    priority: input.priority,
+                    tag: input.tag,
+                    title: input.title,
+                  }
+                : {
+                    dueAt: input.dueAt,
+                    priority: input.priority,
+                    tag: input.tag,
+                    title: input.title,
+                  }
+            ).pipe(
+              Effect.catchCause(() =>
+                Effect.fail(
+                  new Forbidden({
+                    decisionId: "delayed-create",
+                    message: "Create unavailable.",
+                    rules: [],
+                  })
+                )
+              )
+            )
+          )
+        );
+    })
+  );
+};
+
 const deleteTaskLayerFor = (options?: {
   readonly deleteLog?: string[];
+  readonly delayCreateMs?: number;
+  readonly delayDeleteMs?: number;
   readonly failDeletes?: boolean;
 }) => {
-  if (options?.deleteLog === undefined) {
+  if (
+    options?.deleteLog === undefined &&
+    options?.delayDeleteMs === undefined &&
+    options?.failDeletes !== true
+  ) {
     return DeleteTaskCommand.layer;
   }
 
   const log = options.deleteLog;
+  const delayMs = options.delayDeleteMs;
   const failDeletes = options.failDeletes === true;
 
   return DeleteTaskCommand.toLayer(
@@ -423,12 +529,16 @@ const deleteTaskLayerFor = (options?: {
           const tenant = yield* tokenStore.getTenant;
           const token = yield* tokenStore.get;
 
-          log.push(
+          log?.push(
             `${Option.match(tenant, {
               onNone: () => "none",
               onSome: (value) => Redacted.value(value),
             })}|${Option.isSome(token)}`
           );
+
+          if (delayMs !== undefined) {
+            yield* Effect.sleep(`${delayMs} millis`);
+          }
 
           if (failDeletes) {
             return yield* new TaskNotFound({ id });
@@ -447,11 +557,32 @@ const deleteTaskLayerFor = (options?: {
   );
 };
 
+const focusLayerFor = (options?: { readonly focusLog?: string[] }) => {
+  if (options?.focusLog !== undefined) {
+    const log = options.focusLog;
+
+    return FocusById.toLayer(
+      Effect.succeed(({ id }: { readonly id: string }) =>
+        Effect.sync(() => {
+          log.push(id);
+        })
+      )
+    );
+  }
+
+  return FocusById.layer;
+};
+
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
+  readonly focusLog?: string[];
   readonly deleteLog?: string[];
+  readonly delayCreateMs?: number;
+  readonly delayDeleteMs?: number;
   readonly delayMembersMs?: number;
+  readonly delaySwitchMs?: number;
   readonly delayTasksMs?: number;
+  readonly delayWorkspacesMs?: number;
   readonly failDeletes?: boolean;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
@@ -483,6 +614,7 @@ const makeAppTestLayer = (options?: {
   readonly sidebarClosed?: boolean;
   readonly staleTenantId?: string;
   readonly signUpNames?: string[];
+  readonly tasksFetchLog?: string[];
   readonly testUserEmail?: string;
   readonly unverifiedUser?: boolean;
   readonly workspaces?: readonly {
@@ -517,7 +649,7 @@ const makeAppTestLayer = (options?: {
       })
     ),
     TriggerHaptic.layer,
-    FocusById.layer,
+    focusLayerFor(options),
     ScrollShellTop.layer,
     SetSidebarClosed.layer,
     keyboard.layer,
@@ -575,7 +707,7 @@ const makeAppTestLayer = (options?: {
       : RevokeInvite.layer,
     AcceptInvite.layer,
     CurrentUserQuery.layer,
-    CreateTaskCommand.layer,
+    createTaskLayerFor(options),
     ToggleTaskCommand.layer,
     deleteTaskLayerFor(options),
     RefreshTasksCommand.layer
@@ -587,6 +719,7 @@ const makeAppTestLayer = (options?: {
         pendingError: options?.pendingError,
         pendingInvites: options?.pendingInvites,
         workspaces: options?.workspaces ?? [],
+        workspacesDelayMs: options?.delayWorkspacesMs,
         workspacesFailTimes: options?.workspacesFailTimes,
       })
     ),
@@ -604,10 +737,16 @@ const makeAppTestLayer = (options?: {
     Layer.provide(platform)
   );
 
+  const withFlush = Layer.mergeAll(
+    domain,
+    FlushThenSwitch.layer.pipe(Layer.provide(domain)),
+    FlushThenSignOut.layer.pipe(Layer.provide(domain))
+  );
+
   return Layer.mergeAll(
     TestHost.layer(),
     platform,
-    domain,
+    withFlush,
     RouterStack.layer({ routes: AppRoute, url: options?.initialUrl })
   );
 };
@@ -1532,7 +1671,7 @@ const twoWorkspaces = [
   { name: "Warga RT 05", roleKey: "member", tenantId: "tenant-2" },
 ];
 
-layer(makeAppTestLayer(), { buildPerTest: true })(
+layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
   "Shared sample app shell",
   (it) => {
     it.effect("opens the desktop sidebar and closes it to the rail", () =>
@@ -1624,9 +1763,8 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toExist();
         yield* play.fire(byId("shell-rail-stack-tasks"), "pointerenter", {});
         yield* TestClock.adjust("500 millis");
-        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
+        yield* play.expect(Locator.text("Upcoming")).toExist();
         yield* play.click(byId("shell-rail-stack-tasks"));
-        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
         yield* play.expect(Locator.text("Upcoming")).toExist();
       })
     );
@@ -1782,12 +1920,16 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .toExist();
           yield* play.click(Locator.attr("aria-label", "New task"));
           yield* play.expect(byId("draft-title-input")).toExist();
-          assert.strictEqual(play.root.model()?.draftTitle, "Keep me");
+          yield* play.fire(Locator.tag("form"), "submit", {
+            entries: [["title", "Keep me"]],
+            fields: { title: "Keep me" },
+          });
+          yield* play.expect(Locator.text("Keep me")).toExist();
         })
     );
 
     it.effect(
-      "opens search from the window shortcut and remembers the desktop trigger",
+      "opens search from the window shortcut and returns focus to the desktop trigger",
       () =>
         Effect.gen(function* test() {
           viewport.emit(desktopViewport);
@@ -1799,10 +1941,39 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .expect(Locator.attr("aria-label", "Search or jump to"))
             .toExist();
           assert.isTrue(prevented);
-          assert.strictEqual(
-            play.root.model()?.searchTriggerId,
-            "shell-search-trigger"
+          focusLog.length = 0;
+          yield* play.fire(
+            Locator.attr("aria-label", "Search or jump to"),
+            "keydown",
+            { key: "Escape" }
           );
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toBeAbsent();
+          assert.deepStrictEqual(focusLog, ["shell-search-trigger"]);
+        })
+    );
+
+    it.effect(
+      "opens search from the window shortcut and returns focus to the phone trigger",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          const prevented = dispatchShortcut("k");
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toExist();
+          assert.isTrue(prevented);
+          focusLog.length = 0;
+          yield* play.fire(
+            Locator.attr("aria-label", "Search or jump to"),
+            "keydown",
+            { key: "Escape" }
+          );
+          assert.deepStrictEqual(focusLog, ["phone-search-trigger"]);
         })
     );
 
@@ -1817,8 +1988,12 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* signIn(play);
         assert.isTrue(preventedK);
         assert.isTrue(preventedB);
-        assert.strictEqual(play.root.model()?.searchOpen, false);
-        assert.strictEqual(play.root.model()?.sidebarClosed, false);
+        yield* play
+          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .toBeAbsent();
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
       })
     );
 
@@ -1837,7 +2012,6 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           key: "b",
           ctrl: true,
         });
-        assert.strictEqual(play.root.model()?.sidebarClosed, true);
         yield* play
           .expect(Locator.attr("aria-label", "Open sidebar"))
           .toExist();
@@ -1883,7 +2057,6 @@ layer(makeAppTestLayer({ inviteEmails: sentInviteEmails }), {
         yield* play
           .expect(Locator.attr("aria-label", "Open sidebar"))
           .toExist();
-        assert.strictEqual(play.root.model()?.sidebarOverOpen, false);
         viewport.emit(phoneViewport);
         yield* play
           .expect(Locator.attr("aria-label", "Workspace menu"))
@@ -2010,6 +2183,31 @@ layer(
       })
   );
 });
+
+layer(makeAppTestLayer({ delayTasksMs: 2000 }), { buildPerTest: true })(
+  "Shared sample app task tick refetch",
+  (it) => {
+    it.effect("keeps the other rows while tasks refetch after a tick", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* TestClock.adjust("2 seconds");
+        yield* play.expect(dialogTask).toExist();
+        yield* play.click(Locator.attr("data-task-circle", "t-3"));
+        yield* play.expect(byId("tasks-loading")).toBeAbsent();
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toExist();
+        yield* TestClock.adjust("2 seconds");
+        yield* play
+          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
+          .toExist();
+      })
+    );
+  }
+);
 
 const pendingDeleteLog: string[] = [];
 
@@ -2166,6 +2364,113 @@ layer(
     })
   );
 });
+
+const switchFetchLog: string[] = [];
+
+layer(
+  makeAppTestLayer({
+    delayDeleteMs: 1000,
+    delaySwitchMs: 1000,
+    deleteLog: pendingDeleteLog,
+    staleTenantId: "tenant-1",
+    tasksFetchLog: switchFetchLog,
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app workspace switch key", (it) => {
+  it.effect(
+    "fetches no tasks with the old tenant after a switch is requested",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        switchFetchLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.expect(dialogTask).toExist();
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(byId("undo-delete-btn")).toExist();
+
+        const fetchesBeforeSwitch = switchFetchLog.length;
+        const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+        yield* play.click(
+          Locator.attr("aria-label", "Studio Ruang").pipe(
+            Locator.inside(workspaceNav)
+          )
+        );
+        yield* play.click(
+          Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+        );
+        yield* TestClock.adjust("3 seconds");
+        yield* play
+          .expect(
+            Locator.attr("aria-label", "Warga RT 05").pipe(
+              Locator.inside(workspaceNav)
+            )
+          )
+          .toExist();
+        assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+        assert.deepStrictEqual(switchFetchLog.slice(fetchesBeforeSwitch), [
+          "tenant-2",
+        ]);
+      })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    delayWorkspacesMs: 2000,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app first tasks load", (it) => {
+  it.effect("loads tasks without waiting for workspaces", () =>
+    Effect.gen(function* test() {
+      viewport.emit(desktopViewport);
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.expect(dialogTask).toExist();
+      yield* TestClock.adjust("2 seconds");
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Studio Ruang").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
+    })
+  );
+});
+
+layer(makeAppTestLayer({ delayCreateMs: 2000 }), { buildPerTest: true })(
+  "Shared sample app slow create",
+  (it) => {
+    it.effect(
+      "creates the task after leaving the composer before the create answers",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(byId("new-task-btn"));
+          yield* fireInput(play, "draft-title-input", "Slow created task");
+          yield* play.fire(Locator.tag("form"), "submit", {
+            entries: [["title", "Slow created task"]],
+            fields: { title: "Slow created task" },
+          });
+          yield* play.click(Locator.attr("aria-label", "Up to Tasks"));
+          yield* TestClock.adjust("3 seconds");
+          yield* play.expect(Locator.text("Slow created task")).toExist();
+          assert.isTrue(yield* serverHas("Slow created task"));
+        })
+    );
+  }
+);
 
 const circleT3 = (done: string, justFinished: string) =>
   Locator.attr("data-task-circle", "t-3").pipe(

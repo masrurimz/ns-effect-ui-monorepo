@@ -96,9 +96,9 @@ interface Conversion<Page extends string> {
 const toShellNode = <Page extends string>(
   node: NavNode<Page>,
   context: Conversion<Page>
-): ShellNode => {
+): ShellNode<Page> => {
   if (!isBranch(node)) {
-    const leaf: ShellLeaf = {
+    const leaf: ShellLeaf<Page> = {
       current: node.page === context.currentPage,
       href: context.hrefFor(node.page),
       icon: node.icon,
@@ -118,7 +118,7 @@ const toShellNode = <Page extends string>(
     ? context.resolved.parents.length - branchIndex
     : -1;
 
-  const branch: ShellBranch = {
+  const branch: ShellBranch<Page> = {
     behind: ancestor ? behindFor(context.resolved.parents, branchIndex) : [],
     children: Arr.map(node.children, (child) => toShellNode(child, context)),
     current: ancestor,
@@ -138,7 +138,7 @@ export const shellGroupsFor = <Page extends string>(
   resolved: ResolvedNav<Page>,
   hrefFor: (page: Page) => string,
   state: ShellBranchState
-): readonly ShellGroup[] => {
+): readonly ShellGroup<Page>[] => {
   const context: Conversion<Page> = {
     currentPage: resolved.current.page,
     hrefFor,
@@ -156,7 +156,7 @@ export const shellSiblingsFor = <Page extends string>(
   resolved: ResolvedNav<Page>,
   hrefFor: (page: Page) => string,
   state: ShellBranchState
-): readonly ShellNode[] => {
+): readonly ShellNode<Page>[] => {
   const context: Conversion<Page> = {
     currentPage: resolved.current.page,
     hrefFor,
@@ -213,7 +213,7 @@ const hrefs: Readonly<Record<AppPage, string>> = {
 
 export const hrefForPage = (page: AppPage): string => hrefs[page];
 
-const pageItemFor = (node: NavNode<AppPage>): ShellSearchItem => {
+const pageItemFor = (node: NavNode<AppPage>): ShellSearchItem<AppPage> => {
   const page = openPage(node);
 
   return {
@@ -230,7 +230,7 @@ const pageItemFor = (node: NavNode<AppPage>): ShellSearchItem => {
 export const searchGroupsFor = (
   workspaceName: string,
   workspaces: readonly ShellWorkspaceOption[]
-): readonly ShellSearchGroup[] => {
+): readonly ShellSearchGroup<AppPage>[] => {
   const firstSpace = Option.getOrUndefined(Arr.get(spaces, 0));
 
   const ownPages =
@@ -252,7 +252,7 @@ export const searchGroupsFor = (
           id: "new-task",
           kind: "new-task",
           label: "New task",
-          page: "NewTask",
+          page: null,
           tenantId: null,
         },
         {
@@ -287,9 +287,9 @@ export const searchGroupsFor = (
 };
 
 export const searchItemsMatching = (
-  groups: readonly ShellSearchGroup[],
+  groups: readonly ShellSearchGroup<AppPage>[],
   query: string
-): readonly ShellSearchItem[] =>
+): readonly ShellSearchItem<AppPage>[] =>
   Arr.flatMap(searchGroupsMatching(groups, query), (group) => group.items);
 
 export const initialSearchIndex = (count: number): number =>

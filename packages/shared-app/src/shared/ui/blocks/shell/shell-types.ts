@@ -7,36 +7,37 @@ import type { HueClass } from "#lib/hue";
 
 export type ShellTone = "nav-1" | "nav-2" | "nav-3" | null;
 
-export interface ShellLeaf {
+export interface ShellLeaf<Page = string> {
   readonly current: boolean;
   readonly href: string;
   readonly icon: IconNode;
   readonly id: string;
   readonly label: string;
-  readonly page: string;
+  readonly page: Page;
   readonly tone: ShellTone;
 }
 
-export interface ShellBranch {
+export interface ShellBranch<Page = string> {
   readonly behind: readonly ("nav-1" | "nav-2")[];
-  readonly children: readonly ShellNode[];
+  readonly children: readonly ShellNode<Page>[];
   readonly current: boolean;
   readonly expanded: boolean;
   readonly href: string;
   readonly icon: IconNode;
   readonly id: string;
   readonly label: string;
-  readonly openPage: string;
+  readonly openPage: Page;
   readonly tone: ShellTone;
 }
 
-export type ShellNode = ShellBranch | ShellLeaf;
+export type ShellNode<Page = string> = ShellBranch<Page> | ShellLeaf<Page>;
 
-export const isShellBranch = (node: ShellNode): node is ShellBranch =>
-  "children" in node;
+export const isShellBranch = <Page>(
+  node: ShellNode<Page>
+): node is ShellBranch<Page> => "children" in node;
 
-export interface ShellGroup {
-  readonly items: readonly ShellNode[];
+export interface ShellGroup<Page = string> {
+  readonly items: readonly ShellNode<Page>[];
   readonly label: string | null;
 }
 
@@ -54,19 +55,19 @@ export type ShellSearchItemKind =
   | "sign-out"
   | "workspace";
 
-export interface ShellSearchItem {
+export interface ShellSearchItem<Page = string> {
   readonly href: string | null;
   readonly icon: IconNode;
   readonly id: string;
   readonly kind: ShellSearchItemKind;
   readonly label: string;
-  readonly page: string | null;
+  readonly page: Page | null;
   readonly hue?: HueClass | undefined;
   readonly tenantId: string | null;
 }
 
-export interface ShellSearchGroup {
-  readonly items: readonly ShellSearchItem[];
+export interface ShellSearchGroup<Page = string> {
+  readonly items: readonly ShellSearchItem<Page>[];
   readonly label: string;
 }
 
@@ -77,14 +78,14 @@ export interface ShellUser {
   readonly unverified: boolean;
 }
 
-export interface ShellMessages<Msg> {
-  readonly onActivateSearchItem: (item: ShellSearchItem) => Msg;
+export interface ShellMessages<Msg, Page = string> {
+  readonly onActivateSearchItem: (item: ShellSearchItem<Page>) => Msg;
   readonly onCloseOver: Msg;
   readonly onCloseRailStack: Msg;
   readonly onCloseSearch: Msg;
   readonly onCloseSheetMenu: Msg;
   readonly onCloseWorkspaceSwitcher: Msg;
-  readonly onNavigate: (page: string) => Msg;
+  readonly onNavigate: (page: Page) => Msg;
   readonly onNewTask: Msg;
   readonly onOpenRailStack: (branchId: string) => Msg;
   readonly onOpenSearch: (triggerId: string) => Msg;
@@ -97,10 +98,10 @@ export interface ShellMessages<Msg> {
   readonly onToggleSidebar: Msg;
 }
 
-export const searchGroupsMatching = (
-  groups: readonly ShellSearchGroup[],
+export const searchGroupsMatching = <Page>(
+  groups: readonly ShellSearchGroup<Page>[],
   query: string
-): readonly ShellSearchGroup[] => {
+): readonly ShellSearchGroup<Page>[] => {
   const needle = Str.toLowerCase(Str.trim(query));
 
   if (needle === "") {

@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import {
   Building2,
   CalendarDays,
@@ -17,19 +18,20 @@ import type { NavSpace } from "./nav-model.ts";
 
 type RouteTag = (typeof AppRoute.Type)["_tag"];
 
-export type AppPage = Extract<
-  RouteTag,
-  | "Account"
-  | "AccountSettings"
-  | "AccountWorkspaces"
-  | "Charts"
-  | "Home"
-  | "Members"
-  | "TasksAll"
-  | "TasksDone"
-  | "TasksToday"
-  | "TasksUpcoming"
->;
+export const AppPageSchema = Schema.Literals([
+  "Account",
+  "AccountSettings",
+  "AccountWorkspaces",
+  "Charts",
+  "Home",
+  "Members",
+  "TasksAll",
+  "TasksDone",
+  "TasksToday",
+  "TasksUpcoming",
+]);
+
+export type AppPage = typeof AppPageSchema.Type;
 
 export type SpaceId = "workspace" | "you";
 

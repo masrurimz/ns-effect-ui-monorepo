@@ -14,13 +14,13 @@ import type {
   ShellNode,
   ShellUser,
 } from "./shell-types.ts";
-import { ShellTree } from "./sidebar.ts";
+import { ShellTree } from "./sidebar-rows.ts";
 import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
 
-export interface MenuSheetOptions<Msg> {
-  readonly groups: readonly ShellGroup[];
+export interface MenuSheetOptions<Msg, Page = string> {
+  readonly groups: readonly ShellGroup<Page>[];
   readonly kind: string;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
   readonly open: boolean;
   readonly hue: HueClass;
@@ -28,7 +28,7 @@ export interface MenuSheetOptions<Msg> {
   readonly user: ShellUser;
 }
 
-const nodeWithoutCurrent = (node: ShellNode): ShellNode =>
+const nodeWithoutCurrent = <Page>(node: ShellNode<Page>): ShellNode<Page> =>
   isShellBranch(node)
     ? {
         ...node,
@@ -37,9 +37,9 @@ const nodeWithoutCurrent = (node: ShellNode): ShellNode =>
       }
     : { ...node, current: false };
 
-export const MenuSheet = <Msg>(
+export const MenuSheet = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: MenuSheetOptions<Msg>
+  options: MenuSheetOptions<Msg, Page>
 ) =>
   SheetDialog(h, {
     label: "Menu",

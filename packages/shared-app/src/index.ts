@@ -8,6 +8,8 @@ import { ResetPassword } from "./pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  FlushThenSignOut,
+  FlushThenSwitch,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
@@ -131,13 +133,15 @@ export { initialTasks, PrioritySchema, TaskSchema } from "@ns-effect-ui/domain";
 
 export type { Priority, Task } from "@ns-effect-ui/domain";
 
-export { App, AppMessageSchema, AppModelSchema } from "./app/app.ts";
+export { App } from "./app/app.ts";
+
+export { AppMessageSchema, AppModelSchema } from "./app/app-schema.ts";
 
 export { AppRoute } from "./app/routes.ts";
 
-export type { AppMessage, AppModel } from "./app/app.ts";
+export type { AppMessage, AppModel } from "./app/app-schema.ts";
 
-export const SharedDomainLayer = Layer.mergeAll(
+const sharedDomainLayers = Layer.mergeAll(
   FetchSnapshot.layer,
   TriggerHaptic.layer,
   FocusById.layer,
@@ -168,4 +172,10 @@ export const SharedDomainLayer = Layer.mergeAll(
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,
   RefreshTasksCommand.layer
+);
+
+export const SharedDomainLayer = Layer.mergeAll(
+  sharedDomainLayers,
+  FlushThenSwitch.layer.pipe(Layer.provide(sharedDomainLayers)),
+  FlushThenSignOut.layer.pipe(Layer.provide(sharedDomainLayers))
 ).pipe(Layer.provideMerge(AccessClient.layer));
