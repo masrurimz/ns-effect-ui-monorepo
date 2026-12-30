@@ -179,6 +179,22 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sheet.menu{padding-inline:12px;gap:8px;max-height:calc(100% - 40px)}.menu .ws{min-height:56px}.menu .tree{flex:0 1 auto}.menu .it,.menu .branch .it{min-height:46px;font-size:15px}.menu .it.two{min-height:56px}.menu .tg{width:44px}.menu .ir:has(.tg) .it{padding-right:48px}
 @media(min-width:600px) and (max-width:1023px){.tg{width:44px}.ir:has(.tg) .it{padding-right:46px}}
 @media(max-height:479px) and (min-width:600px){[data-nav=rail] .side{padding:4px 4px 4px calc(4px + env(safe-area-inset-left))!important;gap:0!important}[data-os].calm[data-nav=rail]{--sw:calc(64px + env(safe-area-inset-left))}[data-nav=rail] .side .find{display:none}[data-nav=rail] .tree{gap:0;padding:0;-webkit-mask-image:none;mask-image:none;justify-content:center}[data-nav=rail] .tree ul{gap:0}[data-os].calm .page{border-radius:18px}}
+
+/* collapsed: the section you are in opens in place. Its pages are words, not icons, and one tray holds them, so they read as inside it and not beside it */
+[data-nav=rail] .grp li:has(>.ir+.branch){border-radius:16px}
+[data-nav=rail] .grp>ul>li:has(>.branch){background:var(--hover);width:66px;margin-inline:-1px;padding:0 1px 3px}
+.tree{scroll-padding:8px 0 26px}[data-nav=rail] .side .branch,[data-nav=rail] .side .branch .branch{position:static}
+[data-nav=rail] .branch{margin:0!important;padding:0;gap:2px!important;border:0!important}[data-nav=rail] .branch:before{display:none}
+[data-nav=rail] .side .branch .ir{justify-content:center}[data-nav=rail] .side .branch .it{flex:none;width:60px;min-height:30px;padding:0 2px!important;font-size:11.5px;line-height:15px;font-weight:540;color:var(--ink);text-align:center;justify-content:center;position:relative}
+[data-nav=rail] .side .branch .it.on{font-weight:680}[data-nav=rail] .side .branch .it .grow{max-width:58px}
+[data-nav=rail] .side .branch .branch{position:relative;margin:0 0 2px!important}
+[data-nav=rail] .side .branch .branch .it{width:56px;margin-inline:auto;flex:none}[data-nav=rail] .side .branch .branch .ir{justify-content:center}[data-nav=rail] .side .branch .branch .it .grow{max-width:54px}
+[data-nav=rail] .side .branch>li:has(>.branch){background:var(--card);border-radius:12px;width:60px;margin:2px auto;padding:1px 0 2px}[data-nav=rail] .side .branch>li:has(>.branch)>.ir>.it{width:60px;color:var(--muted)}
+[data-os].calm[data-nav=rail] .tree:has(.branch) .mark{background:var(--tone);border-radius:9px}[data-os].calm[data-nav=rail] .side .branch .it[aria-current]{color:var(--on-tone);font-weight:700}
+[data-nav=rail] .branch .it .bdg.hot{left:auto;right:1px;top:-2px;min-width:15px;height:15px;line-height:15px;font-size:9.5px;padding:0 3px}
+[data-nav=rail] .side .it small{font-size:10.5px;line-height:13px;color:var(--on-tone);font-weight:560;max-width:64px;text-align:center}[data-nav=rail] .side .it.two{gap:3px;padding:6px 0}
+@media(min-width:600px) and (max-width:1023px){[data-nav=rail] .side .branch .it{min-height:44px}}
+.pop .opt[aria-current]{background:var(--tone);color:var(--on-tone);font-weight:640}
 @media(forced-colors:active){.card,.pane,.page{border:1px solid CanvasText}}
 
 @media(prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){transition:none!important;animation:none!important}}
