@@ -186,6 +186,31 @@ const deleteCredentialWhileHeld = Effect.fn("deleteCredentialWhileHeld")(
   }
 );
 
+const withCapturedConsole = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.suspend(() => {
+    const lines: string[] = [];
+    const originalError = console.error;
+    const originalLog = console.log;
+
+    const restore = () => {
+      console.error = originalError;
+      console.log = originalLog;
+    };
+
+    const capture = (...args: readonly unknown[]) => {
+      lines.push(format(...args));
+    };
+
+    return Effect.gen(function* captured() {
+      console.error = capture;
+      console.log = capture;
+
+      const result = yield* effect;
+
+      return { lines, result };
+    }).pipe(Effect.ensuring(Effect.sync(restore)));
+  });
+
 const expireSendLimits = Effect.fn("expireSendLimits")(
   function* expireSendLimits(databaseUrl: string) {
     return yield* Effect.gen(function* expireLimits() {
@@ -794,18 +819,24 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
 
           yield* Deferred.await(started);
 
-          const attempt = yield* Effect.forkChild(
-            postAuth("/sign-in/email", { email, password: "password-123" })
+          const { lines, result } = yield* withCapturedConsole(
+            Effect.gen(function* loseRace() {
+              const attempt = yield* Effect.forkChild(
+                postAuth("/sign-in/email", { email, password: "password-123" })
+              );
+
+              yield* Effect.sleep("750 millis");
+              yield* Deferred.succeed(release, null);
+
+              return yield* Fiber.join(attempt);
+            })
           );
-
-          yield* Effect.sleep("750 millis");
-          yield* Deferred.succeed(release, null);
-
-          const result = yield* Fiber.join(attempt);
 
           yield* Fiber.join(holder);
 
+          expect(Arr.join(lines, "\n")).not.toMatch(/error/iu);
           expect(result.status).toBe(401);
+          expect(result.text).toContain('"code":"SESSION_CREDENTIAL_GONE"');
 
           const rows = yield* sessionsForUser(api.databaseUrl, userId);
 
@@ -817,35 +848,24 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
       Effect.gen(function* mailLog() {
         clearTestMails();
         const email = "code-maillog@example.com";
-        const lines: string[] = [];
-        const originalError = console.error;
-        const originalLog = console.log;
 
-        const restore = () => {
-          console.error = originalError;
-          console.log = originalLog;
-        };
+        const { lines, result: sent } = yield* withCapturedConsole(
+          Effect.gen(function* sendWhileDown() {
+            setMailOutage(true);
 
-        const capture = (...args: readonly unknown[]) => {
-          lines.push(format(...args));
-        };
+            const reply = yield* requestCode(email);
 
-        const sent = yield* Effect.gen(function* sendWhileDown() {
-          console.error = capture;
-          console.log = capture;
-          setMailOutage(true);
+            yield* Effect.sleep("300 millis");
 
-          return yield* requestCode(email);
-        }).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              setMailOutage(false);
-              restore();
-            })
+            return reply;
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                setMailOutage(false);
+              })
+            )
           )
         );
-
-        yield* Effect.sleep("300 millis");
 
         const output = Arr.join(lines, "\n");
 

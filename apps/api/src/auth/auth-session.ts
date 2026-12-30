@@ -1,12 +1,33 @@
 import type { PgClient } from "@effect/sql-pg";
+import { APIError } from "better-auth/api";
 import type { EmptyRelations } from "drizzle-orm";
-import type { PgDialect } from "drizzle-orm/pg-core";
+import type { PgDialect, PreparedQueryConfig } from "drizzle-orm/pg-core";
 import { PgRemoteSession } from "drizzle-orm/pg-proxy";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import * as Arr from "effect/Array";
 
 import { AuthTransaction, runSquashed } from "./auth-transaction.ts";
 import type { CreateTx, Run, RunInTransaction } from "./auth-transaction.ts";
+
+const isCredentialGuardFailure = Schema.is(
+  Schema.Struct({
+    cause: Schema.Struct({
+      code: Schema.Literal("23514"),
+      message: Schema.Literal("no credential account for unverified user"),
+    }),
+  })
+);
+
+const answerCredentialGuard = (error: Error): never => {
+  if (isCredentialGuardFailure(error)) {
+    throw new APIError("UNAUTHORIZED", {
+      code: "SESSION_CREDENTIAL_GONE",
+      message: "Session revoked",
+    });
+  }
+
+  throw error;
+};
 
 const runInTransaction: RunInTransaction = (
   client,
@@ -70,6 +91,19 @@ export const createSession = function createSession(
     dialect,
     relations
   );
+
+  const prepareQuery = session.prepareQuery.bind(session);
+
+  session.prepareQuery = <T extends PreparedQueryConfig>(
+    ...args: Parameters<typeof prepareQuery>
+  ) => {
+    const prepared = prepareQuery<T>(...args);
+    const execute = prepared.execute.bind(prepared);
+
+    prepared.execute = (values) => execute(values).catch(answerCredentialGuard);
+
+    return prepared;
+  };
 
   session.transaction = (operation, config) =>
     runInTransaction(

@@ -549,7 +549,6 @@ export const makeAuth = (config: {
         )
       ),
     },
-    onAPIError: { throw: true },
     rateLimit: rateLimitOptions,
     plugins: [
       bearer(),

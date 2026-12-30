@@ -76,60 +76,11 @@ import {
   toggleHandler,
 } from "./tasks/handlers.ts";
 
-const ApiErrorBody = Schema.Struct({
-  body: Schema.optional(Schema.Unknown),
-  cause: Schema.optional(Schema.Unknown),
-  name: Schema.optional(Schema.String),
-  statusCode: Schema.optional(Schema.Finite),
-});
-
-const findApiError = (error: AuthBackendError) => {
-  let level: unknown = error.cause;
-
-  for (let depth = 0; depth < 5 && level !== undefined; depth += 1) {
-    const decoded = Option.getOrUndefined(
-      Effect.runSync(
-        Schema.decodeUnknownEffect(ApiErrorBody)(level).pipe(Effect.option)
-      )
-    );
-
-    if (decoded === undefined) {
-      return null;
-    }
-
-    if (decoded.name === "APIError" && decoded.statusCode !== undefined) {
-      return { body: decoded.body, statusCode: decoded.statusCode };
-    }
-
-    level = decoded.cause;
-  }
-
-  return null;
-};
-
 const logAuthBackendError = (error: AuthBackendError) =>
-  findApiError(error) === null
-    ? Effect.logError("Auth backend failed", { cause: error.cause })
-    : Effect.void;
+  Effect.logError("Auth backend failed", { cause: error.cause });
 
-const toApiResponse = (error: AuthBackendError) => {
-  const apiError = findApiError(error);
-
-  if (apiError === null) {
-    return HttpServerResponse.empty({ status: 500 });
-  }
-
-  if (apiError.body === undefined) {
-    return HttpServerResponse.empty({ status: apiError.statusCode });
-  }
-
-  return HttpServerResponse.jsonUnsafe(apiError.body, {
-    status: apiError.statusCode,
-  });
-};
-
-const authBackendResponse = (error: AuthBackendError) =>
-  Effect.succeed(toApiResponse(error));
+const authBackendResponse = () =>
+  Effect.succeed(HttpServerResponse.empty({ status: 500 }));
 
 const toAuthBackendError = <E>(error: E) =>
   Predicate.isTagged(error, "AuthBackendError")
