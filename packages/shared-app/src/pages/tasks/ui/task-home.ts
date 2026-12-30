@@ -1,7 +1,11 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import { Check, ListChecks, Plus, X } from "lucide";
@@ -62,6 +66,108 @@ const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
       tag
     );
 };
+
+const tokenMs = (name: string): number =>
+  Number(
+    Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name))
+  ) || 0;
+
+const tokenEase = (name: string): string =>
+  Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name));
+
+const burstDone = (node: Element): void => {
+  if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  const slideEase = tokenEase("--ease-slide");
+
+  const circleOptions: KeyframeAnimationOptions = {
+    duration: tokenMs("--motion-done"),
+  };
+
+  if (slideEase !== "") {
+    circleOptions.easing = slideEase;
+  }
+
+  node.animate(
+    [{ transform: "scale(0.35) rotate(-70deg)" }, { transform: "none" }],
+    circleOptions
+  );
+
+  const tick = node.querySelector("svg");
+
+  const tickOptions: KeyframeAnimationOptions = {
+    delay: tokenMs("--motion-tick-delay"),
+    duration: tokenMs("--motion-slide"),
+    fill: "backwards",
+  };
+
+  if (slideEase !== "") {
+    tickOptions.easing = slideEase;
+  }
+
+  tick?.animate(
+    [{ transform: "scale(0)" }, { transform: "none" }],
+    tickOptions
+  );
+
+  const doc = node.ownerDocument;
+  const burstEase = tokenEase("--ease-burst");
+
+  for (let index = 0; index < 6; index += 1) {
+    const bit = doc.createElement("span");
+
+    bit.className =
+      "pointer-events-none absolute left-1/2 top-1/2 size-1.75 rounded-full bg-primary opacity-0";
+    node.append(bit);
+
+    const angle = (index / 6) * Math.PI * 2 + 0.3;
+
+    const bitOptions: KeyframeAnimationOptions = {
+      duration: tokenMs("--motion-burst"),
+    };
+
+    if (burstEase !== "") {
+      bitOptions.easing = burstEase;
+    }
+
+    const animation = bit.animate(
+      [
+        { opacity: 1, transform: "translate(-50%, -50%) scale(1)" },
+        {
+          opacity: 0,
+          transform: `translate(calc(-50% + ${Math.cos(angle) * 25}px), calc(-50% + ${Math.sin(angle) * 25}px)) scale(0.2)`,
+        },
+      ],
+      bitOptions
+    );
+
+    animation.onfinish = () => {
+      bit.remove();
+    };
+  }
+};
+
+const TaskDoneBurst = Mount.make(
+  "TaskDoneBurst",
+  {
+    args: { done: Schema.Boolean, id: Schema.String },
+  },
+  (node: Element, initial, changes) => {
+    let wasDone = initial.done;
+
+    return Stream.runForEach(changes, ({ done }) =>
+      Effect.sync(() => {
+        if (done && !wasDone) {
+          burstDone(node);
+        }
+
+        wasDone = done;
+      })
+    ).pipe(Effect.as(Component.noop));
+  }
+);
 
 const dueLooks = {
   hover:
@@ -134,9 +240,11 @@ const TaskRow = (
         .children(
           h.span
             .attr("data-done", String(task.done))
+            .attr("data-task-circle", task.id)
             .class(
-              "flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
+            .onMount(TaskDoneBurst({ done: task.done, id: task.id }))
             .children(
               task.done
                 ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })

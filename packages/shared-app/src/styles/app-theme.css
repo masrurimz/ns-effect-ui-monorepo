@@ -24,6 +24,8 @@
   --motion-slide: 420ms;
   --motion-bar: 460ms;
   --motion-done: 620ms;
+  --motion-burst: 520ms;
+  --motion-tick-delay: 90ms;
   --press-scale: 0.97;
   --press-scale-action: 0.92;
   --press-scale-icon: 0.88;
@@ -484,6 +486,7 @@ html:active-view-transition-type(page-cross)
 }
 
 @theme static {
+  --ease-burst: cubic-bezier(0.1, 0.8, 0.3, 1);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-press: cubic-bezier(0.3, 1.6, 0.5, 1);
   --ease-grow: linear(0, 0.5 20%, 1.02 48%, 1);
