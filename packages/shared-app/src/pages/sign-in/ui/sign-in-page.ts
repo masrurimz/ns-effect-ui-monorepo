@@ -49,9 +49,10 @@ export const SignInPageModelSchema = Schema.Struct({
   nameError: Schema.String,
   password: Schema.Redacted(Schema.String),
   passwordError: Schema.String,
+  passwordRemoved: Schema.Boolean,
   resendIn: Schema.Finite,
   showPassword: Schema.Boolean,
-  step: Schema.Literals(["code", "email", "name", "password"]),
+  step: Schema.Literals(["code", "email", "name", "notice", "password"]),
 });
 
 export type SignInStep = typeof SignInPageModelSchema.Type.step;
@@ -60,7 +61,17 @@ const stepTitles: Record<SignInStep, string> = {
   code: "Check your email",
   email: "What is your email?",
   name: "What should we call you?",
+  notice: "Your old password no longer works",
   password: "Welcome back",
+};
+
+const passwordStepSummary = (email: string, hasPassword: boolean) => {
+  const address = Str.trim(email);
+
+  return {
+    detail: address === "" ? null : `Sign in with ${address}.`,
+    progress: (emailLooksValid(email) ? 3 : 0) + (hasPassword ? 3 : 0),
+  };
 };
 
 export const SignInPageEventsSchema = UiSchema.TaggedEnum({
@@ -76,6 +87,7 @@ export const SignInPageMessageSchema = UiSchema.TaggedEnum({
   ClickedChangeEmail: {},
   ClickedContinue: {},
   ClickedForgotPassword: {},
+  ClickedNoticeContinue: {},
   ClickedResendCode: {},
   ClickedSignUp: {},
   ClickedSubmitCode: {},
@@ -86,7 +98,10 @@ export const SignInPageMessageSchema = UiSchema.TaggedEnum({
   CodeRequested: {},
   CodeUpdated: { value: Schema.Redacted(Schema.String) },
   CodeVerificationFailed: { reason: AuthFailureReasonSchema },
-  CodeVerified: { needsName: Schema.Boolean },
+  CodeVerified: {
+    needsName: Schema.Boolean,
+    passwordRemoved: Schema.Boolean,
+  },
   EmailUpdated: { value: Schema.String },
   NameSaveFailed: { reason: AuthFailureReasonSchema },
   NameSaved: {},
@@ -121,6 +136,7 @@ export const SignInPageNoDeps = Html.component({
     nameError: "",
     password: Redacted.make(""),
     passwordError: "",
+    passwordRemoved: false,
     resendIn: 0,
     showPassword: false,
     step: "email" as const,
@@ -220,6 +236,8 @@ export const SignInPageNoDeps = Html.component({
     },
     ClickedForgotPassword: ($) =>
       $.emit(SignInPageEventsSchema.RequestedForgotPassword()),
+    ClickedNoticeContinue: ($) =>
+      $.emit(SignInPageEventsSchema.Authenticated()),
     ClickedResendCode: ($) => {
       if ($.model.busy || $.model.resendIn > 0) {
         return $.model;
@@ -260,6 +278,7 @@ export const SignInPageNoDeps = Html.component({
             onSuccess: (result) =>
               SignInPageMessageSchema.CodeVerified({
                 needsName: result.needsName,
+                passwordRemoved: result.passwordRemoved,
               }),
           })
         )
@@ -333,19 +352,33 @@ export const SignInPageNoDeps = Html.component({
           })
         : $.evolve({ busy: false, codeError: failure.text });
     },
-    CodeVerified: ($, { needsName }) =>
-      needsName
-        ? $.evolve({
-            busy: false,
-            code: Redacted.make(""),
-            codeError: "",
-            step: "name" as const,
-          })
-        : $.evolve({
-            busy: false,
-            code: Redacted.make(""),
-            codeError: "",
-          }).emit(SignInPageEventsSchema.Authenticated()),
+    CodeVerified: ($, { needsName, passwordRemoved }) => {
+      if (needsName) {
+        return $.evolve({
+          busy: false,
+          code: Redacted.make(""),
+          codeError: "",
+          passwordRemoved,
+          step: "name" as const,
+        });
+      }
+
+      if (passwordRemoved) {
+        return $.evolve({
+          busy: false,
+          code: Redacted.make(""),
+          codeError: "",
+          passwordRemoved,
+          step: "notice" as const,
+        });
+      }
+
+      return $.evolve({
+        busy: false,
+        code: Redacted.make(""),
+        codeError: "",
+      }).emit(SignInPageEventsSchema.Authenticated());
+    },
     EmailUpdated: ($, { value }) => $.evolve({ email: value, emailError: "" }),
     NameSaveFailed: ($, { reason }) => {
       const errors = authFailureErrors(reason);
@@ -362,7 +395,10 @@ export const SignInPageNoDeps = Html.component({
 
       return $.evolve({ busy: false, nameError: text });
     },
-    NameSaved: ($) => $.emit(SignInPageEventsSchema.Authenticated()),
+    NameSaved: ($) =>
+      $.model.passwordRemoved
+        ? $.evolve({ step: "notice" as const })
+        : $.emit(SignInPageEventsSchema.Authenticated()),
     NameUpdated: ($, { value }) => $.evolve({ name: value, nameError: "" }),
     PasswordUpdated: ($, { value }) =>
       $.evolve({ formError: "", password: value, passwordError: "" }),
@@ -495,8 +531,42 @@ export const SignInPageNoDeps = Html.component({
               ),
             "."
           ),
+          h.div.class("flex justify-center").children(
+            Button(h, {
+              onPress: SignInPageMessageSchema.ClickedUsePassword(),
+              size: "touch-link",
+              variant: "ghost",
+            })
+              .id("use-password-from-code-btn")
+              .children(
+                LucideIcon(h, { class: "size-4 shrink-0", icon: KeyRound }),
+                "Use a password"
+              )
+          ),
         ],
       });
+    }
+
+    const noticeView = () =>
+      AuthLayout(h, {
+        detail:
+          "You signed in with an email code, so we removed the old password. Set a new one any time with Forgot password.",
+        progress: 6,
+        title: stepTitles.notice,
+        children: [
+          announce,
+          Button(h, {
+            class: "w-full",
+            onPress: SignInPageMessageSchema.ClickedNoticeContinue(),
+            size: "touch-lg",
+          })
+            .id("password-removed-continue-btn")
+            .children("Continue"),
+        ],
+      });
+
+    if (step === "notice") {
+      return noticeView();
     }
 
     if (step === "name") {
@@ -536,14 +606,14 @@ export const SignInPageNoDeps = Html.component({
       });
     }
 
+    const summary = passwordStepSummary(
+      model.email,
+      Redacted.value(model.password) !== ""
+    );
+
     return AuthLayout(h, {
-      detail:
-        Str.trim(model.email) === ""
-          ? null
-          : `Sign in with ${Str.trim(model.email)}.`,
-      progress:
-        (emailLooksValid(model.email) ? 3 : 0) +
-        (Redacted.value(model.password) === "" ? 0 : 3),
+      detail: summary.detail,
+      progress: summary.progress,
       title: stepTitles.password,
       children: [
         announce,

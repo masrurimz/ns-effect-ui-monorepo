@@ -19,6 +19,7 @@ export class SignInWithCode extends Command.Service<SignInWithCode>()(
     invalidates: () => [CurrentUserQuery, SessionQuery, TasksTag, TasksQuery],
     success: Schema.Struct({
       needsName: Schema.Boolean,
+      passwordRemoved: Schema.Boolean,
     }),
   }
 ) {

@@ -58,6 +58,7 @@ export const InvitePageModelSchema = Schema.Struct({
   passwordError: Schema.String,
   resendIn: Schema.Finite,
   showPassword: Schema.Boolean,
+  showPasswordNotice: Schema.Boolean,
   step: Schema.Literals(["code", "code-email", "password"]),
 });
 
@@ -80,6 +81,7 @@ export const InviteMessageSchema = UiSchema.TaggedEnum({
   ClickedAccept: {},
   ClickedContinueCode: {},
   ClickedMode: {},
+  ClickedNoticeContinue: {},
   ClickedResendCode: {},
   ClickedSignOut: {},
   ClickedTasks: {},
@@ -88,7 +90,10 @@ export const InviteMessageSchema = UiSchema.TaggedEnum({
   CodeRequestFailed: { reason: AuthFailureReasonSchema },
   CodeRequested: {},
   CodeVerificationFailed: { reason: AuthFailureReasonSchema },
-  CodeVerified: { needsName: Schema.Boolean },
+  CodeVerified: {
+    needsName: Schema.Boolean,
+    passwordRemoved: Schema.Boolean,
+  },
   ResendTicked: {},
   SignedOut: {},
   SubmittedAuth: {},
@@ -429,6 +434,15 @@ const InviteCodeCard = (
             : "send a new code"
         ),
       "."
+    ),
+    h.div.class("flex justify-center").children(
+      Button(h, {
+        onPress: InviteMessageSchema.ClickedUsePassword(),
+        size: "touch-link",
+        variant: "ghost",
+      })
+        .id("invite-use-password-from-code-btn")
+        .children("Use a password")
     )
   );
 
@@ -446,6 +460,50 @@ const InviteAuthSection = (
   }
 
   return InviteAuthCard(h, model);
+};
+
+const InviteJoin = (
+  h: Html.H<InvitePageMessage>,
+  model: InvitePageModel,
+  input: {
+    readonly pending: boolean;
+    readonly showAccept: boolean;
+    readonly signedIn: boolean;
+  }
+) => {
+  if (model.showPasswordNotice && input.pending && input.signedIn) {
+    return [
+      h.p
+        .id("invite-password-removed-notice")
+        .class("text-sm text-muted-foreground")
+        .children(
+          "Your old password no longer works. You signed in with an email code, so we removed it. Set a new one any time with Forgot password."
+        ),
+      Button(h, {
+        class: "w-full",
+        onPress: InviteMessageSchema.ClickedNoticeContinue(),
+        size: "touch-lg",
+      })
+        .id("invite-password-removed-continue-btn")
+        .children("Continue"),
+    ];
+  }
+
+  if (!input.showAccept || model.showPasswordNotice) {
+    return [h.span.class("hidden")];
+  }
+
+  return [
+    Button(h, {
+      class: "w-full",
+      onPress: InviteMessageSchema.ClickedAccept(),
+      props: { disabled: model.busy },
+      size: "touch-lg",
+    })
+      .id("accept-invite-btn")
+      .attr("aria-busy", model.busy ? "true" : "false")
+      .children(model.busy ? "Accepting…" : "Accept invite"),
+  ];
 };
 
 const InviteExit = (
@@ -509,6 +567,7 @@ export const InvitePageNoDeps = Html.component({
     passwordError: "",
     resendIn: 0,
     showPassword: false,
+    showPasswordNotice: false,
     step: "code-email" as const,
   }),
   subscriptions: () => [
@@ -663,7 +722,8 @@ export const InvitePageNoDeps = Html.component({
           })
         : $.evolve({ busy: false, codeError: failure.text });
     },
-    CodeVerified: ($) =>
+    ClickedNoticeContinue: ($) => $.evolve({ showPasswordNotice: false }),
+    CodeVerified: ($, { passwordRemoved }) =>
       $.evolve({
         busy: false,
         code: Redacted.make(""),
@@ -671,6 +731,7 @@ export const InvitePageNoDeps = Html.component({
         formError: "",
         password: "",
         passwordError: "",
+        showPasswordNotice: passwordRemoved,
       }),
     ResendTicked: ($) =>
       $.model.resendIn > 0
@@ -780,6 +841,7 @@ export const InvitePageNoDeps = Html.component({
             onSuccess: (result) =>
               InviteMessageSchema.CodeVerified({
                 needsName: result.needsName,
+                passwordRemoved: result.passwordRemoved,
               }),
           })
         )
@@ -855,17 +917,11 @@ export const InvitePageNoDeps = Html.component({
                 .children("Sign out"),
             ]
           : [h.span.class("hidden")]),
-        sections.showAccept
-          ? Button(h, {
-              class: "w-full",
-              onPress: InviteMessageSchema.ClickedAccept(),
-              props: { disabled: model.busy },
-              size: "touch-lg",
-            })
-              .id("accept-invite-btn")
-              .attr("aria-busy", model.busy ? "true" : "false")
-              .children(model.busy ? "Accepting…" : "Accept invite")
-          : h.span.class("hidden"),
+        ...InviteJoin(h, model, {
+          pending,
+          showAccept: sections.showAccept,
+          signedIn,
+        }),
         model.acceptError !== "" && pending && signedIn
           ? h.p
               .id("invite-accept-error")

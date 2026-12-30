@@ -41,6 +41,7 @@ interface AuthBehaviours {
   readonly codeRequestReason?: AuthFailureReason | undefined;
   readonly codeSignInReason?: AuthFailureReason | undefined;
   readonly needsName?: boolean | undefined;
+  readonly passwordRemoved?: boolean | undefined;
   readonly seedSession?: boolean | undefined;
   readonly sessionName?: string | undefined;
   readonly setNameFailures?: number | undefined;
@@ -114,7 +115,12 @@ const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
 
           return tokenStore
             .set(Option.some(Redacted.make(`test-token-${input.email}`)))
-            .pipe(Effect.as({ needsName: behaviours.needsName ?? false }));
+            .pipe(
+              Effect.as({
+                needsName: behaviours.needsName ?? false,
+                passwordRemoved: behaviours.passwordRemoved ?? false,
+              })
+            );
         },
         signOut: Effect.gen(function* clear() {
           yield* tokenStore.set(Option.none());
@@ -451,6 +457,43 @@ it.effect(
     );
   }
 );
+
+it.effect("shows the old password notice before signing in by code", () => {
+  const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
+
+  return Effect.gen(function* test() {
+    const play = yield* Play.make(SignInPageNoDeps, {});
+
+    yield* toCodeStep(play);
+    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
+    yield* play
+      .expect(Locator.text("Your old password no longer works"))
+      .toExist();
+    yield* play
+      .expect(
+        Locator.text(
+          "You signed in with an email code, so we removed the old password. Set a new one any time with Forgot password."
+        )
+      )
+      .toExist();
+    assert.isFalse(isAuthenticated(play));
+    yield* play.click(byId("password-removed-continue-btn"));
+    assert.isTrue(isAuthenticated(play));
+  }).pipe(Effect.provide(makeLayer({ passwordRemoved: true }, calls)));
+});
+
+it.effect("offers a password from the code step", () => {
+  const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
+
+  return Effect.gen(function* test() {
+    const play = yield* Play.make(SignInPageNoDeps, {});
+
+    yield* toCodeStep(play);
+    yield* play.click(byId("use-password-from-code-btn"));
+    yield* play.expect(byId("password-input")).toExist();
+    assert.isFalse(isAuthenticated(play));
+  }).pipe(Effect.provide(makeLayer({}, calls)));
+});
 
 it.effect("password step keeps its form and can go back to a code", () => {
   const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
