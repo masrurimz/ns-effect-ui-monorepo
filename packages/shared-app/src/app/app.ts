@@ -427,7 +427,6 @@ const AppRoot = Html.component({
               AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
           },
           props: {
-            hapticsEnabled: model.hapticsEnabled,
             route: model.route,
             shown: inShell,
             user: shellUserFor(currentUser),

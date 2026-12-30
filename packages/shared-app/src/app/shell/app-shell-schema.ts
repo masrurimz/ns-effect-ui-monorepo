@@ -21,7 +21,6 @@ export const AppShellModelSchema = Schema.Struct({
 export type AppShellModel = typeof AppShellModelSchema.Type;
 
 export const AppShellPropsSchema = Schema.Struct({
-  hapticsEnabled: Schema.Boolean,
   route: AppRoute,
   shown: Schema.Boolean,
   user: Schema.Struct({

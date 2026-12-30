@@ -71,6 +71,8 @@ import { AppRoute } from "./routes.ts";
 
 const hapticsLog: HapticStyle[] = [];
 
+const focusLog: string[] = [];
+
 const keyboard = makeTestKeyboard();
 
 const viewport = makeTestViewport();
@@ -555,8 +557,25 @@ const deleteTaskLayerFor = (options?: {
   );
 };
 
+const focusLayerFor = (options?: { readonly focusLog?: string[] }) => {
+  if (options?.focusLog !== undefined) {
+    const log = options.focusLog;
+
+    return FocusById.toLayer(
+      Effect.succeed(({ id }: { readonly id: string }) =>
+        Effect.sync(() => {
+          log.push(id);
+        })
+      )
+    );
+  }
+
+  return FocusById.layer;
+};
+
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
+  readonly focusLog?: string[];
   readonly deleteLog?: string[];
   readonly delayCreateMs?: number;
   readonly delayDeleteMs?: number;
@@ -630,7 +649,7 @@ const makeAppTestLayer = (options?: {
       })
     ),
     TriggerHaptic.layer,
-    FocusById.layer,
+    focusLayerFor(options),
     ScrollShellTop.layer,
     SetSidebarClosed.layer,
     keyboard.layer,
@@ -1652,7 +1671,7 @@ const twoWorkspaces = [
   { name: "Warga RT 05", roleKey: "member", tenantId: "tenant-2" },
 ];
 
-layer(makeAppTestLayer(), { buildPerTest: true })(
+layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
   "Shared sample app shell",
   (it) => {
     it.effect("opens the desktop sidebar and closes it to the rail", () =>
@@ -1910,7 +1929,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
     );
 
     it.effect(
-      "opens search from the window shortcut and remembers the desktop trigger",
+      "opens search from the window shortcut and returns focus to the desktop trigger",
       () =>
         Effect.gen(function* test() {
           viewport.emit(desktopViewport);
@@ -1922,6 +1941,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .expect(Locator.attr("aria-label", "Search or jump to"))
             .toExist();
           assert.isTrue(prevented);
+          focusLog.length = 0;
           yield* play.fire(
             Locator.attr("aria-label", "Search or jump to"),
             "keydown",
@@ -1930,7 +1950,30 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           yield* play
             .expect(Locator.attr("aria-label", "Search or jump to"))
             .toBeAbsent();
-          yield* play.expect(byId("shell-search-trigger")).toExist();
+          assert.deepStrictEqual(focusLog, ["shell-search-trigger"]);
+        })
+    );
+
+    it.effect(
+      "opens search from the window shortcut and returns focus to the phone trigger",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          const prevented = dispatchShortcut("k");
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toExist();
+          assert.isTrue(prevented);
+          focusLog.length = 0;
+          yield* play.fire(
+            Locator.attr("aria-label", "Search or jump to"),
+            "keydown",
+            { key: "Escape" }
+          );
+          assert.deepStrictEqual(focusLog, ["phone-search-trigger"]);
         })
     );
 

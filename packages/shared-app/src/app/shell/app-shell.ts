@@ -1,6 +1,5 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import { Html } from "effect/ui/html";
 
 import {
@@ -130,13 +129,10 @@ export const AppShell = Html.component({
         AppShellEventsSchema.Navigated({ page, travel: true })
       ),
 
-    NewTaskRequested: ($) => {
-      const step = $.evolve({ searchOpen: false });
-
-      return Predicate.isTagged("NewTask")($.props.route)
-        ? step
-        : step.emit(AppShellEventsSchema.RequestedNewTask());
-    },
+    NewTaskRequested: ($) =>
+      $.evolve({ searchOpen: false }).emit(
+        AppShellEventsSchema.RequestedNewTask()
+      ),
 
     OpenedRailStack: ($, { branchId }) =>
       $.evolve({
@@ -171,11 +167,9 @@ export const AppShell = Html.component({
 
     SearchActivated: ($, item) => {
       if (item.kind === "new-task") {
-        const step = $.evolve(closedOverlays);
-
-        return Predicate.isTagged("NewTask")($.props.route)
-          ? step
-          : step.emit(AppShellEventsSchema.RequestedNewTask());
+        return $.evolve(closedOverlays).emit(
+          AppShellEventsSchema.RequestedNewTask()
+        );
       }
 
       if (item.kind === "sign-out") {
