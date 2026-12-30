@@ -46,7 +46,6 @@ import {
   watchViewport,
 } from "../shared/device/index.ts";
 import type { ShellMode, ShellModeInput } from "../shared/device/index.ts";
-import { hueClassFor } from "../shared/lib/hue.ts";
 import { APP_TITLE, ScrollView, Shell } from "../shared/ui/blocks/index.ts";
 import type {
   MenuSheetOptions,
@@ -370,15 +369,6 @@ const isShellBody = (
 ): value is ShellOptions<AppMessage>["body"] =>
   typeof value === "object" && value !== null;
 
-const hueClassNames = {
-  "hue-blue": "hue-blue",
-  "hue-honey": "hue-honey",
-  "hue-indigo": "hue-indigo",
-  "hue-plum": "hue-plum",
-  "hue-slate": "hue-slate",
-  "hue-violet": "hue-violet",
-} as const;
-
 const closedOverlays = {
   menuSheetOpen: false,
   railStackOpenId: null,
@@ -593,7 +583,7 @@ const shellFor = (
     messages: shellMessages,
     name: headerName,
     open: model.menuSheetOpen,
-    tenantId: workspacesView?.currentTenantId ?? undefined,
+    hue: currentWorkspace?.hue ?? "hue-indigo",
     tile,
     user,
   };
@@ -613,8 +603,7 @@ const shellFor = (
   const shellOptions = {
     body,
     escapeMessage,
-    className:
-      hueClassNames[hueClassFor(workspacesView?.currentTenantId ?? "")],
+    className: currentWorkspace?.hue ?? "hue-indigo",
     keyboardOpen: model.keyboardVisible,
     menuSheet,
     messages: shellMessages,

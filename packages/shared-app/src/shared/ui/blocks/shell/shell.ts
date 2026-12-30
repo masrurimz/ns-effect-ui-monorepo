@@ -217,7 +217,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
         messages: menuSheet.messages,
         name: menuSheet.name,
         open: menuSheet.open,
-        tenantId: menuSheet.tenantId,
+        hue: menuSheet.hue,
         tile: menuSheet.tile,
         user: menuSheet.user,
       }),

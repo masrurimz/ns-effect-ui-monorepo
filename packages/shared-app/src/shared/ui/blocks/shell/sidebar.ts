@@ -333,12 +333,12 @@ export const ShellTree = <Msg>(
     })
   );
 
-const currentTenantId = (
+const currentHue = (
   workspaces: SwitcherContentOptions<unknown>["workspaces"]
-): string | undefined =>
+) =>
   Option.getOrUndefined(
     Arr.findFirst(workspaces ?? [], (workspace) => workspace.current)
-  )?.tenantId;
+  )?.hue;
 
 const collectLeaves = (node: ShellNode): readonly ShellLeaf[] =>
   isShellBranch(node)
@@ -608,7 +608,7 @@ export const SidebarOpen = <Msg>(
       ? UserTile(h, { user: options.user })
       : WorkspaceTile(h, {
           name: options.name,
-          tenantId: currentTenantId(options.switcher.workspaces),
+          hue: currentHue(options.switcher.workspaces),
         });
 
   const workspaceText = h.span
@@ -823,7 +823,7 @@ export const SidebarRail = <Msg>(
       ? UserTile(h, { user: options.user })
       : WorkspaceTile(h, {
           name: options.name,
-          tenantId: currentTenantId(options.switcher.workspaces),
+          hue: currentHue(options.switcher.workspaces),
         });
 
   const switcherContent = SwitcherContent(h, {

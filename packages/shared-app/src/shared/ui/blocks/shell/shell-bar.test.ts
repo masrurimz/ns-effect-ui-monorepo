@@ -341,6 +341,7 @@ const Harness = Html.component({
         messages,
         name: "Studio Ruang",
         open: model.menuOpen,
+        hue: "hue-indigo",
         tile: "workspace",
         user,
       }),

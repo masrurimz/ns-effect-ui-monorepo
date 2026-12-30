@@ -3,6 +3,8 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { IconNode } from "lucide";
 
+import type { HueClass } from "#lib/hue";
+
 export type ShellTone = "nav-1" | "nav-2" | "nav-3" | null;
 
 export interface ShellLeaf {
@@ -41,6 +43,7 @@ export interface ShellGroup {
 export interface ShellWorkspaceOption {
   readonly current: boolean;
   readonly name: string;
+  readonly hue: HueClass;
   readonly role: string;
   readonly tenantId: string;
 }
@@ -58,6 +61,7 @@ export interface ShellSearchItem {
   readonly kind: ShellSearchItemKind;
   readonly label: string;
   readonly page: string | null;
+  readonly hue?: HueClass | undefined;
   readonly tenantId: string | null;
 }
 

@@ -4,7 +4,6 @@ import { Check } from "lucide";
 
 import { cn } from "#lib/cn";
 import type { HueClass } from "#lib/hue";
-import { hueClassFor } from "#lib/hue";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
@@ -12,21 +11,12 @@ import { SheetDialog, SheetHeader } from "../picker-surface.ts";
 import type { ShellUser, ShellWorkspaceOption } from "./shell-types.ts";
 import { initialsFor } from "./shell-types.ts";
 
-const hueLooks: Record<HueClass, string> = {
-  "hue-blue": "hue-blue",
-  "hue-honey": "hue-honey",
-  "hue-indigo": "hue-indigo",
-  "hue-plum": "hue-plum",
-  "hue-slate": "hue-slate",
-  "hue-violet": "hue-violet",
-};
-
 export const WorkspaceTile = <Msg>(
   h: Html.H<Msg>,
   options: {
     readonly name: string;
     readonly small?: boolean | undefined;
-    readonly tenantId?: string | undefined;
+    readonly hue?: HueClass | undefined;
   }
 ) =>
   h.span
@@ -35,9 +25,7 @@ export const WorkspaceTile = <Msg>(
       cn(
         "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-xl text-sm font-bold",
         options.small === true ? "size-8 text-xs" : "size-9",
-        options.tenantId === undefined
-          ? null
-          : hueLooks[hueClassFor(options.tenantId)]
+        options.hue
       )
     )
     .children(initialsFor(options.name));
@@ -97,7 +85,7 @@ export const SwitcherContent = <Msg>(
               WorkspaceTile(h, {
                 name: workspace.name,
                 small: true,
-                tenantId: workspace.tenantId,
+                hue: workspace.hue,
               }),
               h.span
                 .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")

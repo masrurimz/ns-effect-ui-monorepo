@@ -7,6 +7,7 @@ import type { ShellBranch, ShellNode } from "../../shared/ui/blocks/index.ts";
 import { isShellBranch } from "../../shared/ui/blocks/index.ts";
 import { resolveNav } from "./nav-model.ts";
 import type { NavNode, NavSpace } from "./nav-model.ts";
+import { hueClassFor } from "../../shared/lib/hue.ts";
 import {
   hrefForPage,
   initialSearchIndex,
@@ -222,6 +223,7 @@ describe("search groups", () => {
       {
         current: true,
         name: "Studio Ruang",
+        hue: "hue-indigo",
         role: "Chair",
         tenantId: "tenant-1",
       },
@@ -279,10 +281,17 @@ describe("workspace options and user", () => {
       {
         current: false,
         name: "Studio Ruang",
+        hue: "hue-indigo",
         role: "Chair",
         tenantId: "tenant-1",
       },
-      { current: true, name: "Warga", role: "Member", tenantId: "tenant-2" },
+      {
+        current: true,
+        hue: hueClassFor({ roleKey: "member", tenantId: "tenant-2" }),
+        name: "Warga",
+        role: "Member",
+        tenantId: "tenant-2",
+      },
     ]);
     assert.strictEqual(workspaceOptionsFor(null), null);
   });

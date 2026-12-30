@@ -111,7 +111,7 @@ const ResultRow = <Msg>(
         ? WorkspaceTile(h, {
             name: item.label,
             small: true,
-            tenantId: item.tenantId ?? undefined,
+            hue: item.hue,
           })
         : LucideIcon(h, { class: "size-4 shrink-0", icon: item.icon }),
       h.span

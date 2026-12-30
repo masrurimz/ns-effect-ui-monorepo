@@ -6,6 +6,7 @@ import { Building2, LogOut, Plus } from "lucide";
 
 import type { WorkspacesView } from "../../shared/api/index.ts";
 import type { SessionUser } from "../../shared/auth/index.ts";
+import { hueClassFor } from "../../shared/lib/hue.ts";
 import type {
   ShellBranch,
   ShellGroup,
@@ -267,6 +268,7 @@ export const searchGroupsFor = (
           kind: "workspace" as const,
           label: workspace.name,
           page: null,
+          hue: workspace.hue,
           tenantId: workspace.tenantId,
         })),
         ...youPages,
@@ -319,6 +321,7 @@ export const workspaceOptionsFor = (
     ? null
     : Arr.map(view.workspaces, (workspace) => ({
         current: workspace.tenantId === view.currentTenantId,
+        hue: hueClassFor(workspace),
         name: workspace.name,
         role: roleLabel(workspace.roleKey),
         tenantId: workspace.tenantId,
