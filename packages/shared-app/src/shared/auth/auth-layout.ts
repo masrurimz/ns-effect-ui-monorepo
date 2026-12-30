@@ -32,7 +32,8 @@ const segmentPaths = Arr.map(
 
 const ringLooks = {
   desktop: "block h-auto w-[min(830px,105vh)]",
-  phone: "block h-auto w-[min(340px,84vw)]",
+  phone:
+    "mx-auto block min-h-0 w-full flex-1 max-h-[340px] max-w-[min(340px,84vw)]",
 } as const;
 
 const RingDrawing = <Msg>(
@@ -55,15 +56,15 @@ const RingDrawing = <Msg>(
           .attrs({ d: path })
           .class(
             index < progress
-              ? "stroke-brand opacity-65 transition duration-300 motion-reduce:transition-none"
+              ? "stroke-lit transition duration-300 motion-reduce:transition-none"
               : "stroke-muted transition duration-300 motion-reduce:transition-none"
           )
       )
     );
 
-const cardLooks = {
-  none: "relative z-10 m-2 flex w-auto flex-col gap-5 rounded-4xl bg-card p-6 text-card-foreground shadow-float min-[600px]:mx-auto min-[600px]:w-107.5 min-[600px]:rounded-3xl min-[600px]:p-8",
-  ring: "relative z-10 mt-auto mx-2 mb-2 flex w-auto flex-col gap-5 rounded-4xl bg-card p-6 text-card-foreground shadow-float min-[600px]:mx-auto min-[600px]:w-107.5 min-[600px]:rounded-3xl min-[600px]:p-8",
+const cardMargins = {
+  none: "m-2",
+  ring: "mt-auto mx-2 mb-2",
 } as const;
 
 const spacerLooks = {
@@ -84,12 +85,12 @@ export const AuthLayout = <Msg>(
       ? [
           h.div
             .class(
-              "grid min-h-0 flex-1 place-items-center px-4 pt-14 pb-2 min-[600px]:hidden"
+              "flex min-h-0 flex-1 flex-col px-4 py-2 min-[600px]:hidden [@media(max-height:500px)]:hidden"
             )
             .children(RingDrawing(h, progress, "phone")),
           h.div
             .class(
-              "pointer-events-none absolute inset-0 hidden place-items-center min-[600px]:grid"
+              "pointer-events-none absolute inset-0 hidden place-items-center overflow-hidden min-[600px]:grid"
             )
             .children(RingDrawing(h, progress, "desktop")),
         ]
@@ -97,7 +98,7 @@ export const AuthLayout = <Msg>(
 
   return h.main
     .class(
-      "relative flex min-h-full w-full flex-col gap-0 overflow-hidden bg-brand-wash text-foreground"
+      "relative flex h-full w-full flex-col gap-0 bg-brand-wash text-foreground dark:bg-frame"
     )
     .children(
       h.p
@@ -108,7 +109,10 @@ export const AuthLayout = <Msg>(
       ring,
       h.div.class(spacerLooks[drawing]),
       h.section
-        .class(cardLooks[drawing])
+        .class(
+          "relative z-10 flex w-auto flex-col gap-5 rounded-4xl bg-card p-6 text-card-foreground shadow-float min-[600px]:mx-auto min-[600px]:w-107.5 min-[600px]:rounded-3xl min-[600px]:p-8",
+          cardMargins[drawing]
+        )
         .children(
           h.div
             .class("flex flex-col gap-2")
