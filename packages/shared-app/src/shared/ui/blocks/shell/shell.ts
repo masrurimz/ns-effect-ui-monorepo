@@ -289,6 +289,8 @@ export const Shell = <Msg, Page = string>(
       }),
       SearchDialog(h, {
         activeIndex: searchDialog.activeIndex,
+        edgeToEdge: searchDialog.edgeToEdge,
+        insetBottom: searchDialog.insetBottom,
         groups: searchDialog.groups,
         messages: searchDialog.messages,
         open: searchDialog.open,
@@ -298,7 +300,9 @@ export const Shell = <Msg, Page = string>(
       }),
       mode === "bar"
         ? WorkspaceSheet(h, {
+            edgeToEdge: workspaceSheet.edgeToEdge,
             failed: workspaceSheet.failed,
+            insetBottom: workspaceSheet.insetBottom,
             onCancel: workspaceSheet.onCancel,
             onOpenAccount: workspaceSheet.onOpenAccount,
             onSwitch: workspaceSheet.onSwitch,

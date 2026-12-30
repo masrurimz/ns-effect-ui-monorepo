@@ -21,7 +21,9 @@ import { WorkspaceTile } from "./workspace-switcher.ts";
 
 export interface SearchDialogOptions<Msg, Page = string> {
   readonly activeIndex: number;
+  readonly edgeToEdge?: boolean | undefined;
   readonly groups: readonly ShellSearchGroup<Page>[];
+  readonly insetBottom?: number | undefined;
   readonly messages: ShellMessages<Msg, Page>;
   readonly open: boolean;
   readonly phone: boolean;
@@ -268,6 +270,8 @@ export const SearchDialog = <Msg, Page = string>(
 ) => {
   if (options.phone) {
     return SheetDialog(h, {
+      edgeToEdge: options.edgeToEdge,
+      insetBottom: options.insetBottom,
       label: "Search",
       onCancel: options.messages.onCloseSearch,
       onSwipeClose: options.messages.onCloseSearch,

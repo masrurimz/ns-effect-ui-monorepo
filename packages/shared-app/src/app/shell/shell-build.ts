@@ -322,6 +322,8 @@ export const shellElementFor = (
 
   const searchDialog: SearchDialogOptions<AppShellMessage, AppPage> = {
     activeIndex: model.searchActiveIndex,
+    edgeToEdge: device.viewportNative,
+    insetBottom: device.insetBottom,
     groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
     messages: shellMessages,
     open: model.searchOpen,
@@ -343,6 +345,8 @@ export const shellElementFor = (
     railSidebar,
     searchDialog,
     workspaceSheet: {
+      edgeToEdge: device.viewportNative,
+      insetBottom: device.insetBottom,
       failed: props.workspaceFailed,
       onCancel: AppShellMessageSchema.ClosedWorkspaceSwitcher(),
       onOpenAccount: AppShellMessageSchema.Navigated({ page: "Account" }),

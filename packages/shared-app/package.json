@@ -12,7 +12,7 @@
     "./app-theme.css": "./src/styles/app-theme.css",
     "./palettes.css": "./src/styles/palettes.css",
     "./tailwind.css": "./src/styles/tailwind.css",
-    "./web-motion.css": "./src/styles/web-motion.css"
+    "./web-only.css": "./src/styles/web-only.css"
   },
   "scripts": {
     "check": "tsc --noEmit"

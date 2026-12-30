@@ -185,6 +185,8 @@ export const SwitcherContent = <Msg>(
 };
 
 export interface WorkspaceSheetOptions<Msg> {
+  readonly edgeToEdge?: boolean | undefined;
+  readonly insetBottom?: number | undefined;
   readonly failed: boolean;
   readonly onCancel: Msg;
   readonly onOpenAccount: Msg;
@@ -199,6 +201,8 @@ export const WorkspaceSheet = <Msg>(
   options: WorkspaceSheetOptions<Msg>
 ) =>
   SheetDialog(h, {
+    edgeToEdge: options.edgeToEdge,
+    insetBottom: options.insetBottom,
     label: "Workspaces",
     onCancel: options.onCancel,
     onSwipeClose: options.onCancel,

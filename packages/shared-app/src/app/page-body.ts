@@ -1,4 +1,5 @@
 import * as Predicate from "effect/Predicate";
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { AccountPageNoDeps } from "../pages/account/index.ts";
@@ -40,6 +41,9 @@ export const pageBodyFor = (
   signedIn: boolean | null,
   needsName: boolean
 ) => {
+  const belowStatusBar = (page: View.Child<AppMessage>) =>
+    h.div.style({ paddingTop: `${device.insetTop}px` }).children(page);
+
   let body;
   let inShell = false;
   const accountSection = accountSections[model.route._tag];
@@ -111,32 +115,38 @@ export const pageBodyFor = (
     });
   } else if (accountSection !== undefined) {
     inShell = true;
-    body = AccountPageNoDeps(h, {
-      key: "account",
-      onEmit: {
-        RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
-        RequestedSignOut: () => AppMessageSchema.RequestedSignOut(),
-        ToggledCompactMode: ({ checked }) =>
-          AppMessageSchema.ToggledCompactMode({ checked }),
-        ToggledHaptics: ({ checked }) =>
-          AppMessageSchema.ToggledHaptics({ checked }),
-      },
-      props: {
-        compactMode: model.compactMode,
-        hapticsEnabled: model.hapticsEnabled,
-        section: accountSection,
-      },
-    });
+    body = belowStatusBar(
+      AccountPageNoDeps(h, {
+        key: "account",
+        onEmit: {
+          RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
+          RequestedSignOut: () => AppMessageSchema.RequestedSignOut(),
+          ToggledCompactMode: ({ checked }) =>
+            AppMessageSchema.ToggledCompactMode({ checked }),
+          ToggledHaptics: ({ checked }) =>
+            AppMessageSchema.ToggledHaptics({ checked }),
+        },
+        props: {
+          compactMode: model.compactMode,
+          hapticsEnabled: model.hapticsEnabled,
+          section: accountSection,
+        },
+      })
+    );
   } else if (Predicate.isTagged("Members")(model.route)) {
     inShell = true;
-    body = MembersPageNoDeps(h, {
-      key: "members",
-    });
+    body = belowStatusBar(
+      MembersPageNoDeps(h, {
+        key: "members",
+      })
+    );
   } else if (Predicate.isTagged("Charts")(model.route)) {
     inShell = true;
-    body = ChartsPage(h, {
-      key: "charts",
-    });
+    body = belowStatusBar(
+      ChartsPage(h, {
+        key: "charts",
+      })
+    );
   } else {
     inShell = true;
     body = TasksPageNoDeps(h, {

@@ -15,11 +15,11 @@
   --press-scale: 0.97;
   --press-scale-action: 0.92;
   --press-scale-icon: 0.88;
-  --glass-alpha: 86%;
+  --glass-alpha: 72%;
   --glass-blur: 22px;
   --glass-saturate: 1.7;
   --glass-rim: rgb(255 255 255 / 0.9);
-  --edge-reach: 28px;
+  --edge-reach: 76px;
   --edge-blur-near: 3px;
   --edge-blur: 10px;
   --edge-fade: 18px;
@@ -384,32 +384,13 @@
   height: var(--edge-fade);
 }
 
-@utility scroll-edge-far {
-  -webkit-backdrop-filter: blur(var(--edge-blur));
-  -webkit-mask-image: linear-gradient(
-    var(--edge-dir, to top),
-    #000 45%,
-    transparent
-  );
-  backdrop-filter: blur(var(--edge-blur));
-  mask-image: linear-gradient(var(--edge-dir, to top), #000 45%, transparent);
-}
-
 @utility scroll-edge-near {
-  -webkit-backdrop-filter: blur(var(--edge-blur-near));
-  -webkit-mask-image: linear-gradient(
-    var(--edge-dir, to top),
-    #000 60%,
-    transparent
-  );
   background-image: linear-gradient(
     var(--edge-dir, to top),
     var(--background) 30%,
     color-mix(in oklab, var(--background) 55%, transparent) 65%,
     transparent
   );
-  backdrop-filter: blur(var(--edge-blur-near));
-  mask-image: linear-gradient(var(--edge-dir, to top), #000 60%, transparent);
 }
 
 @utility scroll-edge-fill {

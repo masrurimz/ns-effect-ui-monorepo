@@ -486,3 +486,25 @@
     opacity: 1;
   }
 }
+
+@utility scroll-edge-far {
+  -webkit-backdrop-filter: blur(var(--edge-blur));
+  -webkit-mask-image: linear-gradient(
+    var(--edge-dir, to top),
+    #000 45%,
+    transparent
+  );
+  backdrop-filter: blur(var(--edge-blur));
+  mask-image: linear-gradient(var(--edge-dir, to top), #000 45%, transparent);
+}
+
+@utility scroll-edge-near {
+  -webkit-backdrop-filter: blur(var(--edge-blur-near));
+  -webkit-mask-image: linear-gradient(
+    var(--edge-dir, to top),
+    #000 60%,
+    transparent
+  );
+  backdrop-filter: blur(var(--edge-blur-near));
+  mask-image: linear-gradient(var(--edge-dir, to top), #000 60%, transparent);
+}
