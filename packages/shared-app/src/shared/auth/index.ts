@@ -17,12 +17,14 @@ export { SessionQuery } from "./session.ts";
 
 export { Authenticate } from "./authenticate.ts";
 
+export { AuthLayout } from "./auth-layout.ts";
+
 export {
   AuthFieldError,
-  AuthMark,
   AuthPasswordField,
   AuthTextField,
   authFailureErrors,
+  emailLooksValid,
 } from "./auth-ui.ts";
 
 export { SignOut } from "./sign-out.ts";
