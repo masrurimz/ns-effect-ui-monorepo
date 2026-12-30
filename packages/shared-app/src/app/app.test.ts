@@ -65,8 +65,8 @@ import {
   makeTestKeyboard,
   makeTestViewport,
 } from "../shared/device/index.ts";
+import type { AppMessage, AppModel } from "./app-schema.ts";
 import { App } from "./app.ts";
-import type { AppMessage, AppModel } from "./app.ts";
 import { AppRoute } from "./routes.ts";
 
 const hapticsLog: HapticStyle[] = [];

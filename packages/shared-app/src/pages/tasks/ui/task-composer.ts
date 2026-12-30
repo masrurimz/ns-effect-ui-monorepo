@@ -21,7 +21,7 @@ import {
   SectionTitle,
   TextField,
 } from "../../../shared/ui/blocks/index.ts";
-import { priorities, priorityLabel } from "./task-home.ts";
+import { priorities, priorityLabel } from "./task-groups.ts";
 
 export const TaskComposerPropsSchema = Schema.Struct({
   hapticsEnabled: Schema.Boolean,

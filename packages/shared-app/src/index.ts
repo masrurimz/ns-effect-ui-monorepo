@@ -133,11 +133,13 @@ export { initialTasks, PrioritySchema, TaskSchema } from "@ns-effect-ui/domain";
 
 export type { Priority, Task } from "@ns-effect-ui/domain";
 
-export { App, AppMessageSchema, AppModelSchema } from "./app/app.ts";
+export { App } from "./app/app.ts";
+
+export { AppMessageSchema, AppModelSchema } from "./app/app-schema.ts";
 
 export { AppRoute } from "./app/routes.ts";
 
-export type { AppMessage, AppModel } from "./app/app.ts";
+export type { AppMessage, AppModel } from "./app/app-schema.ts";
 
 const sharedDomainLayers = Layer.mergeAll(
   FetchSnapshot.layer,
