@@ -12,6 +12,7 @@ import {
   Layer,
   Schema,
 } from "effect";
+import * as Arr from "effect/Array";
 import {
   FetchHttpClient,
   HttpClient,
@@ -19,6 +20,8 @@ import {
   HttpRouter,
   HttpServer,
 } from "effect/http";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 import { AppLive } from "../../src/server.ts";
 
@@ -166,6 +169,30 @@ export const signUp = Effect.fn("signUp")(function* signUp(email: string) {
     token: response.headers["set-auth-token"] ?? "",
     userId: body.user.id,
   };
+});
+
+export const confirmEmail = Effect.fn("confirmEmail")(function* confirmEmail(
+  email: string
+) {
+  const mail = Option.getOrUndefined(
+    Arr.findLast(
+      testMails,
+      (entry) => entry.to === email && Str.includes(entry.text, "/verify-email")
+    )
+  );
+
+  const token = /token=(?<token>[^&\s"<]+)/u.exec(mail?.text ?? "")?.groups
+    ?.token;
+
+  expect(token, `no verification mail for ${email}`).toBeDefined();
+
+  const response = yield* HttpClient.execute(
+    HttpClientRequest.get(
+      `${baseUrl}/api/auth/verify-email?token=${encodeURIComponent(token ?? "")}`
+    )
+  );
+
+  expect(response.status).toBe(200);
 });
 
 export const membersForUser = Effect.fn("membersForUser")(

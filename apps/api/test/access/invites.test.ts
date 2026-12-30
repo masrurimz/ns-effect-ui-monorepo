@@ -38,6 +38,7 @@ import {
   TestApiLive,
   baseUrl,
   clearTestMails,
+  confirmEmail,
   setMailOutage,
   membersForUser,
   signUp,
@@ -289,6 +290,57 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
     );
 
     it.effect(
+      "an owner with an unconfirmed email cannot invite until they confirm it",
+      () =>
+        Effect.gen(function* unconfirmedOwner() {
+          clearTestMails();
+          const { databaseUrl } = yield* TestApi;
+          const owner = yield* signUp("unconfirmed-owner@example.com");
+          const tenantId = yield* tenantOf(databaseUrl, owner.userId);
+
+          const refused = yield* bodyOf(
+            yield* call(
+              owner.token,
+              "post",
+              "/api/access/invites",
+              { email: "waiting-invitee@example.com", roleKey: "member" },
+              tenantId
+            )
+          );
+
+          expect(refused.status).toBe(422);
+          expect(refused.text).toContain("email-not-confirmed");
+
+          const pending = yield* bodyOf(
+            yield* call(
+              owner.token,
+              "get",
+              "/api/access/invites",
+              undefined,
+              tenantId
+            )
+          );
+
+          expect(pending.text).not.toContain("waiting-invitee@example.com");
+
+          yield* confirmEmail("unconfirmed-owner@example.com");
+
+          const sent = yield* bodyOf(
+            yield* call(
+              owner.token,
+              "post",
+              "/api/access/invites",
+              { email: "waiting-invitee@example.com", roleKey: "member" },
+              tenantId
+            )
+          );
+
+          expect(sent.status).toBe(200);
+          expect(sent.text).toContain("waiting-invitee@example.com");
+        })
+    );
+
+    it.effect(
       "forged tenant header is refused on REST and RPC, and the right header selects the tenant",
       () =>
         Effect.gen(function* tenantHeader() {
@@ -384,6 +436,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("flow-a@example.com");
+          yield* confirmEmail("flow-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
 
           const aClient = yield* rpcWithTenant(a.token, tenantId);
@@ -471,6 +524,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("states-a@example.com");
+          yield* confirmEmail("states-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
 
           const invite = (email: string) =>
@@ -648,6 +702,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("race-a@example.com");
+          yield* confirmEmail("race-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
 
           yield* Effect.all(
@@ -727,6 +782,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("misc-a@example.com");
+          yield* confirmEmail("misc-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
           const rootOrg = yield* orgOf(databaseUrl, a.userId);
           const existing = yield* signUp("already@example.com");
@@ -854,6 +910,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("names-a@example.com");
+          yield* confirmEmail("names-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
 
           yield* inDatabase(
@@ -911,6 +968,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("agent-owner@example.com");
+          yield* confirmEmail("agent-owner@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
           const secret = "agt_12345678-1234-4234-8234-1234567890ab";
           const tokenHash = yield* digestHex(secret);
@@ -999,6 +1057,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("revoke-chair@example.com");
+          yield* confirmEmail("revoke-chair@example.com");
           const officer = yield* signUp("revoke-officer@example.com");
           const member = yield* signUp("revoke-member@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
@@ -1071,9 +1130,11 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         clearTestMails();
         const { databaseUrl } = yield* TestApi;
         const a = yield* signUp("strong-a@example.com");
+        yield* confirmEmail("strong-a@example.com");
         const tenantId = yield* tenantOf(databaseUrl, a.userId);
         const rootOrg = yield* orgOf(databaseUrl, a.userId);
         const caller = yield* signUp("strong-caller@example.com");
+        yield* confirmEmail("strong-caller@example.com");
 
         yield* inDatabase(
           databaseUrl,
@@ -1177,6 +1238,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const a = yield* signUp("member-a@example.com");
+          yield* confirmEmail("member-a@example.com");
           const tenantId = yield* tenantOf(databaseUrl, a.userId);
           const aClient = yield* rpcWithTenant(a.token, tenantId);
 
@@ -1289,6 +1351,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("chair-ended@example.com");
+          yield* confirmEmail("chair-ended@example.com");
           const former = yield* signUp("former@example.com");
           const scheduled = yield* signUp("scheduled@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
@@ -1372,6 +1435,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         clearTestMails();
         const { databaseUrl } = yield* TestApi;
         const chair = yield* signUp("chair-mailfail@example.com");
+        yield* confirmEmail("chair-mailfail@example.com");
         const tenantId = yield* tenantOf(databaseUrl, chair.userId);
         const email = "unreachable@example.com";
         setMailOutage(true);
@@ -1462,6 +1526,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("chair-host@example.com");
+          yield* confirmEmail("chair-host@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
           const email = "hosted@example.com";
 
@@ -1519,6 +1584,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
       Effect.gen(function* workspaceList() {
         const { databaseUrl } = yield* TestApi;
         const chair = yield* signUp("chair-list@example.com");
+        yield* confirmEmail("chair-list@example.com");
         const guest = yield* signUp("guest-list@example.com");
         const chairTenant = yield* tenantOf(databaseUrl, chair.userId);
         const guestTenant = yield* tenantOf(databaseUrl, guest.userId);
@@ -1566,6 +1632,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("chair-other@example.com");
+          yield* confirmEmail("chair-other@example.com");
           const guest = yield* signUp("guest-other@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
 
@@ -1599,6 +1666,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("chair-race@example.com");
+          yield* confirmEmail("chair-race@example.com");
           const guest = yield* signUp("guest-race@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
 
@@ -1656,6 +1724,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           clearTestMails();
           const { databaseUrl } = yield* TestApi;
           const chair = yield* signUp("chair-seating@example.com");
+          yield* confirmEmail("chair-seating@example.com");
           const guest = yield* signUp("guest-seating@example.com");
           const tenantId = yield* tenantOf(databaseUrl, chair.userId);
           const rootOrg = yield* orgOf(databaseUrl, chair.userId);

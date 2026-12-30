@@ -10,6 +10,7 @@ import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 import { Switch } from "#ui/switch";
 
+import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
 import type { WorkspacesView } from "../../../shared/api/index.ts";
 import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
@@ -22,7 +23,6 @@ import {
   roleLabel,
   RowText,
 } from "../../../shared/ui/blocks/index.ts";
-import { ResendVerification } from "./resend-verification.ts";
 
 export const AccountPageModelSchema = Schema.Struct({
   error: Schema.String,

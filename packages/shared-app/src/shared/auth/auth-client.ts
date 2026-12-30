@@ -320,7 +320,7 @@ export class AuthClient extends Context.Service<
     })
   );
 
-  static layerTest(email = "test@example.com") {
+  static layerTest(email = "test@example.com", emailVerified = true) {
     return Layer.effect(
       AuthClient,
       Effect.gen(function* buildTest() {
@@ -341,7 +341,7 @@ export class AuthClient extends Context.Service<
               onSome: () =>
                 Option.some<SessionUser>({
                   email,
-                  emailVerified: true,
+                  emailVerified,
                   name: "Test User",
                 }),
             });
