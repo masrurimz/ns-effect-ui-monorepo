@@ -150,6 +150,11 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   },
   Navigated: { page: Schema.String },
   NewTaskRequested: {},
+  PendingDeleteFinished: {
+    action: Schema.Literals(["sign-out", "switch"]),
+    id: Schema.String,
+    tenantId: Schema.NullOr(Schema.String),
+  },
   OpenedRailStack: { branchId: Schema.String },
   OpenedSearch: { triggerId: Schema.String },
   OpenedWorkspaceSwitcher: {},
@@ -241,6 +246,29 @@ const removeTask = (id: string) =>
     Command.match({
       onFailure: () => AppMessageSchema.FailedDelete({ id }),
       onSuccess: () => AppMessageSchema.DeletedTaskSucceeded({ id }),
+    }),
+    Command.afterRefetch("5 seconds")
+  );
+
+const switchWorkspaceCommand = (tenantId: string) =>
+  SwitchWorkspace.make({ tenantId }).pipe(
+    Command.match({
+      onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
+      onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
+    })
+  );
+
+const flushPendingDelete = (
+  id: string,
+  action: "sign-out" | "switch",
+  tenantId: string | null
+) =>
+  DeleteTaskCommand.make({ id }).pipe(
+    Command.match({
+      onFailure: () =>
+        AppMessageSchema.PendingDeleteFinished({ action, id, tenantId }),
+      onSuccess: () =>
+        AppMessageSchema.PendingDeleteFinished({ action, id, tenantId }),
     }),
     Command.afterRefetch("5 seconds")
   );
@@ -1079,7 +1107,31 @@ export const App = Html.component({
     RequestedSignIn: ($) =>
       $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
 
-    RequestedSignOut: ($) => $.run(signOutCommand()),
+    RequestedSignOut: ($) => {
+      const { undoTask } = $.model;
+
+      return undoTask === null
+        ? $.run(signOutCommand())
+        : $.evolve({ undoTask: null }).run(
+            Command.interrupt(UndoWindow),
+            flushPendingDelete(undoTask.id, "sign-out", null)
+          );
+    },
+
+    PendingDeleteFinished: ($, { action, id, tenantId }) => {
+      const step = $.evolve({
+        hiddenTaskIds: without(id),
+        taskError: "",
+      });
+
+      if (action === "sign-out") {
+        return step.run(signOutCommand());
+      }
+
+      return tenantId === null
+        ? step
+        : step.run(switchWorkspaceCommand(tenantId));
+    },
 
     RequestedSignUp: ($) =>
       $.run(AppNavigation.SignUp.push().pipe(Command.asNoop)),
@@ -1121,7 +1173,7 @@ export const App = Html.component({
       ),
 
     SignedOut: ($) =>
-      $.evolve({ syncCycle: (c) => c + 1 }).run(
+      $.evolve({ syncCycle: (c) => c + 1, taskError: "" }).run(
         AppNavigation.SignIn.replace().pipe(Command.asNoop)
       ),
 
@@ -1254,18 +1306,31 @@ export const App = Html.component({
       }
 
       if (item.kind === "sign-out") {
-        return $.evolve(closedOverlays).run(signOutCommand());
+        const { undoTask } = $.model;
+
+        return undoTask === null
+          ? $.evolve(closedOverlays).run(signOutCommand())
+          : $.evolve({ ...closedOverlays, undoTask: null }).run(
+              Command.interrupt(UndoWindow),
+              flushPendingDelete(undoTask.id, "sign-out", null)
+            );
       }
 
       if (item.kind === "workspace" && item.tenantId !== null) {
-        return $.evolve({ ...closedOverlays, workspaceFailed: false }).run(
-          SwitchWorkspace.make({ tenantId: item.tenantId }).pipe(
-            Command.match({
-              onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
-              onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
-            })
-          )
-        );
+        const { undoTask } = $.model;
+
+        return undoTask === null
+          ? $.evolve({ ...closedOverlays, workspaceFailed: false }).run(
+              switchWorkspaceCommand(item.tenantId)
+            )
+          : $.evolve({
+              ...closedOverlays,
+              undoTask: null,
+              workspaceFailed: false,
+            }).run(
+              Command.interrupt(UndoWindow),
+              flushPendingDelete(undoTask.id, "switch", item.tenantId)
+            );
       }
 
       const navigation = item.page === null ? null : pushPage(item.page);
@@ -1367,15 +1432,18 @@ export const App = Html.component({
         })
       ),
 
-    WorkspaceSwitchRequested: ($, { tenantId }) =>
-      $.evolve({ workspaceFailed: false }).run(
-        SwitchWorkspace.make({ tenantId }).pipe(
-          Command.match({
-            onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
-            onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
-          })
-        )
-      ),
+    WorkspaceSwitchRequested: ($, { tenantId }) => {
+      const { undoTask } = $.model;
+
+      return undoTask === null
+        ? $.evolve({ workspaceFailed: false }).run(
+            switchWorkspaceCommand(tenantId)
+          )
+        : $.evolve({ undoTask: null, workspaceFailed: false }).run(
+            Command.interrupt(UndoWindow),
+            flushPendingDelete(undoTask.id, "switch", tenantId)
+          );
+    },
 
     WorkspaceSwitched: ($) => {
       const step = $.evolve({

@@ -1,14 +1,14 @@
 import type { HapticStyle } from "@effect/ui-nativescript/Platform";
 import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, layer } from "@effect/vitest";
-import { Forbidden, initialTasks } from "@ns-effect-ui/domain";
+import { Forbidden, TaskNotFound, initialTasks } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
-import type * as Redacted from "effect/Redacted";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 import { Router, RouterStack } from "effect/ui";
@@ -283,7 +283,9 @@ const workspaceSwitchLayer = (options?: {
 
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
+  readonly deleteLog?: string[];
   readonly delayMembersMs?: number;
+  readonly failDeletes?: boolean;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
   readonly failFirstRevoke?: boolean;
@@ -462,7 +464,34 @@ const makeAppTestLayer = (options?: {
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
-    DeleteTaskCommand.layer,
+    options?.deleteLog === undefined
+      ? DeleteTaskCommand.layer
+      : DeleteTaskCommand.toLayer(
+          Effect.gen(function* buildDelete() {
+            const tokenStore = yield* TokenStore;
+            const client = yield* ApiClient;
+            const log = options.deleteLog ?? [];
+
+            return ({ id }: { readonly id: string }) =>
+              Effect.gen(function* remove() {
+                const tenant = yield* tokenStore.getTenant;
+                const token = yield* tokenStore.get;
+
+                log.push(
+                  `${Option.match(tenant, {
+                    onNone: () => "none",
+                    onSome: (value) => Redacted.value(value),
+                  })}|${Option.isSome(token)}`
+                );
+
+                if (options.failDeletes === true) {
+                  return yield* new TaskNotFound({ id });
+                }
+
+                yield* client["tasks.delete"]({ id });
+              });
+          })
+        ),
     RefreshTasksCommand.layer
   ).pipe(
     Layer.provide(
@@ -1691,6 +1720,162 @@ layer(
       yield* play
         .expect(Locator.text("Could not switch workspace. Try again."))
         .toExist();
+    })
+  );
+});
+
+const pendingDeleteLog: string[] = [];
+
+const switchWorkspaceFromSidebar = (
+  play: Play.Play<AppModel, AppMessage, never>
+) => {
+  const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+  return Effect.gen(function* switchWorkspace() {
+    yield* play.click(
+      Locator.attr("aria-label", "Studio Ruang").pipe(
+        Locator.inside(workspaceNav)
+      )
+    );
+    yield* play.click(
+      Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+    );
+    yield* play
+      .expect(
+        Locator.attr("aria-label", "Warga RT 05").pipe(
+          Locator.inside(workspaceNav)
+        )
+      )
+      .toExist();
+  });
+};
+
+layer(
+  makeAppTestLayer({
+    deleteLog: pendingDeleteLog,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app pending delete", (it) => {
+  it.effect(
+    "finishes a pending delete in the old workspace before switching workspace",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(byId("undo-delete-btn")).toExist();
+        yield* switchWorkspaceFromSidebar(play);
+        yield* TestClock.adjust("10 seconds");
+        assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+        assert.isFalse(yield* serverHas(dialogTitle));
+        assert.strictEqual(play.root.model()?.taskError, "");
+      })
+  );
+
+  it.effect(
+    "finishes a pending delete with the old token before signing out from search",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(byId("undo-delete-btn")).toExist();
+        yield* play.fire(byId("new-task-btn"), "keydown", {
+          code: "KeyK",
+          key: "k",
+          ctrl: true,
+        });
+        yield* play
+          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .toExist();
+        yield* play.click(Locator.attr("aria-label", "Sign out"));
+        yield* play.expect(byId("email-input")).toExist();
+        yield* TestClock.adjust("10 seconds");
+        assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+        assert.isFalse(yield* serverHas(dialogTitle));
+        assert.strictEqual(play.root.model()?.taskError, "");
+      })
+  );
+
+  it.effect(
+    "undo in time cancels a pending delete across a workspace switch",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.click(byId("undo-delete-btn"));
+        yield* play.expect(dialogTask).toExist();
+        yield* switchWorkspaceFromSidebar(play);
+        yield* TestClock.adjust("10 seconds");
+        assert.deepStrictEqual(pendingDeleteLog, []);
+        assert.isTrue(yield* serverHas(dialogTitle));
+      })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    deleteLog: pendingDeleteLog,
+    failDeletes: true,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app pending delete failure", (it) => {
+  it.effect(
+    "still switches workspace when finishing a pending delete fails",
+    () =>
+      Effect.gen(function* test() {
+        pendingDeleteLog.length = 0;
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.click(deleteDialogTask);
+        yield* play.expect(byId("undo-delete-btn")).toExist();
+        yield* switchWorkspaceFromSidebar(play);
+        yield* TestClock.adjust("10 seconds");
+        assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+        assert.isTrue(yield* serverHas(dialogTitle));
+        assert.strictEqual(play.root.model()?.taskError, "");
+      })
+  );
+
+  it.effect("still signs out when finishing a pending delete fails", () =>
+    Effect.gen(function* test() {
+      pendingDeleteLog.length = 0;
+      viewport.emit(desktopViewport);
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play.click(deleteDialogTask);
+      yield* play.expect(byId("undo-delete-btn")).toExist();
+      yield* play.fire(byId("new-task-btn"), "keydown", {
+        code: "KeyK",
+        key: "k",
+        ctrl: true,
+      });
+      yield* play
+        .expect(Locator.attr("aria-label", "Search or jump to"))
+        .toExist();
+      yield* play.click(Locator.attr("aria-label", "Sign out"));
+      yield* play.expect(byId("email-input")).toExist();
+      yield* TestClock.adjust("10 seconds");
+      assert.deepStrictEqual(pendingDeleteLog, ["tenant-1|true"]);
+      assert.isTrue(yield* serverHas(dialogTitle));
+      assert.strictEqual(play.root.model()?.taskError, "");
     })
   );
 });
