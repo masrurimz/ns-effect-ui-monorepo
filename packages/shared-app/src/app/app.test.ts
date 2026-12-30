@@ -276,6 +276,7 @@ const makeAppTestLayer = (options?: {
     readonly name: string;
     readonly roleKey: string;
   }[];
+  readonly workspacesFailTimes?: number;
 }) => {
   const platform = TestPlatform.layer({
     device: {
@@ -423,6 +424,7 @@ const makeAppTestLayer = (options?: {
         pendingError: options?.pendingError,
         pendingInvites: options?.pendingInvites,
         workspaces: options?.workspaces ?? [],
+        workspacesFailTimes: options?.workspacesFailTimes,
       })
     ),
     Layer.provideMerge(
@@ -1156,6 +1158,38 @@ layer(
   );
 });
 
+layer(
+  makeAppTestLayer({
+    members: ownerView,
+    workspaces: [
+      {
+        name: "Member workspace",
+        roleKey: "member",
+        tenantId: "tenant-member",
+      },
+      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
+    ],
+    workspacesFailTimes: 1,
+  }),
+  { buildPerTest: true }
+)("Shared sample app workspaces after sign-in", (it) => {
+  it.effect("names the chair workspace once signed in", () =>
+    Effect.gen(function* test() {
+      viewport.emit({ height: 900, isNative: false, width: 1440 });
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Chair workspace").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
+    })
+  );
+});
+
 layer(makeAppTestLayer({ members: ownerView, unverifiedUser: true }), {
   buildPerTest: true,
 })("Shared sample app members unconfirmed email", (it) => {
@@ -1343,6 +1377,27 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           )
         );
         yield* play.expect(Locator.text("Stacked Bar")).toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toExist();
+      })
+    );
+
+    it.effect("hides the phone bar when the keyboard shows", () =>
+      Effect.gen(function* test() {
+        viewport.emit(phoneViewport);
+        keyboard.emit({ height: 0, visible: false });
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toExist();
+        keyboard.emit({ height: 300, visible: true });
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toBeAbsent();
+        keyboard.emit({ height: 0, visible: false });
         yield* play
           .expect(Locator.attr("aria-label", "Workspace menu"))
           .toExist();

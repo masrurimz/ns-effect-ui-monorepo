@@ -293,9 +293,12 @@ export class AccessClient extends Context.Service<
       readonly workspaces?:
         | readonly (typeof WorkspaceSummarySchema.Type)[]
         | undefined;
+      readonly workspacesFailTimes?: number | undefined;
     } = {}
-  ) =>
-    Layer.succeed(
+  ) => {
+    let workspacesCalls = 0;
+
+    return Layer.succeed(
       AccessClient,
       AccessClient.of({
         acceptInvite: () =>
@@ -326,7 +329,18 @@ export class AccessClient extends Context.Service<
           initial.pendingError === undefined
             ? Effect.succeed(initial.pendingInvites ?? [])
             : Effect.fail(initial.pendingError),
-        listWorkspaces: Effect.succeed(initial.workspaces ?? []),
+        listWorkspaces: Effect.suspend(() => {
+          workspacesCalls += 1;
+
+          return workspacesCalls <= (initial.workspacesFailTimes ?? 0)
+            ? Effect.fail(
+                new AccessApiFailure({
+                  code: "unauthorized",
+                  message: "Sign in required.",
+                })
+              )
+            : Effect.succeed(initial.workspaces ?? []);
+        }),
         previewInvite: () =>
           Effect.succeed({
             email: "invitee@example.com",
@@ -338,4 +352,5 @@ export class AccessClient extends Context.Service<
         revokeInvite: () => Effect.succeed(true),
       })
     );
+  };
 }
