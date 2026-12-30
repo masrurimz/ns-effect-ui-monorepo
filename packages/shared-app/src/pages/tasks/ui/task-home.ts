@@ -95,7 +95,7 @@ const TaskDue = (
   h.p
     .attr("data-overdue", String(overdue && !task.done))
     .class(
-      "m-0 shrink-0 text-end text-sm leading-5 whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive"
+      "m-0 shrink-0 text-end text-sm leading-5 whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive"
     )
     .children(
       h.span.class("sr-only").children("Due "),
@@ -105,9 +105,9 @@ const TaskDue = (
 
 const rowLooks = {
   compact:
-    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-1",
+    "group/row relative flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-1",
   regular:
-    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-2",
+    "group/row relative flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-2",
 } as const;
 
 const TaskRow = (
@@ -122,7 +122,7 @@ const TaskRow = (
       : dueLabel(task.dueAt);
 
   const deleteButton = Button(h, {
-    class: compact ? "-me-3.5" : "-me-1.5",
+    class: compact ? "-me-3.5" : "me-0",
     onPress: TasksPageMessageSchema.DeletedTask({
       id: task.id,
       title: task.title,
@@ -172,7 +172,7 @@ const TaskRow = (
         ? deleteButton
         : h.span
             .class(
-              "flex shrink-0 items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+              "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
             )
             .children(deleteButton)
     );
