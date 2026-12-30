@@ -60,6 +60,10 @@ const messageForReason = (reason: string): string => {
     return "You are not allowed to invite that role.";
   }
 
+  if (reason === "email-not-confirmed") {
+    return "Confirm your email to invite people.";
+  }
+
   if (reason === "invite-role-unknown") {
     return "That role is not available.";
   }

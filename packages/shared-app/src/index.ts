@@ -1,6 +1,6 @@
 import * as Layer from "effect/Layer";
 
-import { ResendVerification } from "./pages/account/index.ts";
+import { ResendVerification } from "./features/resend-verification/index.ts";
 import { RequestPasswordReset } from "./pages/forgot-password/index.ts";
 import { AcceptInvite, InvitePreviewQuery } from "./pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "./pages/members/index.ts";

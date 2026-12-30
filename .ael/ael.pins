@@ -117,7 +117,7 @@
         },
         "apps::api::test::access::invites.test::invites_over_http::accept_waits_for_a_change_to_the_inviter_s_seat_then_judges_the_ended_seat": {
           "file": "apps/api/test/access/invites.test.ts",
-          "body_hash": "a942a66c924348f771517b5334f7c166fbc2ef5f2911db621991567062d3f7f9"
+          "body_hash": "47d30e52246da4cf5b3dec05716f48be81bea5b49c6dec486e19499a523785af"
         }
       }
     },

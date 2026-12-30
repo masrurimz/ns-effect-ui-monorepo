@@ -11,6 +11,7 @@ import {
   TestApi,
   TestApiLive,
   baseUrl,
+  confirmEmail,
   signUp,
   testMails,
 } from "./test-api.ts";
@@ -37,6 +38,8 @@ const openAccount = Effect.fn("openAccount")(function* openAccount(
 ) {
   const email = `oracle-${name}@example.com`;
   const signed = yield* signUp(email);
+
+  yield* confirmEmail(email);
 
   return { email, ...signed };
 });

@@ -143,6 +143,7 @@ export const seedTree = Effect.gen(function* seedTree() {
           ],
           (id) => ({
             email: `${id}@example.com`,
+            emailVerified: true,
             id,
             name: id,
           })

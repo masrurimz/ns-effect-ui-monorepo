@@ -949,6 +949,17 @@ export const AccessLive = Layer.effect(
                 );
               }
 
+              const emailVerified =
+                Option.getOrUndefined(
+                  yield* repo.loadUserEmailVerifiedById(ownerId)
+                ) === true;
+
+              if (!emailVerified) {
+                return yield* new InviteRejected({
+                  reason: "email-not-confirmed",
+                });
+              }
+
               const now = yield* DateTime.now;
 
               const since = DateTime.toDateUtc(
