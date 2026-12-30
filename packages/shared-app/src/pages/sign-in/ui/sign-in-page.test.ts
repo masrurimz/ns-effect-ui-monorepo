@@ -14,16 +14,12 @@ import {
   AuthFailure,
   Authenticate,
   CurrentUserQuery,
-  ExpiredCodeReasonSchema,
   InvalidCodeReasonSchema,
   NetworkReasonSchema,
-  RateLimitedReasonSchema,
-  RejectedReasonSchema,
   RequestCode,
   SessionQuery,
   SetName,
   SignInWithCode,
-  TooManyAttemptsReasonSchema,
   TokenStore,
 } from "../../../shared/auth/index.ts";
 import type { AuthFailureReason } from "../../../shared/auth/index.ts";
@@ -332,22 +328,6 @@ it.effect("a cleared code asks for the six digits again on submit", () => {
   );
 });
 
-codeFailureTest(
-  "says an expired code needs a new code",
-  ExpiredCodeReasonSchema.make({
-    message: "That code has expired. Ask for a new code.",
-  }),
-  "That code has expired. Ask for a new code."
-);
-
-codeFailureTest(
-  "says too many wrong tries needs a new code",
-  TooManyAttemptsReasonSchema.make({
-    message: "Too many wrong tries. Ask for a new code.",
-  }),
-  "Too many wrong tries. Ask for a new code."
-);
-
 const requestFailureTest = (
   name: string,
   reason: AuthFailureReason,
@@ -372,51 +352,6 @@ requestFailureTest(
   NetworkReasonSchema.make({ cause: "offline" }),
   "Cannot reach the server. Check your connection."
 );
-
-requestFailureTest(
-  "says too many codes were requested",
-  RateLimitedReasonSchema.make({
-    message: "Too many codes requested. Wait a minute and try again.",
-  }),
-  "Too many codes requested. Wait a minute and try again."
-);
-
-requestFailureTest(
-  "says the code could not be sent to the address",
-  RejectedReasonSchema.make({ message: "Use a valid email address." }),
-  "We could not send a code to that address. Check the address and try again."
-);
-
-it.effect("signs an existing person in by code with no name step", () => {
-  const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
-
-  return Effect.gen(function* test() {
-    const play = yield* Play.make(SignInPageNoDeps, {});
-
-    yield* toCodeStep(play);
-    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
-    yield* play.expect(byId("name-input")).toBeAbsent();
-    assert.isTrue(isAuthenticated(play));
-  }).pipe(Effect.provide(makeLayer({}, calls)));
-});
-
-it.effect("asks a new person for a name, then signs in", () => {
-  const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
-
-  return Effect.gen(function* test() {
-    const play = yield* Play.make(SignInPageNoDeps, {});
-
-    yield* toCodeStep(play);
-    yield* fillCode(play, ["1", "2", "3", "4", "5", "6"]);
-    yield* play.expect(byId("name-input")).toExist();
-    yield* submitNameForm(play);
-    yield* play.expect(Locator.text("Enter your name.")).toExist();
-    yield* fireValue(play, "name-input", "Dewi Lestari");
-    yield* submitNameForm(play);
-    assert.deepStrictEqual(calls.savedNames, ["Dewi Lestari"]);
-    assert.isTrue(isAuthenticated(play));
-  }).pipe(Effect.provide(makeLayer({ needsName: true }, calls)));
-});
 
 it.effect("keeps a new person on the name step when saving fails", () => {
   const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };

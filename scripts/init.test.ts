@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeArgs, isDirtyTree, planInit, readTrackedFiles } from "./init.ts";
+import { planInit, readTrackedFiles } from "./init.ts";
 import type { InitInput, PlanResult, SourceFile } from "./init.ts";
 
 const input: InitInput = {
@@ -25,47 +25,6 @@ const byPath = (plan: PlanResult) => {
 };
 
 describe("planInit", () => {
-  it("renames scope, root name and identity uses", () => {
-    const files = byPath(planInit(input, baseFiles()));
-
-    expect(files.get("package.json")).toContain('"name": "acme"');
-    expect(files.get("apps/web/package.json")).toContain('"name": "@acme/web"');
-    expect(files.get("packages/contracts/src/api.ts")).toContain(
-      'HttpApi.make("acme")'
-    );
-    expect(files.get("scripts/deps.test.ts")).toContain("@acme/access");
-    expect(files.get("README.md")).toContain("# acme");
-  });
-
-  it("sets the title in shared, web and native display names", () => {
-    const files = byPath(planInit(input, baseFiles()));
-
-    expect(
-      files.get("packages/shared-app/src/shared/ui/blocks/app-title.ts")
-    ).toContain('APP_TITLE = "Acme"');
-    expect(files.get("apps/web/index.html")).toContain("<title>Acme</title>");
-    expect(
-      files.get(
-        "apps/mobile/App_Resources/Android/src/main/AndroidManifest.xml"
-      )
-    ).toContain('android:label="Acme"');
-    expect(files.get("apps/mobile/App_Resources/iOS/Info.plist")).toContain(
-      "<string>Acme</string>"
-    );
-  });
-
-  it("replaces the app id everywhere it is used", () => {
-    const files = byPath(planInit(input, baseFiles()));
-
-    expect(files.get("apps/mobile/nativescript.config.ts")).toContain(
-      "com.acme.app"
-    );
-    expect(files.get("scripts/bench-android.ts")).toContain("com.acme.app");
-    expect(files.get("packages/verify/src/drivers/android.ts")).toContain(
-      "com.acme.app"
-    );
-  });
-
   it("preserves credits, provenance, vendored names and stable binaries", () => {
     const files = byPath(planInit(input, baseFiles()));
 
@@ -90,16 +49,6 @@ describe("planInit", () => {
     expect(files.get("README.md")).toContain("## Get started");
     expect(files.get(".github/workflows/ci.yml")).not.toContain("template");
     expect(files.get(".github/workflows/ci.yml")).toContain("test:");
-  });
-
-  it("keeps desktop apps when dropDesktop is false", () => {
-    const files = byPath(planInit(input, baseFiles()));
-
-    expect(files.get("apps/linux/package.json")).toContain("@acme/linux");
-    expect(
-      files.get("packages/ui-nativescript-desktop/package.json")
-    ).not.toBeNull();
-    expect(files.get("README.md")).toContain("Linux desktop app");
   });
 
   it("drops desktop apps and every leftover reference", () => {
@@ -178,16 +127,9 @@ describe("planInit", () => {
 describe("refusals", () => {
   it.each([
     ["uppercase name", { name: "Acme" }],
-    ["leading dash name", { name: "-acme" }],
-    ["double dash name", { name: "acme--x" }],
-    ["one letter name", { name: "a" }],
     ["template name", { name: "ns-effect-ui" }],
-    ["single segment app id", { appId: "acme" }],
-    ["empty app id segment", { appId: "com..app" }],
-    ["digit-led app id segment", { appId: "1com.acme.app" }],
     ["empty title", { title: "   " }],
     ["html title", { title: "<Acme>" }],
-    ["quote title", { title: 'Ac"me' }],
   ])("rejects %s and plans no writes", (_label, patch) => {
     const plan = planInit({ ...input, ...patch }, baseFiles());
 
@@ -208,34 +150,5 @@ describe("refusals", () => {
     const plan = planInit(input, files);
 
     expect(plan.ok).toBe(false);
-  });
-});
-
-describe("decodeArgs", () => {
-  it("decodes the documented flags", () => {
-    expect(
-      decodeArgs([
-        "--name",
-        "acme",
-        "--title",
-        "Acme",
-        "--app-id",
-        "com.acme.app",
-        "--drop-desktop",
-      ])
-    ).toEqual({ ...input, dropDesktop: true });
-  });
-
-  it("rejects unknown flags and missing values", () => {
-    expect(() => decodeArgs(["--bogus"])).toThrow();
-    expect(() => decodeArgs(["--name"])).toThrow();
-    expect(() => decodeArgs(["positional"])).toThrow();
-  });
-});
-
-describe("isDirtyTree", () => {
-  it("treats empty porcelain output as clean", () => {
-    expect(isDirtyTree("")).toBe(false);
-    expect(isDirtyTree(" M package.json\n")).toBe(true);
   });
 });

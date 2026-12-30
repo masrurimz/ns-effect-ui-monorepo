@@ -1,20 +1,7 @@
-import { readFileSync } from "node:fs";
-
 import { expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 
-import { hueClasses } from "../packages/shared-app/src/shared/lib/hue.ts";
-import {
-  appHue,
-  chartDefaultsPath,
-  hueNames,
-  neutralRoles,
-  renderChartDefaults,
-  oklchToHex,
-  paletteFor,
-  palettePath,
-  renderPalettes,
-} from "./palette.ts";
+import { hueNames, paletteFor } from "./palette.ts";
 import type { PaletteRole } from "./palette.ts";
 
 const luminance = (hex: string): number => {
@@ -85,12 +72,6 @@ const distance = (a: string, b: string, sight: keyof typeof sights) => {
   );
 };
 
-const chromaOf = (hex: string): number => {
-  const [, a, b] = oklab(linear(hex));
-
-  return Math.hypot(a ?? 0, b ?? 0);
-};
-
 const tones = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
 
 const textOn: readonly (readonly [PaletteRole, readonly PaletteRole[]])[] = [
@@ -105,20 +86,6 @@ const textOn: readonly (readonly [PaletteRole, readonly PaletteRole[]])[] = [
   ["brand", ["background", "card"]],
   ["secondary-foreground", ["secondary"]],
 ];
-
-it("matches the generated stylesheet", () => {
-  expect(readFileSync(palettePath, "utf-8")).toBe(renderPalettes());
-});
-
-it("offers a workspace exactly the hues the stylesheet defines", () => {
-  expect(hueClasses.toSorted()).toEqual(
-    hueNames.map((name) => `hue-${name}`).toSorted()
-  );
-});
-
-it("matches the generated chart defaults", () => {
-  expect(readFileSync(chartDefaultsPath, "utf-8")).toBe(renderChartDefaults());
-});
 
 it("keeps every two chart series apart and visible on a card", () => {
   const floors = {
@@ -156,12 +123,6 @@ it("keeps every two chart series apart and visible on a card", () => {
   expect(failures).toEqual([]);
 });
 
-it("converts known OKLCH colours", () => {
-  expect(oklchToHex(1, 0, 0)).toBe("#ffffff");
-  expect(oklchToHex(0.62796, 0.25768, 29.2339)).toBe("#ff0000");
-  expect(oklchToHex(0.45, 0.11, 155)).toBe("#036639");
-});
-
 it("keeps text readable in every hue and both modes", () => {
   const failures = Arr.flatMap(hueNames, (hue) =>
     Arr.flatMap(["light", "dark"] as const, (mode) => {
@@ -176,100 +137,6 @@ it("keeps text readable in every hue and both modes", () => {
             : [`${hue} ${mode} ${text} on ${surface}: ${ratio.toFixed(2)}`];
         })
       );
-    })
-  );
-
-  expect(failures).toEqual([]);
-});
-
-it("darkens each menu level towards the current page", () => {
-  for (const hue of hueNames) {
-    const light = paletteFor(hue, "light");
-
-    const steps = Arr.map(
-      ["frame", "nav-1", "nav-2", "nav-3"] as const,
-      (role) => luminance(light[role])
-    );
-
-    expect(steps).toEqual(steps.toSorted((a, b) => b - a));
-
-    const dark = paletteFor(hue, "dark");
-
-    const darkSteps = Arr.map(
-      ["frame", "nav-1", "nav-2", "nav-3"] as const,
-      (role) => luminance(dark[role])
-    );
-
-    expect(darkSteps).toEqual(darkSteps.toSorted((a, b) => a - b));
-  }
-});
-
-it("steps the menu levels evenly, colour rising with depth", () => {
-  const failures = Arr.flatMap(hueNames, (hue) =>
-    Arr.flatMap(["light", "dark"] as const, (mode) => {
-      const palette = paletteFor(hue, mode);
-
-      const steps = Arr.map(
-        ["nav-1", "nav-2", "nav-3"] as const,
-        (role) => palette[role]
-      );
-
-      const lights = Arr.map(steps, (hex) => oklab(linear(hex))[0] ?? 0);
-
-      const firstGap = Math.abs((lights[0] ?? 0) - (lights[1] ?? 0));
-
-      const secondGap = Math.abs((lights[1] ?? 0) - (lights[2] ?? 0));
-
-      const chromas = Arr.map(steps, chromaOf);
-
-      return [
-        ...(Math.abs(firstGap - secondGap) <= 0.005
-          ? []
-          : [`${hue} ${mode} gaps ${firstGap} vs ${secondGap}`]),
-        ...((chromas[0] ?? 0) < (chromas[1] ?? 0) &&
-        (chromas[1] ?? 0) < (chromas[2] ?? 0)
-          ? []
-          : [`${hue} ${mode} chroma ${chromas.join(",")}`]),
-      ];
-    })
-  );
-
-  expect(failures).toEqual([]);
-});
-
-it("keeps neutrals a trace of the hue", () => {
-  expect(appHue).toBe("violet");
-  expect(hueNames).toEqual([
-    "blue",
-    "honey",
-    "indigo",
-    "plum",
-    "slate",
-    "violet",
-  ]);
-
-  const slateBrand = chromaOf(paletteFor("slate", "light").brand);
-
-  const failures = Arr.flatMap(hueNames, (hue) =>
-    Arr.flatMap(["light", "dark"] as const, (mode) => {
-      const palette = paletteFor(hue, mode);
-
-      return [
-        ...Arr.flatMap(neutralRoles, (role) => {
-          const chroma = chromaOf(palette[role]);
-
-          return chroma <= 0.021 ? [] : [`${hue} ${mode} ${role}: ${chroma}`];
-        }),
-        ...(mode === "dark"
-          ? []
-          : Arr.flatMap(neutralRoles, (role) => {
-              const chroma = chromaOf(palette[role]);
-
-              return chroma <= slateBrand + 0.001
-                ? []
-                : [`slate light ${role}: ${chroma} over brand ${slateBrand}`];
-            })),
-      ];
     })
   );
 

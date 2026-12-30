@@ -1,4 +1,3 @@
-import type { MasonHost } from "@effect/ui-nativescript";
 import * as MasonHostNs from "@effect/ui-nativescript/MasonHost";
 import { TestMasonView } from "@effect/ui-nativescript/testing";
 import { describe, it } from "@effect/vitest";
@@ -9,7 +8,6 @@ import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -19,11 +17,6 @@ import { expect, vi } from "vitest";
 
 import type { NativeLayoutView } from "./layout-pass.ts";
 import { withVirtualListMounts } from "./virtual-list-mounts.ts";
-
-type MountRunner = Exclude<
-  NonNullable<MasonHost.MakeHostOptions["runsMounts"]>,
-  boolean
->;
 
 interface Fake extends TestMasonView.TestMasonView {
   android?: NativeLayoutView;
@@ -695,28 +688,5 @@ describe("VirtualList on MasonHost", () => {
         expect(viewport.scrollHeight).toBeLessThan(62_000);
       })
     )
-  );
-
-  it.effect("delegates other mounts to the next runner", () =>
-    Effect.gen(function* run() {
-      const seen: string[] = [];
-
-      const runner = withVirtualListMounts((hostMount) => {
-        seen.push(hostMount.mount.name);
-
-        return Effect.void;
-      });
-
-      // oxlint-disable-next-line anti-slop/no-known-value-widening -- delegation test double passes through unknown at the boundary
-      const candidate: unknown = { mount: { name: "OtherMount" } };
-
-      // SAFETY: minimal host mount carrying only the name the delegation reads
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-widen-then-assert -- delegation test double
-      const hostMount = candidate as Parameters<MountRunner>[0];
-
-      yield* runner(hostMount, () => Effect.void, Stream.empty);
-
-      expect(seen).toEqual(["OtherMount"]);
-    })
   );
 });

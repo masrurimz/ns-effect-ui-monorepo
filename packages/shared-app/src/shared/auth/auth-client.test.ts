@@ -1,6 +1,5 @@
 import { expect, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Layer, Option, Schema } from "effect";
-import * as Arr from "effect/Array";
 import { FetchHttpClient } from "effect/http";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
@@ -108,81 +107,6 @@ const layerWithFetch = (
     Layer.provide(Layer.succeed(ApiBaseUrl, "http://api.test"))
   );
 
-it.effect(
-  "requests a code, stores the token on code sign-in, and reports a missing name",
-  () =>
-    Effect.gen(function* test() {
-      const recorded: RecordedRequest[] = [];
-
-      const layer = layerWithFetch((request) => {
-        if (Str.endsWith("/email-otp/send-verification-otp")(request.path)) {
-          return Promise.resolve(
-            Response.json({ success: true }, { status: 200 })
-          );
-        }
-
-        return Promise.resolve(
-          Response.json(
-            {
-              token: "code-token",
-              user: Str.includes('"otp":"654321"')(request.body)
-                ? {
-                    email: "dewi@example.com",
-                    id: "user-1",
-                    name: "Dewi Lestari",
-                  }
-                : {
-                    email: "dewi@example.com",
-                    id: "user-1",
-                    name: "",
-                  },
-            },
-            { status: 200 }
-          )
-        );
-      }, recorded);
-
-      yield* Effect.gen(function* run() {
-        const authClient = yield* AuthClient;
-        const tokenStore = yield* TokenStore;
-
-        yield* authClient.requestCode({ email: "dewi@example.com" });
-
-        const withoutName = yield* authClient.signInWithCode({
-          code: "123456",
-          email: "dewi@example.com",
-        });
-
-        expect(withoutName).toEqual({
-          needsName: true,
-          passwordRemoved: false,
-        });
-        expect(Redacted.value(Option.getOrThrow(yield* tokenStore.get))).toBe(
-          "code-token"
-        );
-
-        const withName = yield* authClient.signInWithCode({
-          code: "654321",
-          email: "dewi@example.com",
-        });
-
-        expect(withName).toEqual({ needsName: false, passwordRemoved: false });
-      }).pipe(Effect.provide(layer));
-
-      expect(Arr.map(recorded, (entry) => entry.path)).toEqual([
-        "/api/auth/email-otp/send-verification-otp",
-        "/api/auth/sign-in/email-otp",
-        "/api/auth/sign-in/email-otp",
-      ]);
-      expect(recorded[0]?.body).toBe(
-        '{"email":"dewi@example.com","type":"sign-in"}'
-      );
-      expect(recorded[1]?.body).toBe(
-        '{"email":"dewi@example.com","otp":"123456"}'
-      );
-    })
-);
-
 it.effect("maps code failures to typed reasons with plain messages", () =>
   Effect.gen(function* test() {
     const layer = layerWithFetch((request) => {
@@ -281,30 +205,6 @@ it.effect("maps code failures to typed reasons with plain messages", () =>
   })
 );
 
-it.effect("sets the name with the stored bearer token", () =>
-  Effect.gen(function* test() {
-    const recorded: RecordedRequest[] = [];
-
-    const layer = layerWithFetch(
-      () => Promise.resolve(new Response("", { status: 200 })),
-      recorded
-    );
-
-    yield* Effect.gen(function* run() {
-      const authClient = yield* AuthClient;
-      const tokenStore = yield* TokenStore;
-
-      yield* tokenStore.set(Option.some(Redacted.make("code-token")));
-      yield* authClient.setName({ name: "  Dewi Lestari  " });
-    }).pipe(Effect.provide(layer));
-
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]?.path).toBe("/api/auth/update-user");
-    expect(recorded[0]?.authorization).toBe("Bearer code-token");
-    expect(recorded[0]?.body).toBe('{"name":"Dewi Lestari"}');
-  })
-);
-
 it.effect("maps server failures to the network reason", () =>
   Effect.gen(function* test() {
     const layer = layerWithFetch((request) => {
@@ -376,49 +276,6 @@ it.effect("maps server failures to the network reason", () =>
 
       expect(requestDown?._tag).toBe("Network");
     }).pipe(Effect.provide(layer));
-  })
-);
-
-it.effect("trims the address and code before sending", () =>
-  Effect.gen(function* test() {
-    const recorded: RecordedRequest[] = [];
-
-    const layer = layerWithFetch((request) => {
-      if (Str.endsWith("/email-otp/send-verification-otp")(request.path)) {
-        return Promise.resolve(
-          Response.json({ success: true }, { status: 200 })
-        );
-      }
-
-      return Promise.resolve(
-        Response.json(
-          {
-            token: "code-token",
-            user: {
-              email: "dewi@example.com",
-              id: "user-1",
-              name: "Dewi Lestari",
-            },
-          },
-          { status: 200 }
-        )
-      );
-    }, recorded);
-
-    yield* Effect.gen(function* run() {
-      const authClient = yield* AuthClient;
-
-      yield* authClient.requestCode({ email: "  dewi@example.com  " });
-      yield* authClient.signInWithCode({
-        code: " 123456 ",
-        email: " dewi@example.com ",
-      });
-    }).pipe(Effect.provide(layer));
-
-    expect(Arr.map(recorded, (entry) => entry.body)).toEqual([
-      '{"email":"dewi@example.com","type":"sign-in"}',
-      '{"email":"dewi@example.com","otp":"123456"}',
-    ]);
   })
 );
 

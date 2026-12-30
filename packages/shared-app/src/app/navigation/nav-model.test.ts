@@ -79,14 +79,11 @@ describe("resolveNav", () => {
     );
   });
 
-  it("goes up from a second level to the space itself", () => {
+  it("goes up from a nested space to its parent space, and nowhere from the root", () => {
     assert.deepStrictEqual(
       at(deep, "Invoices").up,
       Option.some({ label: Option.none(), page: "Home" })
     );
-  });
-
-  it("goes up from a nested space to its parent space, and nowhere from the root", () => {
     assert.deepStrictEqual(
       at(deep, "You").up,
       Option.some({ label: Option.none(), page: "Home" })

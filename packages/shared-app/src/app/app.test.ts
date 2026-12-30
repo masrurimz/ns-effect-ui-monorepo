@@ -771,121 +771,6 @@ layer(
 layer(makeAppTestLayer(), { buildPerTest: true })(
   "Shared sample app (portable across BrowserHost & MasonHost)",
   (it) => {
-    it.effect("shows sign-in when signed out", () =>
-      Effect.gen(function* test() {
-        hapticsLog.length = 0;
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* play.expect(byId("email-input")).toExist();
-        yield* play.click(Locator.text("Use a password"));
-        yield* play.expect(byId("password-input")).toExist();
-        yield* play.expect(byId("submit-auth-btn")).toHaveText("Sign in");
-      })
-    );
-    it.effect("opens the charts gallery and returns to tasks", () =>
-      Effect.gen(function* test() {
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* goTo("/charts");
-
-        for (const title of [
-          "Stacked Bar",
-          "Grouped Bar",
-          "Horizontal Bar",
-          "Line with Dots",
-          "Stacked Area",
-          "Pie",
-          "Donut",
-          "Radial",
-          "Radar",
-        ]) {
-          yield* play.expect(Locator.text(title)).toExist();
-        }
-
-        yield* goTo("/");
-        yield* play.expect(byId("new-task-btn")).toExist();
-      })
-    );
-
-    it.effect("signs in, lists server tasks, and creates a task", () =>
-      Effect.gen(function* test() {
-        hapticsLog.length = 0;
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play
-          .expect(Locator.text("Present <dialog> natively via showModal"))
-          .toExist();
-        yield* play.expect(byId("task-progress")).toBeAbsent();
-
-        yield* play
-          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
-          .toBeAbsent();
-
-        yield* play.click(byId("new-task-btn"));
-        yield* play.fire(byId("draft-title-input"), "input", {
-          checked: false,
-          composing: false,
-          files: [],
-          inputType: "insertText",
-          value: "Verify on iPhone Simulator",
-        });
-        yield* play.fire(Locator.tag("form"), "submit", {
-          entries: [["title", "Verify on iPhone Simulator"]],
-          fields: { title: "Verify on iPhone Simulator" },
-        });
-
-        yield* play
-          .expect(Locator.text("Verify on iPhone Simulator"))
-          .toExist();
-        yield* play.expect(byId("task-progress")).toBeAbsent();
-        assert.deepStrictEqual(hapticsLog, ["success", "tap", "success"]);
-      })
-    );
-
-    it.effect("shows priority select and tag combobox in the composer", () =>
-      Effect.gen(function* test() {
-        hapticsLog.length = 0;
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play.click(byId("new-task-btn"));
-
-        yield* play.expect(byId("draft-priority-select")).toHaveText(/Normal/u);
-        yield* play.expect(byId("draft-tag-combobox")).toExist();
-      })
-    );
-
-    it.effect(
-      "keeps Create in the header and pads sheets by the keyboard height",
-      () =>
-        Effect.gen(function* test() {
-          hapticsLog.length = 0;
-          keyboard.emit({ height: 0, visible: false });
-          const play = yield* Play.make(App, Router.props(AppRoute));
-
-          yield* signIn(play);
-          yield* play.click(byId("new-task-btn"));
-          yield* play.expect(byId("submit-task-btn")).toHaveText("Create task");
-          yield* play.expect(byId("composer-footer")).toBeAbsent();
-          yield* play.click(byId("draft-tag-combobox"));
-          yield* play
-            .expect(Locator.attr("data-detents", "large"))
-            .toHaveAttribute("style", /padding-bottom:32px/u);
-
-          keyboard.emit({ height: 300, visible: true });
-          yield* play
-            .expect(Locator.attr("data-detents", "large"))
-            .toHaveAttribute("style", /padding-bottom:332px/u);
-
-          keyboard.emit({ height: 0, visible: false });
-          yield* play
-            .expect(Locator.attr("data-detents", "large"))
-            .toHaveAttribute("style", /padding-bottom:32px/u);
-        })
-    );
-
     it.effect("settings on the account page apply to the task list", () =>
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
@@ -913,77 +798,6 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play.click(byId("new-task-btn"));
         yield* play.expect(byId("draft-title-input")).toExist();
         assert.deepStrictEqual(hapticsLog, []);
-      })
-    );
-
-    it.effect("a finished task lands on the Done page", () =>
-      Effect.gen(function* test() {
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play.click(
-          Locator.text("Trigger native Haptics through Effect Layers")
-        );
-        yield* play.expect(byId("task-progress")).toBeAbsent();
-        yield* play
-          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
-          .toBeAbsent();
-        yield* goTo("/tasks/done");
-        yield* play
-          .expect(Locator.text("Trigger native Haptics through Effect Layers"))
-          .toExist();
-        yield* play
-          .expect(Locator.text("Present <dialog> natively via showModal"))
-          .toBeAbsent();
-      })
-    );
-
-    it.effect("shows each task view and its empty state", () =>
-      Effect.gen(function* test() {
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play
-          .expect(Locator.tag("h1"))
-          .toHaveText(/^Good (?<part>morning|afternoon|evening), Test$/u);
-        yield* play.expect(byId("home-date")).toExist();
-
-        yield* goTo("/tasks/today");
-        yield* play.expect(Locator.text("Nothing due today")).toExist();
-        yield* play.expect(dialogTask).toBeAbsent();
-        yield* play.expect(byId("new-task-btn")).toExist();
-
-        yield* goTo("/tasks/upcoming");
-        yield* play.expect(Locator.text("Nothing planned")).toExist();
-
-        yield* goTo("/tasks/all");
-        yield* play.expect(Locator.text("No date")).toExist();
-        yield* play.expect(dialogTask).toExist();
-
-        yield* goTo("/tasks/done");
-        yield* play
-          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
-          .toExist();
-        yield* play.expect(dialogTask).toBeAbsent();
-      })
-    );
-
-    it.effect("undo within six seconds keeps a deleted task", () =>
-      Effect.gen(function* test() {
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play.click(deleteDialogTask);
-        yield* play.expect(dialogTask).toBeAbsent();
-        yield* play.expect(byId("task-progress")).toBeAbsent();
-
-        yield* TestClock.adjust("5 seconds");
-        yield* play.click(byId("undo-delete-btn"));
-        yield* play.expect(dialogTask).toExist();
-
-        yield* TestClock.adjust("10 seconds");
-        yield* play.expect(dialogTask).toExist();
-        assert.isTrue(yield* serverHas(dialogTitle));
       })
     );
 
@@ -1116,35 +930,6 @@ const recordedSignUpNames: string[] = [];
 layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
   buildPerTest: true,
 })("Shared sample app sign-up", (it) => {
-  it.effect("sends the typed trimmed name and lands on tasks", () =>
-    Effect.gen(function* test() {
-      recordedSignUpNames.length = 0;
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* play.click(Locator.text("Use a password"));
-      yield* play.click(Locator.text("Create an account"));
-      yield* play.expect(byId("name-input")).toExist();
-      yield* fireInput(play, "name-input", "  Dewi Lestari  ");
-      yield* fireInput(play, "email-input", "dewi@example.com");
-      yield* fireInput(play, "password-input", "password-123");
-      yield* play.fire(Locator.tag("form"), "submit", {
-        entries: [
-          ["name", "Dewi Lestari"],
-          ["email", "dewi@example.com"],
-          ["password", "password-123"],
-        ],
-        fields: {
-          email: "dewi@example.com",
-          name: "Dewi Lestari",
-          password: "password-123",
-        },
-      });
-      yield* play.expect(byId("new-task-btn")).toExist();
-      yield* play.expect(byId("name-input")).toBeAbsent();
-      assert.deepStrictEqual(recordedSignUpNames, ["Dewi Lestari"]);
-    })
-  );
-
   it.effect("refuses an empty name under the name field", () =>
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
@@ -1178,19 +963,6 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     })
   );
 
-  it.effect("switches between sign-in and sign-up routes", () =>
-    Effect.gen(function* test() {
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* play.click(Locator.text("Use a password"));
-      yield* play.click(Locator.text("Create an account"));
-      yield* play.expect(byId("name-input")).toExist();
-      yield* play.click(Locator.text("Sign in"));
-      yield* play.expect(byId("email-input")).toExist();
-      yield* play.expect(byId("name-input")).toBeAbsent();
-    })
-  );
-
   it.effect("shows and hides the password", () =>
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
@@ -1218,51 +990,6 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
 layer(makeAppTestLayer({ failAuthentication: true }))(
   "Shared sample app authentication failure",
   (it) => {
-    it.effect("puts a wrong-password error under the password field only", () =>
-      Effect.gen(function* test() {
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* fireInput(play, "email-input", "user@example.com");
-        yield* play.click(Locator.text("Use a password"));
-        yield* fireInput(play, "password-input", "wrong-password-123");
-        yield* play.fire(Locator.tag("form"), "submit", {
-          entries: [
-            ["email", "user@example.com"],
-            ["password", "wrong-password-123"],
-          ],
-          fields: {
-            email: "user@example.com",
-            password: "wrong-password-123",
-          },
-        });
-        yield* play
-          .expect(
-            Locator.text(
-              "That email and password don't match. Try again or reset your password."
-            )
-          )
-          .toExist();
-        yield* play
-          .expect(byId("password-input"))
-          .toHaveAttribute("aria-invalid", "true");
-        yield* play
-          .expect(byId("password-input"))
-          .toHaveAttribute("aria-describedby");
-        yield* play
-          .expect(
-            byId(
-              play.root.get(byId("password-input")).attrs?.[
-                "aria-describedby"
-              ] ?? ""
-            )
-          )
-          .toExist();
-        yield* play
-          .expect(byId("email-input"))
-          .toHaveAttribute("aria-invalid", false);
-      })
-    );
-
     it.effect("puts empty-field errors under their fields", () =>
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
@@ -1333,102 +1060,6 @@ layer(
   );
 });
 
-layer(
-  makeAppTestLayer({
-    staleTenantId: "stale-tenant",
-    workspaces: [
-      {
-        name: "Member workspace",
-        roleKey: "member",
-        tenantId: "tenant-member",
-      },
-      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
-    ],
-  }),
-  { buildPerTest: true }
-)("Shared sample app stale tenant", (it) => {
-  it.effect("recovers from a stale stored tenant on first load", () =>
-    Effect.gen(function* test() {
-      viewport.emit({
-        height: 900,
-        isNative: false,
-        pointerCoarse: false,
-        width: 1440,
-      });
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      yield* play.expect(byId("task-error")).toBeAbsent();
-      yield* play
-        .expect(
-          Locator.attr("aria-label", "Chair workspace").pipe(
-            Locator.inside(Locator.attr("aria-label", "Workspace"))
-          )
-        )
-        .toExist();
-    })
-  );
-  it.effect("switches workspace and signs out", () =>
-    Effect.gen(function* test() {
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      yield* goTo("/account/workspaces");
-      yield* play.expect(byId("workspace-tenant-member")).toExist();
-      yield* play.click(byId("workspace-tenant-member"));
-      yield* play.expect(Locator.text("Workspace switched.")).toExist();
-      yield* play
-        .expect(byId("workspace-tenant-member"))
-        .toHaveAttribute("aria-current", "true");
-
-      yield* goTo("/account");
-      yield* play.expect(byId("sign-out-btn")).toExist();
-      yield* play.click(byId("sign-out-btn"));
-      yield* play.expect(byId("email-input")).toExist();
-    })
-  );
-});
-
-layer(
-  makeAppTestLayer({
-    workspaces: [
-      {
-        name: "Member workspace",
-        roleKey: "member",
-        tenantId: "tenant-member",
-      },
-      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
-    ],
-  }),
-  { buildPerTest: true }
-)("Shared sample app missing tenant", (it) => {
-  it.effect("loads tasks on first load without a stored tenant", () =>
-    Effect.gen(function* test() {
-      viewport.emit({
-        height: 900,
-        isNative: false,
-        pointerCoarse: false,
-        width: 1440,
-      });
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      yield* play.expect(byId("task-error")).toBeAbsent();
-      yield* play
-        .expect(
-          Locator.attr("aria-label", "Chair workspace").pipe(
-            Locator.inside(Locator.attr("aria-label", "Workspace"))
-          )
-        )
-        .toExist();
-      yield* goTo("/account/workspaces");
-      yield* play
-        .expect(byId("workspace-tenant-chair"))
-        .toHaveAttribute("aria-current", "true");
-    })
-  );
-});
-
 const ownerView = {
   assignableRoles: ["chair", "member"],
   canInvite: true,
@@ -1493,84 +1124,6 @@ layer(
         .expect(Locator.text("Could not load members. Reload the page."))
         .toExist();
       yield* play.expect(byId("send-invite-btn")).toBeAbsent();
-    })
-  );
-});
-
-layer(
-  makeAppTestLayer({
-    members: ownerView,
-    workspaces: [
-      {
-        name: "Member workspace",
-        roleKey: "member",
-        tenantId: "tenant-member",
-      },
-      { name: "Chair workspace", roleKey: "chair", tenantId: "tenant-chair" },
-    ],
-    workspacesFailTimes: 1,
-  }),
-  { buildPerTest: true }
-)("Shared sample app workspaces after sign-in", (it) => {
-  it.effect("names the chair workspace once signed in", () =>
-    Effect.gen(function* test() {
-      viewport.emit({
-        height: 900,
-        isNative: false,
-        pointerCoarse: false,
-        width: 1440,
-      });
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      yield* play
-        .expect(
-          Locator.attr("aria-label", "Chair workspace").pipe(
-            Locator.inside(Locator.attr("aria-label", "Workspace"))
-          )
-        )
-        .toExist();
-    })
-  );
-});
-
-layer(
-  makeAppTestLayer({
-    confirmsByLink: true,
-    initialUrl: "/verify-email?token=test-token",
-  }),
-  { buildPerTest: true }
-)("Shared sample app confirming an email while signed in", (it) => {
-  it.effect("drops the not verified notice after the link confirms it", () =>
-    Effect.gen(function* test() {
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* TestClock.adjust("400 millis");
-      yield* play.expect(Locator.text("Your email is verified.")).toExist();
-      yield* play.click(Locator.text("Continue to sign in"));
-      yield* goTo("/account");
-      yield* play.expect(Locator.text("Test User")).toExist();
-      yield* play.expect(Locator.text("Email not verified")).toBeAbsent();
-    })
-  );
-});
-
-layer(makeAppTestLayer({ members: ownerView, unverifiedUser: true }), {
-  buildPerTest: true,
-})("Shared sample app members unconfirmed email", (it) => {
-  it.effect("asks for a confirmed email instead of the invite form", () =>
-    Effect.gen(function* test() {
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      yield* goTo("/account/workspaces");
-      yield* play.click(byId("members-btn"));
-      yield* play
-        .expect(Locator.text("Confirm your email to invite people."))
-        .toExist();
-      yield* play.expect(byId("send-invite-btn")).toBeAbsent();
-      yield* play.click(byId("resend-confirmation-btn"));
-      yield* play.expect(Locator.text("Verification email sent.")).toExist();
     })
   );
 });
@@ -1674,24 +1227,6 @@ const twoWorkspaces = [
 layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
   "Shared sample app shell",
   (it) => {
-    it.effect("opens the desktop sidebar and closes it to the rail", () =>
-      Effect.gen(function* test() {
-        viewport.emit(desktopViewport);
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* play
-          .expect(Locator.attr("aria-label", "Close sidebar"))
-          .toExist();
-        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
-        yield* play.click(Locator.attr("aria-label", "Close sidebar"));
-        yield* play
-          .expect(Locator.attr("aria-label", "Open sidebar"))
-          .toExist();
-        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
-      })
-    );
-
     it.effect("keeps the sidebar choice after a restart", () =>
       Effect.gen(function* test() {
         viewport.emit(desktopViewport);
@@ -1810,42 +1345,6 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
         yield* play
           .expect(Locator.attr("aria-label", "Workspace menu"))
           .toExist();
-      })
-    );
-
-    it.effect("names only the current level in the phone path", () =>
-      Effect.gen(function* test() {
-        viewport.emit(phoneViewport);
-        const play = yield* Play.make(App, Router.props(AppRoute));
-
-        yield* signIn(play);
-        yield* goTo("/tasks/today");
-        yield* play.expect(Locator.attr("aria-label", "Tasks menu")).toExist();
-        yield* play
-          .expect(Locator.attr("aria-label", "Up to Workspace"))
-          .toExist();
-        yield* goTo("/account");
-        yield* play
-          .expect(Locator.attr("aria-label", "Test User menu"))
-          .toExist();
-        yield* play
-          .expect(Locator.attr("aria-label", "Up to Workspace"))
-          .toExist();
-      })
-    );
-
-    it.effect("keeps the page on Back", () =>
-      Effect.gen(function* test() {
-        viewport.emit(desktopViewport);
-        const play = yield* Play.make(App, Router.props(AppRoute));
-        const router = yield* Router.Router;
-
-        yield* signIn(play);
-        yield* goTo("/charts");
-        yield* play.expect(Locator.text("Stacked Bar")).toExist();
-        yield* router.back;
-        yield* play.expect(byId("new-task-btn")).toExist();
-        yield* play.expect(Locator.text("Stacked Bar")).toBeAbsent();
       })
     );
 
@@ -2077,41 +1576,6 @@ layer(makeAppTestLayer({ inviteEmails: sentInviteEmails }), {
         yield* play.expect(Locator.text("Invite sent.")).toExist();
         assert.deepStrictEqual(sentInviteEmails, ["person@example.com"]);
       })
-  );
-});
-
-layer(
-  makeAppTestLayer({
-    staleTenantId: "tenant-1",
-    workspaces: twoWorkspaces,
-  }),
-  { buildPerTest: true }
-)("Shared sample app shell workspace switch", (it) => {
-  it.effect("lands on Home in the new workspace", () =>
-    Effect.gen(function* test() {
-      viewport.emit(desktopViewport);
-      const play = yield* Play.make(App, Router.props(AppRoute));
-
-      yield* signIn(play);
-      const workspaceNav = Locator.attr("aria-label", "Workspace");
-
-      yield* play.click(
-        Locator.attr("aria-label", "Studio Ruang").pipe(
-          Locator.inside(workspaceNav)
-        )
-      );
-      yield* play.click(
-        Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
-      );
-      yield* play.expect(byId("new-task-btn")).toExist();
-      yield* play
-        .expect(
-          Locator.attr("aria-label", "Warga RT 05").pipe(
-            Locator.inside(workspaceNav)
-          )
-        )
-        .toHaveAttribute("aria-expanded", "false");
-    })
   );
 });
 

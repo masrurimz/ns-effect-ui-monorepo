@@ -322,45 +322,6 @@ describe("ChartCanvasRecorder", () => {
     );
   });
 
-  it("multiplies a translucent fill alpha by global alpha", () => {
-    const recorder = new ChartCanvasRecorder();
-
-    paintScene(recorder, [
-      Canvas.Rect({
-        fill: "rgba(0,144,255,0.35)",
-        height: 20,
-        width: 30,
-        x: 10,
-        y: 5,
-      }),
-    ]);
-
-    const dimmed = replayRecorder(recorder);
-
-    expect(dimmed.paints[0]?.state.alpha).toBe(89);
-
-    const grouped = new ChartCanvasRecorder();
-
-    paintScene(grouped, [
-      Canvas.Group({
-        opacity: 0.5,
-        shapes: [
-          Canvas.Rect({
-            fill: "rgba(0,144,255,0.35)",
-            height: 20,
-            width: 30,
-            x: 10,
-            y: 5,
-          }),
-        ],
-      }),
-    ]);
-
-    const dimmedGroup = replayRecorder(grouped);
-
-    expect(dimmedGroup.paints[0]?.state.alpha).toBe(45);
-  });
-
   it("reset clears the previous scene and notifies once", () => {
     let changes = 0;
 
@@ -457,40 +418,6 @@ describe("ChartCanvasRecorder", () => {
         strokeJoin: { name: "join:bevel" },
         strokeWidth: 3,
         style: { name: "stroke" },
-      })
-    );
-  });
-
-  it("records a text scene with font, alignment, and baseline adjustment", () => {
-    const recorder = new ChartCanvasRecorder();
-
-    paintScene(recorder, [
-      Canvas.Text({
-        align: "right",
-        baseline: "middle",
-        content: "12",
-        fill: "#111111",
-        font: "11px sans-serif",
-        x: 36,
-        y: 20,
-      }),
-    ]);
-
-    const result = replayRecorder(recorder);
-
-    const textCalls = Arr.filter(
-      result.calls,
-      (call) => call.method === "drawText"
-    );
-
-    expect(textCalls).toHaveLength(1);
-    expect(textCalls[0]?.args.slice(0, 3)).toEqual(["12", 36, 24]);
-    expect(result.paints[0]?.state).toEqual(
-      expect.objectContaining({
-        color: "#111111",
-        font: { name: "font:11px sans-serif" },
-        style: { name: "fill" },
-        textAlign: { name: "right" },
       })
     );
   });

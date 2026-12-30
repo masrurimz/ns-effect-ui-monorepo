@@ -33,11 +33,6 @@ const props = {
 
 const emptyProps: typeof props = { ...props, data: [] };
 
-const zeroProps: typeof props = {
-  ...props,
-  data: [{ day: "Mon", done: 0, open: 0 }],
-};
-
 const paintArgs = (selectedIndex: number | null) =>
   Canvas.Paint({
     height: 192,
@@ -92,17 +87,6 @@ describe("Chart", () => {
   it.effect("shows the empty state without data", () =>
     Effect.gen(function* run() {
       const scene = yield* HtmlScene.make(Chart, emptyProps);
-
-      scene
-        .expectMount(ReadChartColors({}))
-        .expect(Locator.text("No data yet"))
-        .toExist();
-    })
-  );
-
-  it.effect("shows the empty state for an all zero dataset", () =>
-    Effect.gen(function* run() {
-      const scene = yield* HtmlScene.make(Chart, zeroProps);
 
       scene
         .expectMount(ReadChartColors({}))

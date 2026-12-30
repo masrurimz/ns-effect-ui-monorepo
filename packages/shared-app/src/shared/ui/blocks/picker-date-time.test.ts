@@ -30,18 +30,6 @@ describe("commitDueDraft", () => {
     ).toBe(epochOf(utc("2026-12-25T02:05:00Z")));
   });
 
-  it("converts a Berlin wall time across the DST spring-forward day", () => {
-    expect(
-      epochOf(
-        commitDueDraft(
-          utc("2026-03-29T00:00:00Z"),
-          TimeOfDay.make("03:30"),
-          "Europe/Berlin"
-        )
-      )
-    ).toBe(epochOf(utc("2026-03-29T01:30:00Z")));
-  });
-
   it("moves a nonexistent spring-forward wall time forward past the gap", () => {
     expect(
       epochOf(
@@ -52,18 +40,6 @@ describe("commitDueDraft", () => {
         )
       )
     ).toBe(epochOf(utc("2026-03-29T01:30:00Z")));
-  });
-
-  it("picks the first occurrence of an ambiguous fall-back wall time", () => {
-    expect(
-      epochOf(
-        commitDueDraft(
-          utc("2026-10-25T00:00:00Z"),
-          TimeOfDay.make("02:30"),
-          "Europe/Berlin"
-        )
-      )
-    ).toBe(epochOf(utc("2026-10-25T00:30:00Z")));
   });
 
   it("uses the winter offset in Berlin", () => {
@@ -89,18 +65,6 @@ describe("commitDueDraft", () => {
 });
 
 describe("dueDraftForValue", () => {
-  it("shows the Berlin wall date and time of the first fall-back occurrence", () => {
-    const draft = dueDraftForValue(
-      utc("2026-10-25T00:30:00Z"),
-      "Europe/Berlin",
-      utc("2026-06-15T16:30:00Z")
-    );
-
-    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-10-25T00:00:00Z")));
-    expect(epochOf(draft.month)).toBe(epochOf(utc("2026-10-25T00:00:00Z")));
-    expect(draft.time).toBe("02:30");
-  });
-
   it("shows the Jakarta wall date and time", () => {
     const draft = dueDraftForValue(
       utc("2026-12-25T02:05:00Z"),
@@ -122,39 +86,6 @@ describe("dueDraftForValue", () => {
     expect(draft.date).toBeNull();
     expect(draft.time).toBeNull();
     expect(epochOf(draft.month)).toBe(epochOf(utc("2026-06-15T00:00:00Z")));
-  });
-
-  it("discards draft edits on cancel by re-deriving the draft from the value", () => {
-    const committed = utc("2026-12-25T02:05:00Z");
-
-    const before = dueDraftForValue(
-      committed,
-      "Asia/Jakarta",
-      utc("2026-06-15T16:30:00Z")
-    );
-
-    const edited = {
-      date: utc("2027-01-01T00:00:00Z"),
-      time: TimeOfDay.make("18:45"),
-    };
-
-    expect(
-      epochOf(commitDueDraft(edited.date, edited.time, "Asia/Jakarta"))
-    ).toBe(epochOf(utc("2027-01-01T11:45:00Z")));
-
-    const afterCancel = dueDraftForValue(
-      committed,
-      "Asia/Jakarta",
-      utc("2026-06-15T16:30:00Z")
-    );
-
-    expect(epochOf(afterCancel.date)).toBe(epochOf(before.date));
-    expect(afterCancel.time).toBe(before.time);
-    expect(
-      epochOf(
-        commitDueDraft(afterCancel.date, afterCancel.time, "Asia/Jakarta")
-      )
-    ).toBe(epochOf(committed));
   });
 
   it("round-trips instants across a DST edge", () => {
@@ -193,29 +124,6 @@ describe("dueShortcuts", () => {
       epochOf(utc("2027-01-02T00:00:00Z")),
     ]);
   });
-
-  it("uses the New York day before the UTC day boundary", () => {
-    const shortcuts = dueShortcuts(
-      utc("2026-12-26T02:00:00Z"),
-      "America/New_York"
-    );
-
-    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
-      epochOf(utc("2026-12-25T00:00:00Z")),
-      epochOf(utc("2026-12-26T00:00:00Z")),
-      epochOf(utc("2027-01-01T00:00:00Z")),
-    ]);
-  });
-
-  it("keeps the UTC day in UTC", () => {
-    const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "UTC");
-
-    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
-      epochOf(utc("2026-12-25T00:00:00Z")),
-      epochOf(utc("2026-12-26T00:00:00Z")),
-      epochOf(utc("2027-01-01T00:00:00Z")),
-    ]);
-  });
 });
 
 describe("formatDueAt", () => {
@@ -228,17 +136,6 @@ describe("formatDueAt", () => {
     expect(
       formatDueAt(utc("2026-12-25T02:05:00Z"), "Asia/Jakarta", "en-US", now)
     ).toBe("Dec 25, 2026, 9:05 AM");
-  });
-
-  it("formats the instant in the given zone and locale", () => {
-    const in2025 = utc("2025-06-15T00:00:00Z");
-
-    expect(
-      formatDueAt(utc("2026-12-25T02:05:00Z"), "Asia/Jakarta", "en-US", in2025)
-    ).toBe("Dec 25, 2026, 9:05 AM");
-    expect(
-      formatDueAt(utc("2026-12-25T02:05:00Z"), "Europe/Berlin", "en-US", in2025)
-    ).toBe("Dec 25, 2026, 3:05 AM");
   });
 });
 

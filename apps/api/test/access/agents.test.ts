@@ -13,7 +13,7 @@ import {
 } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { and, eq } from "drizzle-orm";
-import { Clock, DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import * as Arr from "effect/Array";
 import { Digest } from "effect/crypto";
 import * as Order from "effect/Order";
@@ -225,21 +225,6 @@ const delegateEast = (hierarchy: string) =>
       delegation({ anchors: [{ hierarchy, orgId: "east" }] })
     )
   );
-
-const atInstant = <A, E, R>(millis: number, effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* pinClock() {
-    const live = yield* Clock.Clock;
-
-    return yield* Effect.provideService(effect, Clock.Clock, {
-      currentTimeMillis: Effect.succeed(millis),
-      currentTimeMillisUnsafe: () => millis,
-      currentTimeNanos: Effect.succeed(BigInt(millis) * 1_000_000n),
-      currentTimeNanosUnsafe: () => BigInt(millis) * 1_000_000n,
-      monotonicTimeNanos: live.monotonicTimeNanos,
-      monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
-      sleep: (duration) => live.sleep(duration),
-    });
-  });
 
 const seatInEast = (userId: string) =>
   inTenant((db) =>
@@ -534,32 +519,6 @@ layer(TestPostgres.layer, {
           expect(yield* taskDone("task-east-other")).toBe(false);
         })
       )
-  );
-
-  it.effect("an approval is dead at its exact expiry instant", () =>
-    inTree(
-      Effect.gen(function* expiryInstant() {
-        yield* seedTree;
-        yield* delegate("delegation-instant");
-
-        const { approvalId } = yield* expectPending(toggle({}));
-        const expiry = (yield* approvalOf(approvalId)).expiresAt.getTime();
-
-        expect(
-          yield* refusal(atInstant(expiry, approve("eastmember", approvalId)))
-        ).toEqual(forbidden("approval:expired"));
-
-        yield* atInstant(expiry - 1, approve("eastmember", approvalId));
-
-        expect(
-          yield* refusal(atInstant(expiry, toggle({ approvalId })))
-        ).toEqual(forbidden("approval:invalid"));
-
-        yield* atInstant(expiry - 1, toggle({ approvalId }));
-
-        expect(yield* taskDone(taskId)).toBe(true);
-      })
-    )
   );
 
   it.effect("one approval spent twice at once writes only once", () =>

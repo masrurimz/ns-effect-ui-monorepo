@@ -15,13 +15,10 @@ const filterWithForbid = (condition: Condition): ScopeFilter => ({
 });
 
 it("refuses to build a list filter from a forbid that reads context", () => {
+  const nested = and(resource("done").eq(true), contextEquals).condition;
+
   expect(() => scopeWhere(tasks, filterWithForbid(contextEquals))).toThrow(
     "context"
   );
-});
-
-it("refuses a context read nested inside an and condition", () => {
-  const nested = and(resource("done").eq(true), contextEquals).condition;
-
   expect(() => scopeWhere(tasks, filterWithForbid(nested))).toThrow("context");
 });
