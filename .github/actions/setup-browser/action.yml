@@ -7,6 +7,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.engine != 'chromium'
+      with:
+        path: ~/.cache/ms-playwright
+        key: ms-playwright-${{ inputs.engine }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/verify/package.json') }}
     - shell: bash
       env:
         ENGINE: ${{ inputs.engine }}
@@ -17,7 +22,26 @@ runs:
           echo "VERIFY_BROWSER=/usr/bin/google-chrome" >> "$GITHUB_ENV"
         else
           for attempt in 1 2 3; do
-            timeout --kill-after=10 180 bunx playwright-core install --with-deps "$ENGINE" && exit 0
+            setsid bunx playwright-core install "$ENGINE" &
+            pid=$!
+            deadline=$((SECONDS + 180))
+            stalled=0
+            while kill -0 "$pid" 2>/dev/null; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                stalled=1
+                echo "::warning::Installing $ENGINE stalled on attempt $attempt"
+                kill -TERM -"$pid" 2>/dev/null || true
+                sleep 5
+                kill -KILL -"$pid" 2>/dev/null || true
+                break
+              fi
+              sleep 2
+            done
+            wait "$pid" 2>/dev/null
+            status=$?
+            if [ "$stalled" = 0 ] && [ "$status" = 0 ]; then
+              exit 0
+            fi
             echo "::warning::Installing $ENGINE failed or stalled on attempt $attempt"
           done
           exit 1
