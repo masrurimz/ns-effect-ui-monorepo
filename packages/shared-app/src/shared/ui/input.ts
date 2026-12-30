@@ -52,6 +52,7 @@ export const Input = <Msg, R = never>(
     .class(inputVariants(options))
 
 const groupSizes = {
+  search: "min-h-[50px] rounded-sm border-0 bg-muted text-base [&>input]:text-base",
   default: "",
   touch: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   "touch-lg": "h-14 bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",

@@ -3,16 +3,12 @@ import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
+import { ChartToneSchema } from "./chart-config.ts";
+
 export const ChartPaletteSchema = Schema.Struct({
   axis: Schema.String,
   grid: Schema.String,
-  series: Schema.Struct({
-    "chart-1": Schema.String,
-    "chart-2": Schema.String,
-    "chart-3": Schema.String,
-    "chart-4": Schema.String,
-    "chart-5": Schema.String,
-  }),
+  series: Schema.Record(ChartToneSchema, Schema.String),
 });
 
 export type ChartPalette = typeof ChartPaletteSchema.Type;
