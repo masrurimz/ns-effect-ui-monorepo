@@ -40,6 +40,11 @@ runs:
             done
             wait "$pid" 2>/dev/null
             status=$?
+            if [ "$stalled" = 1 ]; then
+              sudo fuser -k /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock 2>/dev/null || true
+              sudo pkill -9 apt-get 2>/dev/null || true
+              sudo pkill -9 dpkg 2>/dev/null || true
+            fi
             [ "$stalled" = 0 ] && [ "$status" = 0 ]
           }
           installed=0
