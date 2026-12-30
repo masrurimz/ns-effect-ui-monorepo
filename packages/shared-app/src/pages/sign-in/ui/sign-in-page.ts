@@ -1,33 +1,64 @@
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { Command, UiSchema } from "effect/ui";
+import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { KeyRound } from "lucide";
 
 import { Button } from "#ui/button";
 
 import {
+  AuthAddressPill,
+  AuthCodeField,
   AuthFailureReasonSchema,
   AuthFieldError,
   AuthLayout,
-  AuthPasswordField,
-  AuthTextField,
+  AuthStepPasswordField,
+  AuthStepTextField,
   Authenticate,
+  CurrentUserQuery,
+  RequestCode,
+  SetName,
+  SignInWithCode,
   authFailureErrors,
+  codeRequestErrorText,
+  codeVerifyErrorText,
   emailLooksValid,
+  formatWait,
 } from "../../../shared/auth/index.ts";
+import { LucideIcon } from "../../../shared/ui/blocks/lucide-icon.ts";
+
+const RESEND_SECONDS = 30;
 
 export const SignInPagePropsSchema = Schema.Struct({});
 
 export const SignInPageModelSchema = Schema.Struct({
   busy: Schema.Boolean,
+  code: Schema.Redacted(Schema.String),
+  codeError: Schema.String,
   email: Schema.String,
   emailError: Schema.String,
   formError: Schema.String,
+  name: Schema.String,
+  nameError: Schema.String,
   password: Schema.Redacted(Schema.String),
   passwordError: Schema.String,
+  resendIn: Schema.Finite,
   showPassword: Schema.Boolean,
+  step: Schema.Literals(["code", "email", "name", "password"]),
 });
+
+export type SignInStep = typeof SignInPageModelSchema.Type.step;
+
+const stepTitles: Record<SignInStep, string> = {
+  code: "Check your email",
+  email: "What is your email?",
+  name: "What should we call you?",
+  password: "Welcome back",
+};
 
 export const SignInPageEventsSchema = UiSchema.TaggedEnum({
   Authenticated: {},
@@ -39,10 +70,26 @@ export const SignInPageMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   AuthenticationFailed: { reason: AuthFailureReasonSchema },
   ClickedAuthenticate: {},
+  ClickedChangeEmail: {},
+  ClickedContinue: {},
   ClickedForgotPassword: {},
+  ClickedResendCode: {},
   ClickedSignUp: {},
+  ClickedSubmitCode: {},
+  ClickedSubmitName: {},
+  ClickedUseCode: {},
+  ClickedUsePassword: {},
+  CodeRequestFailed: { reason: AuthFailureReasonSchema },
+  CodeRequested: {},
+  CodeUpdated: { value: Schema.Redacted(Schema.String) },
+  CodeVerificationFailed: { reason: AuthFailureReasonSchema },
+  CodeVerified: { needsName: Schema.Boolean },
   EmailUpdated: { value: Schema.String },
+  NameSaveFailed: { reason: AuthFailureReasonSchema },
+  NameSaved: {},
+  NameUpdated: { value: Schema.String },
   PasswordUpdated: { value: Schema.Redacted(Schema.String) },
+  ResendTicked: {},
   TogglePasswordVisibility: {},
 });
 
@@ -52,16 +99,36 @@ export const SignInPageNoDeps = Html.component({
   model: SignInPageModelSchema,
   name: "SignInPage",
   props: SignInPagePropsSchema,
+  queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
+  },
 }).make({
   init: () => ({
     busy: false,
+    code: Redacted.make(""),
+    codeError: "",
     email: "",
     emailError: "",
     formError: "",
+    name: "",
+    nameError: "",
     password: Redacted.make(""),
     passwordError: "",
+    resendIn: 0,
     showPassword: false,
+    step: "email" as const,
   }),
+  subscriptions: () => [
+    Subscription.make(
+      "sign-in/resend-timer",
+      Stream.tick("1 second").pipe(
+        Stream.map(() => SignInPageMessageSchema.ResendTicked())
+      )
+    ),
+  ],
   update: {
     Authenticated: ($) => $.emit(SignInPageEventsSchema.Authenticated()),
     AuthenticationFailed: ($, { reason }) => {
@@ -107,28 +174,374 @@ export const SignInPageNoDeps = Html.component({
         )
       );
     },
+    ClickedChangeEmail: ($) =>
+      $.evolve({
+        code: Redacted.make(""),
+        codeError: "",
+        emailError: "",
+        formError: "",
+        resendIn: 0,
+        step: "email" as const,
+      }),
+    ClickedContinue: ($) => {
+      if ($.model.busy) {
+        return $.model;
+      }
+
+      const email = Str.trim($.model.email);
+
+      const emailError =
+        email === ""
+          ? "Enter your email."
+          : emailLooksValid(email)
+            ? ""
+            : "Enter a valid email address.";
+
+      if (emailError !== "") {
+        return $.evolve({ emailError, formError: "" });
+      }
+
+      return $.evolve({ busy: true, emailError: "", formError: "" }).run(
+        RequestCode.make({ email }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              SignInPageMessageSchema.CodeRequestFailed({
+                reason: error.reason,
+              }),
+            onSuccess: () => SignInPageMessageSchema.CodeRequested(),
+          })
+        )
+      );
+    },
     ClickedForgotPassword: ($) =>
       $.emit(SignInPageEventsSchema.RequestedForgotPassword()),
+    ClickedResendCode: ($) => {
+      if ($.model.busy || $.model.resendIn > 0) {
+        return $.model;
+      }
+
+      return $.evolve({ busy: true, codeError: "", formError: "" }).run(
+        RequestCode.make({ email: Str.trim($.model.email) }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              SignInPageMessageSchema.CodeRequestFailed({
+                reason: error.reason,
+              }),
+            onSuccess: () => SignInPageMessageSchema.CodeRequested(),
+          })
+        )
+      );
+    },
     ClickedSignUp: ($) => $.emit(SignInPageEventsSchema.RequestedSignUp()),
+    ClickedSubmitCode: ($) => {
+      if ($.model.busy) {
+        return $.model;
+      }
+
+      if (Redacted.value($.model.code).length < 6) {
+        return $.evolve({ codeError: "Enter the 6-digit code." });
+      }
+
+      return $.evolve({ busy: true, codeError: "" }).run(
+        SignInWithCode.make({
+          code: Redacted.value($.model.code),
+          email: Str.trim($.model.email),
+        }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              SignInPageMessageSchema.CodeVerificationFailed({
+                reason: error.reason,
+              }),
+            onSuccess: (result) =>
+              SignInPageMessageSchema.CodeVerified({
+                needsName: result.needsName,
+              }),
+          })
+        )
+      );
+    },
+    ClickedSubmitName: ($) => {
+      if ($.model.busy) {
+        return $.model;
+      }
+
+      const name = Str.trim($.model.name);
+
+      if (name === "") {
+        return $.evolve({ nameError: "Enter your name." });
+      }
+
+      return $.evolve({ busy: true, nameError: "" }).run(
+        SetName.make({ name }).pipe(
+          Command.match({
+            onFailure: (error) =>
+              SignInPageMessageSchema.NameSaveFailed({
+                reason: error.reason,
+              }),
+            onSuccess: () => SignInPageMessageSchema.NameSaved(),
+          })
+        )
+      );
+    },
+    ClickedUseCode: ($) =>
+      $.evolve({
+        emailError: "",
+        formError: "",
+        passwordError: "",
+        step: "email" as const,
+      }),
+    ClickedUsePassword: ($) =>
+      $.evolve({
+        codeError: "",
+        emailError: "",
+        formError: "",
+        step: "password" as const,
+      }),
+    CodeRequestFailed: ($, { reason }) => {
+      const failure = codeRequestErrorText(reason);
+
+      return $.evolve({ busy: false, formError: failure.text });
+    },
+    CodeRequested: ($) =>
+      $.evolve({
+        busy: false,
+        code: Redacted.make(""),
+        codeError: "",
+        formError: "",
+        resendIn: RESEND_SECONDS,
+        step: "code" as const,
+      }),
+    CodeUpdated: ($, { value }) => $.evolve({ code: value, codeError: "" }),
+    CodeVerificationFailed: ($, { reason }) => {
+      const failure = codeVerifyErrorText(reason);
+
+      return failure.clearsCode
+        ? $.evolve({
+            busy: false,
+            code: Redacted.make(""),
+            codeError: failure.text,
+          })
+        : $.evolve({ busy: false, codeError: failure.text });
+    },
+    CodeVerified: ($, { needsName }) =>
+      needsName
+        ? $.evolve({
+            busy: false,
+            code: Redacted.make(""),
+            codeError: "",
+            step: "name" as const,
+          })
+        : $.evolve({
+            busy: false,
+            code: Redacted.make(""),
+            codeError: "",
+          }).emit(SignInPageEventsSchema.Authenticated()),
     EmailUpdated: ($, { value }) => $.evolve({ email: value, emailError: "" }),
+    NameSaveFailed: ($, { reason }) => {
+      const errors = authFailureErrors(reason);
+
+      const text =
+        errors.formError !== ""
+          ? errors.formError
+          : errors.passwordError !== ""
+            ? errors.passwordError
+            : "We could not save your name. Try again.";
+
+      return $.evolve({
+        busy: false,
+        nameError:
+          reason._tag === "Network"
+            ? "Cannot reach the server. Check your connection."
+            : text,
+      });
+    },
+    NameSaved: ($) => $.emit(SignInPageEventsSchema.Authenticated()),
+    NameUpdated: ($, { value }) => $.evolve({ name: value, nameError: "" }),
     PasswordUpdated: ($, { value }) =>
       $.evolve({ formError: "", password: value, passwordError: "" }),
+    ResendTicked: ($) =>
+      $.model.resendIn > 0
+        ? $.evolve({ resendIn: $.model.resendIn - 1 })
+        : $.model,
     TogglePasswordVisibility: ($) =>
       $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
+    const currentUser = Option.getOrNull(
+      AsyncResult.value(h.queries.currentUser)
+    );
+
+    const step: SignInStep =
+      currentUser !== null && Str.trim(currentUser.name) === ""
+        ? "name"
+        : model.step;
+
+    const announce = h.p
+      .attr("aria-live", "polite")
+      .class("sr-only")
+      .children(stepTitles[step]);
+
+    if (step === "email") {
+      return AuthLayout(h, {
+        detail: "We sign you in, or set you up if you are new.",
+        progress: 0,
+        title: stepTitles.email,
+        children: [
+          announce,
+          h.form
+            .class("flex flex-col gap-5")
+            .on("submit", SignInPageMessageSchema.ClickedContinue())
+            .children(
+              AuthStepTextField(h, {
+                autocomplete: "email",
+                error: model.emailError,
+                id: "email-input",
+                inputType: "email",
+                label: "Email",
+                name: "email",
+                onInput: (value) =>
+                  SignInPageMessageSchema.EmailUpdated({ value }),
+                placeholder: "you@example.com",
+                value: model.email,
+              }),
+              model.formError === ""
+                ? null
+                : AuthFieldError(h, {
+                    id: "sign-in-form-error",
+                    text: model.formError,
+                  }),
+              Button(h, {
+                class: "w-full",
+                props: { disabled: model.busy, type: "submit" },
+                size: "touch-lg",
+              })
+                .id("sign-in-continue-btn")
+                .attr("aria-busy", model.busy ? "true" : "false")
+                .children(model.busy ? "Sending code…" : "Continue")
+            ),
+          h.div.class("flex justify-center").children(
+            Button(h, {
+              onPress: SignInPageMessageSchema.ClickedUsePassword(),
+              size: "touch-link",
+              variant: "ghost",
+            })
+              .id("use-password-btn")
+              .children(
+                LucideIcon(h, { class: "size-4 shrink-0", icon: KeyRound }),
+                "Use a password"
+              )
+          ),
+        ],
+      });
+    }
+
+    if (step === "code") {
+      return AuthLayout(h, {
+        detail: "Type the 6-digit code we sent to",
+        progress: Redacted.value(model.code).length,
+        title: stepTitles.code,
+        children: [
+          announce,
+          AuthAddressPill(h, {
+            email: Str.trim(model.email),
+            onChange: SignInPageMessageSchema.ClickedChangeEmail(),
+          }),
+          h.form
+            .class("flex flex-col gap-5")
+            .on("submit", SignInPageMessageSchema.ClickedSubmitCode())
+            .children(
+              AuthCodeField(h, {
+                disabled: model.busy,
+                id: "code-input",
+                invalid: model.codeError !== "",
+                onCompleted: SignInPageMessageSchema.ClickedSubmitCode(),
+                onUpdate: (value) =>
+                  SignInPageMessageSchema.CodeUpdated({ value }),
+                value: model.code,
+              }),
+              model.codeError === ""
+                ? null
+                : AuthFieldError(h, {
+                    id: "sign-in-code-error",
+                    text: model.codeError,
+                  })
+            ),
+          h.p.class("text-sm text-muted-foreground").children(
+            "Nothing yet? Check spam or ",
+            Button(h, {
+              class: "text-sm",
+              onPress: SignInPageMessageSchema.ClickedResendCode(),
+              props: {
+                disabled: model.busy || model.resendIn > 0,
+                type: "button",
+              },
+              size: "touch-link",
+              variant: "link",
+            })
+              .id("resend-code-btn")
+              .children(
+                model.resendIn > 0
+                  ? `send a new code in ${formatWait(model.resendIn)}`
+                  : "send a new code"
+              ),
+            "."
+          ),
+        ],
+      });
+    }
+
+    if (step === "name") {
+      return AuthLayout(h, {
+        detail: "Your team sees this on tasks and in Members.",
+        progress: 6,
+        title: stepTitles.name,
+        children: [
+          announce,
+          h.form
+            .class("flex flex-col gap-5")
+            .on("submit", SignInPageMessageSchema.ClickedSubmitName())
+            .children(
+              AuthStepTextField(h, {
+                autocomplete: "name",
+                error: model.nameError,
+                id: "name-input",
+                inputType: "text",
+                label: "Name",
+                name: "name",
+                onInput: (value) =>
+                  SignInPageMessageSchema.NameUpdated({ value }),
+                placeholder: "Your name",
+                value: model.name,
+              }),
+              Button(h, {
+                class: "w-full",
+                props: { disabled: model.busy, type: "submit" },
+                size: "touch-lg",
+              })
+                .id("sign-in-name-btn")
+                .attr("aria-busy", model.busy ? "true" : "false")
+                .children(model.busy ? "Starting…" : "Start")
+            ),
+        ],
+      });
+    }
+
     return AuthLayout(h, {
-      detail: null,
+      detail:
+        Str.trim(model.email) === ""
+          ? null
+          : `Sign in with ${Str.trim(model.email)}.`,
       progress:
         (emailLooksValid(model.email) ? 3 : 0) +
         (Redacted.value(model.password) === "" ? 0 : 3),
-      title: "Sign in",
+      title: stepTitles.password,
       children: [
+        announce,
         h.form
           .class("flex flex-col gap-5")
           .on("submit", SignInPageMessageSchema.ClickedAuthenticate())
           .children(
-            AuthTextField(h, {
+            AuthStepTextField(h, {
               autocomplete: "email",
               error: model.emailError,
               id: "email-input",
@@ -140,7 +553,7 @@ export const SignInPageNoDeps = Html.component({
               placeholder: "you@example.com",
               value: model.email,
             }),
-            AuthPasswordField(h, {
+            AuthStepPasswordField(h, {
               autocomplete: "current-password",
               error: model.passwordError,
               id: "password-input",
@@ -155,7 +568,6 @@ export const SignInPageNoDeps = Html.component({
               onToggleVisibility:
                 SignInPageMessageSchema.TogglePasswordVisibility(),
               placeholder: "Your password",
-              showLengthHint: false,
               showPassword: model.showPassword,
               value: Redacted.value(model.password),
             }),
@@ -182,6 +594,15 @@ export const SignInPageNoDeps = Html.component({
             size: "touch-link",
             variant: "link",
           }).children("Create an account")
+        ),
+        h.div.class("flex justify-center").children(
+          Button(h, {
+            onPress: SignInPageMessageSchema.ClickedUseCode(),
+            size: "touch-link",
+            variant: "link",
+          })
+            .id("use-code-btn")
+            .children("Use an email code")
         ),
       ],
     });

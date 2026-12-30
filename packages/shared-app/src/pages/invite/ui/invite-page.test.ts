@@ -8,7 +8,9 @@ import {
   AuthClient,
   Authenticate,
   CurrentUserQuery,
+  RequestCode,
   SessionQuery,
+  SignInWithCode,
   SignOut,
   TokenStore,
 } from "../../../shared/auth/index.ts";
@@ -21,6 +23,8 @@ const byId = (id: string) => Locator.attr("id", id);
 const domain = Layer.mergeAll(
   InvitePreviewQuery.layer,
   Authenticate.layer,
+  RequestCode.layer,
+  SignInWithCode.layer,
   SignOut.layer,
   AcceptInvite.layer,
   CurrentUserQuery.layer,
@@ -37,6 +41,8 @@ it.effect("shows the mismatch after signing in on the invite page", () =>
   Effect.gen(function* test() {
     const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });
 
+    yield* play.expect(byId("invite-continue-btn")).toExist();
+    yield* play.click(byId("invite-use-password-btn"));
     yield* play.expect(byId("invite-auth-btn")).toExist();
     yield* play.click(byId("invite-mode-btn"));
     yield* play.fire(byId("invite-email-input"), "input", {

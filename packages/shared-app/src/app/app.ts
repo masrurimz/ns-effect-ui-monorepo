@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -20,7 +21,7 @@ import {
   UndoWindow,
 } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import { SessionQuery } from "../shared/auth/index.ts";
+import { CurrentUserQuery, SessionQuery } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
 import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
 import { AppRoute } from "./routes.ts";
@@ -109,6 +110,10 @@ export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
   queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
     session: {
       args: () => ({ cycle: 0 }),
       query: SessionQuery,
@@ -350,6 +355,13 @@ export const App = Html.component({
       ? h.queries.session.value
       : false;
 
+    const currentUser = AsyncResult.isSuccess(h.queries.currentUser)
+      ? h.queries.currentUser.value
+      : null;
+
+    const needsName =
+      signedIn && currentUser !== null && Str.trim(currentUser.name) === "";
+
     let body;
     let showsTasks = false;
 
@@ -387,6 +399,16 @@ export const App = Html.component({
           RequestedTasks: () => AppMessageSchema.RequestedCloseInvite(),
         },
         props: { token: model.route.search.token ?? null },
+      });
+    } else if (needsName) {
+      body = SignInPageNoDeps(h, {
+        key: "sign-in",
+        onEmit: {
+          Authenticated: () => AppMessageSchema.Authenticated(),
+          RequestedForgotPassword: () =>
+            AppMessageSchema.RequestedForgotPassword(),
+          RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
+        },
       });
     } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
       body = SignUpPageNoDeps(h, {

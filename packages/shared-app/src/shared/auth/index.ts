@@ -25,6 +25,15 @@ export { SetName } from "./set-name.ts";
 export { SignInWithCode } from "./sign-in-with-code.ts";
 
 export {
+  AuthAddressPill,
+  AuthCodeField,
+  AuthStepPasswordField,
+  AuthStepTextField,
+  codeRequestErrorText,
+  codeVerifyErrorText,
+  formatWait,
+} from "./auth-step-ui.ts";
+export {
   AuthFieldError,
   AuthPasswordField,
   AuthTextField,

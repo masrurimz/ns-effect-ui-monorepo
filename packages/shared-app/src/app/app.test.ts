@@ -41,7 +41,10 @@ import {
   Authenticate,
   CurrentUserQuery,
   NetworkReasonSchema,
+  RequestCode,
   SessionQuery,
+  SetName,
+  SignInWithCode,
   SignOut,
   TokenStore,
   UnauthorizedReasonSchema,
@@ -98,6 +101,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
       inputType: "insertText",
       value: "user@example.com",
     });
+    yield* play.click(Locator.text("Use a password"));
     yield* play.fire(byId("password-input"), "input", {
       checked: false,
       composing: false,
@@ -308,6 +312,9 @@ const makeAppTestLayer = (options?: {
         )
       : TasksQuery.layer,
     authenticateLayer(options),
+    RequestCode.layer,
+    SignInWithCode.layer,
+    SetName.layer,
     options?.failPasswordReset === true
       ? RequestPasswordReset.toLayer(() =>
           Effect.fail(
@@ -424,6 +431,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* play.expect(byId("email-input")).toExist();
+        yield* play.click(Locator.text("Use a password"));
         yield* play.expect(byId("password-input")).toExist();
         yield* play.expect(byId("submit-auth-btn")).toHaveText("Sign in");
       })
@@ -668,6 +676,7 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
           inputType: "insertText",
           value: "user@example.com",
         });
+        yield* play.click(Locator.text("Use a password"));
         yield* play.fire(byId("password-input"), "input", {
           checked: false,
           composing: false,
@@ -705,6 +714,7 @@ layer(makeAppTestLayer({ failPasswordReset: true }))(
         Effect.gen(function* test() {
           const play = yield* Play.make(App, Router.props(AppRoute));
 
+          yield* play.click(Locator.text("Use a password"));
           yield* play.click(Locator.text("Forgot password?"));
           yield* fireInput(play, "forgot-email-input", "user@example.com");
           yield* play.fire(Locator.tag("form"), "submit", {
@@ -731,6 +741,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
       recordedSignUpNames.length = 0;
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* play.expect(byId("name-input")).toExist();
       yield* fireInput(play, "name-input", "  Dewi Lestari  ");
@@ -758,6 +769,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* fireInput(play, "email-input", "dewi@example.com");
       yield* fireInput(play, "password-input", "password-123");
@@ -790,6 +802,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* play.click(Locator.text("Create an account"));
       yield* play.expect(byId("name-input")).toExist();
       yield* play.click(Locator.text("Sign in"));
@@ -802,6 +815,7 @@ layer(makeAppTestLayer({ signUpNames: recordedSignUpNames }), {
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(Locator.text("Use a password"));
       yield* fireInput(play, "password-input", "password-123");
       yield* play
         .expect(byId("password-input"))
@@ -829,6 +843,7 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* fireInput(play, "email-input", "user@example.com");
+        yield* play.click(Locator.text("Use a password"));
         yield* fireInput(play, "password-input", "wrong-password-123");
         yield* play.fire(Locator.tag("form"), "submit", {
           entries: [
@@ -872,6 +887,7 @@ layer(makeAppTestLayer({ failAuthentication: true }))(
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
 
+        yield* play.click(Locator.text("Use a password"));
         yield* play.fire(Locator.tag("form"), "submit", {
           entries: [
             ["email", ""],
@@ -915,6 +931,7 @@ layer(
     Effect.gen(function* test() {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
+      yield* play.click(byId("invite-use-password-btn"));
       yield* play.expect(byId("invite-auth-btn")).toExist();
       yield* play.click(byId("invite-mode-btn"));
       yield* play.expect(byId("invite-email-input")).toExist();
