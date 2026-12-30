@@ -191,8 +191,8 @@ const desktopEdits: readonly TextEdit[] = [
   },
   {
     path: ".agents/skills/verify/SKILL.md",
-    from: "iOS and desktop hosts have no driver. A proof says nothing about native or desktop behavior.",
-    to: "iOS has no driver. A proof says nothing about native behavior.",
+    from: "iOS and desktop hosts have no driver.",
+    to: "iOS has no driver.",
   },
   {
     path: ".agents/skills/verify/SKILL.md",

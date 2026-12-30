@@ -106,10 +106,10 @@ const TabLink = <Msg, Page>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline min-[340px]:min-w-18",
+          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline",
           current
             ? "text-tab-on text-brand-soft-foreground"
-            : "text-caption text-foreground hover:bg-accent opacity-86"
+            : "text-caption text-muted-foreground hover:bg-accent"
         )
       )
       .attr("aria-current", current ? "page" : undefined),
