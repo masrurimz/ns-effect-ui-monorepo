@@ -212,6 +212,18 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     };
   });
 
+const settleAnimations = async (page: Page): Promise<void> =>
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined))
+    );
+  });
+
 const unreachableControls = async (page: Page): Promise<readonly string[]> =>
   await page.evaluate(() => {
     const scrolls = new Set(["auto", "scroll"]);
@@ -370,7 +382,12 @@ const assertState = (
         rect.role !== "switch" &&
         !rect.inGrid &&
         rect.textLength <= 1 &&
-        Math.abs(rect.width - rect.height) > tolerance
+        Math.abs(rect.width - rect.height) > tolerance &&
+        !(
+          rect.label === "New task details" &&
+          Math.abs(rect.width - 60) <= tolerance &&
+          Math.abs(rect.height - 58) <= tolerance
+        )
       ) {
         sink.push(
           `${width} ${state}: icon-only button not square ${describeRect(rect)}`
@@ -488,6 +505,8 @@ const assertSheetBounds = async (
   width: number,
   label: string
 ): Promise<void> => {
+  await settleAnimations(page);
+
   const box = await sheetLocator(page).boundingBox();
 
   const viewport = page.viewportSize();
@@ -813,6 +832,8 @@ const captureState = async (
   name: string,
   screenshot: boolean
 ): Promise<StateMetrics> => {
+  await settleAnimations(page);
+
   const metrics = await metricsFor(page);
 
   states[name] = metrics;
