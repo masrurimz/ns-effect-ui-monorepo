@@ -4,7 +4,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, UiSchema } from "effect/ui";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { TimeOfDay } from "effect/ui/kit";
 import { X } from "lucide";
@@ -21,7 +21,6 @@ import {
   SectionTitle,
   TextField,
 } from "../../../shared/ui/blocks/index.ts";
-import { CreateTaskCommand } from "./create-task.ts";
 import { priorities, priorityLabel } from "./task-home.ts";
 
 export const TaskComposerPropsSchema = Schema.Struct({
@@ -58,8 +57,6 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
     timeZone: Schema.String,
     value: Schema.NullOr(Schema.DateTimeUtc),
   },
-  CreatedTask: {},
-  FailedTask: { reason: Schema.String },
   KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },
   PickedDraftTag: { value: Schema.String },
   PickedDueDraftDay: {},
@@ -89,9 +86,14 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
 export type TaskComposerMessage = typeof TaskComposerMessageSchema.Type;
 
 export const TaskComposerEventsSchema = UiSchema.TaggedEnum({
-  CreatedTask: {},
   FailedTask: { reason: Schema.String },
   RequestedCloseComposer: {},
+  SubmittedDraft: {
+    dueAt: Schema.NullOr(Schema.DateTimeUtc),
+    priority: PrioritySchema,
+    tag: Schema.String,
+    title: Schema.String,
+  },
 });
 
 const composerLooks = {
@@ -173,9 +175,6 @@ export const TaskComposer = Html.component({
         dueOpen: false,
       });
     },
-    CreatedTask: ($) => $.emit(TaskComposerEventsSchema.CreatedTask()),
-    FailedTask: ($, { reason }) =>
-      $.emit(TaskComposerEventsSchema.FailedTask({ reason })),
     KeyboardChanged: ($, { height, visible }) =>
       $.evolve({ keyboardHeight: visible ? height : 0 }),
     PickedDraftTag: ($, { value }) =>
@@ -218,23 +217,13 @@ export const TaskComposer = Html.component({
         return $.emit(TaskComposerEventsSchema.FailedTask({ reason: "" }));
       }
 
-      const tag = Str.trim($.model.draftTag) || defaultTag;
-
-      return $.run(
-        CreateTaskCommand.make({
+      return $.emit(
+        TaskComposerEventsSchema.SubmittedDraft({
           dueAt: $.model.draftDueAt,
           priority: $.model.draftPriority,
-          tag,
+          tag: Str.trim($.model.draftTag) || defaultTag,
           title,
-        }).pipe(
-          Command.match({
-            onFailure: () =>
-              TaskComposerMessageSchema.FailedTask({
-                reason: "The task could not be created.",
-              }),
-            onSuccess: () => TaskComposerMessageSchema.CreatedTask(),
-          })
-        )
+        })
       );
     },
     UpdatedDraftTag: ($, { value }) => $.evolve({ draftTag: value }),

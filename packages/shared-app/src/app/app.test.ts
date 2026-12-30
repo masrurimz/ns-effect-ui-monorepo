@@ -450,8 +450,58 @@ const inviteMemberLayerFor = (options?: {
   return InviteMember.layer;
 };
 
+const createTaskLayerFor = (options?: { readonly delayCreateMs?: number }) => {
+  if (options?.delayCreateMs === undefined) {
+    return CreateTaskCommand.layer;
+  }
+
+  const delayMs = options.delayCreateMs;
+
+  return CreateTaskCommand.toLayer(
+    Effect.gen(function* buildDelayedCreate() {
+      const client = yield* ApiClient;
+
+      return (input: {
+        readonly dueAt?: DateTime.Utc | null | undefined;
+        readonly priority: "high" | "low" | "normal";
+        readonly tag: string;
+        readonly title: string;
+      }) =>
+        Effect.sleep(`${delayMs} millis`).pipe(
+          Effect.andThen(
+            client["tasks.create"](
+              input.dueAt === undefined
+                ? {
+                    priority: input.priority,
+                    tag: input.tag,
+                    title: input.title,
+                  }
+                : {
+                    dueAt: input.dueAt,
+                    priority: input.priority,
+                    tag: input.tag,
+                    title: input.title,
+                  }
+            ).pipe(
+              Effect.catchCause(() =>
+                Effect.fail(
+                  new Forbidden({
+                    decisionId: "delayed-create",
+                    message: "Create unavailable.",
+                    rules: [],
+                  })
+                )
+              )
+            )
+          )
+        );
+    })
+  );
+};
+
 const deleteTaskLayerFor = (options?: {
   readonly deleteLog?: string[];
+  readonly delayCreateMs?: number;
   readonly delayDeleteMs?: number;
   readonly failDeletes?: boolean;
 }) => {
@@ -508,6 +558,7 @@ const deleteTaskLayerFor = (options?: {
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
   readonly deleteLog?: string[];
+  readonly delayCreateMs?: number;
   readonly delayDeleteMs?: number;
   readonly delayMembersMs?: number;
   readonly delaySwitchMs?: number;
@@ -637,7 +688,7 @@ const makeAppTestLayer = (options?: {
       : RevokeInvite.layer,
     AcceptInvite.layer,
     CurrentUserQuery.layer,
-    CreateTaskCommand.layer,
+    createTaskLayerFor(options),
     ToggleTaskCommand.layer,
     deleteTaskLayerFor(options),
     RefreshTasksCommand.layer
@@ -2345,6 +2396,32 @@ layer(
     })
   );
 });
+
+layer(makeAppTestLayer({ delayCreateMs: 2000 }), { buildPerTest: true })(
+  "Shared sample app slow create",
+  (it) => {
+    it.effect(
+      "creates the task after leaving the composer before the create answers",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(byId("new-task-btn"));
+          yield* fireInput(play, "draft-title-input", "Slow created task");
+          yield* play.fire(Locator.tag("form"), "submit", {
+            entries: [["title", "Slow created task"]],
+            fields: { title: "Slow created task" },
+          });
+          yield* play.click(Locator.attr("aria-label", "Up to Tasks"));
+          yield* TestClock.adjust("3 seconds");
+          yield* play.expect(Locator.text("Slow created task")).toExist();
+          assert.isTrue(yield* serverHas("Slow created task"));
+        })
+    );
+  }
+);
 
 const circleT3 = (done: string, justFinished: string) =>
   Locator.attr("data-task-circle", "t-3").pipe(

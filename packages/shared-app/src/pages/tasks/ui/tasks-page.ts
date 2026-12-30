@@ -19,6 +19,7 @@ import {
   pickerSurface,
   ScrollView,
 } from "../../../shared/ui/blocks/index.ts";
+import { CreateTaskCommand } from "./create-task.ts";
 import { PendingDelete } from "./pending-delete.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { TaskComposer } from "./task-composer.ts";
@@ -130,6 +131,18 @@ export const TasksPageNoDeps = Html.component({
       $.emit(TasksPageEventsSchema.FailedTask({ reason })),
     RequestedCloseComposer: ($) =>
       $.emit(TasksPageEventsSchema.RequestedCloseComposer()),
+    SubmittedDraft: ($, { dueAt, priority, tag, title }) =>
+      $.run(
+        CreateTaskCommand.make({ dueAt, priority, tag, title }).pipe(
+          Command.match({
+            onFailure: () =>
+              TasksPageMessageSchema.FailedTask({
+                reason: "The task could not be created.",
+              }),
+            onSuccess: () => TasksPageMessageSchema.CreatedTask(),
+          })
+        )
+      ),
     ToggledTask: ($, { id }) => {
       const toggle = ToggleTaskCommand.make({ id }).pipe(
         Command.match({
@@ -213,11 +226,17 @@ export const TasksPageNoDeps = Html.component({
       ? TaskComposer(h, {
           key: "composer",
           onEmit: {
-            CreatedTask: () => TasksPageEventsSchema.CreatedTask(),
             FailedTask: ({ reason }) =>
               TasksPageEventsSchema.FailedTask({ reason }),
             RequestedCloseComposer: () =>
               TasksPageEventsSchema.RequestedCloseComposer(),
+            SubmittedDraft: ({ dueAt, priority, tag, title }) =>
+              TasksPageMessageSchema.SubmittedDraft({
+                dueAt,
+                priority,
+                tag,
+                title,
+              }),
           },
           props: {
             hapticsEnabled: h.props.hapticsEnabled,
