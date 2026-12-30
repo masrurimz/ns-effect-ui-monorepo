@@ -415,6 +415,23 @@ const makeAppTestLayer = (options?: {
   );
 };
 
+layer(
+  Layer.merge(
+    makeAppTestLayer(),
+    SessionQuery.toLayer(() => Effect.never)
+  ),
+  { buildPerTest: true }
+)("Shared sample app checking the session", (it) => {
+  it.effect("does not show sign-in before it knows who is signed in", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* play.expect(byId("submit-auth-btn")).toBeAbsent();
+      yield* play.expect(byId("new-task-btn")).toBeAbsent();
+    })
+  );
+});
+
 layer(makeAppTestLayer(), { buildPerTest: true })(
   "Shared sample app (portable across BrowserHost & MasonHost)",
   (it) => {

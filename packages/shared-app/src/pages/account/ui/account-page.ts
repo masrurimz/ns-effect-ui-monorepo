@@ -122,6 +122,13 @@ const ProfileCard = (
   );
 };
 
+const WorkspacesNotice = (h: Html.H<AccountPageMessage>, title: string) =>
+  Card(h, { size: "list" }).children(
+    h.div
+      .class("flex min-h-15 min-w-0 flex-row items-center px-4 py-2")
+      .children(RowText(h, { detail: null, title }))
+  );
+
 const WorkspacesCard = (h: Html.H<AccountPageMessage>, view: WorkspacesView) =>
   Card(h, { size: "list" }).children(
     Arr.flatMap(view.workspaces, (workspace, index) => {
@@ -241,14 +248,6 @@ export const AccountPageNoDeps = Html.component({
       $.evolve({ error: "Could not switch workspace. Try again." }),
   },
   view(h, model) {
-    const user = AsyncResult.isSuccess(h.queries.currentUser)
-      ? h.queries.currentUser.value
-      : null;
-
-    const workspaces = AsyncResult.isSuccess(h.queries.workspaces)
-      ? h.queries.workspaces.value
-      : null;
-
     const vibrates =
       AsyncResult.isSuccess(h.queries.snapshot) &&
       h.queries.snapshot.value.isNative;
@@ -264,7 +263,11 @@ export const AccountPageNoDeps = Html.component({
       ),
       h.section.class("flex flex-col gap-3").children(
         SectionTitle(h, "Profile"),
-        ProfileCard(h, user, AsyncResult.isFailure(h.queries.currentUser)),
+        AsyncResult.match(h.queries.currentUser, {
+          onFailure: () => ProfileCard(h, null, true),
+          onInitial: () => ProfileCard(h, null, false),
+          onSuccess: ({ value }) => ProfileCard(h, value, false),
+        }),
         h.p
           .attr("role", "status")
           .class("m-0 text-sm text-muted-foreground")
@@ -285,7 +288,12 @@ export const AccountPageNoDeps = Html.component({
               .id("members-btn")
               .children("Members")
           ),
-        workspaces === null ? null : WorkspacesCard(h, workspaces),
+        AsyncResult.match(h.queries.workspaces, {
+          onFailure: () =>
+            WorkspacesNotice(h, "Could not load workspaces. Reload the page."),
+          onInitial: () => WorkspacesNotice(h, "Loading workspaces…"),
+          onSuccess: ({ value }) => WorkspacesCard(h, value),
+        }),
         h.p
           .attr("role", "alert")
           .class("m-0 text-sm text-destructive")

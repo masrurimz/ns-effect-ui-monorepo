@@ -43,6 +43,7 @@ export default defineConfig({
   ],
   jsPlugins: [
     "./scripts/oxlint-plugin-effect-tests.ts",
+    "./scripts/oxlint-plugin-views.ts",
     {
       name: "rat-stack-patterns",
       specifier: "./scripts/oxlint-plugin-patterns.ts",
@@ -109,5 +110,6 @@ export default defineConfig({
     "unicorn/filename-case": ["error", { case: "kebabCase" }],
     "unicorn/no-array-method-this-argument": "off",
     "unicorn/throw-new-error": "off",
+    "views/match-query-result": "error",
   },
 });
