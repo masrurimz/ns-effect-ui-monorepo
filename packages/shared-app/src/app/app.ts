@@ -53,8 +53,6 @@ export type AppModel = typeof AppModelSchema.Type;
 export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   ChangedRoute: { route: AppRoute },
-  ClickedOpenAccount: {},
-  ClickedOpenCharts: {},
   ClickedOpenMembers: {},
   ClickedOpenComposer: { title: Schema.String },
   ClickedSyncFeed: {},
@@ -68,9 +66,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   InviteAccepted: {},
   PickedDraftTag: { value: Schema.String },
   PasswordResetFinished: {},
-  RequestedCloseAccount: {},
-  RequestedCloseMembers: {},
-  RequestedCloseCharts: {},
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
   RequestedCloseInvite: {},
@@ -187,14 +182,8 @@ export const App = Html.component({
           );
     },
 
-    ClickedOpenAccount: ($) =>
-      $.run(AppNavigation.Account.push().pipe(Command.asNoop)),
-
     ClickedOpenMembers: ($) =>
       $.run(AppNavigation.Members.push().pipe(Command.asNoop)),
-
-    ClickedOpenCharts: ($) =>
-      $.run(AppNavigation.Charts.push().pipe(Command.asNoop)),
 
     ClickedOpenComposer: ($, { title }) =>
       $.evolve({
@@ -303,15 +292,6 @@ export const App = Html.component({
 
     PasswordResetFinished: ($) =>
       $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
-
-    RequestedCloseAccount: ($) =>
-      $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
-
-    RequestedCloseMembers: ($) =>
-      $.run(AppNavigation.Account.replace().pipe(Command.asNoop)),
-
-    RequestedCloseCharts: ($) =>
-      $.run(AppNavigation.Home.replace().pipe(Command.asNoop)),
 
     RequestedForgotPassword: ($) =>
       $.run(AppNavigation.ForgotPassword.push().pipe(Command.asNoop)),
@@ -436,7 +416,6 @@ export const App = Html.component({
         key: "account",
         onEmit: {
           RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
-          RequestedTasks: () => AppMessageSchema.RequestedCloseAccount(),
           SignedOut: () => AppMessageSchema.SignedOut(),
           ToggledCompactMode: ({ checked }) =>
             AppMessageSchema.ToggledCompactMode({ checked }),
@@ -452,24 +431,16 @@ export const App = Html.component({
     } else if (Predicate.isTagged("Members")(model.route)) {
       body = MembersPageNoDeps(h, {
         key: "members",
-        onEmit: {
-          RequestedClose: () => AppMessageSchema.RequestedCloseMembers(),
-        },
       });
     } else if (Predicate.isTagged("Charts")(model.route)) {
       body = ChartsPage(h, {
         key: "charts",
-        onEmit: {
-          RequestedClose: () => AppMessageSchema.RequestedCloseCharts(),
-        },
       });
     } else {
       showsTasks = true;
       body = TasksPageNoDeps(h, {
         key: "tasks",
         onEmit: {
-          ClickedOpenAccount: () => AppMessageSchema.ClickedOpenAccount(),
-          ClickedOpenCharts: () => AppMessageSchema.ClickedOpenCharts(),
           ClickedOpenComposer: ({ title }) =>
             AppMessageSchema.ClickedOpenComposer({ title }),
           ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
