@@ -6,34 +6,14 @@ import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
-import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
+import { navLinkAttrs } from "./sidebar.ts";
+import type {
+  ShellMessages,
+  ShellNode,
+  ShellUser,
+} from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
 import { UserTile } from "./workspace-switcher.ts";
-
-const primaryClick =
-  <Msg>(toMessage: (page: string) => Msg, page: string) =>
-  (payload: Html.ClickPayload): Msg | undefined =>
-    payload.button === 0 &&
-    !payload.ctrl &&
-    !payload.meta &&
-    !payload.shift &&
-    !payload.alt
-      ? toMessage(page)
-      : undefined;
-
-const navLinkAttrs = <Msg>(
-  element: Html.Element<Msg, never, Html.Events, HTMLAnchorElement, "a">,
-  options: {
-    readonly href: string;
-    readonly messages: ShellMessages<Msg>;
-    readonly page: string;
-  }
-) =>
-  element
-    .attr("href", options.href)
-    .on("click", primaryClick(options.messages.onNavigate, options.page), {
-      preventDefault: true,
-    });
 
 export interface PhoneBarPlace {
   readonly current: string;
