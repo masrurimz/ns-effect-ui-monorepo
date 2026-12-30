@@ -42,6 +42,7 @@ interface RectInfo {
   readonly height: number;
   readonly inBar: boolean;
   readonly inDialog: boolean;
+  readonly inDock: boolean;
   readonly inFloat: boolean;
   readonly inGrid: boolean;
   readonly inPopover: boolean;
@@ -300,6 +301,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         height: rect.height,
         inBar,
         inDialog: element.closest("dialog") !== null,
+        inDock: element.closest("[data-phonebar]") !== null,
         inFloat: element.closest("[data-shell-float]") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
         inPopover: element.closest("[popover]") !== null,
@@ -514,6 +516,7 @@ const skipPair = (a: RectInfo, b: RectInfo): boolean =>
   floatsOverList(a) ||
   floatsOverList(b) ||
   a.inDialog !== b.inDialog ||
+  a.inDock !== b.inDock ||
   a.inFloat !== b.inFloat ||
   a.inPopover ||
   b.inPopover ||

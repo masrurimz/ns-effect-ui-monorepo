@@ -294,12 +294,15 @@ export const PhoneBar = <Msg>(
             .children(searchButton, accountLink)
     );
 
-  return h.div.class("relative flex w-full flex-col").children(
-    barRow,
-    ScrollEdge(h, {
-      className: "bottom-full overflow-hidden rounded-b-dock",
-      variant: "dock",
-    }),
-    crumb
-  );
+  return h.div
+    .attr("data-phonebar", "")
+    .class("relative flex w-full flex-col")
+    .children(
+      barRow,
+      ScrollEdge(h, {
+        className: "bottom-full overflow-hidden rounded-b-dock",
+        variant: "dock",
+      }),
+      crumb
+    );
 };
