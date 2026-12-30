@@ -23,6 +23,7 @@ import {
 import {
   Authenticate,
   CurrentUserQuery,
+  RefreshCurrentUser,
   RequestCode,
   SessionQuery,
   SetName,
@@ -147,6 +148,7 @@ export const SharedDomainLayer = Layer.mergeAll(
   RevokeInvite.layer,
   AcceptInvite.layer,
   CurrentUserQuery.layer,
+  RefreshCurrentUser.layer,
   CreateTaskCommand.layer,
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,

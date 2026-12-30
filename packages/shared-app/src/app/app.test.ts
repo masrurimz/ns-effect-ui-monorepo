@@ -7,6 +7,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -41,6 +42,7 @@ import {
   Authenticate,
   CurrentUserQuery,
   NetworkReasonSchema,
+  RefreshCurrentUser,
   RequestCode,
   SessionQuery,
   SetName,
@@ -174,13 +176,50 @@ const authenticateLayer = (options?: {
   return Authenticate.layer;
 };
 
+const confirmedByLinkLayer = Layer.effect(
+  AuthClient,
+  Effect.gen(function* buildConfirmedByLink() {
+    const client = yield* AuthClient;
+
+    const confirmed = yield* Ref.make(false);
+
+    return AuthClient.of({
+      ...client,
+      getSessionUser: Effect.gen(function* getSessionUser() {
+        const user = yield* client.getSessionUser;
+
+        const emailVerified = yield* Ref.get(confirmed);
+
+        return Option.map(user, (current) => ({ ...current, emailVerified }));
+      }),
+      verifyEmail: () =>
+        Effect.gen(function* confirmLate() {
+          yield* Effect.sleep("400 millis");
+          yield* Ref.set(confirmed, true);
+        }),
+    });
+  })
+).pipe(Layer.provide(AuthClient.layerTest()));
+
 const authClientLayer = (options?: {
+  readonly confirmsByLink?: boolean;
   readonly testUserEmail?: string;
   readonly unverifiedUser?: boolean;
 }) =>
-  AuthClient.layerTest(
-    options?.testUserEmail,
-    options?.unverifiedUser !== true
+  options?.confirmsByLink === true
+    ? confirmedByLinkLayer
+    : AuthClient.layerTest(
+        options?.testUserEmail,
+        options?.unverifiedUser !== true
+      );
+
+const tokenStoreLayer = (options?: {
+  readonly confirmsByLink?: boolean;
+  readonly staleTenantId?: string;
+}) =>
+  TokenStore.layerTest(
+    options?.staleTenantId,
+    options?.confirmsByLink === true ? "test-token" : undefined
   );
 
 const membersQueryLayer = (options?: {
@@ -222,6 +261,7 @@ const membersQueryLayer = (options?: {
 };
 
 const makeAppTestLayer = (options?: {
+  readonly confirmsByLink?: boolean;
   readonly delayMembersMs?: number;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
@@ -392,6 +432,7 @@ const makeAppTestLayer = (options?: {
       : RevokeInvite.layer,
     AcceptInvite.layer,
     CurrentUserQuery.layer,
+    RefreshCurrentUser.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
@@ -410,7 +451,7 @@ const makeAppTestLayer = (options?: {
       ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
     ),
     Layer.provide(authClientLayer(options)),
-    Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
+    Layer.provide(tokenStoreLayer(options)),
     Layer.provide(platform)
   );
 
@@ -1078,6 +1119,27 @@ layer(
         .expect(Locator.text("Could not load members. Reload the page."))
         .toExist();
       yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+    })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    confirmsByLink: true,
+    initialUrl: "/verify-email?token=test-token",
+  }),
+  { buildPerTest: true }
+)("Shared sample app confirming an email while signed in", (it) => {
+  it.effect("drops the not verified notice after the link confirms it", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* TestClock.adjust("400 millis");
+      yield* play.expect(Locator.text("Your email is verified.")).toExist();
+      yield* play.click(Locator.text("Continue to sign in"));
+      yield* play.click(byId("open-account-btn"));
+      yield* play.expect(Locator.text("Test User")).toExist();
+      yield* play.expect(Locator.text("Email not verified")).toBeAbsent();
     })
   );
 });

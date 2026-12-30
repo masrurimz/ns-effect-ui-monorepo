@@ -18,6 +18,8 @@ export { TokenStore } from "./token-store.ts";
 
 export { CurrentUserQuery } from "./current-user-query.ts";
 
+export { RefreshCurrentUser } from "./refresh-current-user.ts";
+
 export { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from "./password.ts";
 
 export { SessionQuery } from "./session.ts";
