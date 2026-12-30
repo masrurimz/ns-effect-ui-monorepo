@@ -1,9 +1,9 @@
 export const chartDefaults = {
   dark: {
-    axis: "#b5b7bf",
-    grid: "#303033",
+    axis: "#b8b6bc",
+    grid: "#303032",
     series: {
-      "chart-1": "#a9baff",
+      "chart-1": "#ceaeff",
       "chart-2": "#d0750a",
       "chart-3": "#0f74c5",
       "chart-4": "#af467e",
@@ -11,10 +11,10 @@ export const chartDefaults = {
     },
   },
   light: {
-    axis: "#50525b",
-    grid: "#dddee1",
+    axis: "#565459",
+    grid: "#e0dfe2",
     series: {
-      "chart-1": "#4048a6",
+      "chart-1": "#643b9a",
       "chart-2": "#d67d5e",
       "chart-3": "#9886ed",
       "chart-4": "#0092a8",

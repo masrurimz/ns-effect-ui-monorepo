@@ -4,8 +4,10 @@ import { expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 
 import {
+  appHue,
   chartDefaultsPath,
   hueNames,
+  neutralRoles,
   renderChartDefaults,
   oklchToHex,
   paletteFor,
@@ -80,6 +82,12 @@ const distance = (a: string, b: string, sight: keyof typeof sights) => {
   return Math.hypot(
     ...(from ?? []).map((value, index) => value - (to?.[index] ?? 0))
   );
+};
+
+const chromaOf = (hex: string): number => {
+  const [, a, b] = oklab(linear(hex));
+
+  return Math.hypot(a ?? 0, b ?? 0);
 };
 
 const tones = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
@@ -177,5 +185,63 @@ it("darkens each menu level towards the current page", () => {
     );
 
     expect(steps).toEqual(steps.toSorted((a, b) => b - a));
+
+    const dark = paletteFor(hue, "dark");
+
+    const darkSteps = Arr.map(
+      ["frame", "nav-1", "nav-2", "nav-3"] as const,
+      (role) => luminance(dark[role])
+    );
+
+    expect(darkSteps).toEqual(darkSteps.toSorted((a, b) => a - b));
   }
+});
+
+it("keeps neutrals a trace of the hue and colour only on the deepest menu level", () => {
+  expect(appHue).toBe("violet");
+  expect(hueNames).toEqual([
+    "blue",
+    "honey",
+    "indigo",
+    "plum",
+    "slate",
+    "violet",
+  ]);
+
+  const slateBrand = chromaOf(paletteFor("slate", "light").brand);
+
+  const failures = Arr.flatMap(hueNames, (hue) =>
+    Arr.flatMap(["light", "dark"] as const, (mode) => {
+      const palette = paletteFor(hue, mode);
+
+      return [
+        ...Arr.flatMap(neutralRoles, (role) => {
+          const chroma = chromaOf(palette[role]);
+
+          return chroma <= 0.021 ? [] : [`${hue} ${mode} ${role}: ${chroma}`];
+        }),
+        ...(hue === "slate"
+          ? []
+          : [
+              ...(chromaOf(palette["nav-3"]) > 0.04
+                ? []
+                : [`${hue} ${mode} nav-3: ${chromaOf(palette["nav-3"])}`]),
+              ...(chromaOf(palette["nav-3"]) > 2 * chromaOf(palette["nav-2"])
+                ? []
+                : [`${hue} ${mode} nav-3 vs nav-2`]),
+            ]),
+        ...(mode === "dark"
+          ? []
+          : Arr.flatMap(neutralRoles, (role) => {
+              const chroma = chromaOf(palette[role]);
+
+              return chroma <= slateBrand + 0.001
+                ? []
+                : [`slate light ${role}: ${chroma} over brand ${slateBrand}`];
+            })),
+      ];
+    })
+  );
+
+  expect(failures).toEqual([]);
 });
