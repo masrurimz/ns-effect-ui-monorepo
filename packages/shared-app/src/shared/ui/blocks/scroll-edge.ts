@@ -44,7 +44,6 @@ export const ScrollEdge = <Msg>(h: Html.H<Msg>, options: ScrollEdgeOptions) => {
         options.className
       )
     )
-    .style({ "--edge-dir": toward(at) })
     .children(
       h.div.class("scroll-edge-far absolute inset-0"),
       h.div.class("scroll-edge-near absolute inset-0")

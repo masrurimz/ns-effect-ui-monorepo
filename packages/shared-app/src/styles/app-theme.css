@@ -372,6 +372,7 @@
 }
 
 @utility scroll-edge {
+  --edge-dir: to top;
   --edge-mid: 35%;
   --edge-solid: 0%;
   height: var(--edge-reach);
@@ -396,6 +397,7 @@
 }
 
 @utility scroll-edge-fill {
+  --edge-dir: to bottom;
   --edge-mid: 100%;
   --edge-solid: 60%;
   height: 100%;
