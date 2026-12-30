@@ -373,6 +373,9 @@ export interface AccessRepoService {
   readonly loadUserEmailById: (
     userId: string
   ) => Effect.Effect<Option.Option<string>, DatabaseError>;
+  readonly loadUserEmailVerifiedById: (
+    userId: string
+  ) => Effect.Effect<Option.Option<boolean>, DatabaseError>;
   readonly loadUserNameById: (
     userId: string
   ) => Effect.Effect<Option.Option<string>, DatabaseError>;
@@ -1433,6 +1436,23 @@ export class AccessRepo extends Context.Service<
         }
       );
 
+      const loadUserEmailVerifiedById = Effect.fn(
+        "db.loadUserEmailVerifiedById"
+      )(function* loadUserEmailVerifiedByIdEffect(userId: string) {
+        const rows = yield* db
+          .select({ emailVerified: user.emailVerified })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1)
+          .pipe(Effect.mapError(toDatabaseError));
+
+        const [row] = rows;
+
+        return row === undefined
+          ? Option.none()
+          : Option.some(row.emailVerified);
+      });
+
       const loadUserNameById = Effect.fn("db.loadUserNameById")(
         function* loadUserNameByIdEffect(userId: string) {
           const rows = yield* db
@@ -1649,6 +1669,7 @@ export class AccessRepo extends Context.Service<
         countInvitesCreatedSince,
         loadInviteById,
         loadUserEmailById,
+        loadUserEmailVerifiedById,
         loadUserIdByEmail,
         loadUserNameById,
         lockInviteEmail,
@@ -1716,6 +1737,7 @@ export class AccessRepo extends Context.Service<
       countInvitesCreatedSince: () => Effect.succeed(0),
       loadInviteById: () => Effect.succeedNone,
       loadUserEmailById: () => Effect.succeedNone,
+      loadUserEmailVerifiedById: () => Effect.succeedNone,
       loadUserNameById: () => Effect.succeedNone,
       lockInviteEmail: () => Effect.void,
       lockUserRow: () => Effect.void,

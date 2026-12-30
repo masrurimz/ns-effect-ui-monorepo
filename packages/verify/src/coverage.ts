@@ -222,6 +222,20 @@ export const coverage: readonly Entry[] = [
       "Before the disabled fix the journey failed at the Send invite click with 'element is not enabled' because an empty disabled attribute still disabled the idle buttons. The access client tests failed with a 401 and a 500 both reporting 'Cannot reach the server' before the failure mapping split.",
   },
   {
+    check: {
+      files: ["apps/api/test/access/invites.test.ts"],
+      kind: "test",
+    },
+    covers: [
+      "apps/api/src/access/access-live.ts",
+      "packages/shared-app/src/pages/members/ui/members-page.ts",
+    ],
+    id: "invite-needs-confirmed-email",
+    rule: "A person whose email is not confirmed cannot create an invite, and the Members page shows no invite form until they confirm it.",
+    sawFail:
+      "Before the guard the HTTP test got 200 for an unconfirmed owner's invite instead of the refused 422.",
+  },
+  {
     check: { kind: "journey", needs: ["create-task"] },
     covers: [
       "packages/shared-app/src/pages/tasks/**",

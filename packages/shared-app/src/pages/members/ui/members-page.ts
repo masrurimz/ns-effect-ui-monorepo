@@ -10,11 +10,13 @@ import { Html } from "effect/ui/html";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 
+import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   MembersQuery,
   PendingInvitesQuery,
 } from "../../../shared/api/index.ts";
+import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import {
   FetchSnapshot,
   browserViewport,
@@ -53,6 +55,7 @@ export const MembersEventsSchema = UiSchema.TaggedEnum({});
 
 export const MembersMessageSchema = UiSchema.TaggedEnum({
   ClickedInvite: {},
+  ClickedResend: {},
   ClickedRevoke: { id: Schema.String },
   EmailUpdated: { value: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
@@ -61,6 +64,8 @@ export const MembersMessageSchema = UiSchema.TaggedEnum({
   KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },
   RequestedCloseRole: {},
   RequestedOpenRole: {},
+  ResendFailed: {},
+  ResendSucceeded: {},
   RevokeFailed: { message: Schema.String },
   RevokeSucceeded: {},
   RolePicked: { value: Schema.String },
@@ -118,10 +123,17 @@ const pickRole = (roles: readonly InviteRole[], current: InviteRole) =>
 
 const membersSections = (input: {
   readonly canInvite: boolean;
+  readonly emailVerified: boolean;
   readonly pendingCount: number;
   readonly roleCount: number;
+  readonly userLoaded: boolean;
 }) => ({
-  showForm: input.canInvite && input.roleCount > 0,
+  showConfirm: input.canInvite && input.userLoaded && !input.emailVerified,
+  showForm:
+    input.canInvite &&
+    input.userLoaded &&
+    input.emailVerified &&
+    input.roleCount > 0,
   showPending: input.pendingCount > 0 && input.canInvite,
 });
 
@@ -227,6 +239,20 @@ const InviteFormCard = (
       )
   );
 
+const ConfirmEmailCard = (h: Html.H<MembersPageMessage>) =>
+  Card(h, { size: "list" }).children(
+    h.div.class("flex flex-col gap-4 p-4").children(
+      h.p.class("m-0 text-sm").children("Confirm your email to invite people."),
+      Button(h, {
+        onPress: MembersMessageSchema.ClickedResend(),
+        size: "touch-lg",
+        variant: "secondary",
+      })
+        .id("resend-confirmation-btn")
+        .children("Resend")
+    )
+  );
+
 export const MembersPageNoDeps = Html.component({
   events: MembersEventsSchema,
   message: MembersMessageSchema,
@@ -234,6 +260,10 @@ export const MembersPageNoDeps = Html.component({
   name: "MembersPage",
   props: Schema.Struct({}),
   queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
     snapshot: {
       args: () => ({ cycle: 0 }),
       query: FetchSnapshot,
@@ -309,6 +339,22 @@ export const MembersPageNoDeps = Html.component({
           })
         )
       ),
+    ClickedResend: ($) => {
+      const user = AsyncResult.isSuccess($.queries.currentUser)
+        ? $.queries.currentUser.value
+        : null;
+
+      return user === null
+        ? $.model
+        : $.run(
+            ResendVerification.make({ email: user.email }).pipe(
+              Command.match({
+                onFailure: () => MembersMessageSchema.ResendFailed(),
+                onSuccess: () => MembersMessageSchema.ResendSucceeded(),
+              })
+            )
+          );
+    },
     EmailUpdated: ($, { value }) => $.evolve({ email: value }),
     InsetsChanged: ($, { bottom, top }) =>
       $.evolve({ insetBottom: bottom, insetTop: top }),
@@ -319,6 +365,9 @@ export const MembersPageNoDeps = Html.component({
     KeyboardChanged: ($, { height }) => $.evolve({ keyboardHeight: height }),
     RequestedCloseRole: ($) => $.evolve({ roleOpen: false }),
     RequestedOpenRole: ($) => $.evolve({ roleOpen: true }),
+    ResendFailed: ($) =>
+      $.evolve({ notice: "Could not send the email. Try again." }),
+    ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
     RevokeFailed: ($, { message }) => $.evolve({ error: message, notice: "" }),
     RevokeSucceeded: ($) => $.evolve({ error: "", notice: "Invite revoked." }),
     RolePicked: ($, { value }) =>
@@ -346,13 +395,17 @@ export const MembersPageNoDeps = Html.component({
 
     const roleKey = pickRole(roles, model.roleKey);
 
+    const currentUser = successOr(h.queries.currentUser, null);
+
     const sections = membersSections({
       canInvite: view?.canInvite === true,
+      emailVerified: currentUser?.emailVerified === true,
       pendingCount: pending.length,
       roleCount: roles.length,
+      userLoaded: AsyncResult.isSuccess(h.queries.currentUser),
     });
 
-    const { showForm, showPending } = sections;
+    const { showConfirm, showForm, showPending } = sections;
 
     return Page(h, { title: "Members" }).children(
       failed
@@ -382,6 +435,11 @@ export const MembersPageNoDeps = Html.component({
               SectionTitle(h, "Invite someone"),
               InviteFormCard(h, model, roles, roleKey, surface)
             )
+        : null,
+      showConfirm
+        ? h.section
+            .class("flex flex-col gap-3")
+            .children(SectionTitle(h, "Invite someone"), ConfirmEmailCard(h))
         : null,
       h.p
         .id("invite-error")

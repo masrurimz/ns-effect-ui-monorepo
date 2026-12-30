@@ -13,7 +13,7 @@ import { TestClock } from "effect/testing";
 import { Router, RouterStack } from "effect/ui";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
-import { ResendVerification } from "../pages/account/index.ts";
+import { ResendVerification } from "../features/resend-verification/index.ts";
 import { RequestPasswordReset } from "../pages/forgot-password/index.ts";
 import { AcceptInvite, InvitePreviewQuery } from "../pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "../pages/members/index.ts";
@@ -182,6 +182,15 @@ const authenticateLayer = (options?: {
   return Authenticate.layer;
 };
 
+const authClientLayer = (options?: {
+  readonly testUserEmail?: string;
+  readonly unverifiedUser?: boolean;
+}) =>
+  AuthClient.layerTest(
+    options?.testUserEmail,
+    options?.unverifiedUser !== true
+  );
+
 const membersQueryLayer = (options?: {
   readonly delayMembersMs?: number;
   readonly members?: {
@@ -261,6 +270,7 @@ const makeAppTestLayer = (options?: {
   readonly staleTenantId?: string;
   readonly signUpNames?: string[];
   readonly testUserEmail?: string;
+  readonly unverifiedUser?: boolean;
   readonly workspaces?: readonly {
     readonly tenantId: string;
     readonly name: string;
@@ -418,7 +428,7 @@ const makeAppTestLayer = (options?: {
     Layer.provideMerge(
       ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
     ),
-    Layer.provideMerge(AuthClient.layerTest(options?.testUserEmail)),
+    Layer.provide(authClientLayer(options)),
     Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
     Layer.provideMerge(
       Layer.suspend(() =>
@@ -1008,10 +1018,18 @@ layer(
 )("Shared sample app stale tenant", (it) => {
   it.effect("recovers from a stale stored tenant on first load", () =>
     Effect.gen(function* test() {
+      viewport.emit({ height: 900, isNative: false, width: 1440 });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
       yield* play.expect(byId("task-error")).toBeAbsent();
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Chair workspace").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
     })
   );
   it.effect("switches workspace and signs out", () =>
@@ -1050,10 +1068,22 @@ layer(
 )("Shared sample app missing tenant", (it) => {
   it.effect("loads tasks on first load without a stored tenant", () =>
     Effect.gen(function* test() {
+      viewport.emit({ height: 900, isNative: false, width: 1440 });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
       yield* play.expect(byId("task-error")).toBeAbsent();
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Chair workspace").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
+      yield* goTo("/account/workspaces");
+      yield* play
+        .expect(byId("workspace-tenant-chair"))
+        .toHaveAttribute("aria-current", "true");
     })
   );
 });
@@ -1122,6 +1152,26 @@ layer(
         .expect(Locator.text("Could not load members. Reload the page."))
         .toExist();
       yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+    })
+  );
+});
+
+layer(makeAppTestLayer({ members: ownerView, unverifiedUser: true }), {
+  buildPerTest: true,
+})("Shared sample app members unconfirmed email", (it) => {
+  it.effect("asks for a confirmed email instead of the invite form", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      yield* goTo("/account/workspaces");
+      yield* play.click(byId("members-btn"));
+      yield* play
+        .expect(Locator.text("Confirm your email to invite people."))
+        .toExist();
+      yield* play.expect(byId("send-invite-btn")).toBeAbsent();
+      yield* play.click(byId("resend-confirmation-btn"));
+      yield* play.expect(Locator.text("Verification email sent.")).toExist();
     })
   );
 });
