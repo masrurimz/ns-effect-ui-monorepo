@@ -305,6 +305,7 @@ const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
   readonly deleteLog?: string[];
   readonly delayMembersMs?: number;
+  readonly delayTasksMs?: number;
   readonly failDeletes?: boolean;
   readonly failAuthentication?: boolean;
   readonly failFirstInvite?: boolean;
@@ -376,31 +377,41 @@ const makeAppTestLayer = (options?: {
     keyboard.layer,
     Insets.layerTest,
     SessionQuery.layer,
-    options?.failFirstTasksFetch === true
+    options?.delayTasksMs !== undefined
       ? TasksQuery.toLayer(
-          Effect.gen(function* build() {
-            const attempts = yield* Ref.make(0);
+          Effect.succeed(() =>
+            Effect.gen(function* loadDelayedTasks() {
+              yield* Effect.sleep(`${options.delayTasksMs} millis`);
 
-            return () =>
-              Effect.gen(function* fetchTasks() {
-                const attempt = yield* Ref.updateAndGet(
-                  attempts,
-                  Num.increment
-                );
-
-                if (attempt === 1) {
-                  return yield* new Forbidden({
-                    decisionId: "refresh-test",
-                    message: "Tasks unavailable.",
-                    rules: [],
-                  });
-                }
-
-                return Arr.map(initialTasks, (task) => ({ ...task }));
-              });
-          })
+              return Arr.map(initialTasks, (task) => ({ ...task }));
+            })
+          )
         )
-      : TasksQuery.layer,
+      : options?.failFirstTasksFetch === true
+        ? TasksQuery.toLayer(
+            Effect.gen(function* build() {
+              const attempts = yield* Ref.make(0);
+
+              return () =>
+                Effect.gen(function* fetchTasks() {
+                  const attempt = yield* Ref.updateAndGet(
+                    attempts,
+                    Num.increment
+                  );
+
+                  if (attempt === 1) {
+                    return yield* new Forbidden({
+                      decisionId: "refresh-test",
+                      message: "Tasks unavailable.",
+                      rules: [],
+                    });
+                  }
+
+                  return Arr.map(initialTasks, (task) => ({ ...task }));
+                });
+            })
+          )
+        : TasksQuery.layer,
     authenticateLayer(options),
     RequestCode.layer,
     SignInWithCode.layer,
@@ -1912,6 +1923,44 @@ layer(
         .expect(Locator.text("Could not switch workspace. Try again."))
         .toExist();
     })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    delayTasksMs: 2000,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app workspace switch refetch", (it) => {
+  it.effect(
+    "shows loading instead of the old workspace rows while tasks refetch after a switch from Members",
+    () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* TestClock.adjust("2 seconds");
+        yield* play.expect(dialogTask).toExist();
+        yield* goTo("/members");
+        yield* play.expect(byId("invite-email-input")).toExist();
+        const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+        yield* play.click(
+          Locator.attr("aria-label", "Studio Ruang").pipe(
+            Locator.inside(workspaceNav)
+          )
+        );
+        yield* play.click(
+          Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+        );
+        yield* play.expect(byId("tasks-loading")).toExist();
+        yield* play.expect(dialogTask).toBeAbsent();
+        yield* TestClock.adjust("2 seconds");
+        yield* play.expect(dialogTask).toExist();
+      })
   );
 });
 

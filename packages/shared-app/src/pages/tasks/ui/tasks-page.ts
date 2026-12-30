@@ -357,12 +357,20 @@ export const TasksPageNoDeps = Html.component({
         items: [],
         loaded: false,
       }),
-      onSuccess: ({ value }) => ({
-        error: h.props.taskError,
-        failed: false,
-        items: value,
-        loaded: true,
-      }),
+      onSuccess: ({ value, waiting }) =>
+        waiting
+          ? {
+              error: h.props.taskError,
+              failed: false,
+              items: [],
+              loaded: false,
+            }
+          : {
+              error: h.props.taskError,
+              failed: false,
+              items: value,
+              loaded: true,
+            },
     });
 
     const hidden = new Set(h.props.hiddenTaskIds);

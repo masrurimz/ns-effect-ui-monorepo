@@ -257,7 +257,8 @@ const switchWorkspaceCommand = (tenantId: string) =>
     Command.match({
       onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
       onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
-    })
+    }),
+    Command.afterRefetch("5 seconds")
   );
 
 const flushPendingDelete = (
