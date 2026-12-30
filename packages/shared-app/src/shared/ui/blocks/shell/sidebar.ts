@@ -167,28 +167,38 @@ const rowKindFor = (input: {
   return input.child ? "child" : "row";
 };
 
-const rowTextKinds = {
-  child: "text-[13.5px]",
-  menu: "text-[15px]",
-  row: "text-sm",
+const leafTextKinds = {
+  child: "text-nav-child",
+  "child-current": "text-nav-child-on",
+  menu: "text-menu",
+  "menu-current": "text-menu-on",
+  row: "text-nav",
+  "row-current": "text-nav-on",
 } as const;
 
-const rowTextKindFor = (input: {
+const textKindFor = (input: {
   readonly child: boolean;
+  readonly current: boolean;
   readonly sheet: boolean;
-}): keyof typeof rowTextKinds => {
+}): keyof typeof leafTextKinds => {
   if (input.sheet) {
-    return "menu";
+    return input.current ? "menu-current" : "menu";
+  }
+
+  if (input.current) {
+    return input.child ? "child-current" : "row-current";
   }
 
   return input.child ? "child" : "row";
 };
 
-const leafWeightKinds = {
-  child: "font-[480]",
-  "child-current": "font-[640]",
-  row: "font-[530]",
-  "row-current": "font-[660]",
+const branchTextKinds = {
+  child: "text-nav-child",
+  "child-current": "text-nav-child-on",
+  menu: "text-menu",
+  "menu-current": "text-menu-on",
+  row: "text-nav",
+  "row-current": "text-nav-on",
 } as const;
 
 export interface LeafLinkOptions<Msg> {
@@ -213,13 +223,14 @@ export const LeafLink = <Msg>(
     touch: options.touchTargets,
   });
 
-  const leafWeightKind: keyof typeof leafWeightKinds = leaf.current
-    ? child
-      ? "child-current"
-      : "row-current"
-    : child
-      ? "child"
-      : "row";
+  const leafTextLook =
+    leafTextKinds[
+      textKindFor({
+        child,
+        current: leaf.current,
+        sheet: options.sheet === true,
+      })
+    ];
 
   const classes = cn(
     `flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
@@ -227,13 +238,10 @@ export const LeafLink = <Msg>(
     depth === 1 && "ps-10.5 pe-3",
     depth > 1 && "ps-14 pe-3",
     rowKinds[rowKind],
-    rowTextKinds[
-      rowTextKindFor({ child, sheet: options.sheet === true })
-    ],
+    leafTextLook,
     leaf.current
       ? "bg-nav-3 text-nav-foreground"
       : "text-foreground hover:bg-accent",
-    leafWeightKinds[leafWeightKind]
   );
 
   const link = navLinkAttrs(
@@ -280,8 +288,14 @@ export const BranchRow = <Msg>(
         touch: options.touchTargets,
       })
     ],
-    rowTextKinds[rowTextKindFor({ child, sheet: options.sheet === true })],
-    branch.current ? "font-[660]" : "hover:bg-accent font-[530]"
+    branchTextKinds[
+      textKindFor({
+        child,
+        current: branch.current,
+        sheet: options.sheet === true,
+      })
+    ],
+    branch.current ? "" : "text-foreground hover:bg-accent"
   );
 
   const link = navLinkAttrs(h.a.class(linkLook), {
@@ -300,8 +314,7 @@ export const BranchRow = <Msg>(
 
   const toggle = Button(h, {
     onPress: options.messages.onToggleBranch(branch.id),
-    class: options.touchTargets ? "h-11 w-11" : "w-8.5",
-    size: "icon",
+    size: options.touchTargets ? "tree-toggle-touch" : "tree-toggle",
     variant: "muted",
   })
     .attr("aria-expanded", branch.expanded ? "true" : "false")
@@ -407,7 +420,7 @@ export const ShellTree = <Msg>(
         : h.div.children(
             h.p
               .class(
-                "m-0 px-3 py-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground"
+                "m-0 px-3 py-1.5 text-label text-muted-foreground"
               )
               .children(group.label),
             items
@@ -474,7 +487,7 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-[680] text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -572,7 +585,7 @@ const RailStack = <Msg>(
               LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
               h.span
                 .class(
-                  "min-h-0 max-w-full truncate text-caption font-[680]"
+                  "min-h-0 max-w-full truncate text-caption font-bold"
                 )
                 .children(current.label)
             )
@@ -614,7 +627,8 @@ const RailStack = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: "h-auto shrink-0 justify-center px-0",
+              class: "shrink-0",
+              size: "bare-tile",
               variant: "bare",
             })
               .id(`shell-rail-stack-${branch.id}`)
@@ -702,7 +716,7 @@ export const SidebarOpen = <Msg>(
         )
         .children(options.kind),
       h.span
-        .class("min-h-0 truncate text-[14.5px] leading-4.5 font-[650]")
+        .class("min-h-0 truncate text-name")
         .children(options.name)
     );
 
@@ -714,10 +728,7 @@ export const SidebarOpen = <Msg>(
     workspaces: options.switcher.workspaces,
   });
 
-  const triggerLook = cn(
-    "h-auto min-h-13.5 w-full min-w-0 flex-1 justify-start gap-2.75 px-2.5",
-    options.showToggle && "pe-11.5"
-  );
+  const triggerSize = options.showToggle ? "header-toggle" : "header";
 
   const triggerChevrons = options.showToggle
     ? null
@@ -729,8 +740,9 @@ export const SidebarOpen = <Msg>(
   const workspaceControl = options.workspaceAsButton
     ? h.div.class("flex min-w-0 flex-1").children(
         Button(h, {
-          class: triggerLook,
+          class: "flex-1",
           onPress: messages.onOpenWorkspaceSwitcher,
+          size: triggerSize,
           variant: "ghost",
         })
           .id("shell-workspace-trigger")
@@ -756,7 +768,8 @@ export const SidebarOpen = <Msg>(
             popover
               .trigger({
                 element: Button(h, {
-                  class: triggerLook,
+                  class: "w-full flex-1",
+                  size: triggerSize,
                   variant: "ghost",
                 })
                   .id("shell-workspace-trigger")
@@ -781,11 +794,9 @@ export const SidebarOpen = <Msg>(
       });
 
   const searchRow = Button(h, {
-    class: cn(
-      "w-full shrink-0 justify-start gap-2.5 ps-3 pe-2",
-      options.touchTargets && "min-h-11"
-    ),
+    class: options.touchTargets ? "min-h-11 shrink-0" : "shrink-0",
     onPress: messages.onOpenSearch("shell-search-trigger"),
+    size: "search-row",
     variant: "field",
   })
     .id("shell-search-trigger")
@@ -795,9 +806,7 @@ export const SidebarOpen = <Msg>(
         icon: Search,
       }),
       h.span
-        .class(
-          "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
-        )
+        .class("min-h-0 flex-1 truncate text-start text-muted-foreground")
         .children("Search or jump to"),
       Kbd(h, { variant: "soft" })
         .attr("aria-hidden", "true")
@@ -839,7 +848,7 @@ export const SidebarOpen = <Msg>(
       .children(
         h.span
           .class(
-            "min-h-0 truncate text-[14.5px] leading-4.5 font-[650] text-foreground"
+            "min-h-0 truncate text-name text-foreground"
           )
           .children(options.user.name),
         h.span
@@ -863,20 +872,21 @@ export const SidebarOpen = <Msg>(
       h.div.class("relative flex shrink-0 items-center").children(
         workspaceControl,
         options.showToggle
-          ? Button(h, {
-              class: "absolute end-0 top-1.5",
-              onPress: messages.onToggleSidebar,
-              size: "touch-icon",
-              variant: "muted",
-            })
+          ? h.div.class("absolute end-0 top-1.5 flex").children(
+              Button(h, {
+                onPress: messages.onToggleSidebar,
+                size: "touch-icon",
+                variant: "muted",
+              })
               .id("shell-sidebar-toggle")
               .attr("aria-label", "Close sidebar")
-              .children(
-                LucideIcon(h, {
-                  class: "size-4.5 shrink-0",
-                  icon: PanelLeftClose,
-                })
-              )
+                .children(
+                  LucideIcon(h, {
+                    class: "size-4.5 shrink-0",
+                    icon: PanelLeftClose,
+                  })
+                )
+            )
           : null
       ),
       searchRow,

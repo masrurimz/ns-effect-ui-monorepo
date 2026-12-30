@@ -25,6 +25,7 @@ describe("hueClassFor", () => {
       const hue = hueClassFor({ roleKey: "member", tenantId });
 
       expect(hue).not.toBe("hue-indigo");
+
       expect(hueClassFor({ roleKey: "officer", tenantId })).toBe(hue);
     }
   });
@@ -33,6 +34,7 @@ describe("hueClassFor", () => {
     for (const tenantId of tenants) {
       expect(hueClassFor({ roleKey: null, tenantId })).toBe("hue-indigo");
     }
+
     expect(hueClassFor({ roleKey: null, tenantId: null })).toBe("hue-indigo");
   });
 });

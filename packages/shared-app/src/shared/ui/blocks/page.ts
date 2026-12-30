@@ -37,7 +37,7 @@ export const Page = <Msg, Action>(
                   ? null
                   : h.p
                       .class(
-                        "m-0 mb-0.5 hidden text-[12.5px] leading-4 font-[560] text-muted-foreground sm:block"
+                        "m-0 mb-0.5 hidden text-eyebrow text-muted-foreground sm:block"
                       )
                       .children(options.eyebrow),
                 h.h1

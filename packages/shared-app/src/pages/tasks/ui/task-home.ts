@@ -226,8 +226,8 @@ const headerLooks = {
 } as const;
 
 const countLooks = {
-  normal: "text-section font-[450] tabular-nums text-muted-foreground",
-  overdue: "text-section font-[450] tabular-nums text-muted-foreground",
+  normal: "text-count tabular-nums text-muted-foreground",
+  overdue: "text-count tabular-nums text-muted-foreground",
 } as const;
 
 const groupHeader = (h: Html.H<TasksPageMessage>, group: DueGroup) => {

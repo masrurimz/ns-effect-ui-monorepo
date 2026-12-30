@@ -99,8 +99,9 @@ const ResultRow = <Msg>(
   const { item } = options;
 
   return Button(h, {
-    class: "h-auto min-h-11 shrink-0 gap-3.25 px-3",
+    class: "shrink-0",
     onPress: options.messages.onActivateSearchItem(item),
+    size: "row",
     variant: "option",
   })
     .id(optionId(item))
@@ -148,7 +149,7 @@ const ResultsList = <Msg>(
         h.p
           .attr("aria-hidden", "true")
           .class(
-            "m-0 px-2.5 pt-2.5 pb-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground"
+            "m-0 px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground"
           )
           .children(group.label),
         ...Arr.map(group.items, (item) =>
@@ -226,7 +227,7 @@ const SearchInputRow = <Msg>(
           .on("mousedown", ignorePointerEvent, { preventDefault: "always" })
           .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
-  return InputGroup(h, { size: "touch" }).children(
+  return InputGroup(h, { size: "search" }).children(
     InputIcon(h).children(
       LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
     ),

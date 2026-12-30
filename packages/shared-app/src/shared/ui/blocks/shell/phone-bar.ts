@@ -105,12 +105,12 @@ const TabLink = <Msg>(
       .key(id)
       .class(
         cn(
-          "flex h-12.5 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-center text-caption no-underline",
+          "flex h-12.5 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
           options.tabCount < 5 && "w-18.5 shrink grow-0",
           options.tabCount >= 5 && "w-16 shrink grow-0",
           current
-            ? "bg-brand-soft text-brand-soft-foreground font-[680] [view-transition-name:phonebar-selected]"
-            : "text-foreground opacity-86 hover:bg-accent"
+            ? "bg-brand-soft text-tab-on text-brand-soft-foreground [view-transition-name:phonebar-selected]"
+            : "text-caption text-foreground opacity-86 hover:bg-accent"
         )
       )
       .attr("aria-current", current ? "page" : undefined),
@@ -158,17 +158,18 @@ export const PhoneBar = <Msg>(
 
   const newButton =
     options.showNewTask && !options.formOnly
-      ? Button(h, {
-          class: "pointer-events-auto",
-          onPress: messages.onNewTask,
+      ? h.span.class("pointer-events-auto flex").children(
+          Button(h, {
+            onPress: messages.onNewTask,
           size: "phone-action",
         })
           .id("new-task-btn")
           .attr("aria-label", "New task details")
           .children(
             LucideIcon(h, { class: "size-5.25 shrink-0", icon: Plus }),
-            h.span.attr("aria-hidden", "true").children("New")
-          )
+              h.span.attr("aria-hidden", "true").children("New")
+            )
+        )
       : null;
 
   const barRow =
@@ -178,7 +179,7 @@ export const PhoneBar = <Msg>(
           .class(
             "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-3"
           )
-          .children(pill, newButton);
+          .children(h.span.class("pointer-events-auto flex min-w-0").children(pill), newButton);
 
   const upButton =
     options.up === null
@@ -198,7 +199,7 @@ export const PhoneBar = <Msg>(
           LucideIcon(h, { class: "size-4 shrink-0", icon: CornerLeftUp }),
           options.place.tile === null
             ? h.span
-                .class("min-h-0 min-w-0 truncate text-[13px] font-[540]")
+                .class("min-h-0 min-w-0 truncate text-up")
                 .children(options.up.label)
             : null
         );
@@ -212,7 +213,7 @@ export const PhoneBar = <Msg>(
           .children("/");
 
   const placeName = h.span
-    .class("min-h-0 min-w-0 truncate text-sm font-[680]")
+    .class("min-h-0 min-w-0 truncate text-place")
     .children(options.place.current);
 
   let placeTile = null;
@@ -226,9 +227,9 @@ export const PhoneBar = <Msg>(
   const place = options.formOnly
     ? h.span.class("flex min-w-0 items-center px-2").children(placeName)
     : Button(h, {
-        class: "min-w-16 shrink justify-start gap-2 px-2",
+        class: "shrink",
         onPress: messages.onToggleSheetMenu,
-        size: "touch-inline",
+        size: "place",
         variant: "ghost",
       })
         .id("phone-menu-trigger")
