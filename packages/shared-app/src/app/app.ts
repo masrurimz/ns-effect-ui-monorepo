@@ -540,6 +540,7 @@ const shellFor = (
   const isYouSpace = resolved.space.id === "you";
   const headerName = isYouSpace ? user.name : workspaceName;
   const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
+
   const touchTargets =
     model.viewportNative || model.viewportCoarse || model.viewportWidth < 1024;
 

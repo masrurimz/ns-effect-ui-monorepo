@@ -12,18 +12,19 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 const run = process.argv[2] ?? "websweep";
 
-const selector = (process.argv[3] ?? "").split(",").filter(Boolean);
+const sweepSelector = (process.argv[3] ?? "").split(",").filter(Boolean);
 
 const widthSelected = (width: number): boolean =>
-  selector.length === 0 || selector.includes(String(width));
+  sweepSelector.length === 0 || sweepSelector.includes(String(width));
 
 const cellSelected = (cell: FitCell): boolean =>
-  selector.length === 0 ||
-  selector.some(
+  sweepSelector.length === 0 ||
+  sweepSelector.some(
     (token) => token === cell.name || token === `${cell.name}@${cell.width}`
   );
 
-const coarseSelected = selector.length === 0 || selector.includes("coarse");
+const coarseSelected =
+  sweepSelector.length === 0 || sweepSelector.includes("coarse");
 
 const stateFile = path.join(root, ".verify", run, "state.json");
 
@@ -211,6 +212,36 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       return false;
     };
 
+    const record = (
+      element: Element,
+      info: RectInfo,
+      wide: { left: number; right: number },
+      tag: string
+    ): void => {
+      const liveRegion = element.getAttribute("aria-live") !== null;
+
+      if (
+        [!liveRegion, pastViewport(wide), overflow.length < 12].every(Boolean)
+      ) {
+        overflow.push(info);
+      }
+
+      if ([pastInset(info, wide, tag), offenders.length < 12].every(Boolean)) {
+        offenders.push(info);
+      }
+
+      const rect = element.getBoundingClientRect();
+
+      if (
+        (Object.hasOwn(interactive, tag) ||
+          element.getAttribute("role") === "button") &&
+        rect.height < 44 &&
+        smallTargets.length < 20
+      ) {
+        smallTargets.push(info);
+      }
+    };
+
     for (const element of document.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
 
@@ -224,7 +255,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
           rect.height === 0,
           !element.checkVisibility(),
           style.opacity === "0",
-          style.clip === "rect(0px, 0px, 0px, 0px)",
+          style.clipPath === "inset(50%)",
         ].some(Boolean)
       ) {
         continue;
@@ -323,27 +354,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       };
 
       elements.push(info);
-
-      const liveRegion = element.getAttribute("aria-live") !== null;
-
-      if (
-        [!liveRegion, pastViewport(wide), overflow.length < 12].every(Boolean)
-      ) {
-        overflow.push(info);
-      }
-
-      if ([pastInset(info, wide, tag), offenders.length < 12].every(Boolean)) {
-        offenders.push(info);
-      }
-
-      if (
-        (Object.hasOwn(interactive, tag) ||
-          element.getAttribute("role") === "button") &&
-        rect.height < 44 &&
-        smallTargets.length < 20
-      ) {
-        smallTargets.push(info);
-      }
+      record(element, info, wide, tag);
     }
 
     return {

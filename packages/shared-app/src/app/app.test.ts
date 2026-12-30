@@ -1397,12 +1397,14 @@ const desktopViewport = {
   pointerCoarse: false,
   width: 1440,
 };
+
 const tabletViewport = {
   height: 1180,
   isNative: false,
   pointerCoarse: false,
   width: 820,
 };
+
 const phoneViewport = {
   height: 844,
   isNative: false,
