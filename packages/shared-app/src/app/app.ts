@@ -193,6 +193,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
+  ReturnedAfterRefresh: {},
   ReturnedToSignIn: {},
   SignedOut: {},
 });
@@ -653,7 +654,7 @@ const shellFor = (
 const pageBodyFor = (
   h: Html.H<AppMessage>,
   model: AppModel,
-  signedIn: boolean,
+  signedIn: boolean | null,
   shellMode: ShellMode
 ) => {
   let body;
@@ -695,6 +696,8 @@ const pageBodyFor = (
       },
       props: { token: model.route.search.token ?? null },
     });
+  } else if (signedIn === null) {
+    body = null;
   } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
     body = SignUpPageNoDeps(h, {
       key: "sign-up",
@@ -1084,9 +1087,16 @@ export const App = Html.component({
 
     ReturnedToSignIn: ($) =>
       $.run(
-        AppNavigation.SignIn.replace().pipe(Command.asNoop),
-        RefreshCurrentUser.make({}).pipe(Command.asNoop)
+        RefreshCurrentUser.make({}).pipe(
+          Command.match({
+            onFailure: () => AppMessageSchema.ReturnedAfterRefresh(),
+            onSuccess: () => AppMessageSchema.ReturnedAfterRefresh(),
+          })
+        )
       ),
+
+    ReturnedAfterRefresh: ($) =>
+      $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     SignedOut: ($) =>
       $.evolve({ syncCycle: (c) => c + 1 }).run(
@@ -1365,9 +1375,11 @@ export const App = Html.component({
   },
 
   view: (h, model) => {
-    const signedIn = AsyncResult.isSuccess(h.queries.session)
-      ? h.queries.session.value
-      : false;
+    const signedIn = AsyncResult.match(h.queries.session, {
+      onFailure: () => false,
+      onInitial: () => null,
+      onSuccess: ({ value }) => value,
+    });
 
     const sessionLoading = AsyncResult.isInitial(h.queries.session);
     const shellMode = shellModeFor(modeInputOf(model));
