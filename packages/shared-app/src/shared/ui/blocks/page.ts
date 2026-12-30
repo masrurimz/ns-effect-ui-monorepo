@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 import { ChevronLeft } from "lucide";
 
+import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "./lucide-icon.ts";
@@ -48,10 +49,16 @@ export const Page = <Msg, Action>(
             action ?? null
           );
 
+  const narrow = options?.wide !== true && options?.title !== undefined;
+
   return h.main
     .id("main-content")
     .class(
-      `mx-auto flex w-full min-w-0 flex-col gap-6 bg-background px-4 pt-5 pb-16 text-foreground sm:px-6 md:px-8 md:pt-7 ${options?.wide === true ? "max-w-230" : "max-w-170"}`
+      cn(
+        "bg-background text-foreground mx-auto flex w-full min-w-0 flex-col gap-6 px-4 pt-5 pb-16 sm:px-6 md:pt-7 xl:px-8",
+        narrow || options?.wide === true ? "max-w-265" : "max-w-170",
+        narrow && "[&>*]:max-w-170"
+      )
     )
     .children(header === null ? [] : [header]);
 };
