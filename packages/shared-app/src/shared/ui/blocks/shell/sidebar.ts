@@ -140,23 +140,56 @@ export const navLinkAttrs = <Msg>(
       preventDefault: true,
     });
 
-export const treeRowHeight = (input: {
+const rowKinds = {
+  child: "min-h-8.5",
+  "child-touch": "min-h-11",
+  menu: "min-h-11.5",
+  "menu-child": "min-h-11.5",
+  row: "min-h-9.5",
+  "row-touch": "min-h-11",
+} as const;
+
+type RowKind = keyof typeof rowKinds;
+
+const rowKindFor = (input: {
   readonly child: boolean;
   readonly sheet: boolean;
   readonly touch: boolean;
-}): string => {
+}): RowKind => {
   if (input.sheet) {
-    return "min-h-11.5 text-[15px]";
+    return input.child ? "menu-child" : "menu";
   }
-
-  const text = input.child ? "text-[13.5px]" : "text-sm";
 
   if (input.touch) {
-    return cn("min-h-11", text);
+    return input.child ? "child-touch" : "row-touch";
   }
 
-  return cn(input.child ? "min-h-8.5" : "min-h-9.5", text);
+  return input.child ? "child" : "row";
 };
+
+const rowTextKinds = {
+  child: "text-[13.5px]",
+  menu: "text-[15px]",
+  row: "text-sm",
+} as const;
+
+const rowTextKindFor = (input: {
+  readonly child: boolean;
+  readonly sheet: boolean;
+}): keyof typeof rowTextKinds => {
+  if (input.sheet) {
+    return "menu";
+  }
+
+  return input.child ? "child" : "row";
+};
+
+const leafWeightKinds = {
+  child: "font-[480]",
+  "child-current": "font-[640]",
+  row: "font-[530]",
+  "row-current": "font-[660]",
+} as const;
 
 export interface LeafLinkOptions<Msg> {
   readonly depth?: number | undefined;
@@ -174,26 +207,33 @@ export const LeafLink = <Msg>(
   const depth = options.depth ?? 0;
   const child = depth >= 1;
 
-  let look = child ? "font-[480]" : "font-[530]";
+  const rowKind = rowKindFor({
+    child,
+    sheet: options.sheet === true,
+    touch: options.touchTargets,
+  });
 
-  if (leaf.current) {
-    look = child ? "font-[640]" : "font-[660]";
-  }
+  const leafWeightKind: keyof typeof leafWeightKinds = leaf.current
+    ? child
+      ? "child-current"
+      : "row-current"
+    : child
+      ? "child"
+      : "row";
 
   const classes = cn(
     `flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
     depth === 0 && "gap-2.75 px-3",
     depth === 1 && "ps-10.5 pe-3",
     depth > 1 && "ps-14 pe-3",
-    treeRowHeight({
-      child,
-      sheet: options.sheet === true,
-      touch: options.touchTargets,
-    }),
+    rowKinds[rowKind],
+    rowTextKinds[
+      rowTextKindFor({ child, sheet: options.sheet === true })
+    ],
     leaf.current
       ? "bg-nav-3 text-nav-foreground"
       : "text-foreground hover:bg-accent",
-    look
+    leafWeightKinds[leafWeightKind]
   );
 
   const link = navLinkAttrs(
@@ -233,11 +273,14 @@ export const BranchRow = <Msg>(
     depth === 0 && "gap-2.75 ps-3",
     depth === 1 && "ps-10.5",
     depth > 1 && "ps-14",
-    treeRowHeight({
-      child,
-      sheet: options.sheet === true,
-      touch: options.touchTargets,
-    }),
+    rowKinds[
+      rowKindFor({
+        child,
+        sheet: options.sheet === true,
+        touch: options.touchTargets,
+      })
+    ],
+    rowTextKinds[rowTextKindFor({ child, sheet: options.sheet === true })],
     branch.current ? "font-[660]" : "hover:bg-accent font-[530]"
   );
 

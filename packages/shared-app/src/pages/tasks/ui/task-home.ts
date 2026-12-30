@@ -6,6 +6,7 @@ import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import { Check, ListChecks, Plus, X } from "lucide";
 
+import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 import { Separator } from "#ui/separator";
@@ -45,69 +46,48 @@ interface TaskListOptions {
   readonly renderAll: boolean;
 }
 
-const TaskMeta = (
-  h: Html.H<TasksPageMessage>,
-  task: Task,
-  due: DueLabel | null,
-  overdue: boolean
-) => {
+const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
   const tag = Str.trim(task.tag);
   const showPriority = task.priority !== "normal";
 
-  if (due === null && !showPriority && tag === "") {
+  if (!showPriority && tag === "") {
     return null;
   }
 
-  const priorityLooks = {
-    high: "font-semibold text-foreground",
-    normal: "",
-  } as const;
-
   return h.p
-    .class("m-0 text-sm leading-5 wrap-anywhere text-muted-foreground")
+    .class("m-0 text-detail wrap-anywhere text-muted-foreground")
     .children(
-      due === null
-        ? null
-        : h.span
-            .attr("data-overdue", String(overdue && !task.done))
-            .class("tabular-nums data-[overdue=true]:text-destructive")
-            .children(
-              h.span.class("sr-only").children("Due "),
-              due.day === null ? due.time : `${due.day}, ${due.time}`
-            ),
-      due !== null && (showPriority || tag !== "") ? " · " : null,
-      showPriority
-        ? h.span
-            .class(priorityLooks[task.priority === "high" ? "high" : "normal"])
-            .children(priorityLabel[task.priority])
-        : null,
+      showPriority ? h.span.children(priorityLabel[task.priority]) : null,
       showPriority && tag !== "" ? " · " : null,
       tag
     );
 };
 
+const dueLooks = {
+  hover:
+    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive",
+  swipe:
+    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive",
+} as const;
+
 const TaskDue = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   label: DueLabel,
-  overdue: boolean
+  options: { readonly overdue: boolean; readonly swipe: boolean }
 ) =>
   h.p
-    .attr("data-overdue", String(overdue && !task.done))
-    .class(
-      "m-0 shrink-0 text-end text-sm leading-5 whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive"
-    )
+    .attr("data-overdue", String(options.overdue && !task.done))
+    .class(dueLooks[options.swipe ? "swipe" : "hover"])
     .children(
       h.span.class("sr-only").children("Due "),
-      label.day === null ? null : h.span.children(`${label.day} `),
+      label.day === null ? null : h.span.children(`${label.day}, `),
       h.span.children(label.time)
     );
 
 const rowLooks = {
-  compact:
-    "group/row relative flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-1",
-  regular:
-    "group/row relative flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-2",
+  compact: "relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
+  regular: "relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
 } as const;
 
 const TaskRow = (
@@ -122,7 +102,6 @@ const TaskRow = (
       : dueLabel(task.dueAt);
 
   const deleteButton = Button(h, {
-    class: compact ? "-me-3.5" : "me-0",
     onPress: TasksPageMessageSchema.DeletedTask({
       id: task.id,
       title: task.title,
@@ -133,12 +112,17 @@ const TaskRow = (
     .attr("aria-label", `Delete ${task.title}`)
     .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
-  return h.div
+  const row = h.div
     .attr("data-task-row", "")
-    .class(rowLooks[compactRows ? "compact" : "regular"])
+    .class(
+      cn(
+        rowLooks[compactRows ? "compact" : "regular"],
+        compact ? "w-full shrink-0 snap-start" : "group/row"
+      )
+    )
     .children(
       Button(h, {
-        class: "min-w-0 shrink grow basis-40",
+        class: "min-w-0 shrink grow",
         onPress: TasksPageMessageSchema.ToggledTask({ id: task.id }),
         size: "touch-inline",
         variant: "bare",
@@ -148,7 +132,7 @@ const TaskRow = (
           h.span
             .attr("data-done", String(task.done))
             .class(
-              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-border bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
             .children(
               task.done
@@ -161,25 +145,42 @@ const TaskRow = (
               h.p
                 .attr("data-done", String(task.done))
                 .class(
-                  "m-0 text-base leading-snug font-semibold break-words text-foreground data-[done=true]:font-normal data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+                  "m-0 text-row-title break-words text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
                 )
                 .children(task.title),
-              TaskMeta(h, task, compact ? due : null, overdue)
+              TaskMeta(h, task)
             )
         ),
-      compact || due === null ? null : TaskDue(h, task, due, overdue),
+      due === null
+        ? null
+        : TaskDue(h, task, due, { overdue, swipe: compact }),
       compact
-        ? deleteButton
+        ? null
         : h.span
             .class(
               "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
             )
             .children(deleteButton)
     );
+
+  if (!compact) {
+    return row;
+  }
+
+  return h.div
+    .class(
+      "flex min-w-0 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+    )
+    .children(
+      row,
+      h.div
+        .class("flex w-16 shrink-0 snap-end items-center justify-center")
+        .children(deleteButton)
+    );
 };
 
 const separatorLooks = {
-  task: "ms-13",
+  task: "ms-13.5",
 } as const;
 
 const RowSeparator = (
@@ -220,20 +221,20 @@ const cardRowLook = (first: boolean, last: boolean): CardRowLook => {
 };
 
 const headerLooks = {
-  normal: "m-0 text-base leading-6 font-semibold text-foreground",
-  overdue: "m-0 text-base leading-6 font-semibold text-destructive",
+  normal: "m-0 text-section text-foreground",
+  overdue: "m-0 text-section text-destructive",
 } as const;
 
 const countLooks = {
-  normal: "text-sm tabular-nums text-muted-foreground",
-  overdue: "text-sm tabular-nums text-destructive",
+  normal: "text-section font-[450] tabular-nums text-muted-foreground",
+  overdue: "text-section font-[450] tabular-nums text-muted-foreground",
 } as const;
 
 const groupHeader = (h: Html.H<TasksPageMessage>, group: DueGroup) => {
   const tone = group.key === "overdue" ? "overdue" : "normal";
 
   return h.div
-    .class("flex flex-row items-baseline gap-2 pb-2.5")
+    .class("flex flex-row items-baseline gap-1.25 px-1 pb-2")
     .children(
       h.h2.class(headerLooks[tone]).children(group.title),
       h.span.class(countLooks[tone]).children(String(group.tasks.length))
@@ -242,7 +243,7 @@ const groupHeader = (h: Html.H<TasksPageMessage>, group: DueGroup) => {
 
 const spacedLooks = {
   first: "min-w-0",
-  spaced: "min-w-0 pt-6",
+  spaced: "min-w-0 pt-5.5",
 } as const;
 
 const spaced = (
@@ -541,9 +542,7 @@ const homeDate = (
 ) =>
   h.p
     .id("home-date")
-    .class(
-      "m-0 -mt-4 min-w-0 wrap-anywhere text-base leading-6 text-muted-foreground"
-    )
+    .class("m-0 -mt-5 min-w-0 wrap-anywhere text-body text-muted-foreground")
     .children(dateLabelFor(options.now, options.timeZone, options.locale));
 
 export interface HomeOptions {
@@ -570,7 +569,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     compact,
     compactRows: options.compactRows,
     dueLabel: dueLabeller({ locale, now, timeZone }),
-    itemSize: options.compactRows ? 53 : 65,
+    itemSize: options.compactRows ? 53 : 62,
     renderAll: options.renderAll,
   };
 

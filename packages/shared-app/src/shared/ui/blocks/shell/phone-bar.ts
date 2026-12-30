@@ -137,7 +137,7 @@ export const PhoneBar = <Msg>(
       : h.nav
           .attr("aria-label", options.tabsLabel)
           .class(
-            "bg-card/86 shadow-float pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1"
+            "glass pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1"
           )
           .onMount(
             ScrollTabIntoView({

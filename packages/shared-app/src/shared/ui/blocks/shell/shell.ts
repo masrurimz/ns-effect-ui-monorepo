@@ -91,7 +91,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
   const barVisible =
     mode === "bar" && phoneBar !== null && !options.keyboardOpen;
 
-  const panelClasses = {
+  const panelKinds = {
     bar: "relative min-h-0 flex-1 overflow-y-auto bg-background @container",
     barWithPlace:
       "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background @container",
@@ -99,15 +99,15 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
       "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background @container",
   } as const;
 
-  let panelClass: keyof typeof panelClasses = "framed";
+  let panelKind: keyof typeof panelKinds = "framed";
 
   if (mode === "bar") {
-    panelClass = barVisible ? "barWithPlace" : "bar";
+    panelKind = barVisible ? "barWithPlace" : "bar";
   }
 
   const panel = h.div
     .id("shell-panel")
-    .class(panelClasses[panelClass])
+    .class(panelKinds[panelKind])
     .children(
       options.body,
       barVisible

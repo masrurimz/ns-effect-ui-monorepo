@@ -28,7 +28,7 @@ export const Page = <Msg, Action>(
     options?.title === undefined
       ? null
       : h.div
-          .class("flex flex-wrap items-start justify-between gap-3")
+          .class("flex min-h-11 flex-wrap items-center justify-between gap-3")
           .children(
             h.div
               .class("min-w-0")
@@ -37,13 +37,11 @@ export const Page = <Msg, Action>(
                   ? null
                   : h.p
                       .class(
-                        "m-0 mb-1 text-xs leading-4 font-medium text-muted-foreground"
+                        "m-0 mb-0.5 hidden text-[12.5px] leading-4 font-[560] text-muted-foreground sm:block"
                       )
                       .children(options.eyebrow),
                 h.h1
-                  .class(
-                    "m-0 text-3xl leading-9 font-bold tracking-tight text-foreground"
-                  )
+                  .class("m-0 text-title text-foreground")
                   .children(options.title)
               ),
             action ?? null
@@ -55,9 +53,9 @@ export const Page = <Msg, Action>(
     .id("main-content")
     .class(
       cn(
-        "bg-background text-foreground mx-auto flex w-full min-w-0 flex-col gap-6 px-4 pt-5 pb-16 sm:px-6 md:pt-7 xl:px-8",
-        narrow || options?.wide === true ? "max-w-265" : "max-w-170",
-        narrow && "[&>*]:max-w-170"
+        "bg-background text-foreground mx-auto flex w-full min-w-0 flex-col gap-5.5 px-4 pt-3.5 pb-16 sm:px-6 sm:pt-6.5 @min-[860px]:gap-6 @min-[860px]:px-9 @min-[860px]:pt-7.5",
+        narrow || options?.wide === true ? "max-w-265" : "max-w-180",
+        narrow && "[&>*]:max-w-180"
       )
     )
     .children(header === null ? [] : [header]);
