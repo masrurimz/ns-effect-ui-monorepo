@@ -188,7 +188,7 @@ describe("shellGroupsFor on a three-level tree", () => {
 });
 
 describe("shellGroupsFor on the app menu", () => {
-  it("tones Tasks today with nav-2 parent and no other fills", () => {
+  it("tones Tasks today with nav-1 parent and no other fills", () => {
     const resolved = Option.getOrThrow(resolveNav(spaces, "TasksToday"));
 
     const groups = shellGroupsFor(resolved, hrefForPage, {
@@ -202,9 +202,9 @@ describe("shellGroupsFor on the app menu", () => {
     const upcoming = nodeById(items, "upcoming");
 
     assert.strictEqual(today.tone, "nav-3");
-    assert.strictEqual(tasks.tone, "nav-2");
+    assert.strictEqual(tasks.tone, "nav-1");
     assert.strictEqual(tasks.expanded, true);
-    assert.deepStrictEqual([...tasks.behind], ["nav-2"]);
+    assert.deepStrictEqual([...tasks.behind], ["nav-1"]);
     assert.strictEqual(upcoming.tone, null);
     assert.strictEqual(today.href, "/tasks/today");
     assert.strictEqual(tasks.href, "/tasks/today");

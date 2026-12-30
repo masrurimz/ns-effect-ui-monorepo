@@ -247,7 +247,9 @@ export const LeafLink = <Msg>(
     depth > 1 && "ps-14 pe-3",
     rowKinds[rowKind],
     leafTextLook,
-    leaf.current ? "text-nav-foreground" : "text-foreground hover:bg-accent"
+    leaf.current
+      ? "text-nav-foreground font-semibold"
+      : "text-foreground hover:bg-accent"
   );
 
   const link = navLinkAttrs(
@@ -484,7 +486,7 @@ const RailLeafLink = <Msg>(
     const link = navLinkAttrs(
       h.a
         .class(
-          `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
         .attr("aria-current", leaf.current ? "page" : undefined)
         .attr("aria-label", leaf.label),

@@ -29,9 +29,13 @@ export interface ShellBranchState {
   readonly openIds: readonly string[];
 }
 
-const toneForDistance = (distance: number): ShellTone => {
+const toneFor = (index: number, distance: number): ShellTone => {
   if (distance <= 0) {
     return "nav-3";
+  }
+
+  if (index === 0) {
+    return "nav-1";
   }
 
   return distance === 1 ? "nav-2" : "nav-1";
@@ -59,7 +63,7 @@ const behindFor = <Page extends string>(
   const behind: ("nav-1" | "nav-2")[] = [];
 
   for (const [position] of Arr.take(parents, branchIndex + 1).entries()) {
-    const tone = toneForDistance(parents.length - position);
+    const tone = toneFor(position, parents.length - position);
 
     if (tone === "nav-1" || tone === "nav-2") {
       behind.push(tone);
@@ -120,7 +124,7 @@ const toShellNode = <Page extends string>(
     id: node.id,
     label: node.label,
     openPage: openPage(node),
-    tone: ancestor ? toneForDistance(distance) : null,
+    tone: ancestor ? toneFor(branchIndex, distance) : null,
   };
 
   return branch;
