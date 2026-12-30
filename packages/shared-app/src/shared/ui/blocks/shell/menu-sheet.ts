@@ -15,6 +15,7 @@ export interface MenuSheetOptions<Msg> {
   readonly messages: ShellMessages<Msg>;
   readonly name: string;
   readonly open: boolean;
+  readonly tenantId?: string | undefined;
   readonly tile: "user" | "workspace";
   readonly user: ShellUser;
 }
@@ -41,7 +42,10 @@ export const MenuSheet = <Msg>(
           .children(
             options.tile === "user"
               ? UserTile(h, { user: options.user })
-              : WorkspaceTile(h, { name: options.name }),
+              : WorkspaceTile(h, {
+                  name: options.name,
+                  tenantId: options.tenantId,
+                }),
             h.span
               .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
               .children(

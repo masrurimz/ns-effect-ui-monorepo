@@ -108,7 +108,11 @@ const ResultRow = <Msg>(
     .attr("tabindex", "-1")
     .children(
       item.kind === "workspace"
-        ? WorkspaceTile(h, { name: item.label, small: true })
+        ? WorkspaceTile(h, {
+            name: item.label,
+            small: true,
+            tenantId: item.tenantId ?? undefined,
+          })
         : LucideIcon(h, { class: "size-4 shrink-0", icon: item.icon }),
       h.span
         .class("min-h-0 min-w-0 flex-1 truncate text-start")
