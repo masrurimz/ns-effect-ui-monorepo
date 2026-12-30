@@ -1,6 +1,7 @@
 import type { HapticStyle } from "@effect/ui-nativescript/Platform";
 import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, layer } from "@effect/vitest";
+import type { InviteRole } from "@ns-effect-ui/contracts";
 import { Forbidden, TaskNotFound, initialTasks } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
@@ -357,7 +358,10 @@ const inviteMemberLayerFor = (options?: {
       Effect.gen(function* buildRecordingInvite() {
         const client = yield* AccessClient;
 
-        return (input: { readonly email: string; readonly roleKey: string }) =>
+        return (input: {
+          readonly email: string;
+          readonly roleKey: InviteRole;
+        }) =>
           Effect.sync(() => {
             emails.push(input.email);
           }).pipe(Effect.andThen(client.createInvite(input)));
@@ -370,7 +374,10 @@ const inviteMemberLayerFor = (options?: {
       Effect.gen(function* buildFailingInvite() {
         const attempts = yield* Ref.make(0);
 
-        return (input: { readonly email: string; readonly roleKey: string }) =>
+        return (input: {
+          readonly email: string;
+          readonly roleKey: InviteRole;
+        }) =>
           Effect.gen(function* runInvite() {
             const attempt = yield* Ref.updateAndGet(attempts, Num.increment);
 
@@ -427,9 +434,12 @@ const deleteTaskLayerFor = (options?: {
             return yield* new TaskNotFound({ id });
           }
 
-          yield* client["tasks.delete"]({ id });
-
-          return yield* Effect.void;
+          yield* client["tasks.delete"]({ id }).pipe(
+            Effect.matchEffect({
+              onFailure: () => Effect.fail(new TaskNotFound({ id })),
+              onSuccess: () => Effect.void,
+            })
+          );
         });
     })
   );
