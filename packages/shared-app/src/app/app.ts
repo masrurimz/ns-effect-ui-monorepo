@@ -186,6 +186,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   RequestedOpenPriority: {},
   RequestedOpenTag: {},
   RequestedSignIn: {},
+  RequestedSignOut: {},
   RequestedSignUp: {},
   SelectedDraftPriority: { priority: PrioritySchema },
   ToggledCompactMode: { checked: Schema.Boolean },
@@ -742,7 +743,7 @@ const pageBodyFor = (
       key: "account",
       onEmit: {
         RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
-        SignedOut: () => AppMessageSchema.SignedOut(),
+        RequestedSignOut: () => AppMessageSchema.RequestedSignOut(),
         ToggledCompactMode: ({ checked }) =>
           AppMessageSchema.ToggledCompactMode({ checked }),
         ToggledHaptics: ({ checked }) =>
@@ -1071,6 +1072,8 @@ export const App = Html.component({
 
     RequestedSignIn: ($) =>
       $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
+
+    RequestedSignOut: ($) => $.run(signOutCommand()),
 
     RequestedSignUp: ($) =>
       $.run(AppNavigation.SignUp.push().pipe(Command.asNoop)),
