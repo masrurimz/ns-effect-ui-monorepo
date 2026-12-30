@@ -1,7 +1,18 @@
 import type { Task } from "@ns-effect-ui/domain";
 import { Array as Arr, DateTime, Order } from "effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+
+export const TaskViewSchema = Schema.Literals([
+  "all",
+  "done",
+  "home",
+  "today",
+  "upcoming",
+]);
+
+export type TaskView = typeof TaskViewSchema.Type;
 
 export type DueGroupKey = "done" | "none" | "overdue" | "today" | "upcoming";
 
@@ -145,8 +156,6 @@ export const dueLabeller = (input: {
   };
 };
 
-export type TaskViewName = "all" | "done" | "home" | "today" | "upcoming";
-
 export interface ViewTasks {
   readonly done: readonly Task[];
   readonly groups: readonly DueGroup[];
@@ -154,7 +163,7 @@ export interface ViewTasks {
 
 export const tasksForView = (
   grouped: GroupedTasks,
-  view: TaskViewName,
+  view: TaskView,
   now: DateTime.Utc,
   timeZone: string
 ): ViewTasks => {
@@ -213,6 +222,30 @@ export const tasksForView = (
     done: [],
     groups: [...present(["overdue"]), ...todayGroup, ...present(["none"])],
   };
+};
+
+export interface HomeProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+export const homeProgress = (
+  grouped: GroupedTasks,
+  now: DateTime.Utc,
+  timeZone: string
+): HomeProgress | null => {
+  const due = Arr.flatMap(
+    tasksForView(grouped, "home", now, timeZone).groups,
+    (group) =>
+      group.key === "overdue" || group.key === "today" ? group.tasks : []
+  );
+
+  return due.length === 0
+    ? null
+    : {
+        done: Arr.filter(due, (task) => task.done).length,
+        total: due.length,
+      };
 };
 
 export const greetingFor = (

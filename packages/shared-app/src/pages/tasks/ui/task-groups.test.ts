@@ -9,6 +9,7 @@ import {
   greetingFor,
   groupTasks,
   dueLabeller,
+  homeProgress,
   taskSummary,
   tasksForView,
 } from "./task-groups.ts";
@@ -202,6 +203,42 @@ describe("task groups", () => {
         (group) => [group.title, ...Arr.map(group.tasks, ({ id }) => id)]
       ),
       [["Today", "before midnight"]]
+    );
+  });
+
+  it("counts only overdue and today tasks for home progress", () => {
+    const grouped = groupTasks(
+      [
+        task("undated", null),
+        task("later", "2027-01-03T17:00:00Z"),
+        task("tonight", "2026-12-28T16:59:59Z"),
+        task("finished today", "2026-12-28T10:00:00Z", true),
+        task("finished earlier", "2026-12-01T10:00:00Z", true),
+        task("yesterday", "2026-12-27T10:00:00Z"),
+      ],
+      now,
+      timeZone
+    );
+
+    assert.deepStrictEqual(homeProgress(grouped, now, timeZone), {
+      done: 1,
+      total: 3,
+    });
+    assert.strictEqual(
+      homeProgress(
+        groupTasks(
+          [task("undated", null), task("later", "2027-01-03T17:00:00Z")],
+          now,
+          timeZone
+        ),
+        now,
+        timeZone
+      ),
+      null
+    );
+    assert.strictEqual(
+      homeProgress(groupTasks([], now, timeZone), now, timeZone),
+      null
     );
   });
 
