@@ -12,6 +12,19 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 const run = process.argv[2] ?? "websweep";
 
+const selector = (process.argv[3] ?? "").split(",").filter(Boolean);
+
+const widthSelected = (width: number): boolean =>
+  selector.length === 0 || selector.includes(String(width));
+
+const cellSelected = (cell: FitCell): boolean =>
+  selector.length === 0 ||
+  selector.some(
+    (token) => token === cell.name || token === `${cell.name}@${cell.width}`
+  );
+
+const coarseSelected = selector.length === 0 || selector.includes("coarse");
+
 const stateFile = path.join(root, ".verify", run, "state.json");
 
 const outputDir = path.join(root, "artifacts", "verify", "websweep");
@@ -2232,35 +2245,51 @@ try {
 
   await seedTasks(page, 1);
 
-  await runWidths(page, base, requiredWidths, 0, true, "width");
-
-  await runWidths(page, base, probeWidths, 0, false, "probe");
-
-  await runFitCells(page, base, fitCells);
-
-  const coarseContext = await browser.newContext({
-    hasTouch: true,
-    isMobile: true,
-    viewport: { height: 768, width: 1024 },
-  });
-
-  const coarsePage = await coarseContext.newPage();
-
-  coarsePage.on("pageerror", (error) => {
-    failures.push(`page error: ${error.message}`);
-  });
-
-  const coarseResult = await runCoarseCell(coarsePage, base);
-
-  results.push(coarseResult);
-
-  failures.push(...coarseResult.failures);
-
-  console.log(
-    `coarse 1024: ${coarseResult.presentation} ${coarseResult.failures.length} failure(s)`
+  await runWidths(
+    page,
+    base,
+    requiredWidths.filter(widthSelected),
+    0,
+    true,
+    "width"
   );
 
-  await coarseContext.close();
+  await runWidths(
+    page,
+    base,
+    probeWidths.filter(widthSelected),
+    0,
+    false,
+    "probe"
+  );
+
+  await runFitCells(page, base, fitCells.filter(cellSelected));
+
+  if (coarseSelected) {
+    const coarseContext = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { height: 768, width: 1024 },
+    });
+
+    const coarsePage = await coarseContext.newPage();
+
+    coarsePage.on("pageerror", (error) => {
+      failures.push(`page error: ${error.message}`);
+    });
+
+    const coarseResult = await runCoarseCell(coarsePage, base);
+
+    results.push(coarseResult);
+
+    failures.push(...coarseResult.failures);
+
+    console.log(
+      `coarse 1024: ${coarseResult.presentation} ${coarseResult.failures.length} failure(s)`
+    );
+
+    await coarseContext.close();
+  }
 } finally {
   await browser.close();
 
