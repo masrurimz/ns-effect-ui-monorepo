@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import postcss from "postcss";
@@ -26,5 +27,21 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
     expect(result.css).toMatch(
       /\.grid-cols-3\s*\{[^}]*grid-template-columns:\s*1fr 1fr 1fr/u
     );
+  });
+
+  it("leaves no animation declaration in the phone stylesheet and keeps its theme rules", async () => {
+    const file = path.resolve(appDir, "src/app.css");
+
+    const result = await postcss(nativeCssPlugins(appDir)).process(
+      readFileSync(file, "utf-8"),
+      { from: file }
+    );
+
+    expect(result.css).toMatch(
+      /\.bg-background\s*\{\s*background-color:\s*var\(--background\)/u
+    );
+    expect(result.css).toMatch(/--background:\s*#fff(?:fff)?\b/u);
+    expect(result.css).not.toMatch(/[{;]\s*animation(?:-[a-z-]+)?\s*:/u);
+    expect(result.css).not.toMatch(/@keyframes/u);
   });
 });
