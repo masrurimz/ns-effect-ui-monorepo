@@ -1,5 +1,9 @@
 export { TriggerHaptic } from "./haptic.ts";
 
+export { Device } from "./device.ts";
+
+export type { DeviceModel } from "./device.ts";
+
 export { browserViewport, FetchSnapshot } from "./snapshot.ts";
 
 export type { Snapshot } from "./snapshot.ts";
@@ -10,11 +14,7 @@ export { isCompactRail, shellModeFor } from "./shell-mode.ts";
 
 export type { ShellMode, ShellModeInput } from "./shell-mode.ts";
 
-export {
-  makeTestViewport,
-  nativeViewportState,
-  watchViewport,
-} from "./viewport.ts";
+export { makeTestViewport } from "./viewport.ts";
 
 export {
   SidebarPreference,
