@@ -71,29 +71,30 @@ export interface PhoneBarPlace {
   readonly tile: "user" | "workspace" | null;
 }
 
-export interface PhoneBarUp {
+export interface PhoneBarUp<Page = string> {
   readonly href: string;
   readonly label: string;
-  readonly page: string;
+  readonly page: Page;
 }
 
-export interface PhoneBarOptions<Msg> {
+export interface PhoneBarOptions<Msg, Page = string> {
   readonly accountHref: string;
+  readonly accountPage: Page;
   readonly formOnly: boolean;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly place: PhoneBarPlace;
   readonly showNewTask: boolean;
-  readonly tabs: readonly ShellNode[];
+  readonly tabs: readonly ShellNode<Page>[];
   readonly tabsLabel: string;
-  readonly up: PhoneBarUp | null;
+  readonly up: PhoneBarUp<Page> | null;
   readonly user: ShellUser;
 }
 
-const TabLink = <Msg>(
+const TabLink = <Msg, Page>(
   h: Html.H<Msg>,
   options: {
-    readonly messages: ShellMessages<Msg>;
-    readonly node: ShellNode;
+    readonly messages: ShellMessages<Msg, Page>;
+    readonly node: ShellNode<Page>;
   }
 ) => {
   const { node } = options;
@@ -128,9 +129,9 @@ const TabLink = <Msg>(
   );
 };
 
-export const PhoneBar = <Msg>(
+export const PhoneBar = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: PhoneBarOptions<Msg>
+  options: PhoneBarOptions<Msg, Page>
 ) => {
   const { messages } = options;
 
@@ -267,7 +268,7 @@ export const PhoneBar = <Msg>(
         "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full no-underline"
       )
       .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: "Account" }
+    { href: options.accountHref, messages, page: options.accountPage }
   ).children(UserTile(h, { size: "xs", user: options.user }));
 
   const crumb = h.div

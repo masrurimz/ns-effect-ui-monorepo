@@ -10,27 +10,8 @@ export type NavTravel = "cross" | "fall" | "next" | "none" | "prev" | "rise";
 export const travelTypeTo = (
   spaces: readonly NavSpace<AppPage, SpaceId>[],
   from: AppPage,
-  to: string
-): string | null => {
-  switch (to) {
-    case "Account":
-    case "AccountSettings":
-    case "AccountWorkspaces":
-    case "Charts":
-    case "Home":
-    case "Members":
-    case "TasksAll":
-    case "TasksDone":
-    case "TasksToday":
-    case "TasksUpcoming": {
-      return travelType(spaces, from, to);
-    }
-
-    default: {
-      return "page-cross";
-    }
-  }
-};
+  to: AppPage
+): string | null => travelType(spaces, from, to);
 
 export const travelKind = (
   spaces: readonly NavSpace<AppPage, SpaceId>[],

@@ -104,7 +104,9 @@ export const ScrollCurrentIntoView = Mount.make(
 
 const ignoreSettled = (): undefined => undefined;
 
-const currentLeafIdOf = (groups: readonly ShellGroup[]): string | null => {
+const currentLeafIdOf = <Page>(
+  groups: readonly ShellGroup<Page>[]
+): string | null => {
   const found = Arr.findFirst(
     Arr.flatMap(groups, (group) => group.items),
     (node) => node.current
@@ -113,7 +115,7 @@ const currentLeafIdOf = (groups: readonly ShellGroup[]): string | null => {
   return Option.isNone(found) ? null : currentLeafIdOfNode(found.value);
 };
 
-const currentLeafIdOfNode = (node: ShellNode): string | null => {
+const currentLeafIdOfNode = <Page>(node: ShellNode<Page>): string | null => {
   if (!isShellBranch(node)) {
     return node.id;
   }
@@ -124,7 +126,7 @@ const currentLeafIdOfNode = (node: ShellNode): string | null => {
 };
 
 export const primaryClick =
-  <Msg>(toMessage: (page: string) => Msg, page: string) =>
+  <Msg, Page>(toMessage: (page: Page) => Msg, page: Page) =>
   (payload: Html.ClickPayload): Msg | undefined =>
     payload.button === 0 &&
     !payload.ctrl &&
@@ -134,12 +136,12 @@ export const primaryClick =
       ? toMessage(page)
       : undefined;
 
-export const navLinkAttrs = <Msg>(
+export const navLinkAttrs = <Msg, Page>(
   element: Html.Element<Msg, never, Html.Events, HTMLAnchorElement, "a">,
   options: {
     readonly href: string;
-    readonly messages: ShellMessages<Msg>;
-    readonly page: string;
+    readonly messages: ShellMessages<Msg, Page>;
+    readonly page: Page;
   }
 ) =>
   element
@@ -200,17 +202,17 @@ const textKindFor = (input: {
   return input.child ? "child" : "row";
 };
 
-export interface LeafLinkOptions<Msg> {
+export interface LeafLinkOptions<Msg, Page = string> {
   readonly depth?: number | undefined;
-  readonly leaf: ShellLeaf;
-  readonly messages: ShellMessages<Msg>;
+  readonly leaf: ShellLeaf<Page>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
-export const LeafLink = <Msg>(
+export const LeafLink = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: LeafLinkOptions<Msg>
+  options: LeafLinkOptions<Msg, Page>
 ) => {
   const { leaf } = options;
   const depth = options.depth ?? 0;
@@ -271,17 +273,17 @@ export const LeafLink = <Msg>(
   );
 };
 
-export interface BranchRowOptions<Msg> {
-  readonly branch: ShellBranch;
+export interface BranchRowOptions<Msg, Page = string> {
+  readonly branch: ShellBranch<Page>;
   readonly depth?: number | undefined;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
-export const BranchRow = <Msg>(
+export const BranchRow = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: BranchRowOptions<Msg>
+  options: BranchRowOptions<Msg, Page>
 ) => {
   const { branch } = options;
   const depth = options.depth ?? 0;
@@ -357,16 +359,16 @@ export const BranchRow = <Msg>(
     );
 };
 
-export interface TreeNodeOptions<Msg> {
-  readonly messages: ShellMessages<Msg>;
+export interface TreeNodeOptions<Msg, Page = string> {
+  readonly messages: ShellMessages<Msg, Page>;
   readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
-export const OpenNode = <Msg>(
+export const OpenNode = <Msg, Page = string>(
   h: Html.H<Msg>,
-  node: ShellNode,
-  options: TreeNodeOptions<Msg>,
+  node: ShellNode<Page>,
+  options: TreeNodeOptions<Msg, Page>,
   depth = 0
 ):
   | Html.Element<Msg, never, Html.Events, HTMLAnchorElement, "a">
@@ -405,16 +407,16 @@ export const OpenNode = <Msg>(
   );
 };
 
-export interface ShellTreeOptions<Msg> {
-  readonly groups: readonly ShellGroup[];
-  readonly messages: ShellMessages<Msg>;
+export interface ShellTreeOptions<Msg, Page = string> {
+  readonly groups: readonly ShellGroup<Page>[];
+  readonly messages: ShellMessages<Msg, Page>;
   readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
-export const ShellTree = <Msg>(
+export const ShellTree = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: ShellTreeOptions<Msg>
+  options: ShellTreeOptions<Msg, Page>
 ) =>
   h.div.class("flex min-h-0 flex-col gap-3 pt-0.5").children(
     ...Arr.map(options.groups, (group) => {
@@ -453,12 +455,14 @@ const currentHue = (
     Arr.findFirst(workspaces ?? [], (workspace) => workspace.current)
   )?.hue;
 
-const collectLeaves = (node: ShellNode): readonly ShellLeaf[] =>
+const collectLeaves = <Page>(
+  node: ShellNode<Page>
+): readonly ShellLeaf<Page>[] =>
   isShellBranch(node)
     ? Arr.flatMap(node.children, (child) => collectLeaves(child))
     : [node];
 
-const currentLeafOf = (node: ShellNode): ShellLeaf | null => {
+const currentLeafOf = <Page>(node: ShellNode<Page>): ShellLeaf<Page> | null => {
   if (!isShellBranch(node)) {
     return node.current ? node : null;
   }
@@ -472,16 +476,16 @@ const currentLeafOf = (node: ShellNode): ShellLeaf | null => {
   return currentLeafOf(found.value);
 };
 
-interface RailNodeOptions<Msg> {
+interface RailNodeOptions<Msg, Page = string> {
   readonly compact: boolean;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly railStackOpenId: string | null;
   readonly touchTargets: boolean;
 }
 
-const RailLeafLink = <Msg>(
+const RailLeafLink = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: RailNodeOptions<Msg> & { readonly leaf: ShellLeaf }
+  options: RailNodeOptions<Msg, Page> & { readonly leaf: ShellLeaf<Page> }
 ) => {
   const { leaf } = options;
 
@@ -533,9 +537,9 @@ const RailLeafLink = <Msg>(
   );
 };
 
-const RailStack = <Msg>(
+const RailStack = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: RailNodeOptions<Msg> & { readonly branch: ShellBranch }
+  options: RailNodeOptions<Msg, Page> & { readonly branch: ShellBranch<Page> }
 ) => {
   const { branch } = options;
   const current = currentLeafOf(branch);
@@ -561,7 +565,7 @@ const RailStack = <Msg>(
     readonly tone: Exclude<ShellTone, null>;
   }[] = [];
 
-  let pathNode: ShellNode = branch;
+  let pathNode: ShellNode<Page> = branch;
 
   while (isShellBranch(pathNode)) {
     bands.push({
@@ -569,7 +573,7 @@ const RailStack = <Msg>(
       tone: pathNode.tone ?? (bands.length === 0 ? "nav-1" : "nav-2"),
     });
 
-    const next: Option.Option<ShellNode> = Arr.findFirst(
+    const next: Option.Option<ShellNode<Page>> = Arr.findFirst(
       pathNode.children,
       (child) => child.current
     );
@@ -702,25 +706,26 @@ const RailStack = <Msg>(
   });
 };
 
-const RailNode = <Msg>(
+const RailNode = <Msg, Page = string>(
   h: Html.H<Msg>,
-  node: ShellNode,
-  options: RailNodeOptions<Msg>
+  node: ShellNode<Page>,
+  options: RailNodeOptions<Msg, Page>
 ) =>
   isShellBranch(node)
     ? RailStack(h, { ...options, branch: node })
     : RailLeafLink(h, { ...options, leaf: node });
 
-export interface SidebarOpenOptions<Msg> {
+export interface SidebarOpenOptions<Msg, Page = string> {
   readonly accountHref: string;
+  readonly accountPage: Page;
   readonly back: {
     readonly href: string;
     readonly label: string;
-    readonly page: string;
+    readonly page: Page;
   } | null;
-  readonly groups: readonly ShellGroup[];
+  readonly groups: readonly ShellGroup<Page>[];
   readonly kind: string;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile: "user" | "workspace";
@@ -729,9 +734,9 @@ export interface SidebarOpenOptions<Msg> {
   readonly workspaceOpen: boolean;
 }
 
-export const SidebarOpen = <Msg>(
+export const SidebarOpen = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: SidebarOpenOptions<Msg>
+  options: SidebarOpenOptions<Msg, Page>
 ) => {
   const { messages } = options;
 
@@ -853,7 +858,7 @@ export const SidebarOpen = <Msg>(
         `flex min-h-13.5 shrink-0 items-center gap-2.75 rounded-md px-2.5 no-underline hover:bg-accent ${pressLook}`
       )
       .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: "Account" }
+    { href: options.accountHref, messages, page: options.accountPage }
   ).children(
     UserTile(h, { user: options.user }),
     h.span
@@ -933,13 +938,14 @@ export const SidebarOpen = <Msg>(
     );
 };
 
-export interface SidebarRailOptions<Msg> {
+export interface SidebarRailOptions<Msg, Page = string> {
   readonly accountHref: string;
+  readonly accountPage: Page;
   readonly back: boolean;
   readonly compact: boolean;
-  readonly groups: readonly ShellGroup[];
+  readonly groups: readonly ShellGroup<Page>[];
   readonly kind: string;
-  readonly messages: ShellMessages<Msg>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
   readonly railStackOpenId: string | null;
   readonly switcher: SwitcherContentOptions<Msg>;
@@ -949,9 +955,9 @@ export interface SidebarRailOptions<Msg> {
   readonly workspaceOpen: boolean;
 }
 
-export const SidebarRail = <Msg>(
+export const SidebarRail = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: SidebarRailOptions<Msg>
+  options: SidebarRailOptions<Msg, Page>
 ) => {
   const { compact, messages } = options;
 
@@ -1020,7 +1026,7 @@ export const SidebarRail = <Msg>(
         "relative mt-auto grid min-h-11 min-w-11 shrink-0 place-items-center no-underline"
       )
       .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: "Account" }
+    { href: options.accountHref, messages, page: options.accountPage }
   ).children(UserTile(h, { user: options.user }));
 
   return h.nav

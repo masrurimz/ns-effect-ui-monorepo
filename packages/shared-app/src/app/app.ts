@@ -2,7 +2,6 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
@@ -79,7 +78,7 @@ import {
   shellUserFor,
   workspaceOptionsFor,
 } from "./navigation/shell-view.ts";
-import { pageOf, spaces } from "./navigation/spaces.ts";
+import { AppPageSchema, pageOf, spaces } from "./navigation/spaces.ts";
 import type { AppPage } from "./navigation/spaces.ts";
 import { travelType, travelTypeTo } from "./navigation/transition-direction.ts";
 import { AppRoute } from "./routes.ts";
@@ -139,7 +138,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
     height: Schema.Finite,
     visible: Schema.Boolean,
   },
-  Navigated: { page: Schema.String },
+  Navigated: { page: AppPageSchema },
   NewTaskRequested: {},
   OpenedRailStack: { branchId: Schema.String },
   OpenedSearch: { triggerId: Schema.String },
@@ -150,7 +149,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
     id: Schema.String,
     kind: Schema.Literals(["new-task", "page", "sign-out", "workspace"]),
     label: Schema.String,
-    page: Schema.NullOr(Schema.String),
+    page: Schema.NullOr(AppPageSchema),
     tenantId: Schema.NullOr(Schema.String),
   },
   SearchMoved: { delta: Schema.Finite },
@@ -251,27 +250,20 @@ const modeInputOf = (model: AppModel): ShellModeInput => ({
 const navTravel = (model: AppModel, to: AppPage): string | null =>
   model.reducedMotion ? null : travelType(spaces, pageOf(model.route._tag), to);
 
-const pushPage = (page: string) => {
-  const pushes = {
-    Account: () => AppNavigation.Account.push(),
-    AccountSettings: () => AppNavigation.AccountSettings.push(),
-    AccountWorkspaces: () => AppNavigation.AccountWorkspaces.push(),
-    Charts: () => AppNavigation.Charts.push(),
-    Home: () => AppNavigation.Home.push(),
-    Members: () => AppNavigation.Members.push(),
-    NewTask: () => AppNavigation.NewTask.push(),
-    TasksAll: () => AppNavigation.TasksAll.push(),
-    TasksDone: () => AppNavigation.TasksDone.push(),
-    TasksToday: () => AppNavigation.TasksToday.push(),
-    TasksUpcoming: () => AppNavigation.TasksUpcoming.push(),
-  };
-
-  const entry = Option.getOrUndefined(
-    Arr.findFirst(Rec.toEntries(pushes), ([name]) => name === page)
-  );
-
-  return entry === undefined ? null : entry[1]().pipe(Command.asNoop);
+const pagePushes = {
+  Account: AppNavigation.Account.push(),
+  AccountSettings: AppNavigation.AccountSettings.push(),
+  AccountWorkspaces: AppNavigation.AccountWorkspaces.push(),
+  Charts: AppNavigation.Charts.push(),
+  Home: AppNavigation.Home.push(),
+  Members: AppNavigation.Members.push(),
+  TasksAll: AppNavigation.TasksAll.push(),
+  TasksDone: AppNavigation.TasksDone.push(),
+  TasksToday: AppNavigation.TasksToday.push(),
+  TasksUpcoming: AppNavigation.TasksUpcoming.push(),
 };
+
+const pushPage = (page: AppPage) => pagePushes[page].pipe(Command.asNoop);
 
 const bareRouteTags = new Set<RouteTag>([
   "ForgotPassword",
@@ -305,7 +297,7 @@ const searchGroupsFromView = (view: WorkspacesView | null) => {
   return searchGroupsFor(name, options);
 };
 
-const shellMessages: ShellMessages<AppMessage> = {
+const shellMessages: ShellMessages<AppMessage, AppPage> = {
   onActivateSearchItem: (item) =>
     AppMessageSchema.SearchActivated({
       href: item.href,
@@ -336,7 +328,7 @@ const shellMessages: ShellMessages<AppMessage> = {
 
 const isShellBody = (
   value: unknown
-): value is ShellOptions<AppMessage>["body"] =>
+): value is ShellOptions<AppMessage, AppPage>["body"] =>
   typeof value === "object" && value !== null;
 
 const hueClassNames = {
@@ -384,7 +376,7 @@ const phoneBarFor = (
   user: ShellUser,
   branchState: ShellBranchState,
   workspaceName: string
-): PhoneBarOptions<AppMessage> => {
+): PhoneBarOptions<AppMessage, AppPage> => {
   const isNewTaskRoute = Predicate.isTagged("NewTask")(model.route);
   const { parents } = resolved;
   const outer = Option.getOrUndefined(Arr.get(parents, 0));
@@ -400,8 +392,8 @@ const phoneBarFor = (
     }),
   });
 
-  let place: PhoneBarOptions<AppMessage>["place"];
-  let up: PhoneBarOptions<AppMessage>["up"] = spaceUp;
+  let place: PhoneBarOptions<AppMessage, AppPage>["place"];
+  let up: PhoneBarOptions<AppMessage, AppPage>["up"] = spaceUp;
 
   if (isNewTaskRoute) {
     place = { current: "New task", tile: null };
@@ -436,6 +428,7 @@ const phoneBarFor = (
 
   return {
     accountHref: "/account",
+    accountPage: "Account",
     formOnly: isNewTaskRoute,
     messages: shellMessages,
     place,
@@ -484,7 +477,7 @@ const isBareAuthRoute = (route: typeof AppRoute.Type): boolean =>
 const shellFor = (
   h: Html.H<AppMessage>,
   model: AppModel,
-  body: ShellOptions<AppMessage>["body"],
+  body: ShellOptions<AppMessage, AppPage>["body"],
   user: ShellUser,
   workspacesView: WorkspacesView | null
 ) => {
@@ -529,6 +522,7 @@ const shellFor = (
     shellMode === "open" || shellMode === "over"
       ? {
           accountHref: "/account",
+          accountPage: "Account" as const,
           back: isYouSpace
             ? {
                 href: hrefForPage(
@@ -554,6 +548,7 @@ const shellFor = (
     shellMode === "rail"
       ? {
           accountHref: "/account",
+          accountPage: "Account" as const,
           back: isYouSpace,
           compact: isCompactRail(modeInputOf(model)),
           groups,
@@ -578,7 +573,7 @@ const shellFor = (
     workspaceName
   );
 
-  const menuSheet: MenuSheetOptions<AppMessage> = {
+  const menuSheet: MenuSheetOptions<AppMessage, AppPage> = {
     groups,
     kind: resolved.space.kind,
     messages: shellMessages,
@@ -589,7 +584,7 @@ const shellFor = (
     user,
   };
 
-  const searchDialog: SearchDialogOptions<AppMessage> = {
+  const searchDialog: SearchDialogOptions<AppMessage, AppPage> = {
     activeIndex: model.searchActiveIndex,
     groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
     messages: shellMessages,
@@ -775,7 +770,7 @@ const pageBodyFor = (
 const maybeShell = (
   h: Html.H<AppMessage>,
   model: AppModel,
-  body: ShellOptions<AppMessage>["body"],
+  body: ShellOptions<AppMessage, AppPage>["body"],
   inShell: boolean,
   currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>,
   workspaces: AsyncResult.AsyncResult<WorkspacesView, AccessApiFailure>

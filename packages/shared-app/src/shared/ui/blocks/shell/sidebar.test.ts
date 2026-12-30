@@ -179,6 +179,7 @@ const Fixture = Html.component({
       h.props.mode === "open"
         ? SidebarOpen(h, {
             accountHref: "/account",
+            accountPage: "Account",
             back: null,
             groups,
             kind: "Workspace",
@@ -192,6 +193,7 @@ const Fixture = Html.component({
           })
         : SidebarRail(h, {
             accountHref: "/account",
+            accountPage: "Account",
             back: false,
             compact: h.props.mode !== "rail-wide",
             groups,

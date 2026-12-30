@@ -68,22 +68,25 @@ export type { PhoneBarOptions } from "./phone-bar.ts";
 
 export type { SearchDialogOptions } from "./search-dialog.ts";
 
-export interface ShellOptions<Msg> {
+export interface ShellOptions<Msg, Page = string> {
   readonly body: Html.Element<Msg> | View.Child<Msg> | View.Text;
   readonly escapeMessage: Msg | null;
   readonly className: HueClass;
   readonly keyboardOpen: boolean;
-  readonly menuSheet: MenuSheetOptions<Msg>;
-  readonly messages: ShellMessages<Msg>;
+  readonly menuSheet: MenuSheetOptions<Msg, Page>;
+  readonly messages: ShellMessages<Msg, Page>;
   readonly mode: ShellMode;
-  readonly openSidebar: SidebarOpenOptions<Msg> | null;
-  readonly phoneBar: PhoneBarOptions<Msg> | null;
-  readonly railSidebar: SidebarRailOptions<Msg> | null;
-  readonly searchDialog: SearchDialogOptions<Msg>;
+  readonly openSidebar: SidebarOpenOptions<Msg, Page> | null;
+  readonly phoneBar: PhoneBarOptions<Msg, Page> | null;
+  readonly railSidebar: SidebarRailOptions<Msg, Page> | null;
+  readonly searchDialog: SearchDialogOptions<Msg, Page>;
   readonly workspaceSheet: WorkspaceSheetOptions<Msg>;
 }
 
-export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
+export const Shell = <Msg, Page = string>(
+  h: Html.H<Msg>,
+  options: ShellOptions<Msg, Page>
+) => {
   const {
     className,
     menuSheet,
@@ -170,6 +173,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
         .children(
           SidebarOpen(h, {
             accountHref: openSidebar.accountHref,
+            accountPage: openSidebar.accountPage,
             back: openSidebar.back,
             groups: openSidebar.groups,
             kind: openSidebar.kind,
@@ -189,6 +193,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
       h.div.class("shrink-0 [view-transition-name:shell-sidebar]").children(
         SidebarRail(h, {
           accountHref: railSidebar.accountHref,
+          accountPage: railSidebar.accountPage,
           back: railSidebar.back,
           compact: railSidebar.compact,
           groups: railSidebar.groups,
@@ -224,6 +229,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
             .children(
               SidebarOpen(h, {
                 accountHref: openSidebar.accountHref,
+                accountPage: openSidebar.accountPage,
                 back: openSidebar.back,
                 groups: openSidebar.groups,
                 kind: openSidebar.kind,
@@ -244,6 +250,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
       barVisible && phoneBar !== null
         ? PhoneBar(h, {
             accountHref: phoneBar.accountHref,
+            accountPage: phoneBar.accountPage,
             formOnly: phoneBar.formOnly,
             messages: phoneBar.messages,
             place: phoneBar.place,

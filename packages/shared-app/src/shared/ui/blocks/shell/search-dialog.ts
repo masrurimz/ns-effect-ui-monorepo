@@ -19,10 +19,10 @@ import type {
 import { searchGroupsMatching } from "./shell-types.ts";
 import { WorkspaceTile } from "./workspace-switcher.ts";
 
-export interface SearchDialogOptions<Msg> {
+export interface SearchDialogOptions<Msg, Page = string> {
   readonly activeIndex: number;
-  readonly groups: readonly ShellSearchGroup[];
-  readonly messages: ShellMessages<Msg>;
+  readonly groups: readonly ShellSearchGroup<Page>[];
+  readonly messages: ShellMessages<Msg, Page>;
   readonly open: boolean;
   readonly phone: boolean;
   readonly query: string;
@@ -34,16 +34,18 @@ const ignorePointerEvent = (_payload: Html.PointerPayload): undefined =>
 
 const ignoreDialogEvent = (): undefined => undefined;
 
-const optionId = (item: ShellSearchItem): string => `search-option-${item.id}`;
+const optionId = <Page>(item: ShellSearchItem<Page>): string =>
+  `search-option-${item.id}`;
 
-const flatItems = (
-  groups: readonly ShellSearchGroup[]
-): readonly ShellSearchItem[] => Arr.flatMap(groups, (group) => group.items);
+const flatItems = <Page>(
+  groups: readonly ShellSearchGroup<Page>[]
+): readonly ShellSearchItem<Page>[] =>
+  Arr.flatMap(groups, (group) => group.items);
 
 const searchKeydown =
-  <Msg>(
-    messages: ShellMessages<Msg>,
-    flat: readonly ShellSearchItem[],
+  <Msg, Page>(
+    messages: ShellMessages<Msg, Page>,
+    flat: readonly ShellSearchItem<Page>[],
     activeIndex: number
   ) =>
   (payload: Html.KeyPayload): Msg | undefined => {
@@ -70,11 +72,11 @@ const searchKeydown =
     return undefined;
   };
 
-const ResultRow = <Msg>(
+const ResultRow = <Msg, Page>(
   h: Html.H<Msg>,
   options: {
-    readonly item: ShellSearchItem;
-    readonly messages: ShellMessages<Msg>;
+    readonly item: ShellSearchItem<Page>;
+    readonly messages: ShellMessages<Msg, Page>;
     readonly phone: boolean;
     readonly selected: boolean;
   }
@@ -111,12 +113,12 @@ const ResultRow = <Msg>(
     );
 };
 
-const ResultsList = <Msg>(
+const ResultsList = <Msg, Page>(
   h: Html.H<Msg>,
   options: {
     readonly activeId: string | undefined;
-    readonly groups: readonly ShellSearchGroup[];
-    readonly messages: ShellMessages<Msg>;
+    readonly groups: readonly ShellSearchGroup<Page>[];
+    readonly messages: ShellMessages<Msg, Page>;
     readonly phone: boolean;
     readonly query: string;
   }
@@ -168,13 +170,13 @@ const ResultsList = <Msg>(
     .children(...pieces);
 };
 
-const SearchInputRow = <Msg>(
+const SearchInputRow = <Msg, Page>(
   h: Html.H<Msg>,
   options: {
     readonly activeId: string | undefined;
-    readonly flat: readonly ShellSearchItem[];
+    readonly flat: readonly ShellSearchItem<Page>[];
     readonly activeIndex: number;
-    readonly messages: ShellMessages<Msg>;
+    readonly messages: ShellMessages<Msg, Page>;
     readonly phone: boolean;
     readonly query: string;
   }
@@ -229,7 +231,10 @@ const SearchInputRow = <Msg>(
   );
 };
 
-const SearchBody = <Msg>(h: Html.H<Msg>, options: SearchDialogOptions<Msg>) => {
+const SearchBody = <Msg, Page>(
+  h: Html.H<Msg>,
+  options: SearchDialogOptions<Msg, Page>
+) => {
   const groups = searchGroupsMatching(options.groups, options.query);
   const flat = flatItems(groups);
 
@@ -257,9 +262,9 @@ const SearchBody = <Msg>(h: Html.H<Msg>, options: SearchDialogOptions<Msg>) => {
   );
 };
 
-export const SearchDialog = <Msg>(
+export const SearchDialog = <Msg, Page = string>(
   h: Html.H<Msg>,
-  options: SearchDialogOptions<Msg>
+  options: SearchDialogOptions<Msg, Page>
 ) => {
   if (options.phone) {
     return SheetDialog(h, {

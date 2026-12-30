@@ -323,6 +323,7 @@ const Harness = Html.component({
     return h.div.children(
       PhoneBar(h, {
         accountHref: "/account",
+        accountPage: "Account",
         formOnly: false,
         messages,
         place: { current: "Tasks", tile: null },
