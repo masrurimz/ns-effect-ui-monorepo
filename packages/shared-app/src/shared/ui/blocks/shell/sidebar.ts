@@ -940,31 +940,3 @@ export const SidebarRail = <Msg>(
       footerLink
     );
 };
-
-export interface CompactStripOptions<Msg> {
-  readonly items: readonly ShellLeaf[];
-  readonly label: string;
-  readonly messages: ShellMessages<Msg>;
-}
-
-export const CompactStrip = <Msg>(
-  h: Html.H<Msg>,
-  options: CompactStripOptions<Msg>
-) =>
-  h.nav
-    .attr("aria-label", options.label)
-    .class(
-      "flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5"
-    )
-    .children(
-      ...Arr.map(options.items, (leaf) =>
-        navLinkAttrs(
-          h.a
-            .class(
-              `flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground"}`
-            )
-            .attr("aria-current", leaf.current ? "page" : undefined),
-          { href: leaf.href, messages: options.messages, page: leaf.page }
-        ).children(leaf.label)
-      )
-    );
