@@ -19,6 +19,8 @@ export {
   SectionTitle,
 } from "./page.ts";
 
+export type { PageOptions } from "./page.ts";
+
 export { roleLabel } from "./role-label.ts";
 
 export { GroupedSeparator } from "./grouped-row.ts";
