@@ -22,6 +22,7 @@ import {
 } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
 import { CurrentUserQuery, SessionQuery } from "../shared/auth/index.ts";
+import type { AuthFailure } from "../shared/auth/index.ts";
 import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
 import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
 import { AppRoute } from "./routes.ts";
@@ -91,6 +92,15 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
 });
 
 export type AppMessage = typeof AppMessageSchema.Type;
+
+const needsNameStep = (
+  signedIn: boolean,
+  user: AsyncResult.AsyncResult<{ readonly name: string } | null, AuthFailure>
+): boolean =>
+  signedIn &&
+  AsyncResult.isSuccess(user) &&
+  user.value !== null &&
+  Str.trim(user.value.name) === "";
 
 const removeTask = (id: string) =>
   DeleteTaskCommand.make({ id }).pipe(
@@ -355,12 +365,7 @@ export const App = Html.component({
       ? h.queries.session.value
       : false;
 
-    const currentUser = AsyncResult.isSuccess(h.queries.currentUser)
-      ? h.queries.currentUser.value
-      : null;
-
-    const needsName =
-      signedIn && currentUser !== null && Str.trim(currentUser.name) === "";
+    const needsName = needsNameStep(signedIn, h.queries.currentUser);
 
     let body;
     let showsTasks = false;

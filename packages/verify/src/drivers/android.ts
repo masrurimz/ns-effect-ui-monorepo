@@ -811,7 +811,7 @@ export const createAndroidDriver = async ({
       await client.interactions.type({ text });
     },
     mailCode: async (code) => {
-      const { ref } = await resolve({ label: "Code 1 of 6" }, "fill");
+      const { ref } = await resolve({ label: "Digit 1 of 6" }, "fill");
 
       await client.interactions.press({ ref, settle: true });
       await delay(250);

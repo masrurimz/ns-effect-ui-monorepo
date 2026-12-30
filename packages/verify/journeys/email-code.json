@@ -21,12 +21,12 @@
   { "do": "fill", "label": "Email", "value": "code-person@example.com" },
   { "do": "click", "text": "Continue" },
   { "do": "expect", "text": "Check your email" },
-  { "do": "fill", "label": "Code 1 of 6", "value": "0" },
-  { "do": "fill", "label": "Code 2 of 6", "value": "0" },
-  { "do": "fill", "label": "Code 3 of 6", "value": "0" },
-  { "do": "fill", "label": "Code 4 of 6", "value": "0" },
-  { "do": "fill", "label": "Code 5 of 6", "value": "0" },
-  { "do": "fill", "label": "Code 6 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 1 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 2 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 3 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 4 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 5 of 6", "value": "0" },
+  { "do": "fill", "label": "Digit 6 of 6", "value": "0" },
   {
     "do": "expect",
     "text": "That code is not right. Check the code and try again."

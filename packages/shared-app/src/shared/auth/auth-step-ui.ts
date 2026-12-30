@@ -362,19 +362,15 @@ export const AuthCodeField = <Msg>(
             : root;
 
           return marked.children(
-            Arr.map([0, 1, 2, 3, 4, 5], (index) =>
-              OTPFieldInput(h, otpField, {
-                // oxlint-disable-next-line @dahaleez/design(component-contracts) -- OTP kit has no filled-slot size; slots need the filled look from the approved pictures
-                class:
-                  "w-9 min-[420px]:w-11 data-[filled]:border-transparent data-[filled]:bg-brand-soft data-[filled]:text-brand-soft-foreground",
-                // oxlint-disable-next-line @dahaleez/design(component-contracts) -- OTP kit slots are kit-owned inputs and the kit gives no per-slot label hook
-                element: h.input
-                  .attr("aria-label", `Code ${index + 1} of 6`)
-                  .attr("autofocus", index === 0 ? "" : undefined),
+            Arr.map([0, 1, 2, 3, 4, 5], (index) => {
+              const slot = OTPFieldInput(h, otpField, {
                 index,
-                size: "lg",
-              })
-            )
+                length: 6,
+                size: "code",
+              });
+
+              return index === 0 ? slot.attr("autofocus", "") : slot;
+            })
           );
         },
       })

@@ -264,7 +264,7 @@ export const createWebDriver = async ({
       return Promise.resolve(`url ${new URL(current).pathname}`);
     },
     mailCode: async (code) => {
-      const firstSlot = page.getByLabel("Code 1 of 6", { exact: true });
+      const firstSlot = page.getByLabel("Digit 1 of 6", { exact: true });
 
       await firstSlot.click({ timeout: 10_000 });
       await page.keyboard.type(code);
