@@ -1,5 +1,5 @@
 import { MasonPostcss } from "@effect/ui-nativescript/node";
-import type { AcceptedPlugin, Plugin } from "postcss";
+import type { AcceptedPlugin, AtRule, Declaration, Plugin } from "postcss";
 
 export const dropStartingStyle: Plugin = {
   Once(root) {
@@ -25,8 +25,36 @@ export const fractionPercentOpacity: Plugin = {
   postcssPlugin: "ns-fraction-percent-opacity",
 };
 
+export const dropAnimations: Plugin = {
+  Once(root) {
+    const animations: Declaration[] = [];
+
+    root.walkDecls((decl) => {
+      if (decl.prop.toLowerCase().startsWith("animation")) {
+        animations.push(decl);
+      }
+    });
+
+    for (const decl of animations) {
+      decl.remove();
+    }
+
+    const keyframes: AtRule[] = [];
+
+    root.walkAtRules(/keyframes/u, (atRule) => {
+      keyframes.push(atRule);
+    });
+
+    for (const atRule of keyframes) {
+      atRule.remove();
+    }
+  },
+  postcssPlugin: "ns-drop-animations",
+};
+
 export const nativeCssPlugins = (projectRoot: string): AcceptedPlugin[] => [
   ...MasonPostcss.plugins({ projectRoot }),
   dropStartingStyle,
   fractionPercentOpacity,
+  dropAnimations,
 ];

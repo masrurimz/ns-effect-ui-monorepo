@@ -99,4 +99,39 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
     expect(result.css).toMatch(/\.opacity-probe\s*\{[^}]*opacity:\s*0\.55\b/u);
     expect(result.css).not.toMatch(/(?:^|[;{])\s*opacity:\s*[\d.]+%/u);
   });
+
+  it("leaves no animation declaration in the phone stylesheet and keeps its theme rules", async () => {
+    const file = path.resolve(appDir, "src/app.css");
+
+    const result = await postcss(nativeCssPlugins(appDir)).process(
+      readFileSync(file, "utf-8"),
+      { from: file }
+    );
+
+    const cssAst = path.join(
+      path.dirname(req.resolve("@nativescript/vite")),
+      "helpers/css-ast.js"
+    );
+
+    // SAFETY: the css parser @nativescript/vite bundles ships no usable type here.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CJS parser has no pin in the types
+    const cssModule = createRequire(cssAst)("css") as {
+      readonly parse: (
+        code: string,
+        options: { readonly silent: boolean }
+      ) => {
+        readonly stylesheet: { readonly parsingErrors: readonly unknown[] };
+      };
+    };
+
+    expect(
+      cssModule.parse(result.css, { silent: true }).stylesheet.parsingErrors
+    ).toEqual([]);
+    expect(result.css).toMatch(
+      /\.bg-background\s*\{\s*background-color:\s*var\(--background\)/u
+    );
+    expect(result.css).toMatch(/--background:\s*#fff(?:fff)?\b/u);
+    expect(result.css).not.toMatch(/[{;]\s*animation(?:-[a-z-]+)?\s*:/u);
+    expect(result.css).not.toMatch(/@keyframes/u);
+  });
 });
