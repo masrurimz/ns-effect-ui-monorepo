@@ -27,6 +27,7 @@ const StateSchema = Schema.Struct({ webPort: Schema.Int });
 interface RectInfo {
   readonly bottom: number;
   readonly height: number;
+  readonly inBar: boolean;
   readonly inDialog: boolean;
   readonly inGrid: boolean;
   readonly inPopover: boolean;
@@ -90,6 +91,8 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
   await page.evaluate(() => {
     const viewportWidth = innerWidth;
 
+    const viewportHeight = innerHeight;
+
     const fullBleed = {
       body: true,
       dialog: true,
@@ -142,6 +145,26 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
+    const inBarOf = (element: Element): boolean => {
+      for (
+        let node: Element | null = element;
+        node !== null && node !== document.body;
+        node = node.parentElement
+      ) {
+        if (getComputedStyle(node).position === "fixed") {
+          const box = node.getBoundingClientRect();
+
+          return (
+            Math.abs(box.bottom - viewportHeight) <= 2 &&
+            box.height >= 40 &&
+            box.height <= 160
+          );
+        }
+      }
+
+      return false;
+    };
+
     for (const element of document.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
 
@@ -158,6 +181,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       const info: RectInfo = {
         bottom: visible.bottom,
         height: rect.height,
+        inBar: inBarOf(element),
         inDialog: element.closest("dialog") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
         inPopover: element.closest("[popover]") !== null,
@@ -337,7 +361,8 @@ const skipPair = (a: RectInfo, b: RectInfo): boolean =>
   floatsOverList(b) ||
   a.inDialog !== b.inDialog ||
   a.inPopover ||
-  b.inPopover;
+  b.inPopover ||
+  a.inBar !== b.inBar;
 
 const assertState = (
   sink: string[],
@@ -771,7 +796,7 @@ const cancelComposer = async (page: Page): Promise<void> => {
 };
 
 const seedTasks = async (page: Page, n: number): Promise<void> => {
-  if (n > 3) {
+  if (n > 12) {
     return;
   }
 
@@ -805,6 +830,501 @@ const seedTasks = async (page: Page, n: number): Promise<void> => {
   await seedTasks(page, n + 1);
 };
 
+const menuLink = (page: Page, name: string): Locator =>
+  page.getByRole("link", { exact: true, name }).filter({ visible: true });
+
+const placeMenuButton = (page: Page): Locator =>
+  page.getByRole("button", { name: / menu$/u }).filter({ visible: true });
+
+const clickFirstVisible = async (
+  candidates: readonly Locator[]
+): Promise<boolean> => {
+  const [first, ...rest] = candidates;
+
+  if (first === undefined) {
+    return false;
+  }
+
+  if ((await first.count()) > 0) {
+    await first.first().click();
+
+    return true;
+  }
+
+  return await clickFirstVisible(rest);
+};
+
+const openMenuSheet = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  const place = placeMenuButton(page);
+
+  if ((await place.count()) > 0) {
+    await place.first().click();
+    await requireSurface(
+      page.getByRole("dialog", { exact: true, name: "Menu" }),
+      `${width} menu sheet`,
+      sink
+    );
+  }
+};
+
+const clickMenuItem = async (
+  page: Page,
+  sink: string[],
+  width: number,
+  name: string,
+  parent?: string
+): Promise<void> => {
+  const link = menuLink(page, name);
+
+  if ((await link.count()) === 0 && parent !== undefined) {
+    await clickFirstVisible([
+      menuLink(page, parent),
+      page
+        .getByRole("button", { exact: true, name: parent })
+        .filter({ visible: true }),
+      page
+        .getByRole("button", { exact: true, name: `${parent} pages` })
+        .filter({ visible: true }),
+    ]);
+  }
+
+  if ((await link.count()) === 0) {
+    await openMenuSheet(page, sink, width);
+  }
+
+  if ((await link.count()) === 0) {
+    await clickFirstVisible([
+      page.getByRole("link", { name: /^Back to /u }).filter({ visible: true }),
+      page
+        .getByRole("button", { name: /^Back to /u })
+        .filter({ visible: true }),
+    ]);
+  }
+
+  await requireSurface(link.first(), `${width} menu ${name}`, sink);
+  await link.first().click();
+};
+
+const waitNoDialogOpen = async (page: Page): Promise<void> => {
+  await page
+    .waitForFunction(
+      () =>
+        ![...document.querySelectorAll("dialog")].some(
+          (dialog) => dialog.hasAttribute("open") && dialog.checkVisibility()
+        ),
+      undefined,
+      { timeout: 2000 }
+    )
+    .catch(() => null);
+};
+
+const closeOverlay = async (page: Page): Promise<void> => {
+  await page.keyboard.press("Escape");
+  await waitNoDialogOpen(page);
+
+  const close = page
+    .getByRole("button", { exact: true, name: "Close" })
+    .filter({ visible: true });
+
+  if ((await close.count()) > 0) {
+    await close
+      .first()
+      .click()
+      .catch(() => null);
+    await waitNoDialogOpen(page);
+  }
+
+  await page.keyboard.press("Escape");
+  await waitNoDialogOpen(page);
+};
+
+const openWorkspaceSwitcher = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  const dialog = page.getByRole("dialog", { exact: true, name: "Workspaces" });
+
+  const row = page
+    .locator("button")
+    .filter({ hasText: "Workspace", visible: true });
+
+  if ((await row.count()) === 0) {
+    await openMenuSheet(page, sink, width);
+  }
+
+  const opened = await clickFirstVisible([
+    page.locator("button").filter({ hasText: "Workspace", visible: true }),
+  ]);
+
+  if (!opened) {
+    const popups = page
+      .locator('[aria-haspopup="dialog"]')
+      .filter({ visible: true });
+
+    const total = Math.min(await popups.count(), 8);
+
+    const tryAt = async (index: number): Promise<boolean> => {
+      if (index >= total) {
+        return false;
+      }
+
+      const label = (await popups.nth(index).getAttribute("aria-label")) ?? "";
+
+      if (/sidebar|search|pages/iu.test(label)) {
+        return await tryAt(index + 1);
+      }
+
+      await popups.nth(index).click();
+
+      const shown = await dialog
+        .waitFor({ state: "visible", timeout: 1500 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (!shown) {
+        await closeOverlay(page);
+      }
+
+      return shown || (await tryAt(index + 1));
+    };
+
+    await tryAt(0);
+  }
+
+  await requireSurface(dialog, `${width} workspace switcher`, sink);
+};
+
+const openSearch = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '[aria-label="Search"]'
+    )) {
+      el.dataset.sweepSearch = "1";
+    }
+  });
+  await page.keyboard.press("Control+K");
+  await requireSurface(
+    page.getByLabel("Search or jump to", { exact: true }),
+    `${width} search input`,
+    sink
+  );
+};
+
+const assertSearchEscapeFocus = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  await page.keyboard.press("Escape");
+  await page
+    .waitForFunction(
+      () => {
+        const active = document.activeElement;
+
+        return (
+          active instanceof HTMLElement && active.dataset.sweepSearch === "1"
+        );
+      },
+      undefined,
+      { timeout: 3000 }
+    )
+    .catch(() => null);
+
+  const back = await page.evaluate(() => {
+    const active = document.activeElement;
+
+    return active instanceof HTMLElement && active.dataset.sweepSearch === "1";
+  });
+
+  check(
+    sink,
+    back,
+    `${width}: Escape from search did not return focus to the search trigger`
+  );
+};
+
+const assertAriaCurrent = async (
+  page: Page,
+  sink: string[],
+  width: number,
+  expected: string
+): Promise<void> => {
+  const currents = page
+    .locator('[aria-current="page"]')
+    .filter({ visible: true });
+
+  const count = await currents.count();
+  check(
+    sink,
+    count === 1,
+    `${width}: aria-current="page" count ${count}, want 1 (${expected})`
+  );
+
+  if (count === 1) {
+    let name = await currents.first().getAttribute("aria-label");
+
+    if (name === null) {
+      const text = await currents.first().textContent();
+
+      name = (text ?? "").trim().split("\n")[0] ?? "";
+    }
+
+    check(
+      sink,
+      name === expected || name.startsWith(`${expected} `),
+      `${width}: aria-current="page" is "${name}", want "${expected}"`
+    );
+  }
+};
+
+const assertShellChrome = async (
+  page: Page,
+  sink: string[],
+  width: number,
+  state: string
+): Promise<void> => {
+  const chrome = await page.evaluate(() => {
+    const homes = [...document.querySelectorAll("a")].flatMap((el) => {
+      if (el.closest("dialog") !== null || !el.checkVisibility()) {
+        return [];
+      }
+
+      const named = el.getAttribute("aria-label") ?? el.textContent ?? "";
+
+      return named.trim() === "Home" ? [el.getBoundingClientRect()] : [];
+    });
+
+    return {
+      bar: homes.some((rect) => rect.bottom > innerHeight - 160),
+      side: homes.some((rect) => rect.bottom <= innerHeight - 160),
+    };
+  });
+
+  check(
+    sink,
+    !(chrome.side && chrome.bar),
+    `${width} ${state}: sidebar and phone bar both visible`
+  );
+};
+
+const barTopOf = async (page: Page): Promise<number | null> =>
+  await page.evaluate(() => {
+    let top: number | null = null;
+
+    for (const el of document.querySelectorAll("*")) {
+      const rect = el.getBoundingClientRect();
+
+      if (
+        !el.checkVisibility() ||
+        rect.width < innerWidth * 0.5 ||
+        rect.height < 40 ||
+        rect.height > 160 ||
+        getComputedStyle(el).position !== "fixed" ||
+        Math.abs(rect.bottom - innerHeight) > 2
+      ) {
+        continue;
+      }
+
+      top = Math.max(top ?? 0, rect.top);
+    }
+
+    return top;
+  });
+
+const assertLastRowClearOfBar = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  await page
+    .getByText("Sweep task 12", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await waitForSettledAnimations(page);
+  const top = await barTopOf(page);
+
+  const info = await page.evaluate(() => {
+    const el = [...document.querySelectorAll("*")].find(
+      (node) =>
+        node.children.length === 0 &&
+        (node.textContent ?? "").trim() === "Sweep task 12" &&
+        node.checkVisibility()
+    );
+
+    if (el === undefined) {
+      return null;
+    }
+
+    const rect = el.getBoundingClientRect();
+
+    const hit = document.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2
+    );
+
+    const row = el.closest("a, button") ?? el;
+
+    return {
+      bottom: rect.bottom,
+      clear: hit !== null && (hit === el || row.contains(hit)),
+    };
+  });
+
+  check(sink, top !== null, `${width}: phone bar not found`);
+  check(
+    sink,
+    info !== null && (info.clear || (top !== null && info.bottom <= top + 1)),
+    `${width}: last row cannot scroll clear of the phone bar`
+  );
+};
+
+const assertUndoClearOfBar = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  await requireSurface(
+    page.getByText("Undo", { exact: true }).filter({ visible: true }).first(),
+    `${width} Undo toast`,
+    sink
+  );
+
+  const info = await page.evaluate(() => {
+    const undo = [...document.querySelectorAll("button, a")].find(
+      (el) => (el.textContent ?? "").trim() === "Undo" && el.checkVisibility()
+    );
+
+    if (undo === undefined) {
+      return null;
+    }
+
+    let toast: Element = undo;
+
+    for (
+      let node: Element | null = undo;
+      node !== null && node !== document.body;
+      node = node.parentElement
+    ) {
+      toast = node;
+
+      if (getComputedStyle(node).position === "fixed") {
+        break;
+      }
+    }
+
+    const toastRect = toast.getBoundingClientRect();
+    let top: number | null = null;
+
+    for (const el of document.querySelectorAll("*")) {
+      if (el === toast || el.contains(undo)) {
+        continue;
+      }
+
+      const rect = el.getBoundingClientRect();
+
+      if (
+        !el.checkVisibility() ||
+        rect.width < innerWidth * 0.5 ||
+        rect.height < 40 ||
+        rect.height > 160 ||
+        getComputedStyle(el).position !== "fixed" ||
+        Math.abs(rect.bottom - innerHeight) > 2
+      ) {
+        continue;
+      }
+
+      top = Math.max(top ?? 0, rect.top);
+    }
+
+    return { barTop: top, toastBottom: toastRect.bottom };
+  });
+
+  check(
+    sink,
+    info !== null &&
+      info.barTop !== null &&
+      info.toastBottom <= info.barTop + 1,
+    `${width}: Undo toast covers the phone bar`
+  );
+};
+
+const runShellNavigation = async (
+  page: Page,
+  sink: string[],
+  states: Record<string, StateMetrics>,
+  width: number,
+  screenshot: boolean
+): Promise<void> => {
+  await clickMenuItem(page, sink, width, "All", "Tasks");
+  await captureState(page, sink, states, width, "tasks-all", screenshot);
+  await assertAriaCurrent(page, sink, width, "All");
+
+  if (width < 600) {
+    await assertLastRowClearOfBar(page, sink, width);
+
+    const del = page
+      .getByLabel("Delete Sweep task 1", { exact: true })
+      .filter({ visible: true });
+
+    await requireSurface(del.first(), `${width} delete task`, sink);
+    await del.first().click();
+    await assertUndoClearOfBar(page, sink, width);
+    await page
+      .getByText("Undo", { exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await requireSurface(
+      page.getByText("Sweep task 1", { exact: true }),
+      `${width} task restored by Undo`,
+      sink
+    );
+  }
+
+  await clickMenuItem(page, sink, width, "Charts");
+  await captureState(page, sink, states, width, "charts", screenshot);
+  await assertRadarLabels(page, sink, width);
+  await assertAriaCurrent(page, sink, width, "Charts");
+  await clickMenuItem(page, sink, width, "Members");
+  await captureState(page, sink, states, width, "members", screenshot);
+  await assertAriaCurrent(page, sink, width, "Members");
+  await clickMenuItem(page, sink, width, "Account");
+  await clickMenuItem(page, sink, width, "Settings");
+  await captureState(page, sink, states, width, "account-settings", screenshot);
+  await assertAriaCurrent(page, sink, width, "Settings");
+  await clickMenuItem(page, sink, width, "Home");
+  await captureState(page, sink, states, width, "home", screenshot);
+  await assertAriaCurrent(page, sink, width, "Home");
+
+  if (width < 600) {
+    await openMenuSheet(page, sink, width);
+    await captureState(page, sink, states, width, "menu-sheet", screenshot);
+    await closeOverlay(page);
+  }
+
+  await openWorkspaceSwitcher(page, sink, width);
+  await captureState(
+    page,
+    sink,
+    states,
+    width,
+    "workspace-switcher",
+    screenshot
+  );
+  await closeOverlay(page);
+  await openSearch(page, sink, width);
+  await captureState(page, sink, states, width, "search", screenshot);
+  await assertSearchEscapeFocus(page, sink, width);
+};
+
 const captureState = async (
   page: Page,
   sink: string[],
@@ -818,6 +1338,8 @@ const captureState = async (
   states[name] = metrics;
 
   assertState(sink, width, name, metrics);
+
+  await assertShellChrome(page, sink, width, name);
 
   for (const label of await unreachableControls(page)) {
     sink.push(`${width} ${name}: cannot scroll to "${label}"`);
@@ -855,30 +1377,7 @@ const runWidth = async (
 
     await captureState(page, sink, states, width, "dashboard", screenshot);
 
-    await requireSurface(
-      page.locator("#open-charts-btn"),
-      "open charts button",
-      sink
-    );
-    await page.locator("#open-charts-btn").click();
-
-    await requireSurface(
-      page.locator("#back-to-tasks-btn"),
-      "charts page (back to tasks button)",
-      sink
-    );
-
-    await captureState(page, sink, states, width, "charts", screenshot);
-
-    await assertRadarLabels(page, sink, width);
-
-    await page.locator("#back-to-tasks-btn").click();
-
-    await requireSurface(
-      page.locator("#open-charts-btn"),
-      "open charts button",
-      sink
-    );
+    await runShellNavigation(page, sink, states, width, screenshot);
 
     await openComposer(page, sink);
 
@@ -1154,7 +1653,7 @@ const runFitCell = async (
 
     await capture("dashboard");
 
-    await page.locator("#open-account-btn").click();
+    await clickMenuItem(page, sink, cell.width, "Account");
 
     await requireSurface(
       page.locator("#sign-out-btn"),
@@ -1164,7 +1663,7 @@ const runFitCell = async (
 
     await capture("account");
 
-    await page.locator("#back-to-tasks-btn").click();
+    await clickMenuItem(page, sink, cell.width, "Home");
 
     await openComposer(page, sink);
 
