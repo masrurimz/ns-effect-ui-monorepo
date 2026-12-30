@@ -256,7 +256,7 @@ const TaskRow = (
               h.p
                 .attr("data-done", String(task.done))
                 .class(
-                  "m-0 text-row-title break-words text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+                  "m-0 min-h-0 truncate text-row-title text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
                 )
                 .children(task.title),
               TaskMeta(h, task)
@@ -651,7 +651,7 @@ const homeDate = (
 ) =>
   h.p
     .id("home-date")
-    .class("m-0 -mt-5 min-w-0 wrap-anywhere text-body text-muted-foreground")
+    .class("m-0 -mt-8 min-w-0 wrap-anywhere text-body text-muted-foreground")
     .children(dateLabelFor(options.now, options.timeZone, options.locale));
 
 export interface HomeOptions {

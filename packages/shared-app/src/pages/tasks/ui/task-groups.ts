@@ -201,11 +201,14 @@ export const tasksForView = (
 
   const openToday = groupOf("today")?.tasks ?? [];
 
-  const merged = Arr.sortWith(
-    [...openToday, ...doneToday],
-    (task) => task.dueAt?.epochMilliseconds ?? 0,
-    Order.Number
-  );
+  const merged = [
+    ...openToday,
+    ...Arr.sortWith(
+      doneToday,
+      (task) => task.dueAt?.epochMilliseconds ?? 0,
+      Order.Number
+    ),
+  ];
 
   const todayGroup: readonly DueGroup[] =
     merged.length === 0

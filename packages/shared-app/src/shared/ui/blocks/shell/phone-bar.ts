@@ -238,7 +238,9 @@ export const PhoneBar = <Msg>(
   }
 
   const place = options.formOnly
-    ? h.span.class("flex min-w-0 items-center px-2").children(placeName)
+    ? h.span
+        .class("flex min-h-11 min-w-0 items-center px-2")
+        .children(placeName)
     : Button(h, {
         class: "shrink",
         onPress: messages.onToggleSheetMenu,
@@ -275,7 +277,7 @@ export const PhoneBar = <Msg>(
 
   const crumb = h.div
     .class(
-      "relative flex min-h-13 w-full items-start bg-frame px-2 pt-2 pb-[env(safe-area-inset-bottom)] text-foreground"
+      "relative flex min-h-13 w-full items-center bg-frame px-2 pt-2 pb-[env(safe-area-inset-bottom)] text-foreground"
     )
     .children(
       upButton,

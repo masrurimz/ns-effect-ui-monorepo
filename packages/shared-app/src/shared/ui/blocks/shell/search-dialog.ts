@@ -93,13 +93,14 @@ const ResultRow = <Msg>(
   options: {
     readonly item: ShellSearchItem;
     readonly messages: ShellMessages<Msg>;
+    readonly phone: boolean;
     readonly selected: boolean;
   }
 ) => {
   const { item } = options;
 
   return Button(h, {
-    class: "shrink-0",
+    class: options.phone ? "min-h-11.5 shrink-0" : "shrink-0",
     onPress: options.messages.onActivateSearchItem(item),
     size: "row",
     variant: "option",
@@ -134,6 +135,7 @@ const ResultsList = <Msg>(
     readonly activeId: string | undefined;
     readonly groups: readonly ShellSearchGroup[];
     readonly messages: ShellMessages<Msg>;
+    readonly phone: boolean;
     readonly query: string;
   }
 ) => {
@@ -154,6 +156,7 @@ const ResultsList = <Msg>(
           ResultRow(h, {
             item,
             messages: options.messages,
+            phone: options.phone,
             selected:
               options.activeId !== undefined && item.id === options.activeId,
           })
@@ -190,6 +193,7 @@ const SearchInputRow = <Msg>(
     readonly flat: readonly ShellSearchItem[];
     readonly activeIndex: number;
     readonly messages: ShellMessages<Msg>;
+    readonly phone: boolean;
     readonly query: string;
   }
 ) => {
@@ -213,17 +217,26 @@ const SearchInputRow = <Msg>(
       { preventDefault: true }
     );
 
-  const clear =
-    options.query === ""
-      ? null
-      : Button(h, {
-          onPress: options.messages.onSearchQuery(""),
-          size: "touch-icon",
-          variant: "ghost",
-        })
-          .attr("aria-label", "Clear search")
-          .on("mousedown", ignorePointerEvent, { preventDefault: "always" })
-          .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
+  let clear = null;
+
+  if (options.phone) {
+    clear = Button(h, {
+      onPress: options.messages.onCloseSearch,
+      size: "touch-icon",
+      variant: "ghost",
+    })
+      .attr("aria-label", "Close")
+      .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
+  } else if (options.query !== "") {
+    clear = Button(h, {
+      onPress: options.messages.onSearchQuery(""),
+      size: "touch-icon",
+      variant: "ghost",
+    })
+      .attr("aria-label", "Clear search")
+      .on("mousedown", ignorePointerEvent, { preventDefault: "always" })
+      .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
+  }
 
   return InputGroup(h, { size: "search" }).children(
     InputIcon(h).children(
@@ -249,12 +262,14 @@ const SearchBody = <Msg>(h: Html.H<Msg>, options: SearchDialogOptions<Msg>) => {
       activeIndex: options.activeIndex,
       flat,
       messages: options.messages,
+      phone: options.phone,
       query: options.query,
     }),
     ResultsList(h, {
       activeId: activeItem === undefined ? undefined : activeItem.id,
       groups,
       messages: options.messages,
+      phone: options.phone,
       query: options.query,
     })
   );
@@ -275,7 +290,12 @@ export const SearchDialog = <Msg>(
       .children(
         h.div
           .class("mx-auto flex w-full max-w-160 flex-col")
-          .children(SearchBody(h, options))
+          .children(
+            h.div
+              .attr("aria-hidden", "true")
+              .class("mx-auto mb-2 h-1 w-9 rounded-full bg-border"),
+            SearchBody(h, options)
+          )
       );
   }
 

@@ -127,7 +127,7 @@ describe("task groups", () => {
     assert.deepStrictEqual(ids("home"), [
       [
         ["Overdue", "yesterday"],
-        ["Today", "finished today*", "tonight"],
+        ["Today", "tonight", "finished today*"],
         ["No date", "undated"],
       ],
       [],
@@ -179,7 +179,7 @@ describe("task groups", () => {
         group.title,
         ...Arr.map(group.tasks, ({ id }) => id),
       ]),
-      [["Today", "done before midnight", "before midnight"]]
+      [["Today", "before midnight", "done before midnight"]]
     );
     assert.deepStrictEqual(
       Arr.map(

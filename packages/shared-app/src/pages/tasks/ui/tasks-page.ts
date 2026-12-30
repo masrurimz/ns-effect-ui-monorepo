@@ -398,7 +398,7 @@ export const TasksPageNoDeps = Html.component({
                   .children(
                     h.h1
                       .class(
-                        "m-0 flex-1 text-3xl leading-9 font-semibold tracking-tight text-foreground"
+                        "m-0 flex-1 text-bar-title font-semibold text-foreground"
                       )
                       .children("New task"),
                     Button(h, {
