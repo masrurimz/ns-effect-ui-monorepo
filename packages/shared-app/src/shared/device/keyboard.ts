@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import { Subscription } from "effect/ui";
 
 export const KeyboardStateSchema = Schema.Struct({
@@ -140,6 +141,51 @@ export const keyboardLayerWeb: Layer.Layer<Keyboard> = Layer.sync(
     };
   }
 );
+
+export type KeyboardShortcut = "b" | "k";
+
+const shortcutListener =
+  (queue: Queue.Queue<KeyboardShortcut, Cause.Done>) =>
+  (event: KeyboardEvent): void => {
+    if (
+      event.isComposing ||
+      event.repeat ||
+      event.defaultPrevented ||
+      (!event.ctrlKey && !event.metaKey)
+    ) {
+      return;
+    }
+
+    const key = Str.toLowerCase(event.key);
+
+    if (key === "b") {
+      Queue.offerUnsafe(queue, "b");
+    } else if (key === "k") {
+      Queue.offerUnsafe(queue, "k");
+    }
+  };
+
+export const watchKeyboardShortcuts = <Msg>(
+  toMessage: (key: KeyboardShortcut) => Msg
+): Subscription.Subscription<Msg> =>
+  Subscription.make(
+    "app/Keyboard/watchKeyboardShortcuts",
+    Stream.callback<KeyboardShortcut>((queue) => {
+      const onKeydown = shortcutListener(queue);
+
+      return Effect.gen(function* watch() {
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            globalThis.removeEventListener?.("keydown", onKeydown);
+          })
+        );
+
+        yield* Effect.sync(() => {
+          globalThis.addEventListener?.("keydown", onKeydown);
+        });
+      });
+    }).pipe(Stream.map(toMessage))
+  );
 
 export const watchKeyboard = <Msg>(
   toMessage: (state: KeyboardState) => Msg

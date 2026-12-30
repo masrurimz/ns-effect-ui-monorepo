@@ -41,6 +41,7 @@ import {
   shellModeFor,
   watchInsets,
   watchKeyboard,
+  watchKeyboardShortcuts,
   watchSidebarPreference,
   watchViewport,
 } from "../shared/device/index.ts";
@@ -883,6 +884,16 @@ export const App = Html.component({
         height: state.height,
         visible: state.visible,
       })
+    ),
+    watchKeyboardShortcuts((key) =>
+      key === "k"
+        ? AppMessageSchema.OpenedSearch({
+            triggerId:
+              shellModeFor(modeInputOf(model)) === "bar"
+                ? "phone-search-trigger"
+                : "shell-search-trigger",
+          })
+        : AppMessageSchema.SidebarToggled()
     ),
     HtmlSubscription.onMediaQuery(
       "(prefers-reduced-motion: reduce)",

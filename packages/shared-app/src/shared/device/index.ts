@@ -27,4 +27,10 @@ export { FocusById } from "./focus-by-id.ts";
 
 export { ScrollShellTop } from "./scroll-shell-top.ts";
 
-export { makeTestKeyboard, watchKeyboard } from "./keyboard.ts";
+export {
+  makeTestKeyboard,
+  watchKeyboard,
+  watchKeyboardShortcuts,
+} from "./keyboard.ts";
+
+export type { KeyboardShortcut } from "./keyboard.ts";
