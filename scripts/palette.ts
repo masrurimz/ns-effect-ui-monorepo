@@ -39,7 +39,7 @@ const roles = {
   card: { dark: [0.25, 0.07], light: [1, 0] },
   foreground: { dark: [0.95, 0.02], light: [0.21, 0.05] },
   frame: { dark: [0.15, 0.09], light: [0.928, 0.095] },
-  input: { dark: [0.45, 0.05], light: [0.8, 0.05] },
+  input: { dark: [0.6, 0.05], light: [0.62, 0.04] },
   lit: { dark: [0.62, 0.9], light: [0.64, 1] },
   muted: { dark: [0.3, 0.08], light: [0.9, 0.14] },
   "muted-foreground": { dark: [0.78, 0.08], light: [0.44, 0.1] },

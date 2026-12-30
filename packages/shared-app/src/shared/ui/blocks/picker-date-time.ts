@@ -424,7 +424,7 @@ export const PickerDateTime = <Msg>(
       },
       props: {
         anchor: fieldId,
-        collisionAvoidance: { fallbackAxisSide: "none" },
+        collisionAvoidance: { fallbackAxisSide: "none", side: "shift" },
         locale: options.locale,
         month: options.draftMonth,
         open: options.open,

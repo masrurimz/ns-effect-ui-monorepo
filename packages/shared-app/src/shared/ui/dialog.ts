@@ -79,11 +79,13 @@ export const DialogBody = <Msg>(
   h: Html.H<Msg>,
   options: ClassOption & { readonly scrollable?: boolean | undefined } = {}
 ) =>
-  h.div.class(cn(
-    "flex flex-col gap-3 text-body",
-    options.scrollable === true && "-mx-6 min-h-0 overflow-y-auto border-y px-6 py-4 text-muted-foreground",
-    options.class
-  ))
+  h.div
+    .class(cn(
+      "flex flex-col gap-3 text-body",
+      options.scrollable === true && "-mx-6 min-h-0 overflow-y-auto border-y px-6 py-4 text-muted-foreground outline-none",
+      options.class
+    ))
+    .attr("tabindex", options.scrollable === true ? "0" : undefined)
 
 export const DialogFooter = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn("flex flex-wrap items-center justify-end gap-2", options.class))

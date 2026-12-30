@@ -12,7 +12,7 @@ const base =
 const variants = {
   default: "bg-primary text-primary-foreground hover:bg-primary/85",
   secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
-  outline: "border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
+  outline: "border-input bg-card text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
   ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
   brand: "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85",
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",

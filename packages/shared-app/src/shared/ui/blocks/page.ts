@@ -32,12 +32,10 @@ export const BackButton = <Msg>(
 };
 
 export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
-  h.h1
-    .class("m-0 text-3xl leading-9 font-semibold tracking-tight")
-    .children(title);
+  h.h1.class("m-0 text-title").children(title);
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
-  h.h2.class("m-0 text-lg leading-6 font-semibold").children(title);
+  h.h2.class("m-0 text-bar-title").children(title);
 
 export interface ScrollViewOptions {
   readonly insetBottom: number;

@@ -155,7 +155,7 @@ export const PickerFieldTrigger = <Msg>(
     class: "w-full justify-between",
     onPress: options.onOpen,
     size: "touch-field",
-    variant: "field",
+    variant: "outline",
   })
     .attr("aria-label", options.label)
     .children(

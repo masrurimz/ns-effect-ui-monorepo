@@ -9,6 +9,7 @@ import { LucideIcon } from "./lucide-icon.ts";
 
 export interface TextFieldOptions<Msg> {
   readonly autocomplete?: string | undefined;
+  readonly autofocus?: boolean | undefined;
   readonly error?: string | undefined;
   readonly id: string;
   readonly inputType?: string | undefined;
@@ -41,6 +42,7 @@ export const TextField = <Msg>(
           )
           .attrs({
             autocomplete: options.autocomplete,
+            autofocus: options.autofocus === true ? "" : undefined,
             name: options.name,
             placeholder: options.placeholder,
             type: options.inputType ?? "text",
