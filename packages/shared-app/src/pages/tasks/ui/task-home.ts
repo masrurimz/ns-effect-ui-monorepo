@@ -76,11 +76,7 @@ const tokenMs = (name: string): number =>
 const tokenEase = (name: string): string =>
   Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name));
 
-const burstDone = (node: Element): void => {
-  if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return;
-  }
-
+const playBurst = (node: Element): void => {
   const slideEase = tokenEase("--ease-slide");
 
   const circleOptions: KeyframeAnimationOptions = {
@@ -114,22 +110,6 @@ const burstDone = (node: Element): void => {
 
   if (tickNow !== null) {
     animateTick(tickNow);
-  } else {
-    const observer = new MutationObserver(() => {
-      const tick = node.querySelector("svg");
-
-      if (tick !== null) {
-        observer.disconnect();
-        clearTimeout(deadline);
-        animateTick(tick);
-      }
-    });
-
-    const deadline = setTimeout(() => {
-      observer.disconnect();
-    }, 900);
-
-    observer.observe(node, { childList: true, subtree: true });
   }
 
   const doc = node.ownerDocument;
@@ -167,6 +147,51 @@ const burstDone = (node: Element): void => {
       bit.remove();
     };
   }
+};
+
+const burstDone = (node: Element): void => {
+  if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  const id = node.getAttribute("data-task-circle");
+  const doc = node.ownerDocument;
+
+  if (id === null || doc.body === null) {
+    return;
+  }
+
+  const findDone = (): Element | null =>
+    Array.from(doc.querySelectorAll("[data-task-circle]")).find(
+      (el) =>
+        el.getAttribute("data-task-circle") === id &&
+        el.getAttribute("data-done") === "true"
+    ) ?? null;
+
+  const ready = findDone();
+
+  if (ready !== null) {
+    playBurst(ready);
+    return;
+  }
+
+  function stop(): void {
+    observer.disconnect();
+    clearTimeout(deadline);
+  }
+
+  const observer = new MutationObserver(() => {
+    const doneNode = findDone();
+
+    if (doneNode !== null) {
+      stop();
+      playBurst(doneNode);
+    }
+  });
+
+  const deadline = setTimeout(stop, 1200);
+
+  observer.observe(doc.body, { childList: true, subtree: true });
 };
 
 export class BurstDoneCommand extends Command.Service<BurstDoneCommand>()(
