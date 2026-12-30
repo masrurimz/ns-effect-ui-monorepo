@@ -574,7 +574,6 @@ const shellFor = (
           tile,
           touchTargets,
           user,
-          workspaceAsButton: false,
           workspaceOpen: model.switcherOpen,
         }
       : null;

@@ -134,7 +134,6 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
             tile: openSidebar.tile,
             touchTargets: openSidebar.touchTargets,
             user: openSidebar.user,
-            workspaceAsButton: openSidebar.workspaceAsButton,
             workspaceOpen: openSidebar.workspaceOpen,
           })
         ),
@@ -188,7 +187,6 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
                 tile: openSidebar.tile,
                 touchTargets: openSidebar.touchTargets,
                 user: openSidebar.user,
-                workspaceAsButton: openSidebar.workspaceAsButton,
                 workspaceOpen: openSidebar.workspaceOpen,
               })
             )

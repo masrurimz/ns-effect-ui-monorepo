@@ -98,6 +98,25 @@ export interface ShellMessages<Msg> {
   readonly onToggleSidebar: Msg;
 }
 
+export const searchGroupsMatching = (
+  groups: readonly ShellSearchGroup[],
+  query: string
+): readonly ShellSearchGroup[] => {
+  const needle = Str.toLowerCase(Str.trim(query));
+
+  if (needle === "") {
+    return groups;
+  }
+
+  return Arr.flatMap(groups, (group) => {
+    const items = Arr.filter(group.items, (item) =>
+      Str.includes(Str.toLowerCase(item.label), needle)
+    );
+
+    return items.length === 0 ? [] : [{ items, label: group.label }];
+  });
+};
+
 export const initialsFor = (name: string): string => {
   const words = Arr.filter(Str.split(Str.trim(name), " "), (word) =>
     Str.isNonEmpty(Str.trim(word))

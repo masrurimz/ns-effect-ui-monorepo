@@ -258,6 +258,7 @@ describe("search groups", () => {
       Arr.map(matching, (item) => item.label),
       ["Tasks", "New task"]
     );
+    assert.strictEqual(searchItemsMatching(groups, "  ")[0]?.label, "Home");
     assert.strictEqual(initialSearchIndex(matching.length), 0);
     assert.strictEqual(initialSearchIndex(0), -1);
     assert.strictEqual(moveSearchIndex(0, 2, 1), 1);

@@ -191,7 +191,6 @@ const Fixture = Html.component({
             tile: "workspace",
             touchTargets: true,
             user,
-            workspaceAsButton: false,
             workspaceOpen: model.workspaceOpen,
           })
         : SidebarRail(h, {

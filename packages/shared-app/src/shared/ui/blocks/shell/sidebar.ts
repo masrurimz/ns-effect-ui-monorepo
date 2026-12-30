@@ -200,15 +200,6 @@ const textKindFor = (input: {
   return input.child ? "child" : "row";
 };
 
-const branchTextKinds = {
-  child: "text-nav-child",
-  "child-current": "text-nav-child-on",
-  menu: "text-menu",
-  "menu-current": "text-menu-on",
-  row: "text-nav",
-  "row-current": "text-nav-on",
-} as const;
-
 export interface LeafLinkOptions<Msg> {
   readonly depth?: number | undefined;
   readonly leaf: ShellLeaf;
@@ -308,7 +299,7 @@ export const BranchRow = <Msg>(
         touch: options.touchTargets,
       })
     ],
-    branchTextKinds[
+    leafTextKinds[
       textKindFor({
         child,
         current: branch.current,
@@ -731,13 +722,11 @@ export interface SidebarOpenOptions<Msg> {
   readonly kind: string;
   readonly messages: ShellMessages<Msg>;
   readonly name: string;
-  readonly searchHint?: string | undefined;
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile: "user" | "workspace";
   readonly touchTargets: boolean;
   readonly user: ShellUser;
   readonly workspaceOpen: boolean;
-  readonly workspaceAsButton: boolean;
 }
 
 export const SidebarOpen = <Msg>(
@@ -773,61 +762,49 @@ export const SidebarOpen = <Msg>(
     workspaces: options.switcher.workspaces,
   });
 
-  const workspaceControl = options.workspaceAsButton
-    ? h.div.class("flex min-w-0 flex-1").children(
-        Button(h, {
-          class: "flex-1",
-          onPress: messages.onOpenWorkspaceSwitcher,
-          size: "header-toggle",
-          variant: "ghost",
-        })
-          .id("shell-workspace-trigger")
-          .attr("aria-label", options.name)
-          .children(workspaceTile, workspaceText)
-      )
-    : Popover(h, {
-        key: "shell-workspace-switcher",
-        onEmit: {
-          RequestedClose: () => messages.onCloseWorkspaceSwitcher,
-          RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
-          Settled: ignoreSettled,
-        },
-        props: {
-          align: "start",
-          open: options.workspaceOpen,
-          side: "bottom",
-          sideOffset: 10,
-          topLayer: true,
-        },
-        view: (popover) =>
-          h.div.class("flex min-w-0 flex-1").children(
-            popover
-              .trigger({
-                element: Button(h, {
-                  class: "w-full flex-1",
-                  size: "header-toggle",
-                  variant: "ghost",
-                })
-                  .id("shell-workspace-trigger")
-                  .attr("aria-label", options.name),
-              })
-              .children(workspaceTile, workspaceText),
-            popover
-              .portal(h.div)
-              ?.children(
-                PopoverPositioner(h, popover).children(
-                  popover
-                    .popup(
-                      h.div.class(
-                        "relative flex w-61.5 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
-                      )
-                    )
-                    .attr("aria-label", "Workspaces")
-                    .children(switcherContent)
+  const workspaceControl = Popover(h, {
+    key: "shell-workspace-switcher",
+    onEmit: {
+      RequestedClose: () => messages.onCloseWorkspaceSwitcher,
+      RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
+      Settled: ignoreSettled,
+    },
+    props: {
+      align: "start",
+      open: options.workspaceOpen,
+      side: "bottom",
+      sideOffset: 10,
+      topLayer: true,
+    },
+    view: (popover) =>
+      h.div.class("flex min-w-0 flex-1").children(
+        popover
+          .trigger({
+            element: Button(h, {
+              class: "w-full flex-1",
+              size: "header-toggle",
+              variant: "ghost",
+            })
+              .id("shell-workspace-trigger")
+              .attr("aria-label", options.name),
+          })
+          .children(workspaceTile, workspaceText),
+        popover
+          .portal(h.div)
+          ?.children(
+            PopoverPositioner(h, popover).children(
+              popover
+                .popup(
+                  h.div.class(
+                    "relative flex w-61.5 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                  )
                 )
-              )
-          ),
-      });
+                .attr("aria-label", "Workspaces")
+                .children(switcherContent)
+            )
+          )
+      ),
+  });
 
   const searchRow = Button(h, {
     class: options.touchTargets ? "min-h-11 shrink-0" : "shrink-0",
@@ -846,9 +823,7 @@ export const SidebarOpen = <Msg>(
           "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
         )
         .children("Search or jump to"),
-      Kbd(h, { variant: "soft" })
-        .attr("aria-hidden", "true")
-        .children(options.searchHint ?? "Ctrl K")
+      Kbd(h, { variant: "soft" }).attr("aria-hidden", "true").children("Ctrl K")
     );
 
   const backRow =
