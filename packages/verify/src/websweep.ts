@@ -369,6 +369,15 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
 const settleAnimations = async (page: Page): Promise<void> => {
   await page.evaluate(async () => {
+    const frames = Promise.withResolvers<void>();
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        frames.resolve();
+      });
+    });
+    await frames.promise;
+
     for (let attempt = 0; attempt < 50; attempt += 1) {
       const running = document
         .getAnimations()
