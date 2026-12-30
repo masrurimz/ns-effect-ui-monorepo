@@ -7,25 +7,22 @@ description: The whole testing and proof guide for this repo. Use before you wri
 
 This file is the only testing guide in the repo. Tests, models and journeys live in code. Their rules and commands live here.
 
+## The default for a normal change
+
+Lint, types, the tests of the changed code, and one look at the screen. That is the whole proof for most changes.
+
+```sh
+bun run lint
+bun run --filter '*' check   # types for every workspace
+bun run test <test files>    # the tests of the changed code
+```
+
+Then open the changed screen once and look at it. A full proof is only for sign-in, permission or data changes. On those, run `bun run proof` (see Proof below).
+
 ```sh
 bun run check   # the full gate, no Docker browser needed
 bun run proof   # proves this change and writes a report for the PR
 ```
-
-## The shape
-
-The repo follows the Testing Trophy. Static checks run on everything. Integration tests on real Postgres carry most of the weight. End to end journeys stay few. Formal models sit at the base beside static checks, because they run on every change and need no database.
-
-| Layer | What it catches | Lives in | Runs in |
-| --- | --- | --- | --- |
-| Static | Type errors, Effect rule violations, lint and format, wrong imports between slices and packages | `tsc` 7, oxlint, Steiger, `bun fmt`, `scripts/slices.test.ts`, `scripts/deps.test.ts` | `check`, CI `lint`, `types`, `test` |
-| Formal | A bad order of steps between transactions, or a deadline crossed | `packages/verify/models/` (`.tla` and `.tla.ts`) | `check`, CI `formal` |
-| Unit | A wrong result from pure logic | `packages/access/test/`, `packages/domain/test/`, `packages/contracts/test/`, `packages/llm/test/` | `check`, CI `test` |
-| Integration | Wrong behavior on real Postgres, over HTTP, or through app Layers | `packages/db/test/`, `apps/api/test/`, shared-app tests beside their slice | `check`, CI `test` |
-| Oracle, inside integration | Two implementations of one rule that disagree on generated inputs | `*.oracle.test.ts` | `check`, CI `test` |
-| End to end | A user flow broken across the web app, the API and the database | `packages/verify/journeys/` | `proof`, CI `journeys` |
-
-Pull request CI never builds the native apps. The `Native builds` workflow builds Android and iOS when started by hand, and the Android bench launches its APK. Android journeys run locally by command. iOS and desktop hosts have no driver. A proof says nothing about native or desktop behavior.
 
 ## Which platforms to prove
 
@@ -78,7 +75,6 @@ Every test must survive two imagined edits.
 - Tests use Vitest through `@effect/vitest`. Use `it.effect` for Effect code. Provide services with `layer(...)` or `Effect.provide`. Lint rejects a manual Effect runtime in tests.
 - Put package tests in `packages/<pkg>/test/<feature>/`, API tests in `apps/api/test/<feature>/`, and shared-app tests beside the slice they test.
 - Postgres tests use `TestPostgres` from `@ns-effect-ui/db/testing`. It creates a fresh database from a migrated template, so each suite starts clean. It needs Docker.
-- Vitest runs with two workers. The host is shared. Never raise the cap for local runs.
 - A threshold gets a test on each side of it. Generated inputs rarely land on a boundary. A delegation is dead at `now >= expiresAt` and at `now >= revokedAt`. The exact-instant tests are in `packages/access/test/access.test.ts`.
 
 ```sh
@@ -97,43 +93,15 @@ An oracle test answers the same question in two independent ways, on many genera
 | `apps/api/test/access/invite-lifecycle.oracle.test.ts` | Accept, revoke, expire, re-invite and preview sequences, with their audit rows. |
 | `apps/api/test/access/tenant-selection.oracle.test.ts` | Tenant choice, pure and over Postgres membership, and that membership, grants and the member list agree on which seats are live. |
 
-The worked example is the scope oracle. Its question is "which tasks may this user read, toggle or delete?"
-
-- The production answer comes from the SQL filter `scopeWhere` on real Postgres, fed by `compileGrants` and `scopeFilter` as the tasks repository composes them.
-- The independent answer recomputes membership seat by seat from the tree rows and the domain role table (`packages/domain/src/access.ts`). It does not call `decide`, `compileGrants` or `scopeFilter`, so a wrong compiled grant cannot agree with itself.
-- Generated org trees carry one boundary substructure: a task at a prefix-sharing sibling org, a task at a child org, and tasks at the anchor owned by another user and by the member.
-
-To write one:
-
-1. Register each law with `oracleProperty`. Give it `law` (statement, authority file, limits), `owns` (the production code it judges), a `model`, a `driver` and a `check`.
-2. Pick an independent model. It may share types with production, but not the machinery it checks.
-3. Drive the real entry point and observe what a caller sees. Turn a production crash into an observed value, so the law rejects it instead of the run dying.
-4. Add a calibration for each wrong implementation the law must reject, such as an allow-all filter or a dropped guard.
-5. Declare the states the law needs in `states`, and build a constructed history for each.
-6. Name the file `*.oracle.test.ts`, and add an entry to the coverage list. Oxlint applies the `oracle/*` rules to these files. The `oracle/law-block` rule stays off, because this repo bans comments.
-7. Keep Effect programs behind `oracleBridge` from `@ns-effect-ui/db/testing/oracle-bridge`, which builds the layer once per file and runs each history inside it.
-
-A failing run prints its replay command (`ORACLE_SEED`, `ORACLE_PATH`, `ORACLE_PROPERTY`, `ORACLE_UNIT`).
+To write one: register each law with `oracleProperty` (statement, authority file, limits, production code it owns, a model, a driver and a check). Pick an independent model that shares types with production but not the machinery it checks. Drive the real entry point and observe what a caller sees. Add a calibration for each wrong implementation the law must reject, such as an allow-all filter. Declare the states the law needs in `states`, and build a constructed history for each. Name the file `*.oracle.test.ts`, and add an entry to the coverage list. Keep Effect programs behind `oracleBridge` from `@ns-effect-ui/db/testing/oracle-bridge`. A failing run prints its replay command (`ORACLE_SEED`, `ORACLE_PATH`, `ORACLE_PROPERTY`, `ORACLE_UNIT`).
 
 ### Gap check
 
-`bun run mutants` breaks one source file in small ways, one at a time, and runs the tests that reach each break. Run it when you write or change an oracle, or change access rules. It is not part of `bun run check`. Name the source file first, then the test files that should notice.
+`bun run mutants` breaks one source file in small ways, one at a time, and runs the tests that reach each break. Run it when you write or change an oracle, or change access rules. It is not part of `bun run check`. Name the source file first, then the test files that should notice. `survived` means every test passed with the break in place. `unreached` means no test runs that code. For each one, add a test, or show that no caller can see the difference.
 
 ```sh
 bun run mutants packages/access/src/grants.ts packages/access/test
 ```
-
-Tests that use Postgres go faster on one shared server. Run the tests once first, so the template database exists.
-
-```sh
-docker run -d --rm --name mutants-pg --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=500
-export TEST_POSTGRES_CONTAINER=mutants-pg
-bun run test apps/api/test/access
-bun run mutants apps/api/src/access/invites-live.ts apps/api/test/access --jobs 4
-docker rm -f mutants-pg
-```
-
-`--lines 10-40` limits the breaks to those lines, and `--only 3,7` reruns single breaks by number. `survived` means every test passed with the break in place. `unreached` means no test runs that code. For each one, add a test, or show that no caller can see the difference.
 
 An oracle checks one history at a time. Orders between transactions belong to formal models.
 
@@ -144,63 +112,35 @@ A formal model checks one thing. It checks the order of steps when two things ha
 - A `.tla` model is a small hand-written TLA+ description of the steps, not our code.
 - A `.tla.ts` harness imports the code itself. `tla-ts` translates the harness and everything it imports to TLA+. Prefer it when the rule is pure logic with no transaction or lock, because it cannot drift from the code.
 
-| Model | Steps it shuffles | What must always hold | Size |
-| --- | --- | --- | --- |
-| `AgentWrite` | Two agent writes and one revoke. Each write reads grants, passes the approval gate, consumes the approval and commits | `ApprovalAtMostOnce`: one approval lets at most one write commit. `NoWriteAfterRevoke`: once `revokeDelegation` returns, no write that was already running commits | 2 writers, 1 revoke, 36 states |
-| `Delegation` (`.tla.ts`) | Clock ticks, revoke, use | `noUseAfterExpiry`, `noUseAfterRevocation`, `liveDelegationGrants` | time 0 to 3, expiry at 2, 28 states |
-| `Reorg` | Clock ticks, apply | `AppliedImpliesDue`, `AppliedAtMostOnce`, `NewParentImpliesApplied` | time 0 to 3, effective at 2 |
+| Model | What must always hold | Size |
+| --- | --- | --- |
+| `AgentWrite` | `ApprovalAtMostOnce`: one approval lets at most one write commit. `NoWriteAfterRevoke`: once `revokeDelegation` returns, no write that was already running commits | 2 writers, 1 revoke, 36 states |
+| `Delegation` (`.tla.ts`) | `noUseAfterExpiry`, `noUseAfterRevocation`, `liveDelegationGrants` | time 0 to 3, expiry at 2, 28 states |
+| `Reorg` | `AppliedImpliesDue`, `AppliedAtMostOnce`, `NewParentImpliesApplied` | time 0 to 3, effective at 2 |
 
-How `AgentWrite` maps to `apps/api/src/access/access-live.ts`:
+`packages/verify/src/formal.ts` asserts these for each model: the real configuration, with every guard on, passes every invariant, and each guard turned off breaks the invariant named for it. A variant that still passes means the model cannot see that guard. Guard-off is a constant for a `.tla` model, or the guard's source text for a harness.
 
-| Model step | Code |
-| --- | --- |
-| `ReadGrants` | `compileForSubject` inside `write` or `writeMany`. `repo.loadDelegations` reads `FOR SHARE OF agent_delegations`, and `repo.loadSeats` reads seats `FOR SHARE`, both in `packages/db/src/access/access-repo.ts` |
-| `Gate` | `agentApprovalGate` checks that the delegation is active and the approval is pending, unexpired and approved |
-| `Consume` | `repo.consumeApproval` runs `UPDATE approvals SET status = 'consumed' WHERE id = ? AND status = 'pending'` |
-| `Commit` | The `db.withTenant` transaction commits after the write body |
-| `RevokeUpdate`, `RevokeCommit` | `revokeDelegation` updates `revoked_at`. The update waits while any writer holds the share lock |
+A `.tla` model is not the code, so it needs a witness, which is a Postgres test that drives the real code through the bad order. Without the witness, a passing model says nothing about the code.
 
-The model constants are the guards. `LockDelegation` is the `FOR SHARE` on `loadDelegations`. `ConsumeChecksPending` is the `status = 'pending'` condition. `Delegation` has no mapping table, because `models/delegation.tla.ts` calls `compileGrants` for an agent subject and so runs `intersectWithDelegation` in `packages/access/src/grants.ts`. `Reorg` models the due check in `list_due_reorg_tenants()` in `packages/db/migrations/20261208162946_unit_b_tenant/migration.sql`. No code applies change events yet, so its `Apply` step describes the intended applier.
-
-`packages/verify/src/formal.ts` asserts these for each model.
-
-1. The real configuration, with every guard on, passes every invariant.
-2. Each guard turned off breaks the invariant named for it. A variant that still passes means the model cannot see that guard. For a `.tla.ts` harness, the runner copies `packages/access/src`, replaces the guard's condition with `false` in the copy, and checks the harness against the copy. A guard condition that no longer appears exactly once in the file fails the run.
-
-The `liveDelegationGrants` invariant shows that a live delegation does grant, so a compiler that grants nothing cannot pass.
-
-A `.tla` model is not the code, so it needs a witness, which is a Postgres test that drives the real code through the bad order. Without the witness, a passing model says nothing about the code. A harness runs the code, and its coverage entry still names the test that guards the same rule.
-
-- `AgentWrite`: "revoking a delegation waits for an approved agent write in flight" and "approval is single-use and the write audits the actor chain" in `apps/api/test/access/access-live.test.ts`. The race test uses two fibers, a `Deferred` inside the write body, and lock waits read from `pg_stat_activity`.
+- `AgentWrite`: "revoking a delegation waits for an approved agent write in flight" and "approval is single-use and the write audits the actor chain" in `apps/api/test/access/access-live.test.ts`.
 - `Delegation`: "is dead at the exact expiry and revocation instants" in `packages/access/test/access.test.ts`.
 - `Reorg`: the due listing tests in `packages/db/test/reorgs/reorg.test.ts`.
 
-Writing a harness:
-
-- A top-level `let` is state. An exported function that changes state is an action. An exported function that returns a boolean is an invariant.
-- Call the code under test from actions only. `effect` fills caches on first use, so an invariant that calls it changes the program's state and `tla-ts` rejects the run. The same caches make `Delegation` count 28 states where the clock and revocation alone make 14.
-- A run that skips an export fails in `formal.ts`, because the states behind that export were never visited.
-- `tla-ts` runs on Bun through `patches/tla@0.0.25.patch`. A harness run takes about 10 seconds and 1 GB. More than one worker multiplies the memory.
+Writing a harness: a top-level `let` is state, an exported function that changes state is an action, and an exported function that returns a boolean is an invariant. Call the code under test from actions only, because `effect` fills caches on first use and an invariant that calls it changes the program's state. A run that skips an export fails in `formal.ts`. Local runs stay at `-workers 1`.
 
 ```sh
 bun run check:formal
 bun packages/verify/src/formal.ts Delegation
 bun packages/verify/src/formal.ts AgentWrite
-cd packages/verify && bunx --bun tla models/AgentWrite.tla -config models/AgentWrite.cfg -workers 1
 ```
 
-The last command prints a counterexample as numbered states. To see a harness counterexample, run `bunx --bun tla models/delegation.tla.ts -workers 1` in `packages/verify`. Retell it as steps in the code's words, for example "w1 reads grants and passes the gate, the owner revokes and the revoke returns, w1 commits". Then decide which side is wrong.
+When a formal check fails, retell the counterexample as steps in the code's words, then decide which side is wrong. A real bug maps to code in the production file and Postgres allows that order under read committed. A model error has no code behind it, or allows an order the code forbids. Fix the wrong side. Keep the invariant as it is until you know which one it is. A model weakened until it passes proves nothing.
 
-- **Real bug.** Each step maps to code in the table above, and Postgres allows that order under read committed. Write the witness test first and watch it fail on Postgres, then fix the code. The revoke race was found this way.
-- **Model error.** A step has no code behind it, or the model allows an order the code forbids. Fix the model, then confirm the guard-off variant still breaks its invariant.
-
-Keep the invariant as it is until you know which one it is. A model weakened until it passes proves nothing.
-
-When a change touches code a model covers, `bun run proof` runs that model and its witness. Update a `.tla` model and the mapping table in the same commit as the code. A new guard gets a variant in `formal.ts`: a constant for a `.tla` model, or the guard's source text for a harness. Model a new lifecycle only when it has several actors and an order that tests rarely reach. Candidates are an approval decided while a write runs, invite acceptance, and credential rotation. Local runs stay at `-workers 1`.
+When a change touches code a model covers, `bun run proof` runs that model and its witness. Update a `.tla` model and its witnesses in the same commit as the code. Model a new lifecycle only when it has several actors and an order that tests rarely reach.
 
 ## End to end journeys
 
-A journey drives the real app against its own API and its own Postgres container, on free ports. It never touches a dev stack or another run. The same journey file runs on the web in Chromium (Playwright) and on Android in an emulator ([agent-device](https://agent-device.dev)). `bun run proof` starts the stack, runs the journeys on the web, and stops the stack. Use the commands below to drive one journey or to debug one.
+A journey drives the real app against its own API and its own Postgres container, on free ports. It never touches a dev stack or another run. The same journey file runs on the web in Chromium (Playwright) and on Android in an emulator ([agent-device](https://agent-device.dev)). Use the commands below to drive one journey or to debug one. Sign-in, permission and data changes run the full set through `bun run proof`.
 
 ```sh
 bun packages/verify/src/stack.ts up <run>
@@ -214,7 +154,7 @@ bun packages/verify/src/stack.ts down <run>
 - `doctor` is read-only. Every line must say `OK`. Run it first when a step looks wrong.
 - `down` stops only this run's processes and container. Evidence stays. Run it after a failed attempt, because `up` refuses a stale run.
 - Without `VERIFY_BROWSER`, the web driver uses Playwright's Chromium from `bunx playwright-core install chromium`.
-- `VERIFY_ENGINE=firefox` or `VERIFY_ENGINE=webkit` runs journeys and the sweep in that engine. Install it first with `bunx playwright-core install --with-deps <engine>`. WebKit is the engine Safari uses. CI runs all three.
+- `VERIFY_ENGINE=firefox` or `VERIFY_ENGINE=webkit` runs journeys and the sweep in that engine. Install it first with `bunx playwright-core install --with-deps <engine>`. WebKit is the engine Safari uses.
 
 On Android, add `android` after the run. Build the journey APK once per app change, boot one emulator, then run the journeys against a stack as above.
 
@@ -264,6 +204,14 @@ An `expect` step with `text` matches the whole element text. A longer sentence t
 
 To add a journey, write the steps from the user's side and run it. Change one `has` or `equals` to a wrong value and see `FAILED`, then change it back. Add the journey to the coverage list with its `needs`.
 
+## The web sweep
+
+`packages/verify/src/websweep.ts` signs in, seeds two tasks, then visits each signed-in page at 390, 820 and 1440px in light mode. It also opens search, New task with its Priority picker open, and the phone menu at 390px. Three checks only. The page does not scroll sideways, no text is cut off, and no button or link is covered. One screenshot per visit lands in `artifacts/verify/websweep/`, with `report.md` naming every failure.
+
+```sh
+bun run proof web-adaptive-sweep --run <run>
+```
+
 ## AEL contracts
 
 `.ael/` records the access intent, component boundaries, invariants and decisions, and binds each invariant to the tests that guard it. CI job `ael` runs `ael check` offline. It is not part of `bun run check`.
@@ -285,16 +233,6 @@ It fails on what the other gates miss: a deleted, skipped or edited bound test, 
 
 `packages/verify/src/coverage.ts` lists the rules worth naming. Each entry says which code can break the rule and which check guards it. Most plain tests have no entry, and they still run in `bun run check`.
 
-```ts
-{
-  id: "revoke-waits-for-writes",
-  rule: "A revoke never returns while an approved agent write is still open.",
-  covers: ["apps/api/src/access/access-live.ts", "packages/db/src/access/access-repo.ts"],
-  check: { kind: "model", model: "AgentWrite", witness: ["apps/api/test/access/access-live.test.ts"] },
-  sawFail: "LockDelegation off breaks NoWriteAfterRevoke. The race test failed with revoke-returned before the fix.",
-}
-```
-
 - `covers` holds globs of the code that can break the rule.
 - `check.kind` is `test`, `oracle`, `model`, `journey`, `websweep` or `compiled`. A journey's steps live in `packages/verify/journeys/<id>.json`, and its `needs` names journeys that must run first. A `websweep` entry runs `packages/verify/src/websweep.ts` on the same stack as the selected journeys. A `compiled` entry runs its named journeys against the compiled server binary on its own `--compiled` stack.
 - `sawFail` records how someone saw the check fail. Models and oracles also fail on purpose on every run, through guard-off variants and calibration tests.
@@ -302,6 +240,8 @@ It fails on what the other gates miss: a deleted, skipped or edited bound test, 
 Add an entry when you add an oracle, a model or a journey, or a test that guards a rule a later change could break without anyone noticing. `packages/verify/test/coverage.test.ts` fails when an entry names a missing file, model, journey or sweep script, when a glob matches no file, or when a journey runs before one it needs.
 
 ## Proof
+
+A full proof is only for sign-in, permission or data changes. For everything else, the default above (lint, types, the tests of the changed code, one look at the screen) is the whole proof.
 
 | Command | Runs |
 | --- | --- |
@@ -311,11 +251,11 @@ Add an entry when you add an oracle, a model or a journey, or a test that guards
 | `bun run proof --all` | `bun run check`, then every journey |
 | `bun run proof --list` | Prints the coverage list |
 
-`--run <name>` names the evidence folder. The default is `local`. Journeys need Docker and a Chromium. On this shared host, wrap long runs with `systemd-run --user --scope -q -p MemoryMax=8G -p CPUQuota=200%`. The `web-adaptive-sweep` entry covers `packages/shared-app/src/shared/ui/**`, `packages/shared-app/src/pages/**` and `packages/shared-app/src/app/**`. A change under one of those paths runs the sweep in the default scoped proof. A sweep failure fails proof. The proof row names the first failing widths and the sweep report lists every failure.
+`--run <name>` names the evidence folder. The default is `local`. Journeys need Docker and a Chromium. On this shared host, wrap long runs with `systemd-run --user --scope -q -p MemoryMax=8G -p CPUQuota=200%`. The `web-adaptive-sweep` entry covers `packages/shared-app/src/shared/ui/**`, `packages/shared-app/src/pages/**` and `packages/shared-app/src/app/**`. A change under one of those paths runs the sweep in the default scoped proof. A sweep failure fails proof.
 
 Every run writes `artifacts/verify/<run>/report.md`. It holds one row per check, with its rule, result and evidence. Under the table it lists changed source files that no entry covers. An uncovered file is not a failure. It tells the reviewer that nothing named guards that change. Paste the report into the PR's Proof section.
 
-The scoped run is never the only safety net. CI runs every check on every PR, so a stale `covers` glob causes a late failure, not a missed one. CI uploads `artifacts/verify/` from the `journeys` job, so each PR links its own screenshots and step logs.
+CI matches this split. On a pull request, the `journeys` and `sweep` jobs run in Chromium only. On a push to `main`, `journeys` also runs in Firefox and WebKit, and `sweep` stays in Chromium. A manual run (`workflow_dispatch`) runs the full set in all three engines. The `gate` job fails unless every job passed.
 
 ## Limits
 

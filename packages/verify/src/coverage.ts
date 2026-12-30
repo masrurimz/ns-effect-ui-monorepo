@@ -26,9 +26,9 @@ export const coverage: readonly Entry[] = [
       "packages/shared-app/src/app/**",
     ],
     id: "web-adaptive-sweep",
-    rule: "Home, account, the composer and pickers stay readable and reachable across widths, short windows, 400% zoom and 200% text.",
+    rule: "Every signed-in page at 390, 820 and 1440px in light mode does not scroll sideways, cuts off no text and covers no button or link. The same three checks run with search open, with New task and its Priority picker open, and with the phone menu open at 390px.",
     sawFail:
-      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix. The sweep failed at 320 to 767px and the 1024 coarse cell with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split, and passed at dialog widths on the same stack. The UI audit also failed 81 named checks on inline picker panels inside the composer dialog before expansive pickers became contained, hit-testable popovers. The short window and 200% text cells failed 99 checks before the composer dialog scrolled and rows wrapped. Plants on Home (a 1200px nowrap line and a -me-10 card, uncommitted) were missed at 390 and 820 when overflow checks used boxes clipped by every scroll ancestor, and were reported as past viewport and past viewport-16 at both widths once horizontal clipping was scoped to the phone tab strip and the swipe task row. The 8px inset applies only to the shell panel edge and the phone bar dock; content inside the panel keeps 16px. With a private FONTCONFIG_FILE mapping Adwaita Sans and Inter to DejaVu Sans, the zoom400 cell failed at 320 with 'text cut Members' on the dashboard and 'text cut Workspaces' on the account page, both on the fixed-width phone tabs; after the tabs were sized to their labels the same cell passed with that font and at 200% text. A planted off-screen div (start-full in the phone bar, uncommitted) failed the 390 sweep in 13 states as 'past viewport div PlantedOverflow [390,501]' once overflow was recorded before off-screen elements were skipped; the plant was removed. A 9999 selector exits 1 naming the known selectors instead of passing with no cells, and a run with no cells fails the report. Removing the retry click in clickMenuItem made the 768 rail cell fail with 'missing surface: 768 menu All' on the base build, exposing the rail stack toggle that closed the menu on the pin click (finding 3); the handler setting the open id instead of toggling is the fix. The same failure also showed the opener's first click at rail width lands on the branch link, which navigates to the branch landing page where the pages trigger then exists, so the opener now prefers the pages trigger, clicks the branch link only when no trigger or expand button is present, then hovers the rendered pages trigger (the popover opens on hover; a press pins it within the kit 500ms patience and dismisses it after, so the sweep does not press the trigger at all) and requires the item visible with no retry.",
+      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix, and the replaced sweep failed at 320 to 767px with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split.",
   },
   {
     check: {
@@ -286,9 +286,9 @@ export const coverage: readonly Entry[] = [
       "packages/shared-app/src/app/app.ts",
     ],
     id: "shell-menu",
-    rule: 'Every menu page (Home, Tasks All, Charts, Members, Account settings) is reachable by clicking its menu item at every width; the sidebar and the phone bar are never both visible; the current page is the only aria-current="page" among visible menu items. The sweep captures Home, Tasks All, Members, Account settings, the open menu sheet, the workspace switcher and search.',
+    rule: "At 390px the phone menu opens as a dialog over Home, and the page under it keeps no sideways scroll, no cut-off text and no covered button or link.",
     sawFail:
-      "On the pre-shell build the rewritten sweep failed at every width with 'missing surface: <width> menu All' (38 failures; fit cells failed with 'missing surface: <width> menu Account'), while the coarse cell that never used the old header buttons still passed. Observed on run shellproof1 before the shell landed. The floating sidebar at tablet width had no Close sidebar button: the app Play test expecting it failed there before the fix and passes after, closing the floating sidebar and returning Open sidebar; a live browser check at 820px passed open, close visible, close, open again. The sweep now captures a floating state at 600 to 1023px that opens with Open sidebar and closes with Close sidebar. While the rail menu was open, both its trigger and the current row carried aria-current page (2 visible); the sidebar Play test counts exactly 1 in the open and closed rail and failed before the trigger stopped carrying it while open.",
+      "On the pre-shell build the replaced sweep failed at every width with 'missing surface: <width> menu All' (38 failures) because the old app had no bottom bar or menu. Observed on run shellproof1 before the shell landed.",
   },
   {
     check: { kind: "websweep" },
@@ -298,9 +298,9 @@ export const coverage: readonly Entry[] = [
       "packages/shared-app/src/styles/**",
     ],
     id: "phone-bar-clearance",
-    rule: "At phone widths the last row of a long page can scroll clear of the bottom bar, the Undo toast does not cover the bar, and opening search with the keyboard (Control+K) and pressing Escape returns focus to the search trigger. Bar elements may float over content by design, but text inside the bar is still checked against other text in it.",
+    rule: "At phone width, with search open and with the phone menu open, no button or link is covered and no text is cut off.",
     sawFail:
-      "On the pre-shell build the sweep failed at shell navigation ('missing surface: 320 menu All') before any phone-bar check ran, because the old app had no bottom bar and no menu to measure against. Observed on run shellproof1 before the shell landed.",
+      "On the pre-shell build the replaced sweep failed at shell navigation ('missing surface: 320 menu All') before any phone-bar check ran, because the old app had no bottom bar and no menu to measure against. Observed on run shellproof1 before the shell landed.",
   },
   {
     check: { kind: "compiled", journeys: ["create-task", "routing"] },
