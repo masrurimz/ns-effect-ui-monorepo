@@ -552,7 +552,11 @@ export class AuthClient extends Context.Service<
     })
   );
 
-  static layerTest(email = "test@example.com", emailVerified = true) {
+  static layerTest(
+    email = "test@example.com",
+    emailVerified = true,
+    passwordRemoved = false
+  ) {
     return Layer.effect(
       AuthClient,
       Effect.gen(function* buildTest() {
@@ -587,7 +591,7 @@ export class AuthClient extends Context.Service<
           signInWithCode: (input) =>
             tokenStore
               .set(Option.some(Redacted.make(`test-token-${input.email}`)))
-              .pipe(Effect.as({ needsName: false, passwordRemoved: false })),
+              .pipe(Effect.as({ needsName: false, passwordRemoved })),
           signOut: Effect.gen(function* clearTestStored() {
             yield* tokenStore.set(Option.none());
             yield* tokenStore.setTenant(Option.none());

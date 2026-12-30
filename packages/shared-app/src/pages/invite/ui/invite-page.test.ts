@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
@@ -21,7 +22,7 @@ import { InvitePreviewQuery } from "./invite-preview-query.ts";
 
 const byId = (id: string) => Locator.attr("id", id);
 
-const makeDomain = (sessionEmail: string) =>
+const makeDomain = (sessionEmail: string, passwordRemoved = false) =>
   Layer.mergeAll(
     InvitePreviewQuery.layer,
     Authenticate.layer,
@@ -33,7 +34,7 @@ const makeDomain = (sessionEmail: string) =>
     SessionQuery.layer
   ).pipe(
     Layer.provide(AccessClient.layerTest()),
-    Layer.provide(AuthClient.layerTest(sessionEmail)),
+    Layer.provide(AuthClient.layerTest(sessionEmail, true, passwordRemoved)),
     Layer.provide(TokenStore.layerTest())
   );
 
@@ -67,6 +68,36 @@ const inviteeLayer = Layer.mergeAll(
   htmlHostStub,
   makeDomain("invitee@example.com")
 );
+
+const inviteeRemovedLayer = Layer.mergeAll(
+  TestHost.layer(),
+  htmlHostStub,
+  makeDomain("invitee@example.com", true)
+);
+
+const fillCode = Effect.fn("fillCode")(function* fillCode(
+  play: Play.Play<
+    Component.Model<typeof InvitePageNoDeps>,
+    Component.Message<typeof InvitePageNoDeps>,
+    Component.Events<typeof InvitePageNoDeps>
+  >
+) {
+  for (const [index, digit] of ["1", "2", "3", "4", "5", "6"].entries()) {
+    yield* play.fire(
+      byId(
+        index === 0 ? "invite-code-input" : `invite-code-input-${index + 1}`
+      ),
+      "input",
+      {
+        checked: false,
+        composing: false,
+        files: [],
+        inputType: "insertText",
+        value: digit,
+      }
+    );
+  }
+});
 
 it.effect("shows the mismatch after signing in on the invite page", () =>
   Effect.gen(function* test() {
@@ -110,22 +141,46 @@ it.effect("joins by code sent to the invited address", () =>
     yield* play.click(byId("invite-continue-btn"));
     yield* play.expect(byId("invite-code-input")).toExist();
 
-    for (const [index, digit] of ["1", "2", "3", "4", "5", "6"].entries()) {
-      yield* play.fire(
-        byId(
-          index === 0 ? "invite-code-input" : `invite-code-input-${index + 1}`
-        ),
-        "input",
-        {
-          checked: false,
-          composing: false,
-          files: [],
-          inputType: "insertText",
-          value: digit,
-        }
-      );
-    }
+    yield* fillCode(play);
 
     yield* play.expect(byId("accept-invite-btn")).toExist();
+  }).pipe(Effect.provide(inviteeLayer))
+);
+
+it.effect("shows the removed-password notice after joining by code", () =>
+  Effect.gen(function* test() {
+    const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });
+
+    yield* play.expect(byId("invite-continue-btn")).toExist();
+    yield* play.click(byId("invite-continue-btn"));
+    yield* play.expect(byId("invite-code-input")).toExist();
+    yield* fillCode(play);
+
+    yield* play.expect(byId("invite-password-removed-notice")).toExist();
+    yield* play
+      .expect(
+        Locator.text(
+          "Your old password no longer works. You signed in with an email code, so we removed it. Set a new one any time with Forgot password."
+        )
+      )
+      .toExist();
+    yield* play.expect(byId("accept-invite-btn")).toBeAbsent();
+
+    yield* play.click(byId("invite-password-removed-continue-btn"));
+    yield* play.expect(byId("accept-invite-btn")).toExist();
+  }).pipe(Effect.provide(inviteeRemovedLayer))
+);
+
+it.effect("offers a password from the invite code step", () =>
+  Effect.gen(function* test() {
+    const play = yield* Play.make(InvitePageNoDeps, { token: "test-token" });
+
+    yield* play.expect(byId("invite-continue-btn")).toExist();
+    yield* play.click(byId("invite-continue-btn"));
+    yield* play.expect(byId("invite-code-input")).toExist();
+    yield* play.click(byId("invite-use-password-from-code-btn"));
+
+    yield* play.expect(byId("invite-auth-btn")).toExist();
+    yield* play.expect(byId("invite-code-input")).toBeAbsent();
   }).pipe(Effect.provide(inviteeLayer))
 );
