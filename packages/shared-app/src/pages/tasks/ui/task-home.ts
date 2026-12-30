@@ -641,7 +641,7 @@ export const NewTaskFab = (
     .children(
       Button(h, {
         onPress: TasksPageMessageSchema.ClickedOpenComposer(),
-        size: "fab",
+        size: "phone-action",
       })
         .id("new-task-btn")
         .attr("aria-label", "New task details")

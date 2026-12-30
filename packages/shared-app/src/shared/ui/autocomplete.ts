@@ -87,9 +87,9 @@ export const AutocompletePopup = <Msg>(h: Html.H<Msg>, autocomplete: Autocomplet
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
         "max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-sm text-foreground shadow-float ring-1 ring-border/60",
       "shadow-float outline-none",
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-grow ease-grow",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
       options.class
     ))
   )

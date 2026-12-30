@@ -8,19 +8,60 @@
   --radius-modal: calc(var(--radius) * 2);
   --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
   --radius-panel: calc(var(--radius) + 4px);
+  --radius-dock: 22px;
+  --radius-action: 18px;
+  --radius-action-squircle: 26px;
   --overlay-inset: 8px;
   --motion-fast: 150ms;
   --motion-slow: 240ms;
-  --scrim: color-mix(in oklab, var(--shadow-color) 32%, transparent);
+  --motion-scrim: 180ms;
+  --motion-press: 240ms;
+  --motion-grow: 240ms;
+  --motion-page: 240ms;
+  --motion-switch: 280ms;
+  --motion-sidebar: 320ms;
+  --motion-sheet: 380ms;
+  --motion-slide: 420ms;
+  --motion-bar: 460ms;
+  --motion-done: 620ms;
+  --press-scale: 0.97;
+  --press-scale-action: 0.92;
+  --press-scale-icon: 0.88;
+  --glass-alpha: 86%;
+  --glass-blur: 22px;
+  --glass-saturate: 1.7;
+  --glass-rim: rgb(255 255 255 / 0.9);
+  --edge-reach: 28px;
+  --edge-blur-near: 3px;
+  --edge-blur: 10px;
+  --edge-fade: 18px;
+  --attention: #c2410c;
+  --scrim: rgb(16 20 18 / 0.34);
 }
 
 .dark,
 [data-theme].dark,
 .ns-dark {
-  --scrim: color-mix(in oklab, var(--shadow-color) 50%, transparent);
-  --shadow-float:
-    0 1px 2px color-mix(in oklab, var(--shadow-color) 40%, transparent),
-    0 12px 32px -8px color-mix(in oklab, var(--shadow-color) 70%, transparent);
+  --scrim: rgb(0 0 0 / 0.56);
+  --glass-rim: rgb(255 255 255 / 0.14);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass-alpha: 100%;
+    --glass-blur: 0px;
+    --glass-saturate: 1;
+    --edge-blur-near: 0px;
+    --edge-blur: 0px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 /* Apple and Windows keep their own font. A Linux browser resolves `system-ui`
@@ -43,6 +84,9 @@
   --success: #18794e;
   --warning: #ffc53d;
   --shadow-color: #18181a;
+  --shadow-float:
+    0 0 0 0.5px rgb(20 24 22 / 0.12), 0 2px 6px rgb(20 24 22 / 0.08),
+    0 14px 34px -10px rgb(20 24 22 / 0.28);
 }
 
 [data-theme="app"].dark,
@@ -53,6 +97,18 @@
   --success: #30a46c;
   --warning: #ffc53d;
   --shadow-color: #000000;
+  --shadow-float:
+    0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.35),
+    0 14px 34px -10px rgb(0 0 0 / 0.8);
+}
+
+@theme static {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease-grow: linear(0, 0.5 20%, 1.02 48%, 1);
+  --ease-sheet: linear(0, 0.42 14%, 0.86 32%, 1.012 52%, 1);
+  --ease-switch: linear(0, 0.6 22%, 1.08 44%, 1);
+  --ease-slide: linear(0, 0.36 12%, 0.8 28%, 1.01 48%, 1);
 }
 
 @theme inline {
@@ -62,6 +118,20 @@
   --radius-sheet: var(--radius-sheet);
   --transition-duration-fast: var(--motion-fast);
   --transition-duration-slow: var(--motion-slow);
+  --transition-duration-scrim: var(--motion-scrim);
+  --transition-duration-press: var(--motion-press);
+  --transition-duration-grow: var(--motion-grow);
+  --transition-duration-page: var(--motion-page);
+  --transition-duration-switch: var(--motion-switch);
+  --transition-duration-sidebar: var(--motion-sidebar);
+  --transition-duration-sheet: var(--motion-sheet);
+  --transition-duration-slide: var(--motion-slide);
+  --transition-duration-bar: var(--motion-bar);
+  --transition-duration-done: var(--motion-done);
+  --radius-dock: var(--radius-dock);
+  --radius-action: var(--radius-action);
+  --radius-action-squircle: var(--radius-action-squircle);
+  --color-attention: var(--attention);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --color-popover: var(--popover);
@@ -124,6 +194,24 @@
   --color-input: var(--input);
   --color-lit: var(--lit);
   --color-ring: var(--ring);
+}
+
+@utility glass {
+  background-color: color-mix(
+    in oklab,
+    var(--background) var(--glass-alpha),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+    saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow:
+    var(--shadow-float),
+    inset 0 1px 0 var(--glass-rim);
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
 }
 
 @utility squircle {

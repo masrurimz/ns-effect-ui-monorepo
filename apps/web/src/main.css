@@ -20,8 +20,26 @@
     transform: translateY(var(--swipe-movement-y, 0px));
   }
 
+  dialog.ep-sheet[open] {
+    animation: sheet-rise var(--motion-sheet) var(--ease-sheet);
+  }
+
   dialog::backdrop {
     background: var(--scrim);
+    animation: scrim-fade var(--motion-scrim);
+  }
+
+  @keyframes sheet-rise {
+    from {
+      translate: 0 60%;
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes scrim-fade {
+    from {
+      opacity: 0;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
