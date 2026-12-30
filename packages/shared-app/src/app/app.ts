@@ -254,7 +254,7 @@ const modeInputOf = (model: AppModel): ShellModeInput => ({
 });
 
 const navTravel = (model: AppModel, to: AppPage): string | null =>
-  travelType(spaces, pageOf(model.route._tag), to);
+  model.reducedMotion ? null : travelType(spaces, pageOf(model.route._tag), to);
 
 const pushPage = (page: string) => {
   switch (page) {
@@ -926,11 +926,7 @@ export const App = Html.component({
               ScrollShellTop.make({})
             );
 
-      const travel = travelType(
-        spaces,
-        pageOf($.model.route._tag),
-        pageOf(route._tag)
-      );
+      const travel = navTravel($.model, pageOf(route._tag));
 
       return travel === null ? step : step.viewTransition([travel]);
     },
@@ -1155,7 +1151,9 @@ export const App = Html.component({
       const step = $.evolve(closedOverlays);
       const moved = navigation === null ? step : step.run(navigation);
 
-      const travel = travelTypeTo(spaces, pageOf($.model.route._tag), page);
+      const travel = $.model.reducedMotion
+        ? null
+        : travelTypeTo(spaces, pageOf($.model.route._tag), page);
 
       return travel === null ? moved : moved.viewTransition([travel]);
     },
@@ -1282,7 +1280,9 @@ export const App = Html.component({
       const after = shellModeFor({ ...input, sidebarClosed: closed });
       const step = $.evolve({ sidebarClosed: closed });
 
-      return before === after ? step : step.viewTransition(["sidebar-toggle"]);
+      return before === after || $.model.reducedMotion
+        ? step
+        : step.viewTransition(["sidebar-toggle"]);
     },
 
     SidebarToggled: ($) => {
@@ -1293,17 +1293,23 @@ export const App = Html.component({
       }
 
       if (mode === "rail") {
-        return $.model.viewportWidth >= 1024 && $.model.viewportHeight >= 480
-          ? $.run(SetSidebarClosed.make({ closed: false }))
-          : $.evolve({ sidebarOverOpen: true }).viewTransition([
-              "sidebar-over",
-            ]);
+        if ($.model.viewportWidth >= 1024 && $.model.viewportHeight >= 480) {
+          return $.run(SetSidebarClosed.make({ closed: false }));
+        }
+
+        const opened = $.evolve({ sidebarOverOpen: true });
+
+        return $.model.reducedMotion
+          ? opened
+          : opened.viewTransition(["sidebar-over"]);
       }
 
       if (mode === "over") {
-        return $.evolve({ sidebarOverOpen: false }).viewTransition([
-          "sidebar-over",
-        ]);
+        return $.model.reducedMotion
+          ? $.evolve({ sidebarOverOpen: false })
+          : $.evolve({ sidebarOverOpen: false }).viewTransition([
+              "sidebar-over",
+            ]);
       }
 
       return $.model;

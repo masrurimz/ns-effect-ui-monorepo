@@ -37,6 +37,7 @@ import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { TaskViewSchema } from "./task-groups.ts";
 import {
+  BurstDoneCommand,
   HomeMain,
   priorities,
   priorityLabel,
@@ -309,18 +310,27 @@ export const TasksPageNoDeps = Html.component({
         )
       );
     },
-    ToggledTask: ($, { id }) =>
-      $.run(
-        ToggleTaskCommand.make({ id }).pipe(
-          Command.match({
-            onFailure: () =>
-              TasksPageMessageSchema.FailedTask({
-                reason: "The task could not be updated.",
-              }),
-            onSuccess: () => TasksPageMessageSchema.UpdatedTask(),
-          })
-        )
-      ),
+    ToggledTask: ($, { id }) => {
+      const toggle = ToggleTaskCommand.make({ id }).pipe(
+        Command.match({
+          onFailure: () =>
+            TasksPageMessageSchema.FailedTask({
+              reason: "The task could not be updated.",
+            }),
+          onSuccess: () => TasksPageMessageSchema.UpdatedTask(),
+        })
+      );
+
+      const current = AsyncResult.isSuccess($.queries.tasks)
+        ? Arr.findFirst($.queries.tasks.value, (task) => task.id === id)
+        : Option.none();
+
+      const finishing = Option.isSome(current) && !current.value.done;
+
+      return finishing
+        ? $.run(BurstDoneCommand.make({ id }), toggle)
+        : $.run(toggle);
+    },
     UpdatedDraftTag: ($, { value }) =>
       $.emit(TasksPageEventsSchema.UpdatedDraftTag({ value })),
     UpdatedDraftTitle: ($, { value }) =>

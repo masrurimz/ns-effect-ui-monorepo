@@ -3,9 +3,8 @@ import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { Component, Mount } from "effect/ui";
+import { Command } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import { Check, ListChecks, Plus, X } from "lucide";
@@ -149,25 +148,30 @@ const burstDone = (node: Element): void => {
   }
 };
 
-const TaskDoneBurst = Mount.make(
-  "TaskDoneBurst",
+export class BurstDoneCommand extends Command.Service<BurstDoneCommand>()(
+  "app/TaskDoneBurst",
   {
-    args: { done: Schema.Boolean, id: Schema.String },
-  },
-  (node: Element, initial, changes) => {
-    let wasDone = initial.done;
-
-    return Stream.runForEach(changes, ({ done }) =>
-      Effect.sync(() => {
-        if (done && !wasDone) {
-          burstDone(node);
-        }
-
-        wasDone = done;
-      })
-    ).pipe(Effect.as(Component.noop));
+    args: { id: Schema.String },
+    error: Schema.Never,
   }
-);
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* build() {
+      yield* Effect.void;
+
+      return ({ id }: { readonly id: string }) =>
+        Effect.sync(() => {
+          const circle = globalThis.document?.querySelector(
+            `[data-task-circle="${id}"]`
+          );
+
+          if (circle !== undefined && circle !== null) {
+            burstDone(circle);
+          }
+        });
+    })
+  );
+}
 
 const dueLooks = {
   hover:
@@ -244,7 +248,6 @@ const TaskRow = (
             .class(
               "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
-            .onMount(TaskDoneBurst({ done: task.done, id: task.id }))
             .children(
               task.done
                 ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
