@@ -15,7 +15,7 @@
   --press-scale: 0.97;
   --press-scale-action: 0.92;
   --press-scale-icon: 0.88;
-  --glass-alpha: 72%;
+  --glass-alpha: 50%;
   --glass-blur: 22px;
   --glass-saturate: 1.7;
   --glass-rim: rgb(255 255 255 / 0.9);
@@ -372,6 +372,8 @@
 }
 
 @utility scroll-edge {
+  --edge-mid: 35%;
+  --edge-solid: 0%;
   height: var(--edge-reach);
 }
 
@@ -387,13 +389,15 @@
 @utility scroll-edge-near {
   background-image: linear-gradient(
     var(--edge-dir, to top),
-    var(--background) 30%,
-    color-mix(in oklab, var(--background) 55%, transparent) 65%,
+    var(--background) var(--edge-solid),
+    color-mix(in oklab, var(--background) var(--edge-mid), transparent) 65%,
     transparent
   );
 }
 
 @utility scroll-edge-fill {
+  --edge-mid: 55%;
+  --edge-solid: 30%;
   height: 100%;
 }
 
