@@ -1,4 +1,9 @@
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { ChevronsUpDown, CornerLeftUp, Plus, Search } from "lucide";
 
@@ -10,6 +15,55 @@ import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
 import { navLinkAttrs } from "./sidebar.ts";
 import { UserTile } from "./workspace-switcher.ts";
+
+interface TabScrollRect {
+  readonly left: number;
+  readonly right: number;
+}
+
+interface TabScrollNode {
+  readonly getBoundingClientRect?: (() => TabScrollRect) | undefined;
+  readonly querySelector?: (
+    selector: string
+  ) =>
+    | { readonly getBoundingClientRect: () => TabScrollRect }
+    | null
+    | undefined;
+  scrollLeft?: number | undefined;
+}
+
+const scrollTabIntoView = (node: TabScrollNode): void => {
+  const current = node.querySelector?.('[aria-current="page"]');
+  const box = node.getBoundingClientRect?.();
+
+  if (
+    current === undefined ||
+    current === null ||
+    box === undefined ||
+    node.scrollLeft === undefined
+  ) {
+    return;
+  }
+
+  const rect = current.getBoundingClientRect();
+
+  if (rect.left < box.left) {
+    node.scrollLeft -= box.left - rect.left;
+  } else if (rect.right > box.right) {
+    node.scrollLeft += rect.right - box.right;
+  }
+};
+
+const ScrollTabIntoView = Mount.make(
+  "ScrollTabIntoView",
+  { args: { current: Schema.NullOr(Schema.String) } },
+  (node: TabScrollNode & Element, _args, changes) =>
+    Stream.runForEach(changes, () =>
+      Effect.sync(() => {
+        scrollTabIntoView(node);
+      })
+    ).pipe(Effect.as(Component.noop))
+);
 
 export interface PhoneBarPlace {
   readonly current: string;
@@ -51,10 +105,9 @@ const TabLink = <Msg>(
       .key(id)
       .class(
         cn(
-          "flex min-h-12.5 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-center text-xs leading-3.5 no-underline",
-          options.tabCount > 5 && "w-16 shrink-0",
-          options.tabCount === 5 && "w-16 min-w-0",
-          options.tabCount < 5 && "w-18.5 min-w-0",
+          "flex min-h-12.5 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 text-center text-xs leading-3.5 no-underline",
+          options.tabCount < 5 && "w-18.5 min-w-16",
+          options.tabCount >= 5 && "w-16 min-w-16 shrink-0",
           current
             ? "bg-brand-soft text-brand-soft-foreground font-semibold [view-transition-name:phonebar-selected]"
             : "text-foreground hover:bg-accent"
@@ -76,18 +129,22 @@ export const PhoneBar = <Msg>(
 ) => {
   const { messages } = options;
 
+  const currentTab = Arr.findFirst(options.tabs, (node) => node.current);
+
   const pill =
     options.formOnly || options.tabs.length === 0
       ? null
       : h.nav
           .attr("aria-label", options.tabsLabel)
           .class(
-            cn(
-              "bg-card shadow-float flex min-w-0 items-center rounded-full p-1",
-              options.tabs.length > 5
-                ? "max-w-full overflow-x-auto"
-                : "overflow-hidden"
-            )
+            "bg-card shadow-float flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1"
+          )
+          .onMount(
+            ScrollTabIntoView({
+              current: Option.getOrNull(
+                Option.map(currentTab, (node) => node.id)
+              ),
+            })
           )
           .children(
             ...Arr.map(options.tabs, (node) =>
