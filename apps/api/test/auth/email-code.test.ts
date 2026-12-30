@@ -113,6 +113,32 @@ const sessionsForUser = Effect.fn("sessionsForUser")(function* sessionsForUser(
   );
 });
 
+const renameTable = Effect.fn("renameTable")(function* renameTable(
+  databaseUrl: string,
+  from: string,
+  to: string
+) {
+  return yield* Effect.gen(function* rename() {
+    const db = yield* Database;
+
+    yield* db.execute(sql.raw(`ALTER TABLE ${from} RENAME TO ${to}`));
+  }).pipe(
+    Effect.provide(Database.layerOwner),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv({
+        env: {
+          DATABASE_MIGRATE_URL: databaseUrl.replace(
+            "ns_app:apppass",
+            "postgres:postgres"
+          ),
+          DATABASE_URL: databaseUrl,
+        },
+      })
+    )
+  );
+});
+
 const expireSendLimits = Effect.fn("expireSendLimits")(
   function* expireSendLimits(databaseUrl: string) {
     return yield* Effect.gen(function* expireLimits() {
@@ -762,6 +788,80 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           const accepted = yield* signInWithCode(email, codeFromMail(email));
 
           expect(accepted.status).toBe(200);
+        })
+    );
+
+    it.effect(
+      "releases the send lock at once when the counter fails",
+      () =>
+        Effect.gen(function* counterLockRelease() {
+          clearTestMails();
+          const api = yield* TestApi;
+          const email = "code-lock-counter@example.com";
+
+          yield* renameTable(
+            api.databaseUrl,
+            "sign_in_code_sends",
+            "sign_in_code_sends_hold"
+          );
+
+          const failed = yield* requestCode(email);
+
+          yield* renameTable(
+            api.databaseUrl,
+            "sign_in_code_sends_hold",
+            "sign_in_code_sends"
+          );
+
+          expect(failed.status).toBeGreaterThanOrEqual(500);
+
+          const start = performance.now();
+          const recovered = yield* requestCode(email);
+          const elapsed = performance.now() - start;
+
+          expect(recovered.status).toBe(200);
+          expect(elapsed).toBeLessThan(3000);
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(1);
+        })
+    );
+
+    it.effect(
+      "releases the send lock soon when the endpoint fails",
+      () =>
+        Effect.gen(function* endpointLockRelease() {
+          clearTestMails();
+          const api = yield* TestApi;
+          const email = "code-lock-endpoint@example.com";
+
+          yield* renameTable(
+            api.databaseUrl,
+            "verification",
+            "verification_hold"
+          );
+
+          const failed = yield* requestCode(email);
+
+          yield* renameTable(
+            api.databaseUrl,
+            "verification_hold",
+            "verification"
+          );
+
+          expect(failed.status).toBeGreaterThanOrEqual(500);
+
+          const start = performance.now();
+          const recovered = yield* requestCode(email);
+          const elapsed = performance.now() - start;
+
+          expect(recovered.status).toBe(200);
+          expect(elapsed).toBeLessThan(6000);
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(1);
         })
     );
 

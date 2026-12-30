@@ -240,7 +240,7 @@ export const makeAuth = (config: {
       }).pipe(Effect.ignore);
 
       const fiber = yield* Effect.forkDetach(
-        Effect.sleep("15 seconds").pipe(Effect.andThen(release))
+        Effect.sleep("3 seconds").pipe(Effect.andThen(release))
       );
 
       sendReleases.set(
@@ -406,7 +406,9 @@ export const makeAuth = (config: {
                 yield* acquireSendLock(emailHash, ctx.request);
               }
 
-              const sent = yield* claimCodeSend(emailHash);
+              const sent = yield* claimCodeSend(emailHash).pipe(
+                Effect.onError(() => releaseSendLock(ctx.request))
+              );
 
               if (sent > 10) {
                 yield* releaseSendLock(ctx.request);
