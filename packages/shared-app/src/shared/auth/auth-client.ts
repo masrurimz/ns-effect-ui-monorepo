@@ -12,10 +12,13 @@ import { ApiBaseUrl, normalizeApiBaseUrl } from "../api/api-base-url.ts";
 import {
   AuthFailure,
   DecodeFailedReasonSchema,
+  ExpiredCodeReasonSchema,
   ForbiddenReasonSchema,
+  InvalidCodeReasonSchema,
   NetworkReasonSchema,
   RateLimitedReasonSchema,
   RejectedReasonSchema,
+  TooManyAttemptsReasonSchema,
   UnauthorizedReasonSchema,
 } from "./auth-failure.ts";
 import type { AuthFailureReason } from "./auth-failure.ts";
@@ -30,6 +33,15 @@ export interface SignUpCredentials extends AuthCredentials {
   readonly name: string;
 }
 
+export interface CodeSignInInput {
+  readonly code: string;
+  readonly email: string;
+}
+
+export interface CodeSignInResult {
+  readonly needsName: boolean;
+}
+
 export interface SessionUser {
   readonly email: string;
   readonly emailVerified: boolean;
@@ -42,6 +54,9 @@ export interface AuthClientService {
     Option.Option<SessionUser>,
     AuthFailure
   >;
+  readonly requestCode: (input: {
+    readonly email: string;
+  }) => Effect.Effect<void, AuthFailure>;
   readonly requestPasswordReset: (
     email: string
   ) => Effect.Effect<void, AuthFailure>;
@@ -52,7 +67,13 @@ export interface AuthClientService {
   readonly sendVerificationEmail: (
     email: string
   ) => Effect.Effect<void, AuthFailure>;
+  readonly setName: (input: {
+    readonly name: string;
+  }) => Effect.Effect<void, AuthFailure>;
   readonly signIn: (input: AuthCredentials) => Effect.Effect<void, AuthFailure>;
+  readonly signInWithCode: (
+    input: CodeSignInInput
+  ) => Effect.Effect<CodeSignInResult, AuthFailure>;
   readonly signOut: Effect.Effect<void>;
   readonly signUp: (
     input: SignUpCredentials
@@ -84,6 +105,15 @@ const SessionResponseSchema = Schema.Struct({
       ),
     })
   ),
+  headers: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+  status: Schema.Finite,
+});
+
+const ErrorBodySchema = Schema.Struct({
+  body: Schema.Struct({
+    code: Schema.optional(Schema.String),
+    message: Schema.optional(Schema.String),
+  }),
   headers: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
   status: Schema.Finite,
 });
@@ -131,6 +161,69 @@ const toAuthFailureReason = (
   return NetworkReasonSchema.make({ cause: error });
 };
 
+const toCodeFailureReason = (
+  status: number,
+  code: string | undefined,
+  kind: "request" | "sign-in"
+): AuthFailureReason => {
+  if (code === "OTP_EXPIRED") {
+    return ExpiredCodeReasonSchema.make({
+      message: "That code has expired. Ask for a new code.",
+    });
+  }
+
+  if (code === "TOO_MANY_ATTEMPTS" || (code === undefined && status === 403)) {
+    return TooManyAttemptsReasonSchema.make({
+      message: "Too many wrong tries. Ask for a new code.",
+    });
+  }
+
+  if (code === "INVALID_OTP" || (kind === "sign-in" && status === 400)) {
+    return InvalidCodeReasonSchema.make({
+      message: "That code is not right. Check the code and try again.",
+    });
+  }
+
+  if (status === 429) {
+    return RateLimitedReasonSchema.make({
+      message:
+        kind === "request"
+          ? "Too many codes requested. Wait a minute and try again."
+          : "Too many tries. Wait a minute and try again.",
+    });
+  }
+
+  if (kind === "request") {
+    return RejectedReasonSchema.make({
+      message: "Use a valid email address.",
+    });
+  }
+
+  return RejectedReasonSchema.make({
+    message: "That code is not right. Check the code and try again.",
+  });
+};
+
+const toSetNameFailureReason = (
+  error: HttpClientError.HttpClientError
+): AuthFailureReason => {
+  const status = error.response?.status;
+
+  if (status === 401) {
+    return UnauthorizedReasonSchema.make({
+      message: "Your session has expired. Sign in again.",
+    });
+  }
+
+  if (status === 400 || status === 422) {
+    return RejectedReasonSchema.make({
+      message: "Enter your name and try again.",
+    });
+  }
+
+  return toAuthFailureReason(error);
+};
+
 export class AuthClient extends Context.Service<
   AuthClient,
   AuthClientService
@@ -140,9 +233,8 @@ export class AuthClient extends Context.Service<
     Effect.gen(function* build() {
       const tokenStore = yield* TokenStore;
 
-      const httpClient = HttpClient.filterStatusOk(
-        yield* HttpClient.HttpClient
-      );
+      const client = yield* HttpClient.HttpClient;
+      const httpClient = HttpClient.filterStatusOk(client);
 
       const baseUrl = normalizeApiBaseUrl(yield* ApiBaseUrl);
 
@@ -212,11 +304,115 @@ export class AuthClient extends Context.Service<
         );
       });
 
+      const executeCode = Effect.fn("shared/AuthClient.executeCode")(
+        function* executeCodeRequest(
+          request: HttpClientRequest.HttpClientRequest,
+          kind: "request" | "sign-in"
+        ) {
+          const response = yield* client.execute(request).pipe(
+            Effect.mapError(
+              (error) =>
+                new AuthFailure({
+                  cause: error,
+                  reason: toAuthFailureReason(error),
+                })
+            )
+          );
+
+          if (response.status < 200 || response.status >= 300) {
+            const parsed = yield* HttpClientResponse.schemaJson(
+              ErrorBodySchema
+            )(response).pipe(Effect.option);
+
+            const errorBody = Option.getOrUndefined(parsed)?.body;
+
+            return yield* new AuthFailure({
+              cause: errorBody ?? response.status,
+              reason: toCodeFailureReason(
+                response.status,
+                errorBody?.code,
+                kind
+              ),
+            });
+          }
+
+          return response;
+        }
+      );
+
+      const signInWithCode = Effect.fn("shared/AuthClient.signInWithCode")(
+        function* signInWithCodeEffect(input: CodeSignInInput) {
+          const response = yield* executeCode(
+            HttpClientRequest.post(
+              `${baseUrl}/api/auth/sign-in/email-otp`
+            ).pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                email: input.email,
+                otp: input.code,
+              })
+            ),
+            "sign-in"
+          );
+
+          const { body } = yield* HttpClientResponse.schemaJson(
+            AuthResponseSchema
+          )(response).pipe(
+            Effect.mapError(
+              (error) =>
+                new AuthFailure({
+                  cause: error,
+                  reason: DecodeFailedReasonSchema.make({ cause: error }),
+                })
+            )
+          );
+
+          yield* tokenStore.set(Option.some(Redacted.make(body.token)));
+
+          return { needsName: Str.trim(body.user.name).length === 0 };
+        }
+      );
+
       const bearerToken = Effect.fn("shared/AuthClient.bearerToken")(
         function* getBearer() {
           const token = yield* tokenStore.get;
 
           return Option.isSome(token) ? Redacted.value(token.value) : undefined;
+        }
+      );
+
+      const setName = Effect.fn("shared/AuthClient.setName")(
+        function* setNameEffect(input: { readonly name: string }) {
+          const bearer = yield* bearerToken();
+
+          if (bearer === undefined) {
+            return yield* new AuthFailure({
+              cause: "missing bearer token",
+              reason: UnauthorizedReasonSchema.make({
+                message: "Your session has expired. Sign in again.",
+              }),
+            });
+          }
+
+          yield* httpClient
+            .execute(
+              HttpClientRequest.post(`${baseUrl}/api/auth/update-user`).pipe(
+                HttpClientRequest.bodyJsonUnsafe({
+                  name: Str.trim(input.name),
+                }),
+                HttpClientRequest.setHeader("authorization", `Bearer ${bearer}`)
+              )
+            )
+            .pipe(
+              Effect.mapError(
+                (error) =>
+                  new AuthFailure({
+                    cause: error,
+                    reason: toSetNameFailureReason(error),
+                  })
+              )
+            );
+
+          return yield* Effect.void;
         }
       );
 
@@ -265,6 +461,18 @@ export class AuthClient extends Context.Service<
                 name: session.user.name,
               });
         }).pipe(Effect.withSpan("shared/AuthClient.getSessionUser")),
+        requestCode: (input) =>
+          executeCode(
+            HttpClientRequest.post(
+              `${baseUrl}/api/auth/email-otp/send-verification-otp`
+            ).pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                email: input.email,
+                type: "sign-in",
+              })
+            ),
+            "request"
+          ).pipe(Effect.asVoid),
         requestPasswordReset: (email) =>
           call("/request-password-reset", { email }),
         resetPassword: (input) =>
@@ -273,11 +481,13 @@ export class AuthClient extends Context.Service<
           ),
         sendVerificationEmail: (email) =>
           call("/send-verification-email", { email }),
+        setName,
         signIn: (input) =>
           authenticate("/sign-in/email", {
             email: input.email,
             password: Redacted.value(input.password),
           }),
+        signInWithCode,
         signOut: Effect.gen(function* signOut() {
           const bearer = yield* bearerToken();
 
@@ -346,10 +556,16 @@ export class AuthClient extends Context.Service<
                 }),
             });
           }).pipe(Effect.withSpan("testGetSessionUser")),
+          requestCode: () => Effect.void,
           requestPasswordReset: () => Effect.void,
           resetPassword: () => Effect.void,
           sendVerificationEmail: () => Effect.void,
+          setName: () => Effect.void,
           signIn: authenticate,
+          signInWithCode: (input) =>
+            tokenStore
+              .set(Option.some(Redacted.make(`test-token-${input.email}`)))
+              .pipe(Effect.as({ needsName: false })),
           signOut: Effect.gen(function* clearTestStored() {
             yield* tokenStore.set(Option.none());
             yield* tokenStore.setTenant(Option.none());

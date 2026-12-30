@@ -18,6 +18,11 @@ export { SessionQuery } from "./session.ts";
 export { Authenticate } from "./authenticate.ts";
 
 export { AuthLayout } from "./auth-layout.ts";
+export { RequestCode } from "./request-code.ts";
+
+export { SetName } from "./set-name.ts";
+
+export { SignInWithCode } from "./sign-in-with-code.ts";
 
 export {
   AuthFieldError,

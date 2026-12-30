@@ -29,12 +29,22 @@ export const authFailureErrors = (
       formError: "The server returned an unexpected response.",
       passwordError: "",
     })),
+    Match.tag("ExpiredCode", (failure) => ({
+      emailError: "",
+      formError: failure.message,
+      passwordError: "",
+    })),
     Match.tag("Forbidden", (failure) => ({
       emailError: "",
       formError:
         failure.rules.length > 0
           ? `Not allowed: ${Arr.join(failure.rules, ", ")}`
           : "You are not allowed to sign in.",
+      passwordError: "",
+    })),
+    Match.tag("InvalidCode", (failure) => ({
+      emailError: "",
+      formError: failure.message,
       passwordError: "",
     })),
     Match.tag("Network", () => ({
@@ -52,6 +62,11 @@ export const authFailureErrors = (
         ? { emailError: failure.message, formError: "", passwordError: "" }
         : { emailError: "", formError: failure.message, passwordError: "" }
     ),
+    Match.tag("TooManyAttempts", (failure) => ({
+      emailError: "",
+      formError: failure.message,
+      passwordError: "",
+    })),
     Match.tag("Unauthorized", (failure) => ({
       emailError: "",
       formError: "",
