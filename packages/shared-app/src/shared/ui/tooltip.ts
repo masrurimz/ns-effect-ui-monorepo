@@ -12,7 +12,7 @@ interface ClassOption {
 
 const variants = {
   default: "bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground",
-  rich: "max-w-64 border bg-popover p-3 text-xs leading-relaxed text-foreground shadow-float"
+  rich: "max-w-64 border bg-popover p-3 text-xs leading-relaxed text-foreground shadow-float ring-1 ring-border/60"
 } as const
 
 export type TooltipVariant = keyof typeof variants
@@ -32,12 +32,12 @@ export const TooltipPopup = <Msg>(
 ) =>
   tooltip.popup(
     h.div.class(cn(
-      "relative flex origin-[var(--transform-origin)] items-center gap-2 rounded-sm whitespace-nowrap",
+      "relative flex origin-[var(--transform-origin)] items-center gap-2 rounded-xl whitespace-nowrap",
       "transition-[opacity,scale] duration-fast ease-out",
       "data-[closed]:scale-95 data-[closed]:opacity-0 starting:scale-95 starting:opacity-0",
       "data-[instant]:duration-0",
       variants[options.variant ?? "default"],
-      options.variant === "rich" && "flex-col items-stretch gap-1.5 rounded-lg whitespace-normal",
+      options.variant === "rich" && "flex-col items-stretch gap-1.5 rounded-xl whitespace-normal",
       options.class
     ))
   )

@@ -1,8 +1,13 @@
 :root,
 .ns-light {
+  --radius: 10px;
+  --radius-xs: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 5px);
   --radius-modal: calc(var(--radius) * 2);
-  --radius-sheet: min(calc(var(--radius) * 3.5), 32px);
-  --radius-panel: 14px;
+  --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
+  --radius-panel: calc(var(--radius) + 4px);
   --overlay-inset: 8px;
   --motion-fast: 150ms;
   --motion-slow: 240ms;
@@ -56,6 +61,27 @@
   --color-nav-3: var(--nav-3);
   --color-nav-foreground: var(--nav-foreground);
   --radius-panel: var(--radius-panel);
+  --radius-xl: var(--radius-xl);
+  --text-title: 28px;
+  --text-title--line-height: 34px;
+  --text-title--font-weight: 680;
+  --text-title--letter-spacing: -0.025em;
+  --text-bar-title: 18px;
+  --text-bar-title--line-height: 20px;
+  --text-bar-title--font-weight: 660;
+  --text-section: 14px;
+  --text-section--line-height: 20px;
+  --text-section--font-weight: 640;
+  --text-row-title: 15px;
+  --text-row-title--line-height: 20px;
+  --text-row-title--font-weight: 560;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-detail: 13px;
+  --text-detail--line-height: 18px;
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-caption--font-weight: 560;
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-foreground: var(--brand-soft-foreground);
   --color-brand-wash: var(--brand-wash);
@@ -85,5 +111,12 @@
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-lit: var(--lit);
   --color-ring: var(--ring);
+}
+
+@utility squircle {
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
 }

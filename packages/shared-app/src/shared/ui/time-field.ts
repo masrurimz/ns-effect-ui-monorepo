@@ -6,19 +6,19 @@ import { cn } from "#lib/cn"
 /** What the kit's `TimeField` passes to its `view` closure. */
 export type TimeFieldParts = Pick<Component.Headless.Parts<typeof TimeField>, "input" | "pattern">
 
-const base = "h-8.5 w-32 min-w-0 rounded-md border border-input bg-background px-3 text-[13px] text-foreground " +
-  "tabular-nums shadow-sm outline-none transition-[border-color,box-shadow] duration-fast " +
-  "placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 " +
-  "data-[invalid]:border-destructive data-[invalid]:focus-visible:ring-destructive/25 " +
+const base = "h-9.5 w-32 min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground " +
+  "tabular-nums outline-none transition-[border-color,box-shadow] duration-fast " +
+  "placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 " +
+  "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 data-[invalid]:border-destructive data-[invalid]:focus-visible:ring-destructive/20 " +
   "data-[readonly]:bg-muted data-[readonly]:shadow-none " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:bg-muted data-[disabled]:opacity-60"
 
 const sizes = {
   default: "",
-  sm: "h-7 w-26 rounded-sm px-2 text-xs",
-  lg: "h-10 w-38 px-3.5 text-sm",
-  touch: "h-12 w-full rounded-xl bg-card px-4 text-base shadow-none",
-  pill: "h-11 w-full rounded-full border-transparent bg-secondary px-3 text-center text-sm font-semibold shadow-none"
+  sm: "h-8 w-26 px-2 text-xs",
+  lg: "h-11 w-38 px-3.5 text-sm",
+  touch: "h-13 w-full bg-card px-4 text-base",
+  pill: "h-13 w-full rounded-full border-transparent bg-secondary px-3 text-center text-sm font-semibold shadow-none"
 } as const
 
 export type TimeFieldSize = keyof typeof sizes

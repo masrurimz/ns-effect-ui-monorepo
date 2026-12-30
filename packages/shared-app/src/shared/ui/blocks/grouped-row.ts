@@ -25,7 +25,7 @@ export const SheetOptionRow = <Msg>(
       disabled || options.onPicked === undefined ? undefined : options.onPicked,
     props: disabled ? { disabled: true } : undefined,
     size: "touch-option",
-    variant: "row",
+    variant: "option",
   })
     .attr("role", "option")
     .attr("aria-selected", options.selected ? "true" : "false")

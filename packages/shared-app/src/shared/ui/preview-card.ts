@@ -51,7 +51,7 @@ export const PreviewCardPopup = <Msg>(
 ) =>
   previewCard.popup(
     h.div.class(cn(
-      "relative flex origin-[var(--transform-origin)] flex-col gap-1.5 rounded-lg border bg-popover p-4 text-[13px]",
+      "relative flex origin-[var(--transform-origin)] flex-col gap-1.5 rounded-xl border bg-popover p-4 text-sm ring-1 ring-border/60",
       "leading-normal text-foreground shadow-float outline-none",
       "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-fast ease-out",
       "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",

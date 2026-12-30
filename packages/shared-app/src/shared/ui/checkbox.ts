@@ -16,7 +16,7 @@ interface ClassOption {
 export const CheckboxRoot = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, options: ClassOption = {}) =>
   checkbox.root(
     h.button.class(cn(
-      "inline-grid size-4 shrink-0 place-items-center rounded-xs border border-input bg-background p-0 " +
+      "inline-grid size-5 shrink-0 place-items-center rounded-xs border border-input bg-background p-0 " +
         "text-brand-foreground shadow-sm transition-colors duration-fast hover:border-muted-foreground " +
         "data-[checked]:border-brand data-[checked]:bg-brand " +
         "data-[indeterminate]:border-brand data-[indeterminate]:bg-brand " +
@@ -29,7 +29,7 @@ export const CheckboxRoot = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, optio
 export const CheckboxIndicator = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, options: ClassOption = {}) =>
   checkbox.indicator(
     h.span.class(cn(
-      "-mt-0.5 h-[5px] w-[9px] -rotate-45 border-b-[1.5px] border-l-[1.5px] border-current " +
+      "-mt-0.5 h-[6px] w-[11px] -rotate-45 border-b-2 border-l-2 border-current " +
         "data-[unchecked]:hidden " +
         "data-[indeterminate]:mt-0 data-[indeterminate]:h-0 data-[indeterminate]:w-2 " +
         "data-[indeterminate]:rotate-0 data-[indeterminate]:border-l-0",

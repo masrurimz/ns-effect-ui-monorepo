@@ -224,7 +224,7 @@ export const BranchRow = <Msg>(
 
   const toggle = Button(h, {
     onPress: options.messages.onToggleBranch(branch.id),
-    size: options.touchTargets ? "touch-icon-sm" : "icon",
+    size: options.touchTargets ? "touch-icon" : "icon",
     variant: "ghost",
   })
     .attr("aria-expanded", branch.expanded ? "true" : "false")
@@ -765,7 +765,7 @@ export const SidebarOpen = <Msg>(
         options.showToggle
           ? Button(h, {
               onPress: messages.onToggleSidebar,
-              size: "touch-icon-sm",
+              size: "touch-icon",
               variant: "ghost",
             })
               .id("shell-sidebar-toggle")

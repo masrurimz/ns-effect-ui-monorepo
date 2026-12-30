@@ -146,7 +146,7 @@ export const NavigationMenuPositioner = <Msg>(
 /** The panel's card. It grows and shrinks to the open panel as the pointer moves between triggers. */
 export const NavigationMenuPopup = <Msg>(h: Html.H<Msg>, navigationMenu: NavigationMenuParts, options: ClassOption = {}) =>
   navigationMenu.popup(h.div.class(cn(
-    "relative origin-[var(--transform-origin)] rounded-lg border bg-popover text-foreground shadow-float",
+    "relative origin-[var(--transform-origin)] rounded-xl border bg-popover text-foreground shadow-float ring-1 ring-border/60",
     "h-[var(--popup-height,auto)] w-[var(--popup-width,auto)]",
     "transition-[opacity,scale,width,height] duration-fast ease-out",
     "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",

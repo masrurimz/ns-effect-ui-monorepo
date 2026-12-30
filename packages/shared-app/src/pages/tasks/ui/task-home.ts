@@ -127,7 +127,7 @@ const TaskRow = (
       id: task.id,
       title: task.title,
     }),
-    size: compact ? "touch-icon-sm" : "icon-sm",
+    size: compact ? "touch-icon" : "icon-sm",
     variant: "muted",
   })
     .attr("aria-label", `Delete ${task.title}`)
@@ -148,7 +148,7 @@ const TaskRow = (
           h.span
             .attr("data-done", String(task.done))
             .class(
-              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-input bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-border bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
             )
             .children(
               task.done
@@ -199,10 +199,10 @@ interface HomeRow {
 }
 
 const cardRowLooks = {
-  both: "flex min-w-0 flex-col rounded-t-2xl rounded-b-2xl bg-card text-foreground",
-  bottom: "flex min-w-0 flex-col rounded-b-2xl bg-card text-foreground",
+  both: "flex min-w-0 flex-col rounded-t-lg rounded-b-lg bg-card text-foreground",
+  bottom: "flex min-w-0 flex-col rounded-b-lg bg-card text-foreground",
   middle: "flex min-w-0 flex-col bg-card text-foreground",
-  top: "flex min-w-0 flex-col rounded-t-2xl bg-card text-foreground",
+  top: "flex min-w-0 flex-col rounded-t-lg bg-card text-foreground",
 } as const;
 
 type CardRowLook = keyof typeof cardRowLooks;
@@ -450,7 +450,7 @@ export const UndoToast = (
         ? null
         : h.div
             .class(
-              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-lg bg-foreground pe-2 ps-4 text-sm text-background shadow-float"
+              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-xl bg-foreground pe-2 ps-4 text-sm text-background shadow-float ring-1 ring-foreground/10"
             )
             .children(
               h.span

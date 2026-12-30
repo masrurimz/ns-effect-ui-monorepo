@@ -243,7 +243,7 @@ export const PhoneBar = <Msg>(
   const searchButton = Button(h, {
     class: "shrink-0",
     onPress: messages.onOpenSearch("phone-search-trigger"),
-    size: "touch-icon-sm",
+    size: "touch-icon",
     variant: "ghost",
   })
     .id("phone-search-trigger")

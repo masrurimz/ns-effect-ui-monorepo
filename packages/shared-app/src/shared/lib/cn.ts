@@ -2,8 +2,13 @@ import { extendTailwindMerge } from "tailwind-merge"
 
 const twMerge = extendTailwindMerge({
   extend: {
-    classGroups: { duration: [{ duration: ["fast", "slow"] }] },
-    theme: { radius: ["modal", "sheet"], shadow: ["float"] }
+    classGroups: {
+      duration: [{ duration: ["fast", "slow"] }],
+      "font-size": [
+        { text: ["title", "bar-title", "section", "row-title", "body", "detail", "caption"] }
+      ]
+    },
+    theme: { radius: ["modal", "sheet", "panel"], shadow: ["float"] }
   }
 })
 
