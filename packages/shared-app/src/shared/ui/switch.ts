@@ -3,10 +3,9 @@ import { Switch as KitSwitch, type SwitchProps } from "effect/ui/kit"
 import { cn } from "#lib/cn"
 
 const sizes = {
-  sm: { root: "h-3.5 w-6.5", thumb: "size-2.5 data-[checked]:translate-x-3" },
-  default: { root: "h-4.5 w-8", thumb: "size-3.5 data-[checked]:translate-x-3.5" },
-  lg: { root: "h-6 w-10.5 p-[3px]", thumb: "size-4.5 data-[checked]:translate-x-4.5" },
-  touch: { root: "h-7 w-11.5 p-[3px]", thumb: "size-5.5 data-[checked]:translate-x-4.5" }
+  sm: { root: "h-[22px] w-9 p-[3px]", thumb: "size-4 data-[checked]:translate-x-3.5" },
+  default: { root: "h-[26px] w-[46px] p-[3px]", thumb: "size-5 data-[checked]:translate-x-5" },
+  lg: { root: "h-8 w-14 p-[3px]", thumb: "size-[26px] data-[checked]:translate-x-6" }
 } as const
 
 export type SwitchSize = keyof typeof sizes

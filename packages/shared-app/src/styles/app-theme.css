@@ -114,3 +114,9 @@
   --color-lit: var(--lit);
   --color-ring: var(--ring);
 }
+
+@utility squircle {
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
+}

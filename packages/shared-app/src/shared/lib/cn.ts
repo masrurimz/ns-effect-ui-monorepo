@@ -4,7 +4,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       duration: [{ duration: ["fast", "slow"] }],
-      fontSize: [
+      "font-size": [
         { text: ["title", "bar-title", "section", "row-title", "body", "detail", "caption"] }
       ]
     },

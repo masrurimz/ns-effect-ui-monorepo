@@ -128,7 +128,7 @@ const TaskRow = (
       id: task.id,
       title: task.title,
     }),
-    size: compact ? "touch-icon-sm" : "icon-sm",
+    size: compact ? "touch-icon" : "icon-sm",
     variant: "muted",
   })
     .attr("aria-label", `Delete ${task.title}`)
@@ -251,7 +251,7 @@ const doneToggle = (
     Button(h, {
       onPress: TasksPageMessageSchema.ClickedToggleDone(),
       size: "touch-row",
-      variant: "row",
+      variant: "option",
     })
       .id("toggle-done-btn")
       .attr("aria-expanded", open ? "true" : "false")

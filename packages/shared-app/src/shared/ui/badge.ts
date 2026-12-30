@@ -19,7 +19,7 @@ const variants = {
 
 const sizes = {
   sm: "h-4.5 px-1.5 text-[10px] [&_svg]:size-2.5",
-  default: "h-5 px-2 text-[11px] [&_svg]:size-3",
+  default: "h-5 px-2 text-xs [font-weight:580] [&_svg]:size-3",
   lg: "h-6 px-2.5 text-xs [&_svg]:size-3.5"
 } as const
 
