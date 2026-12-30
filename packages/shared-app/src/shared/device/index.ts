@@ -27,6 +27,8 @@ export {
 
 export { SetSidebarClosed } from "./set-sidebar-closed.ts";
 
+export { FocusById, ScrollShellTop } from "./shell-dom.ts";
+
 export type { SidebarPreferenceService } from "./sidebar-preference.ts";
 
 export { makeTestKeyboard, watchKeyboard } from "./keyboard.ts";

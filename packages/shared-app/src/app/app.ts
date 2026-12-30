@@ -1,10 +1,11 @@
 import { PrioritySchema } from "@ns-effect-ui/domain";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, Head, Router, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 
 import { AccountPageNoDeps } from "../pages/account/index.ts";
 import type { AccountSection } from "../pages/account/index.ts";
@@ -22,14 +23,59 @@ import {
 } from "../pages/tasks/index.ts";
 import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import { SessionQuery } from "../shared/auth/index.ts";
-import { TriggerHaptic, watchInsets } from "../shared/device/index.ts";
-import { APP_TITLE, ScrollView } from "../shared/ui/blocks/index.ts";
+import type { WorkspacesView } from "../shared/api/index.ts";
+import { SwitchWorkspace, WorkspacesQuery } from "../shared/api/index.ts";
+import {
+  CurrentUserQuery,
+  SessionQuery,
+  SignOut,
+} from "../shared/auth/index.ts";
+import {
+  FocusById,
+  ScrollShellTop,
+  SetSidebarClosed,
+  TriggerHaptic,
+  isCompactRail,
+  nativeViewportState,
+  shellModeFor,
+  watchInsets,
+  watchKeyboard,
+  watchSidebarPreference,
+  watchViewport,
+} from "../shared/device/index.ts";
+import type { ShellModeInput } from "../shared/device/index.ts";
+import { hueClassFor } from "../shared/lib/hue.ts";
+import { APP_TITLE, ScrollView, Shell } from "../shared/ui/blocks/index.ts";
+import type {
+  MenuSheetOptions,
+  PhoneBarOptions,
+  SearchDialogOptions,
+  ShellOptions,
+} from "../shared/ui/blocks/index.ts";
+import type { ShellMessages } from "../shared/ui/blocks/shell/shell-types.ts";
+import { resolveNav, spaceHome } from "./navigation/nav-model.ts";
+import type { ShellBranchState } from "./navigation/shell-view.ts";
+import {
+  hrefForPage,
+  initialSearchIndex,
+  isBranchExpanded,
+  labelForPage,
+  moveSearchIndex,
+  searchGroupsFor,
+  searchItemsMatching,
+  shellGroupsFor,
+  shellSiblingsFor,
+  shellUserFor,
+  workspaceOptionsFor,
+} from "./navigation/shell-view.ts";
+import { pageOf, spaces } from "./navigation/spaces.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
 
 export const AppModelSchema = Schema.Struct({
+  branchClosedIds: Schema.Array(Schema.String),
+  branchOpenIds: Schema.Array(Schema.String),
   compactMode: Schema.Boolean,
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
@@ -38,21 +84,43 @@ export const AppModelSchema = Schema.Struct({
   hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
+  keyboardHeight: Schema.Finite,
+  keyboardVisible: Schema.Boolean,
+  menuSheetOpen: Schema.Boolean,
   priorityOpen: Schema.Boolean,
+  railStackOpenId: Schema.NullOr(Schema.String),
+  reducedMotion: Schema.Boolean,
   route: AppRoute,
+  searchActiveIndex: Schema.Finite,
+  searchOpen: Schema.Boolean,
+  searchQuery: Schema.String,
+  searchTriggerId: Schema.String,
+  sidebarClosed: Schema.Boolean,
+  sidebarOverOpen: Schema.Boolean,
+  switcherOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
   undoTask: Schema.NullOr(
     Schema.Struct({ id: Schema.String, title: Schema.String })
   ),
+  viewportHeight: Schema.Finite,
+  viewportNative: Schema.Boolean,
+  viewportWidth: Schema.Finite,
+  workspaceFailed: Schema.Boolean,
 });
 
 export type AppModel = typeof AppModelSchema.Type;
 
 export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
+  BranchToggled: { branchId: Schema.String },
   ChangedRoute: { route: AppRoute },
+  ClosedOverSidebar: {},
+  ClosedRailStack: {},
+  ClosedSearch: {},
+  ClosedSheetMenu: {},
+  ClosedWorkspaceSwitcher: {},
   ClickedOpenMembers: {},
   ClickedOpenComposer: { title: Schema.String },
   ClickedSyncFeed: {},
@@ -63,6 +131,38 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   FailedDelete: { id: Schema.String },
   FailedTask: { reason: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
+  KeyboardVisibilityChanged: {
+    height: Schema.Finite,
+    visible: Schema.Boolean,
+  },
+  Navigated: { page: Schema.String },
+  NewTaskRequested: {},
+  OpenedRailStack: { branchId: Schema.String },
+  OpenedSearch: { triggerId: Schema.String },
+  OpenedWorkspaceSwitcher: {},
+  ReducedMotionChanged: { reduced: Schema.Boolean },
+  SearchActivated: {
+    href: Schema.NullOr(Schema.String),
+    id: Schema.String,
+    kind: Schema.Literals(["new-task", "page", "sign-out", "workspace"]),
+    label: Schema.String,
+    page: Schema.NullOr(Schema.String),
+    tenantId: Schema.NullOr(Schema.String),
+  },
+  SearchMoved: { delta: Schema.Finite },
+  SearchQueryUpdated: { value: Schema.String },
+  SheetMenuToggled: {},
+  ShellScrolled: { top: Schema.Finite },
+  SidebarClosedChanged: { closed: Schema.Boolean },
+  SidebarToggled: {},
+  ViewportChanged: {
+    height: Schema.Finite,
+    isNative: Schema.Boolean,
+    width: Schema.Finite,
+  },
+  WorkspaceSwitchFailed: {},
+  WorkspaceSwitchRequested: { tenantId: Schema.String },
+  WorkspaceSwitched: {},
   InviteAccepted: {},
   PickedDraftTag: { value: Schema.String },
   PasswordResetFinished: {},
@@ -121,8 +221,144 @@ const removeTask = (id: string) =>
     Command.afterRefetch("5 seconds")
   );
 
+const signOutCommand = () =>
+  SignOut.make({}).pipe(
+    Command.match({
+      onFailure: () =>
+        AppMessageSchema.FailedTask({
+          reason: "Could not sign out. Try again.",
+        }),
+      onSuccess: () => AppMessageSchema.SignedOut(),
+    })
+  );
+
 const without = (id: string) => (ids: readonly string[]) =>
   Arr.filter(ids, (hidden) => hidden !== id);
+
+const modeInputOf = (model: AppModel): ShellModeInput => ({
+  height: model.viewportHeight,
+  isNative: model.viewportNative,
+  sidebarClosed: model.sidebarClosed,
+  sidebarOverOpen: model.sidebarOverOpen,
+  width: model.viewportWidth,
+});
+
+const wantsPhonebarTransition = (model: AppModel): boolean =>
+  !model.reducedMotion && shellModeFor(modeInputOf(model)) === "bar";
+
+const pushPage = (page: string) => {
+  switch (page) {
+    case "Account": {
+      return AppNavigation.Account.push().pipe(Command.asNoop);
+    }
+    case "AccountSettings": {
+      return AppNavigation.AccountSettings.push().pipe(Command.asNoop);
+    }
+    case "AccountWorkspaces": {
+      return AppNavigation.AccountWorkspaces.push().pipe(Command.asNoop);
+    }
+    case "Charts": {
+      return AppNavigation.Charts.push().pipe(Command.asNoop);
+    }
+    case "Home": {
+      return AppNavigation.Home.push().pipe(Command.asNoop);
+    }
+    case "Members": {
+      return AppNavigation.Members.push().pipe(Command.asNoop);
+    }
+    case "NewTask": {
+      return AppNavigation.NewTask.push().pipe(Command.asNoop);
+    }
+    case "TasksAll": {
+      return AppNavigation.TasksAll.push().pipe(Command.asNoop);
+    }
+    case "TasksDone": {
+      return AppNavigation.TasksDone.push().pipe(Command.asNoop);
+    }
+    case "TasksToday": {
+      return AppNavigation.TasksToday.push().pipe(Command.asNoop);
+    }
+    case "TasksUpcoming": {
+      return AppNavigation.TasksUpcoming.push().pipe(Command.asNoop);
+    }
+    default: {
+      return null;
+    }
+  }
+};
+
+const bareRouteTags: readonly RouteTag[] = [
+  "ForgotPassword",
+  "Invite",
+  "NotFound",
+  "ResetPassword",
+  "SignIn",
+  "SignUp",
+  "VerifyEmail",
+];
+
+const titleForTag = (tag: RouteTag): string => {
+  if (bareRouteTags.includes(tag)) {
+    return APP_TITLE;
+  }
+
+  const label = labelForPage(spaces, pageOf(tag));
+
+  return label === null ? APP_TITLE : `${label} · ${APP_TITLE}`;
+};
+
+const searchGroupsFromView = (view: WorkspacesView | null) => {
+  const options = workspaceOptionsFor(view) ?? [];
+  const current = Option.getOrUndefined(
+    Arr.findFirst(options, (option) => option.current)
+  );
+  const name = current?.name ?? "Workspace";
+
+  return searchGroupsFor(name, options);
+};
+
+const shellMessages: ShellMessages<AppMessage> = {
+  onActivateSearchItem: (item) =>
+    AppMessageSchema.SearchActivated({
+      href: item.href,
+      id: item.id,
+      kind: item.kind,
+      label: item.label,
+      page: item.page,
+      tenantId: item.tenantId,
+    }),
+  onCloseOver: AppMessageSchema.ClosedOverSidebar(),
+  onCloseRailStack: AppMessageSchema.ClosedRailStack(),
+  onCloseSearch: AppMessageSchema.ClosedSearch(),
+  onCloseSheetMenu: AppMessageSchema.ClosedSheetMenu(),
+  onCloseWorkspaceSwitcher: AppMessageSchema.ClosedWorkspaceSwitcher(),
+  onNavigate: (page) => AppMessageSchema.Navigated({ page }),
+  onNewTask: AppMessageSchema.NewTaskRequested(),
+  onOpenRailStack: (branchId) => AppMessageSchema.OpenedRailStack({ branchId }),
+  onOpenSearch: (triggerId) => AppMessageSchema.OpenedSearch({ triggerId }),
+  onOpenWorkspaceSwitcher: AppMessageSchema.OpenedWorkspaceSwitcher(),
+  onScrolled: (top) => AppMessageSchema.ShellScrolled({ top }),
+  onSearchMove: (delta) => AppMessageSchema.SearchMoved({ delta }),
+  onSearchQuery: (value) => AppMessageSchema.SearchQueryUpdated({ value }),
+  onSwitchWorkspace: (tenantId) =>
+    AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+  onToggleBranch: (branchId) => AppMessageSchema.BranchToggled({ branchId }),
+  onToggleSheetMenu: AppMessageSchema.SheetMenuToggled(),
+  onToggleSidebar: AppMessageSchema.SidebarToggled(),
+};
+
+const isShellBody = (
+  value: unknown
+): value is ShellOptions<AppMessage>["body"] =>
+  typeof value === "object" && value !== null;
+
+const closedOverlays = {
+  menuSheetOpen: false,
+  railStackOpenId: null,
+  searchOpen: false,
+  sidebarOverOpen: false,
+  switcherOpen: false,
+};
 
 export const App = Html.component({
   message: AppMessageSchema,
@@ -130,14 +366,24 @@ export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
   queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
     session: {
       args: () => ({ cycle: 0 }),
       query: SessionQuery,
     },
+    workspaces: {
+      args: () => ({ cycle: 0 }),
+      query: WorkspacesQuery,
+    },
   },
 }).make({
-  head: () => [Head.title(APP_TITLE)],
+  head: ({ props }) => [Head.title(titleForTag(props.route._tag))],
   init: ($) => ({
+    branchClosedIds: [],
+    branchOpenIds: [],
     compactMode: false,
     draftPriority: "normal" as const,
     draftTag: "",
@@ -146,12 +392,28 @@ export const App = Html.component({
     hiddenTaskIds: [],
     insetBottom: 0,
     insetTop: 0,
+    keyboardHeight: 0,
+    keyboardVisible: false,
+    menuSheetOpen: false,
     priorityOpen: false,
+    railStackOpenId: null,
+    reducedMotion: false,
     route: $.props.route,
+    searchActiveIndex: -1,
+    searchOpen: false,
+    searchQuery: "",
+    searchTriggerId: "",
+    sidebarClosed: false,
+    sidebarOverOpen: false,
+    switcherOpen: false,
     syncCycle: 1,
     tagOpen: false,
     taskError: "",
     undoTask: null,
+    viewportHeight: nativeViewportState.height,
+    viewportNative: nativeViewportState.isNative,
+    viewportWidth: nativeViewportState.width,
+    workspaceFailed: false,
   }),
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
@@ -159,6 +421,26 @@ export const App = Html.component({
     ),
     watchInsets((state) =>
       AppMessageSchema.InsetsChanged({ bottom: state.bottom, top: state.top })
+    ),
+    watchViewport((state) =>
+      AppMessageSchema.ViewportChanged({
+        height: state.height,
+        isNative: state.isNative,
+        width: state.width,
+      })
+    ),
+    watchSidebarPreference((closed) =>
+      AppMessageSchema.SidebarClosedChanged({ closed })
+    ),
+    watchKeyboard((state) =>
+      AppMessageSchema.KeyboardVisibilityChanged({
+        height: state.height,
+        visible: state.visible,
+      })
+    ),
+    HtmlSubscription.onMediaQuery(
+      "(prefers-reduced-motion: reduce)",
+      (reduced) => AppMessageSchema.ReducedMotionChanged({ reduced })
     ),
   ],
 
@@ -173,13 +455,18 @@ export const App = Html.component({
 
     ChangedRoute: ($, { route }) => {
       const { undoTask } = $.model;
+      const step =
+        undoTask === null || isTaskRoute(route)
+          ? $.evolve({ ...closedOverlays, route }).run(ScrollShellTop.make({}))
+          : $.evolve({ ...closedOverlays, route, undoTask: null }).run(
+              Command.interrupt(UndoWindow),
+              removeTask(undoTask.id),
+              ScrollShellTop.make({})
+            );
 
-      return undoTask === null || isTaskRoute(route)
-        ? $.evolve({ route })
-        : $.evolve({ route, undoTask: null }).run(
-            Command.interrupt(UndoWindow),
-            removeTask(undoTask.id)
-          );
+      return wantsPhonebarTransition($.model)
+        ? step.viewTransition(["phonebar-selected"])
+        : step;
     },
 
     ClickedOpenMembers: ($) =>
@@ -340,6 +627,245 @@ export const App = Html.component({
         AppNavigation.SignIn.replace().pipe(Command.asNoop)
       ),
 
+    BranchToggled: ($, { branchId }) => {
+      const resolved = Option.getOrUndefined(
+        resolveNav(spaces, pageOf($.model.route._tag))
+      );
+
+      if (resolved === undefined) {
+        return $.model;
+      }
+
+      const state: ShellBranchState = {
+        closedIds: $.model.branchClosedIds,
+        openIds: $.model.branchOpenIds,
+      };
+
+      return isBranchExpanded(resolved, branchId, state)
+        ? $.evolve({
+            branchClosedIds: [...state.closedIds, branchId],
+            branchOpenIds: without(branchId)(state.openIds),
+          })
+        : $.evolve({
+            branchClosedIds: without(branchId)(state.closedIds),
+            branchOpenIds: [...state.openIds, branchId],
+          });
+    },
+
+    ClosedOverSidebar: ($) =>
+      $.evolve({ sidebarOverOpen: false }).run(
+        FocusById.make({ id: "shell-sidebar-toggle" })
+      ),
+
+    ClosedRailStack: ($) => {
+      const branchId = $.model.railStackOpenId;
+      const step = $.evolve({ railStackOpenId: null });
+
+      return branchId === null
+        ? step
+        : step.run(FocusById.make({ id: `shell-rail-stack-${branchId}` }));
+    },
+
+    ClosedSearch: ($) =>
+      $.evolve({ searchOpen: false }).run(
+        FocusById.make({ id: $.model.searchTriggerId })
+      ),
+
+    ClosedSheetMenu: ($) =>
+      $.evolve({ menuSheetOpen: false }).run(
+        FocusById.make({ id: "phone-menu-trigger" })
+      ),
+
+    ClosedWorkspaceSwitcher: ($) =>
+      $.evolve({ switcherOpen: false }).run(
+        FocusById.make({ id: "shell-workspace-trigger" })
+      ),
+
+    KeyboardVisibilityChanged: ($, { height, visible }) =>
+      $.evolve({ keyboardHeight: height, keyboardVisible: visible }),
+
+    Navigated: ($, { page }) => {
+      const navigation = pushPage(page);
+      const step = $.evolve(closedOverlays);
+      const moved = navigation === null ? step : step.run(navigation);
+
+      return wantsPhonebarTransition($.model)
+        ? moved.viewTransition(["phonebar-selected"])
+        : moved;
+    },
+
+    NewTaskRequested: ($) =>
+      $.evolve({
+        draftPriority: "normal" as const,
+        draftTag: "",
+        draftTitle: "",
+        priorityOpen: false,
+        searchOpen: false,
+        tagOpen: false,
+      }).run(
+        AppNavigation.NewTask.push().pipe(Command.asNoop),
+        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tap" })
+      ),
+
+    OpenedRailStack: ($, { branchId }) =>
+      $.evolve({
+        railStackOpenId: $.model.railStackOpenId === branchId ? null : branchId,
+        switcherOpen: false,
+      }),
+
+    OpenedSearch: ($, { triggerId }) => {
+      const view = AsyncResult.isSuccess($.queries.workspaces)
+        ? $.queries.workspaces.value
+        : null;
+      const groups = searchGroupsFromView(view);
+      const count = searchItemsMatching(groups, "").length;
+
+      return $.evolve({
+        searchActiveIndex: initialSearchIndex(count),
+        searchOpen: true,
+        searchQuery: "",
+        searchTriggerId: triggerId,
+      });
+    },
+
+    OpenedWorkspaceSwitcher: ($) =>
+      $.evolve({ menuSheetOpen: false, switcherOpen: true }),
+
+    ReducedMotionChanged: ($, { reduced }) =>
+      $.evolve({ reducedMotion: reduced }),
+
+    SearchActivated: ($, item) => {
+      if (item.kind === "new-task") {
+        return $.evolve({
+          ...closedOverlays,
+          draftPriority: "normal" as const,
+          draftTag: "",
+          draftTitle: "",
+          priorityOpen: false,
+          tagOpen: false,
+        }).run(
+          AppNavigation.NewTask.push().pipe(Command.asNoop),
+          TriggerHaptic.make({
+            enabled: $.model.hapticsEnabled,
+            style: "tap",
+          })
+        );
+      }
+
+      if (item.kind === "sign-out") {
+        return $.evolve(closedOverlays).run(signOutCommand());
+      }
+
+      if (item.kind === "workspace" && item.tenantId !== null) {
+        return $.evolve({ ...closedOverlays, workspaceFailed: false }).run(
+          SwitchWorkspace.make({ tenantId: item.tenantId }).pipe(
+            Command.match({
+              onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
+              onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
+            })
+          )
+        );
+      }
+
+      const navigation = item.page === null ? null : pushPage(item.page);
+      const step = $.evolve(closedOverlays);
+
+      return navigation === null ? step : step.run(navigation);
+    },
+
+    SearchMoved: ($, { delta }) => {
+      const view = AsyncResult.isSuccess($.queries.workspaces)
+        ? $.queries.workspaces.value
+        : null;
+      const groups = searchGroupsFromView(view);
+      const count = searchItemsMatching(groups, $.model.searchQuery).length;
+
+      return $.evolve({
+        searchActiveIndex: moveSearchIndex(
+          $.model.searchActiveIndex,
+          count,
+          delta
+        ),
+      });
+    },
+
+    SearchQueryUpdated: ($, { value }) => {
+      const view = AsyncResult.isSuccess($.queries.workspaces)
+        ? $.queries.workspaces.value
+        : null;
+      const groups = searchGroupsFromView(view);
+      const count = searchItemsMatching(groups, value).length;
+
+      return $.evolve({
+        searchActiveIndex: initialSearchIndex(count),
+        searchQuery: value,
+      });
+    },
+
+    SheetMenuToggled: ($) =>
+      $.evolve({ menuSheetOpen: !$.model.menuSheetOpen }),
+
+    ShellScrolled: ($) => $.model,
+
+    SidebarClosedChanged: ($, { closed }) =>
+      $.evolve({ sidebarClosed: closed }),
+
+    SidebarToggled: ($) => {
+      const mode = shellModeFor(modeInputOf($.model));
+
+      if (mode === "open") {
+        return $.run(SetSidebarClosed.make({ closed: true }));
+      }
+
+      if (mode === "rail") {
+        return $.model.viewportWidth >= 1024 && $.model.viewportHeight >= 480
+          ? $.run(SetSidebarClosed.make({ closed: false }))
+          : $.evolve({ sidebarOverOpen: true });
+      }
+
+      if (mode === "over") {
+        return $.evolve({ sidebarOverOpen: false });
+      }
+
+      return $.model;
+    },
+
+    ViewportChanged: ($, { height, isNative, width }) =>
+      $.evolve({
+        viewportHeight: height,
+        viewportNative: isNative,
+        viewportWidth: width,
+      }),
+
+    WorkspaceSwitchFailed: ($) =>
+      $.evolve({ workspaceFailed: true }).run(
+        TriggerHaptic.make({
+          enabled: $.model.hapticsEnabled,
+          style: "warning",
+        })
+      ),
+
+    WorkspaceSwitchRequested: ($, { tenantId }) =>
+      $.evolve({ workspaceFailed: false }).run(
+        SwitchWorkspace.make({ tenantId }).pipe(
+          Command.match({
+            onFailure: () => AppMessageSchema.WorkspaceSwitchFailed(),
+            onSuccess: () => AppMessageSchema.WorkspaceSwitched(),
+          })
+        )
+      ),
+
+    WorkspaceSwitched: ($) => {
+      const step = $.evolve({
+        ...closedOverlays,
+        workspaceFailed: false,
+      }).run(AppNavigation.Home.push().pipe(Command.asNoop));
+
+      return wantsPhonebarTransition($.model)
+        ? step.viewTransition(["phonebar-selected"])
+        : step;
+    },
+
     UpdatedTask: ($) =>
       $.evolve({ taskError: "" }).run(
         TriggerHaptic.make({
@@ -353,8 +879,11 @@ export const App = Html.component({
     const signedIn = AsyncResult.isSuccess(h.queries.session)
       ? h.queries.session.value
       : false;
+    const sessionLoading = AsyncResult.isInitial(h.queries.session);
+    const shellMode = shellModeFor(modeInputOf(model));
 
     let body;
+    let inShell = false;
     let showsTasks = false;
     const accountSection = accountSections[model.route._tag];
 
@@ -412,6 +941,7 @@ export const App = Html.component({
         },
       });
     } else if (accountSection !== undefined) {
+      inShell = true;
       body = AccountPageNoDeps(h, {
         key: "account",
         onEmit: {
@@ -429,14 +959,17 @@ export const App = Html.component({
         },
       });
     } else if (Predicate.isTagged("Members")(model.route)) {
+      inShell = true;
       body = MembersPageNoDeps(h, {
         key: "members",
       });
     } else if (Predicate.isTagged("Charts")(model.route)) {
+      inShell = true;
       body = ChartsPage(h, {
         key: "charts",
       });
     } else {
+      inShell = true;
       showsTasks = true;
       body = TasksPageNoDeps(h, {
         key: "tasks",
@@ -475,7 +1008,7 @@ export const App = Html.component({
           hiddenTaskIds: model.hiddenTaskIds,
           insetBottom: model.insetBottom,
           insetTop: model.insetTop,
-          newInHeader: true,
+          newInHeader: shellMode !== "bar",
           priorityOpen: model.priorityOpen,
           syncCycle: model.syncCycle,
           tagOpen: model.tagOpen,
@@ -486,17 +1019,200 @@ export const App = Html.component({
       });
     }
 
+    const bareAuthRoute =
+      Predicate.isTagged("ResetPassword")(model.route) ||
+      Predicate.isTagged("ForgotPassword")(model.route) ||
+      Predicate.isTagged("VerifyEmail")(model.route) ||
+      Predicate.isTagged("Invite")(model.route);
+
+    if (sessionLoading && !bareAuthRoute) {
+      body = h.div.class("h-full w-full bg-background");
+      inShell = false;
+    }
+
+    let shellElement = null;
+
+    if (inShell) {
+      const user = shellUserFor(
+        AsyncResult.isSuccess(h.queries.currentUser)
+          ? h.queries.currentUser.value
+          : null
+      );
+      const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
+        ? h.queries.workspaces.value
+        : null;
+      const workspaceOptions = workspaceOptionsFor(workspacesView);
+      const currentWorkspace = Option.getOrUndefined(
+        Arr.findFirst(workspaceOptions ?? [], (option) => option.current)
+      );
+      const workspaceName = currentWorkspace?.name ?? "Workspace";
+      const page = pageOf(model.route._tag);
+      const resolved = Option.getOrElse(resolveNav(spaces, page), () =>
+        Option.getOrThrow(resolveNav(spaces, "Home"))
+      );
+      const branchState: ShellBranchState = {
+        closedIds: model.branchClosedIds,
+        openIds: model.branchOpenIds,
+      };
+      const groups = shellGroupsFor(resolved, hrefForPage, branchState);
+      const isYouSpace = resolved.space.id === "you";
+      const headerName = isYouSpace ? user.name : workspaceName;
+      const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
+      const touchTargets = model.viewportNative || model.viewportWidth < 1024;
+      const switcher = {
+        failed: model.workspaceFailed,
+        onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
+        onSwitch: (tenantId: string) =>
+          AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+        user,
+        workspaces: workspaceOptions,
+      };
+      const openSidebar =
+        shellMode === "open" || shellMode === "over"
+          ? {
+              accountHref: "/account",
+              back: isYouSpace
+                ? {
+                    href: hrefForPage(
+                      spaceHome(Option.getOrThrow(Arr.get(spaces, 0)))
+                    ),
+                    label: `Back to ${workspaceName}`,
+                    page: spaceHome(Option.getOrThrow(Arr.get(spaces, 0))),
+                  }
+                : null,
+              groups,
+              kind: resolved.space.kind,
+              messages: shellMessages,
+              name: headerName,
+              showToggle: shellMode === "open",
+              switcher,
+              tile,
+              touchTargets,
+              user,
+              workspaceAsButton: false,
+              workspaceOpen: model.switcherOpen,
+            }
+          : null;
+      const railSidebar =
+        shellMode === "rail"
+          ? {
+              accountHref: "/account",
+              back: isYouSpace,
+              compact: isCompactRail(modeInputOf(model)),
+              groups,
+              kind: resolved.space.kind,
+              messages: shellMessages,
+              name: headerName,
+              railStackOpenId: model.railStackOpenId,
+              switcher,
+              tile,
+              touchTargets,
+              user,
+              workspaceOpen: model.switcherOpen,
+            }
+          : null;
+      const isNewTaskRoute = Predicate.isTagged("NewTask")(model.route);
+      const parentBranch = Option.getOrUndefined(
+        Arr.get(resolved.parents, resolved.parents.length - 1)
+      );
+      const phoneBar: PhoneBarOptions<AppMessage> = {
+        accountHref: "/account",
+        formOnly: isNewTaskRoute,
+        messages: shellMessages,
+        place: isNewTaskRoute
+          ? { current: "New task", parent: "Home" }
+          : {
+              current: resolved.current.label,
+              parent: parentBranch?.label ?? null,
+            },
+        showNewTask: isTaskRoute(model.route) && !isNewTaskRoute,
+        tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
+        tabsLabel: `${resolved.space.kind} pages`,
+        up: Option.match(resolved.up, {
+          onNone: () => null,
+          onSome: (up) => ({
+            href: hrefForPage(up.page),
+            label: Option.getOrNull(up.label),
+            page: up.page,
+          }),
+        }),
+        user,
+      };
+      const menuSheet: MenuSheetOptions<AppMessage> = {
+        groups,
+        kind: resolved.space.kind,
+        messages: shellMessages,
+        name: headerName,
+        open: model.menuSheetOpen,
+        tile,
+        user,
+      };
+      const searchDialog: SearchDialogOptions<AppMessage> = {
+        activeIndex: model.searchActiveIndex,
+        groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
+        messages: shellMessages,
+        open: model.searchOpen,
+        phone: shellMode === "bar",
+        query: model.searchQuery,
+        triggerId: model.searchTriggerId,
+      };
+      const escapeMessage = model.searchOpen
+        ? AppMessageSchema.ClosedSearch()
+        : model.switcherOpen
+          ? AppMessageSchema.ClosedWorkspaceSwitcher()
+          : model.railStackOpenId !== null
+            ? AppMessageSchema.ClosedRailStack()
+            : model.menuSheetOpen
+              ? AppMessageSchema.ClosedSheetMenu()
+              : shellMode === "over"
+                ? AppMessageSchema.ClosedOverSidebar()
+                : null;
+      const shellOptions = {
+        body: isShellBody(body) ? body : h.text(""),
+        escapeMessage,
+        hueClass: hueClassFor(workspacesView?.currentTenantId ?? ""),
+        keyboardOpen: model.keyboardVisible,
+        menuSheet,
+        messages: shellMessages,
+        mode: shellMode,
+        openSidebar,
+        phoneBar,
+        railSidebar,
+        searchDialog,
+        workspaceSheet: {
+          failed: model.workspaceFailed,
+          onCancel: AppMessageSchema.ClosedWorkspaceSwitcher(),
+          onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
+          onSwitch: (tenantId: string) =>
+            AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+          open: model.switcherOpen,
+          user,
+          workspaces: workspaceOptions,
+        },
+      };
+
+      shellElement = Shell(h, {
+        ...shellOptions,
+        menuSheet,
+        openSidebar,
+        phoneBar,
+        railSidebar,
+        searchDialog,
+      });
+    }
+
     const protectionHeight = model.insetTop * 1.2;
 
     return h.div
       .class("relative h-dvh w-full overflow-hidden bg-background")
       .children(
-        showsTasks
-          ? body
-          : ScrollView(h, {
-              insetBottom: model.insetBottom,
-              insetTop: model.insetTop,
-            }).children(body),
+        shellElement ??
+          (showsTasks
+            ? body
+            : ScrollView(h, {
+                insetBottom: model.insetBottom,
+                insetTop: model.insetTop,
+              }).children(body)),
         model.insetTop > 0
           ? h.div
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")

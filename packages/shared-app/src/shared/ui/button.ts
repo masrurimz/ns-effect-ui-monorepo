@@ -42,7 +42,9 @@ const sizes = {
   fab: "size-14 rounded-full shadow-float px-0 [&_svg]:size-6",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
-  "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"
+  "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4",
+  "phone-action":
+    "h-14.5 w-15 flex-col gap-0.5 rounded-2xl px-0 text-xs leading-3.5 font-semibold [&_svg]:size-5"
 } as const
 
 export type ButtonVariant = keyof typeof variants

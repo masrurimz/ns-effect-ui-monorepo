@@ -82,7 +82,7 @@ const scrollCurrentIntoView = (node: ScrollableNode): void => {
   }
 };
 
-const ScrollCurrentIntoView = Mount.make(
+export const ScrollCurrentIntoView = Mount.make(
   "ScrollCurrentIntoView",
   { args: { current: Schema.NullOr(Schema.String) } },
   (node: ScrollableNode & Element, _args, changes) =>
@@ -500,6 +500,7 @@ const RailStack = <Msg>(
   );
 
   return Popover(h, {
+    key: `rail-stack-${branch.id}`,
     onEmit: {
       RequestedClose: () => options.messages.onCloseRailStack,
       RequestedOpen: () => options.messages.onOpenRailStack(branch.id),
@@ -624,6 +625,7 @@ export const SidebarOpen = <Msg>(
         .attr("aria-label", options.name)
         .children(workspaceTile, workspaceText)
     : Popover(h, {
+        key: "shell-workspace-switcher",
         onEmit: {
           RequestedClose: () => messages.onCloseWorkspaceSwitcher,
           RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
@@ -817,6 +819,7 @@ export const SidebarRail = <Msg>(
   });
 
   const workspaceControl = Popover(h, {
+    key: "shell-workspace-switcher",
     onEmit: {
       RequestedClose: () => messages.onCloseWorkspaceSwitcher,
       RequestedOpen: () => messages.onOpenWorkspaceSwitcher,
