@@ -1,7 +1,6 @@
 import * as Arr from "effect/Array";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Check, LogOut, MailWarning } from "lucide";
@@ -18,6 +17,7 @@ import type { SessionUser } from "../../../shared/auth/index.ts";
 import { FetchSnapshot } from "../../../shared/device/index.ts";
 import {
   GroupedSeparator,
+  initialsFor,
   LucideIcon,
   Page,
   roleLabel,
@@ -84,18 +84,6 @@ const SettingRow = (
           .attr("aria-label", options.title)
       )
     );
-
-const initialsFor = (name: string): string =>
-  Arr.join(
-    Arr.map(
-      Arr.take(
-        Arr.filter(Str.split(Str.trim(name), /\s+/u), (word) => word !== ""),
-        2
-      ),
-      (word) => Str.toUpperCase(word[0] ?? "")
-    ),
-    ""
-  );
 
 const ProfileCard = (
   h: Html.H<AccountPageMessage>,

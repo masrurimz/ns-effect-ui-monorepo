@@ -175,12 +175,10 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
             kind: openSidebar.kind,
             messages: openSidebar.messages,
             name: openSidebar.name,
-            showToggle: openSidebar.showToggle,
             switcher: openSidebar.switcher,
             tile: openSidebar.tile,
             touchTargets: openSidebar.touchTargets,
             user: openSidebar.user,
-            workspaceAsButton: openSidebar.workspaceAsButton,
             workspaceOpen: openSidebar.workspaceOpen,
           })
         ),
@@ -231,12 +229,10 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
                 kind: openSidebar.kind,
                 messages: openSidebar.messages,
                 name: openSidebar.name,
-                showToggle: openSidebar.showToggle,
                 switcher: openSidebar.switcher,
                 tile: openSidebar.tile,
                 touchTargets: openSidebar.touchTargets,
                 user: openSidebar.user,
-                workspaceAsButton: openSidebar.workspaceAsButton,
                 workspaceOpen: openSidebar.workspaceOpen,
               })
             )

@@ -94,7 +94,6 @@ const TabLink = <Msg>(
   options: {
     readonly messages: ShellMessages<Msg>;
     readonly node: ShellNode;
-    readonly tabCount: number;
   }
 ) => {
   const { node } = options;
@@ -106,9 +105,7 @@ const TabLink = <Msg>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12.5 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
-          options.tabCount < 5 && "w-18.5 shrink grow-0",
-          options.tabCount >= 5 && "w-16 shrink grow-0",
+          "relative flex h-12.5 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline",
           current
             ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-foreground hover:bg-accent opacity-86"
@@ -156,13 +153,7 @@ export const PhoneBar = <Msg>(
             })
           )
           .children(
-            ...Arr.map(options.tabs, (node) =>
-              TabLink(h, {
-                messages,
-                node,
-                tabCount: options.tabs.length,
-              })
-            )
+            ...Arr.map(options.tabs, (node) => TabLink(h, { messages, node }))
           );
 
   const newButton =
@@ -186,7 +177,7 @@ export const PhoneBar = <Msg>(
       ? null
       : h.div
           .class(
-            "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-3"
+            "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-2"
           )
           .children(
             h.span.class("pointer-events-auto flex min-w-0").children(pill),

@@ -628,12 +628,10 @@ const shellFor = (
           kind: resolved.space.kind,
           messages: shellMessages,
           name: headerName,
-          showToggle: shellMode === "open",
           switcher,
           tile,
           touchTargets,
           user,
-          workspaceAsButton: false,
           workspaceOpen: model.switcherOpen,
         }
       : null;

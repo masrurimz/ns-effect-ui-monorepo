@@ -309,16 +309,12 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
       const wide = visiblePart(element, rect);
 
-      if (
-        [
-          visible.right <= visible.left,
-          visible.bottom <= visible.top,
-          wide.right <= 0,
-          wide.left >= viewportWidth,
-        ].some(Boolean)
-      ) {
-        continue;
-      }
+      const offscreen = [
+        visible.right <= visible.left,
+        visible.bottom <= visible.top,
+        wide.right <= 0,
+        wide.left >= viewportWidth,
+      ].some(Boolean);
 
       const inBar = inBarOf(element);
 
@@ -352,6 +348,18 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         top: visible.top,
         width: rect.width,
       };
+
+      if (offscreen) {
+        if (
+          element.getAttribute("aria-live") === null &&
+          pastViewport(wide) &&
+          overflow.length < 12
+        ) {
+          overflow.push(info);
+        }
+
+        continue;
+      }
 
       elements.push(info);
       record(element, info, wide, tag);
@@ -1172,38 +1180,37 @@ const clickMenuItem = async (
   }
 
   if (parent !== undefined) {
-    await clickFirstVisible([
-      menuLink(page, parent),
-      page
-        .getByRole("button", { exact: true, name: `${parent} pages` })
-        .filter({ visible: true }),
-      page
-        .getByRole("button", { exact: true, name: `Expand ${parent}` })
-        .filter({ visible: true }),
-      page
-        .getByRole("button", { exact: true, name: parent })
-        .filter({ visible: true }),
-    ]);
+    const pagesButton = page
+      .getByRole("button", { exact: true, name: `${parent} pages` })
+      .filter({ visible: true });
 
-    await settleAnimations(page);
+    const expandButton = page
+      .getByRole("button", { exact: true, name: `Expand ${parent}` })
+      .filter({ visible: true });
 
-    const arrived = await link
-      .first()
-      .waitFor({ state: "visible", timeout: 5000 })
-      .then(() => true)
-      .catch(() => false);
-
-    if (!arrived) {
+    if ((await pagesButton.count()) > 0) {
+      await pagesButton.first().hover();
+    } else if ((await expandButton.count()) > 0) {
+      await expandButton.first().click();
+    } else {
       await clickFirstVisible([
+        menuLink(page, parent),
         page
-          .getByRole("button", { exact: true, name: `${parent} pages` })
-          .filter({ visible: true }),
-        page
-          .getByRole("button", { exact: true, name: `Expand ${parent}` })
+          .getByRole("button", { exact: true, name: parent })
           .filter({ visible: true }),
       ]);
       await settleAnimations(page);
+      await pagesButton
+        .first()
+        .waitFor({ state: "visible", timeout: 5000 })
+        .catch(() => null);
+
+      if ((await pagesButton.count()) > 0 && (await link.count()) === 0) {
+        await pagesButton.first().hover();
+      }
     }
+
+    await settleAnimations(page);
 
     await requireSurface(link.first(), `${width} menu ${name}`, sink);
     const href = await link.first().getAttribute("href");
@@ -1636,6 +1643,31 @@ const runShellNavigation = async (
   await clickMenuItem(page, sink, width, "Home");
   await captureState(page, sink, states, width, "home", screenshot);
   await assertAriaCurrent(page, sink, width, "Home");
+
+  if (width >= 600 && width < 1024) {
+    const openSidebar = page
+      .getByRole("button", { exact: true, name: "Open sidebar" })
+      .filter({ visible: true });
+
+    await requireSurface(openSidebar.first(), `${width} Open sidebar`, sink);
+    await openSidebar.first().click();
+    await requireSurface(
+      page
+        .getByRole("button", { exact: true, name: "Close sidebar" })
+        .filter({ visible: true })
+        .first(),
+      `${width} Close sidebar`,
+      sink
+    );
+    await captureState(page, sink, states, width, "floating", screenshot);
+    await assertAriaCurrent(page, sink, width, "Home");
+    await page
+      .getByRole("button", { exact: true, name: "Close sidebar" })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await requireSurface(openSidebar.first(), `${width} Open sidebar`, sink);
+  }
 
   if (width < 600) {
     await openMenuSheet(page, sink, width);
@@ -2280,6 +2312,23 @@ const runWidths = async (
   await runWidths(page, base, widths, index + 1, screenshot, label);
 };
 
+const knownTokens = new Set([
+  ...requiredWidths.map(String),
+  ...probeWidths.map(String),
+  "coarse",
+  ...fitCells.flatMap((cell) => [cell.name, `${cell.name}@${cell.width}`]),
+]);
+
+const unknownTokens = sweepSelector.filter((token) => !knownTokens.has(token));
+
+if (unknownTokens.length > 0) {
+  console.error(
+    `Unknown sweep selector "${unknownTokens.join(",")}". Known selectors: ${[...knownTokens].join(", ")}`
+  );
+
+  process.exit(1);
+}
+
 rmSync(outputDir, { force: true, recursive: true });
 
 mkdirSync(outputDir, { recursive: true });
@@ -2409,6 +2458,12 @@ try {
       .nothrow()
       .quiet();
   }
+}
+
+if (results.length === 0) {
+  failures.push(
+    `no cells ran${sweepSelector.length === 0 ? "" : ` for selector "${sweepSelector.join(",")}"`}`
+  );
 }
 
 const dialogFlip =

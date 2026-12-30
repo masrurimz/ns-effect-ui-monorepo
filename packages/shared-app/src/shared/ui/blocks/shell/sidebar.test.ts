@@ -184,12 +184,10 @@ const Fixture = Html.component({
             kind: "Workspace",
             messages,
             name: "Studio Ruang",
-            showToggle: true,
             switcher,
             tile: "workspace",
             touchTargets: true,
             user,
-            workspaceAsButton: false,
             workspaceOpen: model.workspaceOpen,
           })
         : SidebarRail(h, {
@@ -242,6 +240,8 @@ describe("sidebar fixture", () => {
         .toExist()
         .expect(Locator.text("Leaf A"))
         .toExist()
+        .expect(Locator.attr("aria-current", "page"))
+        .toHaveCount(1)
         .mounted(ScrollCurrentIntoView);
     })
   );
@@ -257,6 +257,8 @@ describe("sidebar fixture", () => {
         .toExist()
         .expect(Locator.text("Leaf C"))
         .toExist()
+        .expect(Locator.attr("aria-current", "page"))
+        .toHaveCount(1)
         .mounted(ScrollCurrentIntoView)
         .click(Locator.attr("aria-label", "Search"))
         .expect(Locator.text("Last search"))

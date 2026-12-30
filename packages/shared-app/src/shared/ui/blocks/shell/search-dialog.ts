@@ -16,6 +16,7 @@ import type {
   ShellSearchGroup,
   ShellSearchItem,
 } from "./shell-types.ts";
+import { searchGroupsMatching } from "./shell-types.ts";
 import { WorkspaceTile } from "./workspace-switcher.ts";
 
 export interface SearchDialogOptions<Msg> {
@@ -34,25 +35,6 @@ const ignorePointerEvent = (_payload: Html.PointerPayload): undefined =>
 const ignoreDialogEvent = (): undefined => undefined;
 
 const optionId = (item: ShellSearchItem): string => `search-option-${item.id}`;
-
-const visibleGroups = (
-  groups: readonly ShellSearchGroup[],
-  query: string
-): readonly ShellSearchGroup[] => {
-  const needle = Str.toLowerCase(Str.trim(query));
-
-  if (needle === "") {
-    return groups;
-  }
-
-  return Arr.flatMap(groups, (group) => {
-    const items = Arr.filter(group.items, (item) =>
-      Str.includes(Str.toLowerCase(item.label), needle)
-    );
-
-    return items.length === 0 ? [] : [{ items, label: group.label }];
-  });
-};
 
 const flatItems = (
   groups: readonly ShellSearchGroup[]
@@ -248,7 +230,7 @@ const SearchInputRow = <Msg>(
 };
 
 const SearchBody = <Msg>(h: Html.H<Msg>, options: SearchDialogOptions<Msg>) => {
-  const groups = visibleGroups(options.groups, options.query);
+  const groups = searchGroupsMatching(options.groups, options.query);
   const flat = flatItems(groups);
 
   const activeItem =

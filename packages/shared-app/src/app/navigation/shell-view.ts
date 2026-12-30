@@ -18,7 +18,11 @@ import type {
   ShellUser,
   ShellWorkspaceOption,
 } from "../../shared/ui/blocks/index.ts";
-import { initialsFor, roleLabel } from "../../shared/ui/blocks/index.ts";
+import {
+  initialsFor,
+  roleLabel,
+  searchGroupsMatching,
+} from "../../shared/ui/blocks/index.ts";
 import type { NavBranch, NavNode, NavSpace, ResolvedNav } from "./nav-model.ts";
 import { isBranch, openPage, spaceItems } from "./nav-model.ts";
 import type { AppPage } from "./spaces.ts";
@@ -285,17 +289,8 @@ export const searchGroupsFor = (
 export const searchItemsMatching = (
   groups: readonly ShellSearchGroup[],
   query: string
-): readonly ShellSearchItem[] => {
-  const needle = Str.toLowerCase(Str.trim(query));
-
-  return Arr.flatMap(groups, (group) =>
-    Arr.filter(
-      group.items,
-      (item) =>
-        needle === "" || Str.includes(Str.toLowerCase(item.label), needle)
-    )
-  );
-};
+): readonly ShellSearchItem[] =>
+  Arr.flatMap(searchGroupsMatching(groups, query), (group) => group.items);
 
 export const initialSearchIndex = (count: number): number =>
   count > 0 ? 0 : -1;
