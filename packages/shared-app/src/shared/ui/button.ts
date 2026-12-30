@@ -39,7 +39,7 @@ const sizes = {
   "touch-option": "h-12 px-4 text-base leading-snug [&_svg]:size-4",
   "touch-inline": "h-auto min-h-11 rounded-lg px-0 text-base leading-snug font-normal",
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
-  "phone-action": "h-[58px] w-[60px] flex-col gap-0.5 rounded-action px-0 text-caption font-[650] shadow-float squircle " +
+  "phone-action": "h-[58px] w-[60px] flex-col gap-0.5 rounded-action px-0 text-caption font-bold shadow-float squircle " +
     "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-[21px]",
   header: "h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
   "header-toggle": "pe-11.5 h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",

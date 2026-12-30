@@ -255,7 +255,6 @@ export interface HomeOptions {
   readonly justFinishedTaskId: string | null;
   readonly loaded: boolean;
   readonly locale: string | undefined;
-  readonly native: boolean;
   readonly newInHeader: boolean;
   readonly now: DateTime.Utc;
   readonly renderAll: boolean;
@@ -277,7 +276,6 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     dueLabel: dueLabeller({ locale, now, timeZone }),
     itemSize: options.compactRows ? 53 : 62,
     justFinishedTaskId: options.justFinishedTaskId,
-    native: options.native,
     renderAll: options.renderAll,
   };
 

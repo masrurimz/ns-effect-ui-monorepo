@@ -1,6 +1,7 @@
 @import "@ns-effect-ui/shared/tailwind.css";
 @import "@ns-effect-ui/shared/app-theme.css";
 @import "@ns-effect-ui/shared/palettes.css";
+@import "@ns-effect-ui/shared/web-motion.css";
 
 @source '../../../packages/shared-app/src';
 @source '.';

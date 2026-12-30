@@ -58,177 +58,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-group(shell-panel) {
-  animation-duration: var(--motion-sidebar);
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-::view-transition-group(phonebar) {
-  animation-duration: var(--motion-bar);
-  animation-timing-function: var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1));
-}
-
-::view-transition-old(phonebar) {
-  animation: pill-old-out 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-::view-transition-new(phonebar) {
-  animation: pill-new-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-:root:active-view-transition-type(page-next)::view-transition-old(phonebar) {
-  animation-name: pill-old-out-next;
-}
-
-:root:active-view-transition-type(page-next)::view-transition-new(phonebar) {
-  animation-name: pill-new-in-next;
-}
-
-:root:active-view-transition-type(page-prev)::view-transition-old(phonebar) {
-  animation-name: pill-old-out-prev;
-}
-
-:root:active-view-transition-type(page-prev)::view-transition-new(phonebar) {
-  animation-name: pill-new-in-prev;
-}
-
-:root:active-view-transition-type(page-rise)::view-transition-old(phonebar) {
-  animation-name: pill-old-out-next;
-}
-
-:root:active-view-transition-type(page-rise)::view-transition-new(phonebar) {
-  animation-name: pill-new-in-next;
-}
-
-:root:active-view-transition-type(page-fall)::view-transition-old(phonebar) {
-  animation-name: pill-old-out-prev;
-}
-
-:root:active-view-transition-type(page-fall)::view-transition-new(phonebar) {
-  animation-name: pill-new-in-prev;
-}
-
-::view-transition-group(phonebar-selected),
-::view-transition-group(sidebar-selected) {
-  animation-duration: var(--motion-slide);
-  animation-timing-function: var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1));
-}
-
-::view-transition-old(phonebar-selected),
-::view-transition-new(phonebar-selected),
-::view-transition-old(sidebar-selected),
-::view-transition-new(sidebar-selected) {
-  animation: none;
-}
-
-::view-transition-group(rail-stack-0),
-::view-transition-group(rail-stack-1),
-::view-transition-group(rail-stack-2),
-::view-transition-group(rail-stack-3),
-::view-transition-group(rail-stack-top) {
-  animation-duration: var(--motion-slide);
-  animation-timing-function: var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1));
-}
-
-::view-transition-group(shell-sidebar) {
-  animation-duration: var(--motion-sidebar);
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-::view-transition-old(shell-sidebar) {
-  animation: sidebar-out var(--motion-sidebar) cubic-bezier(0.2, 0.8, 0.2, 1)
-    both;
-}
-
-::view-transition-new(shell-sidebar) {
-  animation: sidebar-in var(--motion-sidebar) cubic-bezier(0.2, 0.8, 0.2, 1)
-    both;
-}
-
-:root:active-view-transition-type(sidebar-over)::view-transition-new(
-    shell-sidebar
-  ) {
-  animation: sidebar-over-in var(--motion-slide)
-    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(sidebar-over)::view-transition-old(
-    shell-sidebar
-  ) {
-  animation: sidebar-over-out var(--motion-slide)
-    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-next)::view-transition-old(shell-panel) {
-  animation: page-next-out var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-next)::view-transition-new(shell-panel) {
-  animation: page-next-in var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-prev)::view-transition-old(shell-panel) {
-  animation: page-prev-out var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-prev)::view-transition-new(shell-panel) {
-  animation: page-prev-in var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-rise)::view-transition-old(shell-panel) {
-  animation: page-rise-out var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-rise)::view-transition-new(shell-panel) {
-  animation: page-rise-in var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-fall)::view-transition-old(shell-panel) {
-  animation: page-fall-out var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-fall)::view-transition-new(shell-panel) {
-  animation: page-fall-in var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-cross)::view-transition-old(
-    shell-panel
-  ) {
-  animation: page-cross-out var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
-:root:active-view-transition-type(page-cross)::view-transition-new(
-    shell-panel
-  ) {
-  animation: page-cross-in var(--motion-page)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-}
-
 [data-phonebar-tabs] > * {
-  animation: level-tab-in var(--motion-switch)
-    var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  animation: level-tab-in var(--motion-switch) var(--ease-out-soft) both;
 }
 
 [data-phonebar-tabs] > *:nth-child(2) {
@@ -248,19 +79,16 @@
 }
 
 [data-just-finished="true"] {
-  animation: task-done-circle var(--motion-done)
-    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  animation: task-done-circle var(--motion-done) var(--ease-slide) both;
 }
 
 [data-just-finished="true"] > svg {
-  animation: task-done-tick var(--motion-slide)
-    var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) var(--motion-tick-delay)
-    both;
+  animation: task-done-tick var(--motion-slide) var(--ease-slide)
+    var(--motion-tick-delay) both;
 }
 
 [data-just-finished="true"] ~ [data-task-done-dot] {
-  animation: task-done-dot var(--motion-burst)
-    var(--ease-burst, cubic-bezier(0.1, 0.8, 0.3, 1)) both;
+  animation: task-done-dot var(--motion-burst) var(--ease-burst) both;
 }
 
 [data-just-finished="true"] ~ [data-task-done-dot="0"] {
@@ -320,62 +148,12 @@
 @keyframes level-tab-in {
   from {
     opacity: 0;
-    filter: blur(4px);
     transform: translateY(6px);
   }
 
   to {
     opacity: 1;
-    filter: none;
     transform: none;
-  }
-}
-
-@keyframes page-next-in {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-next-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-}
-
-@keyframes page-prev-in {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-prev-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateX(18px);
   }
 }
 
@@ -388,187 +166,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes page-rise-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes page-fall-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes page-fall-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@keyframes page-cross-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes page-cross-out {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes pill-old-out {
-  from {
-    opacity: 1;
-    filter: blur(0);
-  }
-
-  to {
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
-
-@keyframes pill-old-out-next {
-  from {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateX(-8px);
-  }
-}
-
-@keyframes pill-old-out-prev {
-  from {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateX(8px);
-  }
-}
-
-@keyframes pill-new-in {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
-
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-
-@keyframes pill-new-in-next {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateX(16px);
-  }
-
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-}
-
-@keyframes pill-new-in-prev {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateX(-16px);
-  }
-
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-}
-
-@keyframes sidebar-out {
-  40% {
-    opacity: 0;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes sidebar-in {
-  0%,
-  55% {
-    opacity: 0;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes sidebar-over-in {
-  from {
-    opacity: 0;
-    transform: translateX(-105%);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes sidebar-over-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateX(-105%);
   }
 }
 
@@ -614,10 +211,10 @@
   --ease-burst: cubic-bezier(0.1, 0.8, 0.3, 1);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-press: cubic-bezier(0.3, 1.6, 0.5, 1);
-  --ease-grow: linear(0, 0.5 20%, 1.02 48%, 1);
-  --ease-sheet: linear(0, 0.42 14%, 0.86 32%, 1.012 52%, 1);
-  --ease-switch: linear(0, 0.6 22%, 1.08 44%, 1);
-  --ease-slide: linear(0, 0.36 12%, 0.8 28%, 1.01 48%, 1);
+  --ease-grow: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-switch: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @theme inline {
@@ -654,69 +251,69 @@
   --radius-xl: var(--radius-xl);
   --text-title: 28px;
   --text-title--line-height: 34px;
-  --text-title--font-weight: 680;
+  --text-title--font-weight: 700;
   --text-title--letter-spacing: -0.025em;
   --text-bar-title: 18px;
   --text-bar-title--line-height: 20px;
-  --text-bar-title--font-weight: 660;
+  --text-bar-title--font-weight: 700;
   --text-section: 14px;
   --text-section--line-height: 20px;
-  --text-section--font-weight: 640;
+  --text-section--font-weight: 600;
   --text-row-title: 15px;
   --text-row-title--line-height: 20px;
-  --text-row-title--font-weight: 560;
+  --text-row-title--font-weight: 600;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-detail: 13px;
   --text-detail--line-height: 18px;
   --text-caption: 11px;
   --text-caption--line-height: 14px;
-  --text-caption--font-weight: 560;
+  --text-caption--font-weight: 600;
   --text-nav: 14px;
   --text-nav--line-height: 20px;
-  --text-nav--font-weight: 530;
+  --text-nav--font-weight: 500;
   --text-nav-on: 14px;
   --text-nav-on--line-height: 20px;
-  --text-nav-on--font-weight: 660;
+  --text-nav-on--font-weight: 700;
   --text-nav-child: 13.5px;
   --text-nav-child--line-height: 20px;
-  --text-nav-child--font-weight: 480;
+  --text-nav-child--font-weight: 500;
   --text-nav-child-on: 13.5px;
   --text-nav-child-on--line-height: 20px;
-  --text-nav-child-on--font-weight: 640;
+  --text-nav-child-on--font-weight: 600;
   --text-menu: 15px;
   --text-menu--line-height: 20px;
-  --text-menu--font-weight: 530;
+  --text-menu--font-weight: 500;
   --text-menu-on: 15px;
   --text-menu-on--line-height: 20px;
-  --text-menu-on--font-weight: 660;
+  --text-menu-on--font-weight: 700;
   --text-label: 12.5px;
   --text-label--line-height: 16px;
   --text-label--font-weight: 600;
   --text-eyebrow: 12.5px;
   --text-eyebrow--line-height: 16px;
-  --text-eyebrow--font-weight: 560;
+  --text-eyebrow--font-weight: 600;
   --text-name: 14.5px;
   --text-name--line-height: 18px;
-  --text-name--font-weight: 650;
+  --text-name--font-weight: 700;
   --text-option-on: 14px;
   --text-option-on--line-height: 20px;
-  --text-option-on--font-weight: 640;
+  --text-option-on--font-weight: 600;
   --text-option-detail: 12.5px;
   --text-option-detail--line-height: 18px;
   --text-option-detail--font-weight: 400;
   --text-tab-on: 11px;
   --text-tab-on--line-height: 14px;
-  --text-tab-on--font-weight: 680;
+  --text-tab-on--font-weight: 700;
   --text-place: 14px;
   --text-place--line-height: 20px;
-  --text-place--font-weight: 680;
+  --text-place--font-weight: 700;
   --text-up: 13px;
   --text-up--line-height: 18px;
-  --text-up--font-weight: 540;
+  --text-up--font-weight: 500;
   --text-count: 14px;
   --text-count--line-height: 20px;
-  --text-count--font-weight: 450;
+  --text-count--font-weight: 500;
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-foreground: var(--brand-soft-foreground);
   --color-brand-wash: var(--brand-wash);
@@ -813,110 +410,8 @@
   height: 100%;
 }
 
-@utility edge-scroll-scope {
-  timeline-scope: --edge-scroll;
-}
-
-@utility edge-timeline {
-  scroll-timeline-axis: block;
-  scroll-timeline-name: --edge-scroll;
-}
-
-@property --tab-fade-start {
-  inherits: false;
-  initial-value: 0px;
-  syntax: "<length>";
-}
-
-@property --tab-fade-end {
-  inherits: false;
-  initial-value: 0px;
-  syntax: "<length>";
-}
-
-@keyframes tab-fade-start {
-  0% {
-    --tab-fade-start: 0px;
-  }
-
-  20%,
-  100% {
-    --tab-fade-start: 28px;
-  }
-}
-
-@keyframes tab-fade-end {
-  0%,
-  80% {
-    --tab-fade-end: 28px;
-  }
-
-  100% {
-    --tab-fade-end: 0px;
-  }
-}
-
-@utility tab-scroll-fade {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--tab-fade-start),
-    #000 calc(100% - var(--tab-fade-end)),
-    transparent
-  );
-  scrollbar-width: none;
-
-  @supports (animation-timeline: scroll()) {
-    animation:
-      tab-fade-start linear both,
-      tab-fade-end linear both;
-    animation-timeline: scroll(self inline), scroll(self inline);
-  }
-}
-@utility scroll-edge-fade-run {
-  opacity: 0;
-
-  @supports (animation-timeline: --edge-scroll) {
-    animation: edge-fade-to-end linear both;
-    animation-timeline: --edge-scroll;
-  }
-}
-
-@utility scroll-edge-fade-run-top {
-  opacity: 0;
-
-  @supports (animation-timeline: --edge-scroll) {
-    animation: edge-fade-from-start linear both;
-    animation-timeline: --edge-scroll;
-  }
-}
-
 @utility scrim-in {
   animation: scrim-in var(--motion-scrim) cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes edge-fade-to-end {
-  0% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes edge-fade-from-start {
-  0% {
-    opacity: 0;
-  }
-
-  12% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-  }
 }
 
 @keyframes scrim-in {

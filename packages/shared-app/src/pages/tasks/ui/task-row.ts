@@ -6,7 +6,6 @@ import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import { Check, X } from "lucide";
 
-import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 import { Separator } from "#ui/separator";
 
@@ -22,7 +21,6 @@ export interface TaskListOptions {
   readonly dueLabel: (dueAt: DateTime.Utc) => DueLabel;
   readonly itemSize: number;
   readonly justFinishedTaskId: string | null;
-  readonly native: boolean;
   readonly renderAll: boolean;
 }
 
@@ -48,7 +46,7 @@ const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
 const dueLooks = {
   hover:
     "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive",
-  swipe:
+  touch:
     "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive",
 } as const;
 
@@ -56,11 +54,11 @@ const TaskDue = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   label: DueLabel,
-  options: { readonly overdue: boolean; readonly swipe: boolean }
+  options: { readonly overdue: boolean; readonly touch: boolean }
 ) =>
   h.p
     .attr("data-overdue", String(options.overdue && !task.done))
-    .class(dueLooks[options.swipe ? "swipe" : "hover"])
+    .class(dueLooks[options.touch ? "touch" : "hover"])
     .children(
       h.span.class("sr-only").children("Due "),
       label.day === null
@@ -69,23 +67,24 @@ const TaskDue = (
       label.time === "" ? null : h.span.children(label.time)
     );
 
+const deleteLooks = {
+  hover:
+    "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
+  touch: "flex shrink-0 items-center",
+} as const;
+
 const rowLooks = {
-  compact: "relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
+  compact:
+    "group/row relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
   regular:
-    "relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
+    "group/row relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
 } as const;
 
 const TaskRow = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   overdue: boolean,
-  {
-    compact,
-    compactRows,
-    dueLabel,
-    justFinishedTaskId,
-    native,
-  }: TaskListOptions
+  { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
 ) => {
   const justFinished = task.done && justFinishedTaskId === task.id;
 
@@ -105,28 +104,9 @@ const TaskRow = (
     .attr("aria-label", `Delete ${task.title}`)
     .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
-  let deleteSlot = null;
-
-  if (compact && native) {
-    deleteSlot = h.span
-      .class("flex shrink-0 items-center")
-      .children(deleteButton);
-  } else if (!compact) {
-    deleteSlot = h.span
-      .class(
-        "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
-      )
-      .children(deleteButton);
-  }
-
-  const row = h.div
+  return h.div
     .attr("data-task-row", "")
-    .class(
-      cn(
-        rowLooks[compactRows ? "compact" : "regular"],
-        compact && !native ? "w-full shrink-0 snap-start" : "group/row"
-      )
-    )
+    .class(rowLooks[compactRows ? "compact" : "regular"])
     .children(
       Button(h, {
         class: "min-w-0 shrink grow",
@@ -176,22 +156,9 @@ const TaskRow = (
               TaskMeta(h, task)
             )
         ),
-      due === null ? null : TaskDue(h, task, due, { overdue, swipe: compact }),
-      deleteSlot
-    );
-
-  if (!compact || native) {
-    return row;
-  }
-
-  return h.div
-    .class(
-      "flex min-w-0 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-    )
-    .children(
-      row,
-      h.div
-        .class("flex w-16 shrink-0 snap-end items-center justify-center")
+      due === null ? null : TaskDue(h, task, due, { overdue, touch: compact }),
+      h.span
+        .class(deleteLooks[compact ? "touch" : "hover"])
         .children(deleteButton)
     );
 };
