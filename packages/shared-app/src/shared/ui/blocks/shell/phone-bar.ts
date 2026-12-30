@@ -295,7 +295,10 @@ export const PhoneBar = <Msg>(
     .class("relative flex w-full flex-col")
     .children(
       barRow,
-      ScrollEdge(h, { className: "bottom-full", variant: "dock" }),
+      ScrollEdge(h, {
+        className: "bottom-full overflow-hidden rounded-b-dock",
+        variant: "dock",
+      }),
       crumb
     );
 };
