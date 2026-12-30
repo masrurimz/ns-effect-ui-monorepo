@@ -1,6 +1,6 @@
 import * as L from "/home/zahid/work/labs/ns-effect-ui/packages/shared-app/node_modules/lucide";
 
-const names = ["ListChecks","ChartColumn","UsersRound","CircleUserRound","ChevronsUpDown","ChevronRight","ChevronLeft","ChevronDown","Check","Plus","X","LogOut","SlidersHorizontal","Mail","KeyRound","MailWarning","CalendarDays","Lock","Menu","UserPlus"] as const;
+const names = ["House","ListChecks","Sun","CalendarDays","Layers","CircleCheck","ChartColumn","ChartLine","ChartPie","UsersRound","Mail","CircleUserRound","SlidersHorizontal","Search","CornerLeftUp","ChevronsUpDown","ChevronDown","ChevronRight","Plus","UserPlus","Check","X","LogOut","KeyRound","MailWarning","Lock","Moon","ArrowLeft"] as const;
 const icons = Object.fromEntries(names.map((n) => {
   const node = (L as any)[n];
   if (!node) throw new Error(n);
