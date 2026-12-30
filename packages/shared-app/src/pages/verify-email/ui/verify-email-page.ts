@@ -5,8 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { Button } from "#ui/button";
 
-import { AuthMark } from "../../../shared/auth/index.ts";
-import { Page, PageTitle } from "../../../shared/ui/blocks/index.ts";
+import { AuthLayout } from "../../../shared/auth/index.ts";
 import { VerifyEmailQuery } from "./verify-email-query.ts";
 
 export const VerifyEmailPagePropsSchema = Schema.Struct({
@@ -22,8 +21,6 @@ export const VerifyEmailEventsSchema = UiSchema.TaggedEnum({
 export const VerifyEmailMessageSchema = UiSchema.TaggedEnum({
   ClickedSignIn: {},
 });
-
-export type VerifyEmailPageMessage = typeof VerifyEmailMessageSchema.Type;
 
 export const VerifyEmailPageNoDeps = Html.component({
   events: VerifyEmailEventsSchema,
@@ -64,52 +61,26 @@ export const VerifyEmailPageNoDeps = Html.component({
       .class("text-base text-muted-foreground")
       .children(body === "" ? "Verifying your email…" : body);
 
-    const layout = (
-      mark: Html.Element<
-        VerifyEmailPageMessage,
-        never,
-        Html.EventsOf<"div">,
-        HTMLDivElement,
-        "div"
-      >,
-      title: Html.Element<
-        VerifyEmailPageMessage,
-        never,
-        Html.EventsOf<"h1">,
-        HTMLHeadingElement,
-        "h1"
-      >
-    ) =>
-      Page(h).children(
-        mark,
-        h.div.class("flex flex-col gap-5").children(
-          h.div.class("flex flex-col gap-2").children(title, status),
-          Button(h, {
-            class: "w-full",
-            onPress: VerifyEmailMessageSchema.ClickedSignIn(),
-            size: "touch-lg",
-          }).children("Continue to sign in")
-        )
-      );
+    let title = "Verifying your email";
 
-    if (tokenMissing) {
-      return layout(
-        AuthMark(h, "warn"),
-        PageTitle(h, "This link no longer works")
-      );
+    if (tokenMissing || AsyncResult.isFailure(result)) {
+      title = "This link no longer works";
+    } else if (AsyncResult.isSuccess(result)) {
+      title = "Email verified";
     }
 
-    if (AsyncResult.isSuccess(result)) {
-      return layout(AuthMark(h, "brand"), PageTitle(h, "Email verified"));
-    }
-
-    if (AsyncResult.isFailure(result)) {
-      return layout(
-        AuthMark(h, "warn"),
-        PageTitle(h, "This link no longer works")
-      );
-    }
-
-    return layout(AuthMark(h, "mail"), PageTitle(h, "Verifying your email"));
+    return AuthLayout(h, {
+      detail: null,
+      progress: AsyncResult.isSuccess(result) && !tokenMissing ? 6 : 0,
+      title,
+      children: [
+        status,
+        Button(h, {
+          class: "w-full",
+          onPress: VerifyEmailMessageSchema.ClickedSignIn(),
+          size: "touch-lg",
+        }).children("Continue to sign in"),
+      ],
+    });
   },
 });

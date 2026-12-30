@@ -3,7 +3,7 @@ import * as Match from "effect/Match";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Field } from "effect/ui/kit";
-import { Check, CircleAlert, Eye, EyeOff, Link2Off, Mail } from "lucide";
+import { Check, CircleAlert, Eye, EyeOff } from "lucide";
 
 import { Button } from "#ui/button";
 import { FieldDescription, FieldError, FieldLabel, FieldRoot } from "#ui/field";
@@ -60,24 +60,11 @@ export const authFailureErrors = (
     Match.exhaustive
   );
 
-export type AuthMarkVariant = "brand" | "mail" | "warn";
+export const emailLooksValid = (value: string) => {
+  const email = Str.trim(value);
 
-const markLooks = {
-  brand:
-    "flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground",
-  mail: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-foreground",
-  warn: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-destructive",
-} as const;
-
-const markIcons = { brand: Check, mail: Mail, warn: Link2Off } as const;
-
-export const AuthMark = <Msg>(h: Html.H<Msg>, variant: AuthMarkVariant) =>
-  h.div
-    .attr("aria-hidden", "true")
-    .class(markLooks[variant])
-    .children(
-      LucideIcon(h, { class: "size-6 shrink-0", icon: markIcons[variant] })
-    );
+  return email !== "" && Str.includes(email, "@");
+};
 
 export interface AuthFieldErrorOptions {
   readonly id: string;

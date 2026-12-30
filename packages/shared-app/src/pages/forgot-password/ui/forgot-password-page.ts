@@ -8,14 +8,10 @@ import { Button } from "#ui/button";
 
 import {
   AuthFieldError,
-  AuthMark,
+  AuthLayout,
   AuthTextField,
+  emailLooksValid,
 } from "../../../shared/auth/index.ts";
-import {
-  BackButton,
-  Page,
-  PageTitle,
-} from "../../../shared/ui/blocks/index.ts";
 import { RequestPasswordReset } from "./request-password-reset.ts";
 
 const RESEND_SECONDS = 60;
@@ -126,23 +122,11 @@ export const ForgotPasswordPageNoDeps = Html.component({
   },
   view(h, model) {
     if (model.sent) {
-      return Page(h).children(
-        AuthMark(h, "mail"),
-        h.div.class("flex flex-col gap-5").children(
-          h.div
-            .class("flex flex-col gap-2")
-            .children(
-              PageTitle(h, "Check your email"),
-              h.p
-                .class("text-base text-muted-foreground")
-                .children(
-                  "If ",
-                  h.b
-                    .class("font-semibold text-foreground")
-                    .children(model.email),
-                  " has an account, a reset link is on its way."
-                )
-            ),
+      return AuthLayout(h, {
+        detail: `If ${model.email} has an account, a reset link is on its way.`,
+        progress: 6,
+        title: "Check your email",
+        children: [
           model.sendError === ""
             ? null
             : AuthFieldError(h, {
@@ -172,25 +156,16 @@ export const ForgotPasswordPageNoDeps = Html.component({
             onPress: ForgotPasswordMessageSchema.ClickedSignIn(),
             size: "touch-link",
             variant: "link",
-          }).children("Back to sign in")
-        )
-      );
+          }).children("Back to sign in"),
+        ],
+      });
     }
 
-    return Page(h).children(
-      BackButton(h, {
-        label: "Back to sign in",
-        onClick: ForgotPasswordMessageSchema.ClickedSignIn(),
-      }),
-      h.div.class("flex flex-col gap-5").children(
-        h.div
-          .class("flex flex-col gap-2")
-          .children(
-            PageTitle(h, "Reset your password"),
-            h.p
-              .class("text-base text-muted-foreground")
-              .children("Enter your email and we'll send you a link.")
-          ),
+    return AuthLayout(h, {
+      detail: "Enter your email and we'll send you a link.",
+      progress: emailLooksValid(model.email) ? 3 : 0,
+      title: "Reset your password",
+      children: [
         h.form
           .class("flex flex-col gap-5")
           .on("submit", ForgotPasswordMessageSchema.ClickedSubmit())
@@ -215,8 +190,13 @@ export const ForgotPasswordPageNoDeps = Html.component({
               .id("submit-forgot-btn")
               .attr("aria-busy", model.busy ? "true" : "false")
               .children(model.busy ? "Sending…" : "Send link")
-          )
-      )
-    );
+          ),
+        Button(h, {
+          onPress: ForgotPasswordMessageSchema.ClickedSignIn(),
+          size: "touch-link",
+          variant: "link",
+        }).children("Back to sign in"),
+      ],
+    });
   },
 });
