@@ -21,15 +21,16 @@ runs:
         if [ "$ENGINE" = chromium ]; then
           echo "VERIFY_BROWSER=/usr/bin/google-chrome" >> "$GITHUB_ENV"
         else
-          for attempt in 1 2 3; do
-            setsid bunx playwright-core install "$ENGINE" &
+          run_timed() {
+            limit=$1
+            shift
+            setsid "$@" &
             pid=$!
-            deadline=$((SECONDS + 180))
+            deadline=$((SECONDS + limit))
             stalled=0
             while kill -0 "$pid" 2>/dev/null; do
               if [ "$SECONDS" -ge "$deadline" ]; then
                 stalled=1
-                echo "::warning::Installing $ENGINE stalled on attempt $attempt"
                 kill -TERM -"$pid" 2>/dev/null || true
                 sleep 5
                 kill -KILL -"$pid" 2>/dev/null || true
@@ -39,10 +40,26 @@ runs:
             done
             wait "$pid" 2>/dev/null
             status=$?
-            if [ "$stalled" = 0 ] && [ "$status" = 0 ]; then
-              exit 0
+            [ "$stalled" = 0 ] && [ "$status" = 0 ]
+          }
+          installed=0
+          for attempt in 1 2 3; do
+            if run_timed 180 bunx playwright-core install "$ENGINE"; then
+              installed=1
+              break
             fi
             echo "::warning::Installing $ENGINE failed or stalled on attempt $attempt"
           done
-          exit 1
+          [ "$installed" = 1 ] || exit 1
+          if [ "$ENGINE" = webkit ]; then
+            installed=0
+            for attempt in 1 2 3; do
+              if run_timed 180 sudo bash -c 'dpkg --configure -a; apt-get install -y --no-install-recommends libevent-2.1-7t64 libopus0 libgtk-4-1 libgraphene-1.0-0 libsecret-1-0 libgstreamer-plugins-base1.0-0 libgstreamer-gl1.0-0 libgstreamer-plugins-bad1.0-0 libavif16 libharfbuzz-icu0 libsoup-3.0-0 libwayland-server0 libmanette-0.2-0 libhyphen0 libgles2 gstreamer1.0-libav || (apt-get update && apt-get install -y --no-install-recommends libevent-2.1-7t64 libopus0 libgtk-4-1 libgraphene-1.0-0 libsecret-1-0 libgstreamer-plugins-base1.0-0 libgstreamer-gl1.0-0 libgstreamer-plugins-bad1.0-0 libavif16 libharfbuzz-icu0 libsoup-3.0-0 libwayland-server0 libmanette-0.2-0 libhyphen0 libgles2 gstreamer1.0-libav)'; then
+                installed=1
+                break
+              fi
+              echo "::warning::Installing WebKit libraries failed or stalled on attempt $attempt"
+            done
+            [ "$installed" = 1 ] || exit 1
+          fi
         fi
