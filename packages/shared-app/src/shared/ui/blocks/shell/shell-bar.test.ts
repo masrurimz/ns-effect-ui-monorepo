@@ -394,8 +394,8 @@ it.effect(
       yield* play.click(byId("new-task-btn"));
       yield* play.expect(byId("harness-log")).toHaveText("new-task");
 
-    yield* play.click(Locator.attr("href", "/tasks/done"));
-    yield* play.expect(byId("harness-log")).toHaveText("navigate:TasksDone");
+      yield* play.click(Locator.attr("href", "/tasks/done"));
+      yield* play.expect(byId("harness-log")).toHaveText("navigate:TasksDone");
 
       yield* play.click(byId("phone-menu-trigger"));
       yield* play.expect(byId("harness-log")).toHaveText("toggle-sheet-menu");

@@ -6,13 +6,9 @@ import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
-import { navLinkAttrs } from "./sidebar.ts";
-import type {
-  ShellMessages,
-  ShellNode,
-  ShellUser,
-} from "./shell-types.ts";
+import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
+import { navLinkAttrs } from "./sidebar.ts";
 import { UserTile } from "./workspace-switcher.ts";
 
 export interface PhoneBarPlace {
