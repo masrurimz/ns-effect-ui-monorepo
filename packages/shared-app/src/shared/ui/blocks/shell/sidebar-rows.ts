@@ -99,9 +99,7 @@ const LeafLink = <Msg, Page = string>(
 
   const classes = cn(
     `relative flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
-    depth === 0 && "gap-2.75 px-3",
-    depth === 1 && "ps-10.5 pe-3",
-    depth > 1 && "ps-14 pe-3",
+    depth === 0 && "gap-2.75",
     rowKinds[rowKind],
     leafTextLook,
     leaf.current
@@ -122,11 +120,17 @@ const LeafLink = <Msg, Page = string>(
     child
       ? null
       : LucideIcon(h, {
-          class: `relative size-4.5 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
+          class: `relative ms-3 size-4.5 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
           icon: leaf.icon,
         }),
     h.span
-      .class("relative min-h-0 min-w-0 flex-1 truncate")
+      .class(
+        cn(
+          "relative min-h-0 min-w-0 flex-1 truncate pe-3",
+          depth === 1 && "ps-10.5",
+          depth > 1 && "ps-14"
+        )
+      )
       .children(leaf.label)
   );
 };

@@ -106,7 +106,7 @@ const TabLink = <Msg, Page>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline",
+          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
           current
             ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-muted-foreground hover:bg-accent"
@@ -125,7 +125,9 @@ const TabLink = <Msg, Page>(
           : "absolute inset-0"
       ),
     LucideIcon(h, { class: "relative size-5 shrink-0", icon }),
-    h.span.class("relative min-h-0 w-full min-w-0 truncate").children(label)
+    h.span
+      .class("relative min-h-0 w-full min-w-0 truncate px-2")
+      .children(label)
   );
 };
 
