@@ -157,6 +157,101 @@ const expireSendLimits = Effect.fn("expireSendLimits")(
   }
 );
 
+const tokenFromMail = (needle: string): string => {
+  const mail = Option.getOrUndefined(
+    Arr.findFirst(testMails, (candidate) =>
+      Str.includes(`${candidate.text}\n${candidate.html}`, needle)
+    )
+  );
+
+  expect(mail, `no mail containing ${needle}`).toBeDefined();
+
+  const match = /[?&]token=(?<token>[^&\s"]+)/u.exec(
+    `${mail?.text}\n${mail?.html}`
+  );
+
+  expect(match, `no token in mail for ${needle}`).not.toBeNull();
+
+  return decodeURIComponent(match?.groups?.token ?? "");
+};
+
+const resetRaceRound = Effect.fn("resetRaceRound")(function* resetRaceRound(
+  databaseUrl: string,
+  verified: boolean,
+  round: number
+) {
+  return yield* Effect.gen(function* raceRound() {
+    const email = `reset-race-${verified ? "verified" : "unverified"}-${round}@example.com`;
+    const { userId } = yield* signUp(email);
+
+    if (verified) {
+      const verifyMail = Option.getOrUndefined(
+        Arr.findFirst(testMails, (candidate) =>
+          Str.includes(candidate.text, "/verify-email")
+        )
+      );
+
+      const verifyMatch = /[?&]token=(?<token>[^&\s"]+)/u.exec(
+        verifyMail?.text ?? ""
+      );
+
+      const verifiedReply = yield* getAuth(
+        `/verify-email?token=${encodeURIComponent(verifyMatch?.groups?.token ?? "")}`
+      );
+
+      expect(verifiedReply.status).toBe(200);
+    }
+
+    clearTestMails();
+
+    const requested = yield* postAuth("/request-password-reset", {
+      email,
+      redirectTo: `${baseUrl}/reset-password`,
+    });
+
+    expect(requested.status).toBe(200);
+
+    const token = tokenFromMail("/reset-password?");
+
+    const attempts = Arr.makeBy(
+      40,
+      (index) =>
+        Effect.sleep(`${index * 25} millis`).pipe(
+          Effect.andThen(
+            postAuth("/sign-in/email", { email, password: "password-123" })
+          )
+        )
+    );
+
+    const reset = Effect.sleep("250 millis").pipe(
+      Effect.andThen(
+        postAuth("/reset-password", {
+          newPassword: "new-password-456",
+          token,
+        })
+      )
+    );
+
+    const results = yield* Effect.all([reset, ...attempts], {
+      concurrency: "unbounded",
+    });
+
+    expect(results[0]?.status).toBe(200);
+
+    yield* Effect.sleep("300 millis");
+
+    const rows = yield* sessionsForUser(databaseUrl, userId);
+
+    return {
+      okAttempts: Arr.filter(
+        Arr.drop(results, 1),
+        (reply) => reply.status === 200
+      ).length,
+      surviving: rows.length,
+    };
+  });
+});
+
 const OtpSignInResponse = Schema.Struct({
   token: Schema.String,
   user: Schema.Struct({
@@ -880,6 +975,56 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         expect(Arr.every(replies, (reply) => reply.status === 200)).toBe(true);
         expect(testMails).toHaveLength(10);
       })
+    );
+
+    it.effect(
+      "leaves no old-password session after a concurrent reset for verified users",
+      () =>
+        Effect.gen(function* verifiedResetRace() {
+          const api = yield* TestApi;
+          let surviving = 0;
+          let okAttempts = 0;
+
+          for (let round = 0; round < 15; round += 1) {
+            const result = yield* resetRaceRound(
+              api.databaseUrl,
+              true,
+              round
+            );
+
+            surviving += result.surviving;
+            okAttempts += result.okAttempts;
+          }
+
+          expect(okAttempts).toBeGreaterThan(0);
+          expect(surviving).toBe(0);
+        }),
+      120_000
+    );
+
+    it.effect(
+      "leaves no old-password session after a concurrent reset for unverified users",
+      () =>
+        Effect.gen(function* unverifiedResetRace() {
+          const api = yield* TestApi;
+          let surviving = 0;
+          let okAttempts = 0;
+
+          for (let round = 0; round < 15; round += 1) {
+            const result = yield* resetRaceRound(
+              api.databaseUrl,
+              false,
+              round
+            );
+
+            surviving += result.surviving;
+            okAttempts += result.okAttempts;
+          }
+
+          expect(okAttempts).toBeGreaterThan(0);
+          expect(surviving).toBe(0);
+        }),
+      120_000
     );
   }
 );

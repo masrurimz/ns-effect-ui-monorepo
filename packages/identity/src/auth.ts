@@ -150,6 +150,8 @@ export const makeAuth = (config: {
 
   const unverifiedAtCodeSignIn = new WeakMap<Request, boolean>();
 
+  const passwordHashAtPasswordSignIn = new WeakMap<Request, string | null>();
+
   const emailPattern =
     /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/u;
 
@@ -295,12 +297,16 @@ export const makeAuth = (config: {
 
                       const [credential] = credentials;
 
-                      const replaced =
-                        credential !== undefined &&
-                        credential.updatedAt.getTime() >
-                          created.createdAt.getTime();
+                      const remembered =
+                        context?.request === undefined
+                          ? undefined
+                          : passwordHashAtPasswordSignIn.get(context.request);
 
-                      if (credential === undefined || replaced) {
+                      const changed =
+                        remembered !== undefined &&
+                        credential?.password !== remembered;
+
+                      if (credential === undefined || changed) {
                         yield* Effect.tryPromise({
                           catch: (cause) => new AuthBackendError({ cause }),
                           try: () =>
@@ -347,6 +353,16 @@ export const makeAuth = (config: {
     ],
     emailAndPassword: {
       enabled: true,
+      onPasswordReset: ({ user: resetUser }) =>
+        Effect.runPromise(
+          Effect.tryPromise({
+            catch: (cause) => new AuthBackendError({ cause }),
+            try: () =>
+              config.db
+                .delete(session)
+                .where(eq(session.userId, resetUser.id)),
+          }).pipe(Effect.asVoid)
+        ),
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: ({ token, user: resetUser }) => {
         const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
@@ -436,6 +452,35 @@ export const makeAuth = (config: {
               unverifiedAtCodeSignIn.set(
                 ctx.request,
                 row?.emailVerified === false
+              );
+            } else if (
+              ctx.path === "/sign-in/email" &&
+              ctx.request !== undefined &&
+              parsed?.email !== undefined
+            ) {
+              const normalized = Str.toLowerCase(parsed.email);
+
+              const found = yield* Effect.tryPromise({
+                catch: (cause) => new AuthBackendError({ cause }),
+                try: () =>
+                  config.db
+                    .select({ password: account.password })
+                    .from(account)
+                    .innerJoin(user, eq(account.userId, user.id))
+                    .where(
+                      and(
+                        eq(user.email, normalized),
+                        eq(account.providerId, "credential")
+                      )
+                    )
+                    .limit(1),
+              }).pipe(Effect.option);
+
+              const [row] = Option.getOrElse(found, () => []);
+
+              passwordHashAtPasswordSignIn.set(
+                ctx.request,
+                row?.password ?? null
               );
             }
 
