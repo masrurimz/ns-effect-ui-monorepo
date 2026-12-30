@@ -1008,10 +1008,18 @@ layer(
 )("Shared sample app stale tenant", (it) => {
   it.effect("recovers from a stale stored tenant on first load", () =>
     Effect.gen(function* test() {
+      viewport.emit({ height: 900, isNative: false, width: 1440 });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
       yield* play.expect(byId("task-error")).toBeAbsent();
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Chair workspace").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
     })
   );
   it.effect("switches workspace and signs out", () =>
@@ -1050,10 +1058,22 @@ layer(
 )("Shared sample app missing tenant", (it) => {
   it.effect("loads tasks on first load without a stored tenant", () =>
     Effect.gen(function* test() {
+      viewport.emit({ height: 900, isNative: false, width: 1440 });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
       yield* play.expect(byId("task-error")).toBeAbsent();
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Chair workspace").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        )
+        .toExist();
+      yield* goTo("/account/workspaces");
+      yield* play
+        .expect(byId("workspace-tenant-chair"))
+        .toHaveAttribute("aria-current", "true");
     })
   );
 });

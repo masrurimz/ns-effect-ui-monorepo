@@ -8,6 +8,7 @@ import { Query } from "effect/ui";
 import { TokenStore } from "../auth/token-store.ts";
 import { AccessClient } from "./access-client.ts";
 import { AccessApiFailure } from "./access-failure.ts";
+import { currentTenantIdFor } from "./workspace-retry.ts";
 
 export const WorkspacesViewSchema = Schema.Struct({
   currentTenantId: Schema.NullOr(Schema.String),
@@ -35,10 +36,23 @@ export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
           const workspaces = yield* client.listWorkspaces;
           const stored = yield* tokenStore.getTenant;
 
+          const storedTenantId = Option.getOrUndefined(
+            Option.map(stored, (value) => Redacted.value(value))
+          );
+
+          const currentTenantId = currentTenantIdFor(
+            workspaces,
+            storedTenantId
+          );
+
+          if (currentTenantId !== null && currentTenantId !== storedTenantId) {
+            yield* tokenStore.setTenant(
+              Option.some(Redacted.make(currentTenantId))
+            );
+          }
+
           return {
-            currentTenantId: Option.isSome(stored)
-              ? Redacted.value(stored.value)
-              : null,
+            currentTenantId,
             workspaces,
           };
         });
