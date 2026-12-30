@@ -15,8 +15,10 @@ import type { PhoneBarOptions } from "./phone-bar.ts";
 import { SearchDialog } from "./search-dialog.ts";
 import type { SearchDialogOptions } from "./search-dialog.ts";
 import type { ShellMessages } from "./shell-types.ts";
-import { SidebarOpen, SidebarRail } from "./sidebar.ts";
-import type { SidebarOpenOptions, SidebarRailOptions } from "./sidebar.ts";
+import { SidebarOpen } from "./sidebar-open.ts";
+import type { SidebarOpenOptions } from "./sidebar-open.ts";
+import { SidebarRail } from "./sidebar-rail.ts";
+import type { SidebarRailOptions } from "./sidebar-rail.ts";
 import { WorkspaceSheet } from "./workspace-switcher.ts";
 import type { WorkspaceSheetOptions } from "./workspace-switcher.ts";
 

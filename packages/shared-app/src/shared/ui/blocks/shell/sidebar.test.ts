@@ -9,7 +9,9 @@ import { Locator } from "effect/ui/testing";
 import { CircleCheck, House, Layers, ListChecks, Sun } from "lucide";
 
 import type { ShellGroup, ShellLeaf, ShellMessages } from "./shell-types.ts";
-import { ScrollCurrentIntoView, SidebarOpen, SidebarRail } from "./sidebar.ts";
+import { ScrollCurrentIntoView } from "./sidebar-chrome.ts";
+import { SidebarOpen } from "./sidebar-open.ts";
+import { SidebarRail } from "./sidebar-rail.ts";
 
 const FixtureMessage = UiSchema.TaggedEnum({
   ClosedRailStack: {},

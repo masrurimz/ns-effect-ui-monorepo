@@ -14,7 +14,7 @@ import type {
   ShellNode,
   ShellUser,
 } from "./shell-types.ts";
-import { ShellTree } from "./sidebar.ts";
+import { ShellTree } from "./sidebar-rows.ts";
 import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
 
 export interface MenuSheetOptions<Msg, Page = string> {

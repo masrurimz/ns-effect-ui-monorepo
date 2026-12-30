@@ -14,7 +14,7 @@ import { LucideIcon } from "../lucide-icon.ts";
 import { ScrollEdge } from "../scroll-edge.ts";
 import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
-import { navLinkAttrs } from "./sidebar.ts";
+import { navLinkAttrs } from "./sidebar-link.ts";
 import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
 
 interface TabScrollRect {
