@@ -106,7 +106,7 @@ const TabLink = <Msg, Page>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12.5 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline",
+          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-center no-underline min-[340px]:min-w-18",
           current
             ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-foreground hover:bg-accent opacity-86"
@@ -144,7 +144,7 @@ export const PhoneBar = <Msg, Page = string>(
           .attr("aria-label", options.tabsLabel)
           .attr("data-phonebar-tabs", "")
           .class(
-            "glass pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1 [view-transition-name:phonebar]"
+            "tab-scroll-fade flex min-w-0 items-center overflow-x-auto rounded-full"
           )
           .onMount(
             ScrollTabIntoView({
@@ -181,7 +181,11 @@ export const PhoneBar = <Msg, Page = string>(
             "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-2"
           )
           .children(
-            h.span.class("pointer-events-auto flex min-w-0").children(pill),
+            h.div
+              .class(
+                "glass pointer-events-auto flex min-w-0 rounded-full p-1 [view-transition-name:phonebar]"
+              )
+              .children(pill),
             newButton
           );
 

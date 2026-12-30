@@ -826,6 +826,57 @@
   scroll-timeline-name: --edge-scroll;
 }
 
+@property --tab-fade-start {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@property --tab-fade-end {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@keyframes tab-fade-start {
+  0% {
+    --tab-fade-start: 0px;
+  }
+
+  20%,
+  100% {
+    --tab-fade-start: 28px;
+  }
+}
+
+@keyframes tab-fade-end {
+  0%,
+  80% {
+    --tab-fade-end: 28px;
+  }
+
+  100% {
+    --tab-fade-end: 0px;
+  }
+}
+
+@utility tab-scroll-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--tab-fade-start),
+    #000 calc(100% - var(--tab-fade-end)),
+    transparent
+  );
+  scrollbar-width: none;
+
+  @supports (animation-timeline: scroll()) {
+    animation:
+      tab-fade-start linear both,
+      tab-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+  }
+}
 @utility scroll-edge-fade-run {
   opacity: 0;
 
