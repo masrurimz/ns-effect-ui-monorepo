@@ -22,6 +22,7 @@ export interface TaskListOptions {
   readonly dueLabel: (dueAt: DateTime.Utc) => DueLabel;
   readonly itemSize: number;
   readonly justFinishedTaskId: string | null;
+  readonly native: boolean;
   readonly renderAll: boolean;
 }
 
@@ -78,7 +79,13 @@ const TaskRow = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   overdue: boolean,
-  { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
+  {
+    compact,
+    compactRows,
+    dueLabel,
+    justFinishedTaskId,
+    native,
+  }: TaskListOptions
 ) => {
   const justFinished = task.done && justFinishedTaskId === task.id;
 
@@ -103,7 +110,7 @@ const TaskRow = (
     .class(
       cn(
         rowLooks[compactRows ? "compact" : "regular"],
-        compact ? "w-full shrink-0 snap-start" : "group/row"
+        compact && !native ? "w-full shrink-0 snap-start" : "group/row"
       )
     )
     .children(
@@ -157,7 +164,9 @@ const TaskRow = (
         ),
       due === null ? null : TaskDue(h, task, due, { overdue, swipe: compact }),
       compact
-        ? null
+        ? native
+          ? h.span.class("flex shrink-0 items-center").children(deleteButton)
+          : null
         : h.span
             .class(
               "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
@@ -165,7 +174,7 @@ const TaskRow = (
             .children(deleteButton)
     );
 
-  if (!compact) {
+  if (!compact || native) {
     return row;
   }
 

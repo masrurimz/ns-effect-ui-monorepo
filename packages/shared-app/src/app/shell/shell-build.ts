@@ -308,7 +308,9 @@ export const shellElementFor = (
   );
 
   const menuSheet: MenuSheetOptions<AppShellMessage, AppPage> = {
+    edgeToEdge: device.viewportNative,
     groups,
+    insetBottom: device.insetBottom,
     kind: resolved.space.kind,
     messages: shellMessages,
     name: headerName,

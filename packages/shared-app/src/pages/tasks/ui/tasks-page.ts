@@ -73,6 +73,7 @@ const presentationForSnapshot = (snapshot: Snapshot | null) => {
 
   return {
     locale: snapshot?.locale,
+    native: isNative,
     phoneComposer,
     renderAllRows: snapshot?.tracksScroll === false,
     sheetEdgeToEdge: isNative,
@@ -191,6 +192,7 @@ export const TasksPageNoDeps = Html.component({
 
     const {
       locale,
+      native,
       phoneComposer,
       renderAllRows,
       sheetEdgeToEdge,
@@ -275,6 +277,7 @@ export const TasksPageNoDeps = Html.component({
           justFinishedTaskId: model.justFinishedTaskId,
           loaded: taskList.loaded,
           locale,
+          native,
           newInHeader: h.props.newInHeader,
           now,
           renderAll: renderAllRows,
