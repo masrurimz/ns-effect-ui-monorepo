@@ -5,16 +5,24 @@ import { Button } from "#ui/button";
 
 import { LucideIcon } from "./lucide-icon.ts";
 
-export interface PageOptions<Msg> {
-  readonly action?:
-    | Html.Element<Msg, never, Html.Events, HTMLElement, string>
-    | undefined;
+export interface PageOptions<Action = never> {
+  readonly action?: Action | undefined;
   readonly eyebrow?: string | undefined;
   readonly title?: string | undefined;
   readonly wide?: boolean | undefined;
 }
 
-export const Page = <Msg>(h: Html.H<Msg>, options?: PageOptions<Msg>) => {
+const isActionElement = <Msg>(value: unknown): value is Html.Element<Msg> =>
+  typeof value === "object" && value !== null;
+
+export const Page = <Msg, Action>(
+  h: Html.H<Msg>,
+  options?: PageOptions<Action>
+) => {
+  const action = isActionElement<Msg>(options?.action)
+    ? options.action
+    : undefined;
+
   const header =
     options?.title === undefined
       ? null
@@ -28,22 +36,22 @@ export const Page = <Msg>(h: Html.H<Msg>, options?: PageOptions<Msg>) => {
                   ? null
                   : h.p
                       .class(
-                        "m-0 mb-1 text-[13px] leading-4 font-medium text-muted-foreground"
+                        "m-0 mb-1 text-xs leading-4 font-medium text-muted-foreground"
                       )
                       .children(options.eyebrow),
                 h.h1
                   .class(
-                    "m-0 text-[28px] leading-[34px] font-bold tracking-tight text-foreground"
+                    "m-0 text-3xl leading-9 font-bold tracking-tight text-foreground"
                   )
                   .children(options.title)
               ),
-            options.action ?? null
+            action ?? null
           );
 
   return h.main
     .id("main-content")
     .class(
-      `mx-auto flex w-full min-w-0 flex-col gap-6 bg-background px-4 pt-5 pb-16 text-foreground sm:px-6 md:px-8 md:pt-7 ${options?.wide === true ? "max-w-[920px]" : "max-w-[680px]"}`
+      `mx-auto flex w-full min-w-0 flex-col gap-6 bg-background px-4 pt-5 pb-16 text-foreground sm:px-6 md:px-8 md:pt-7 ${options?.wide === true ? "max-w-230" : "max-w-170"}`
     )
     .children(header === null ? [] : [header]);
 };
@@ -70,9 +78,7 @@ export const BackButton = <Msg>(
 };
 
 export const PageTitle = <Msg>(h: Html.H<Msg>, title: string) =>
-  h.h1
-    .class("m-0 text-[28px] leading-[34px] font-bold tracking-tight")
-    .children(title);
+  h.h1.class("m-0 text-3xl leading-9 font-bold tracking-tight").children(title);
 
 export const SectionTitle = <Msg>(h: Html.H<Msg>, title: string) =>
   h.h2.class("m-0 text-lg leading-6 font-semibold").children(title);
