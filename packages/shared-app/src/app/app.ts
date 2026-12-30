@@ -346,9 +346,11 @@ export const App = Html.component({
   },
 
   view: (h, model) => {
-    const signedIn = AsyncResult.isSuccess(h.queries.session)
-      ? h.queries.session.value
-      : false;
+    const signedIn = AsyncResult.match(h.queries.session, {
+      onFailure: () => false,
+      onInitial: () => false,
+      onSuccess: ({ value }) => value,
+    });
 
     let body;
     let showsTasks = false;
