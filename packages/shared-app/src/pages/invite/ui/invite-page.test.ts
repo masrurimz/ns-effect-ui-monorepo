@@ -38,12 +38,8 @@ const makeDomain = (sessionEmail: string) =>
   );
 
 const htmlHostStub = Layer.succeed(Html.Host, {
-  blur: () => {
-    Effect.runSync(Effect.void);
-  },
-  focus: () => {
-    Effect.runSync(Effect.void);
-  },
+  blur: () => {},
+  focus: () => {},
   measure: () => ({
     bottom: 0,
     height: 0,
@@ -55,12 +51,8 @@ const htmlHostStub = Layer.succeed(Html.Host, {
     y: 0,
   }),
   requestSubmit: () => true,
-  scrollIntoView: () => {
-    Effect.runSync(Effect.void);
-  },
-  select: () => {
-    Effect.runSync(Effect.void);
-  },
+  scrollIntoView: () => {},
+  select: () => {},
   showPicker: () => false,
 });
 

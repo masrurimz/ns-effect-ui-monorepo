@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import type { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -50,6 +51,9 @@ interface AuthCalls {
   readonly savedNames: string[];
 }
 
+const fail = (reason: AuthFailureReason) =>
+  Effect.fail(new AuthFailure({ cause: reason._tag, reason }));
+
 const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
   Layer.effect(
     AuthClient,
@@ -63,9 +67,6 @@ const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
       if (behaviours.seedSession === true) {
         yield* tokenStore.set(Option.some(Redacted.make("test-token-old")));
       }
-
-      const fail = (reason: AuthFailureReason) =>
-        Effect.fail(new AuthFailure({ cause: reason._tag, reason }));
 
       return AuthClient.of({
         baseUrl: "test://api",
@@ -129,12 +130,8 @@ const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
   );
 
 const htmlHostStub = Layer.succeed(Html.Host, {
-  blur: () => {
-    Effect.runSync(Effect.void);
-  },
-  focus: () => {
-    Effect.runSync(Effect.void);
-  },
+  blur: () => {},
+  focus: () => {},
   measure: () => ({
     bottom: 0,
     height: 0,
@@ -146,12 +143,8 @@ const htmlHostStub = Layer.succeed(Html.Host, {
     y: 0,
   }),
   requestSubmit: () => true,
-  scrollIntoView: () => {
-    Effect.runSync(Effect.void);
-  },
-  select: () => {
-    Effect.runSync(Effect.void);
-  },
+  scrollIntoView: () => {},
+  select: () => {},
   showPicker: () => false,
 });
 
@@ -215,7 +208,9 @@ const toCodeStep = (play: SignInPlay) =>
   });
 
 const isAuthenticated = (play: SignInPlay) =>
-  Arr.some(play.root.emitted, (event) => event._tag === "Authenticated");
+  Arr.some(play.root.emitted, (event) =>
+    Predicate.isTagged("Authenticated")(event)
+  );
 
 it.effect(
   "rejects a bad address on the email step without sending a code",

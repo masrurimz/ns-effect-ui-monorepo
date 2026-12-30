@@ -31,7 +31,7 @@ import {
   emailLooksValid,
   formatWait,
 } from "../../../shared/auth/index.ts";
-import { LucideIcon } from "../../../shared/ui/blocks/lucide-icon.ts";
+import { LucideIcon } from "../../../shared/ui/blocks/index.ts";
 
 const RESEND_SECONDS = 30;
 

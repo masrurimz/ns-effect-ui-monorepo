@@ -352,7 +352,7 @@ export const AuthCodeField = <Msg>(
         onEmit: {
           Updated: ({ value }) => options.onUpdate(value),
           Completed: () => options.onCompleted,
-          Rejected: () => undefined,
+          Rejected: () => options.onUpdate(options.value),
         },
         view: (otpField) => {
           const root = OTPFieldRoot(h, otpField).attr("aria-label", "Code");
@@ -362,14 +362,17 @@ export const AuthCodeField = <Msg>(
             : root;
 
           return marked.children(
-            Arr.map([0, 1, 2, 3, 4, 5], (index) => {
-              const slot = OTPFieldInput(h, otpField, {
+            Arr.map([0, 1, 2, 3, 4, 5], (index) =>
+              OTPFieldInput(h, otpField, {
+                class:
+                  "w-9 min-[420px]:w-11 data-[filled]:border-transparent data-[filled]:bg-brand-soft data-[filled]:text-brand-soft-foreground",
+                element: h.input
+                  .attr("aria-label", `Code ${index + 1} of 6`)
+                  .attr("autofocus", index === 0 ? "" : undefined),
                 index,
-                size: "code",
-              }).attr("aria-label", `Code ${index + 1} of 6`);
-
-              return index === 0 ? slot.attr("autofocus", "") : slot;
-            })
+                size: "lg",
+              })
+            )
           );
         },
       })
