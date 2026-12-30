@@ -171,7 +171,7 @@ const TaskRow = (
               h.p
                 .attr("data-done", String(task.done))
                 .class(
-                  "m-0 min-h-0 truncate text-row-title text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+                  "m-0 break-words text-row-title text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
                 )
                 .children(task.title),
               TaskMeta(h, task)

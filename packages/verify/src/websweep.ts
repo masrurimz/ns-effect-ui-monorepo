@@ -150,6 +150,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       !Object.hasOwn(fullBleed, tag) &&
       !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
       rect.right > viewportWidth - 16 + 0.5;
+
     const inBarOf = (element: Element): boolean => {
       for (
         let node: Element | null = element;
