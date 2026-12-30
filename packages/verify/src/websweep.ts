@@ -867,11 +867,9 @@ const cancelComposer = async (page: Page): Promise<void> => {
     ? back.click()
     : page.getByRole("button", { exact: true, name: "Cancel" }).click());
 
-  await page
-    .getByRole("heading", { exact: true, name: "New task" })
-    .waitFor({
-      state: "hidden",
-    });
+  await page.getByRole("heading", { exact: true, name: "New task" }).waitFor({
+    state: "hidden",
+  });
 };
 
 const seedTasks = async (page: Page, n: number): Promise<void> => {

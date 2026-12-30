@@ -397,7 +397,6 @@ export const TasksPageNoDeps = Html.component({
       onSuccess: ({ value }) => value?.name ?? null,
     });
 
-
     const taskStatus = TaskStatus(h, {
       failed: taskList.failed,
       loading: tasksLoading,
