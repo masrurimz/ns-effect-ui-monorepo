@@ -4,6 +4,7 @@ import {
   TaskNotFound,
   TaskSchema,
   TenantSelectionRequired,
+  UpdateTaskSchema,
 } from "@ns-effect-ui/domain";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
@@ -20,10 +21,19 @@ const writeErrors = Schema.Union([
 ]);
 
 export const TasksRpc = RpcGroup.make(
-  Rpc.make("tasks.list", { error: errors, success: Schema.Array(TaskSchema) }),
+  Rpc.make("tasks.list", {
+    error: errors,
+    payload: Schema.Struct({ orgId: Schema.optionalKey(Schema.String) }),
+    success: Schema.Array(TaskSchema),
+  }),
   Rpc.make("tasks.create", {
     error: writeErrors,
     payload: CreateTask,
+    success: TaskSchema,
+  }),
+  Rpc.make("tasks.update", {
+    error: writeErrors,
+    payload: UpdateTaskSchema,
     success: TaskSchema,
   }),
   Rpc.make("tasks.toggle", {

@@ -19,7 +19,6 @@ import {
   ComboboxTrigger,
 } from "#ui/combobox";
 
-import { SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
@@ -27,7 +26,7 @@ import {
   SheetHeader,
 } from "./picker-surface.ts";
 import type { PickerSurfaceKind } from "./picker-surface.ts";
-import { SearchField } from "./search-field.ts";
+import { SheetCombobox } from "./sheet-combobox.ts";
 
 export interface PickerComboboxItem {
   readonly disabled?: boolean | undefined;
@@ -55,6 +54,12 @@ export interface PickerComboboxOptions<Msg> {
   readonly value: string | null;
 }
 
+const searchLabelFor = (label: string): string =>
+  `Search ${Str.toLowerCase(label)}s`;
+
+const newLabelFor = (label: string, query: string): string =>
+  `Add “${query}” as a new ${Str.toLowerCase(label)}`;
+
 const ignoreHighlight = (): undefined => undefined;
 
 const editsQuery = (open: boolean, reason: string): boolean =>
@@ -64,102 +69,17 @@ const PickerComboboxSheet = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
-  const sheetText = Str.trim(options.query);
-
-  const query = Str.toLowerCase(sheetText);
-
-  const visible =
-    query === ""
-      ? options.items
-      : Arr.filter(options.items, (item) =>
-          Str.includes(Str.toLowerCase(item.label), query)
-        );
+  const current = Option.getOrUndefined(
+    Arr.findFirst(options.items, (item) => item.value === options.value)
+  );
 
   const trigger = PickerFieldTrigger(h, {
     id: options.id,
     label: options.label,
     onOpen: options.onOpenChange(true),
     placeholder: options.placeholder,
-    text: options.value ?? "",
+    text: current?.label ?? options.value ?? "",
   });
-
-  const search = h.div.class("mb-2 h-12 w-full").children(
-    options.open
-      ? SearchField(h, {
-          id: options.id === undefined ? undefined : `${options.id}-search`,
-          label: "Search tags",
-          onInput: options.onQuery,
-          value: options.query,
-        })
-      : null
-  );
-
-  const showUseRow =
-    query !== "" &&
-    !Arr.some(options.items, (item) => Str.toLowerCase(item.label) === query);
-
-  const useRow = SheetOptionRow(h, {
-    ariaLabel: `Add “${sheetText}” as a new tag`,
-    onPicked: options.onPicked(sheetText),
-    selected: false,
-  }).children(
-    LucideIcon(h, {
-      class: "text-muted-foreground size-4 shrink-0",
-      icon: Plus,
-    }),
-    h.span
-      .class("min-w-0 flex-1 truncate")
-      .children(`Add “${sheetText}” as a new tag`),
-    h.span.class("size-4 shrink-0")
-  );
-
-  const optionRows = Arr.map(visible, (item) => {
-    const selected = item.value === options.value;
-
-    const at = Option.getOrElse(
-      Str.indexOf(Str.toLowerCase(item.label), query),
-      () => 0
-    );
-
-    return SheetOptionRow(h, {
-      ariaLabel: `${options.label} ${item.label}`,
-      disabled: item.disabled,
-      id:
-        options.id === undefined
-          ? undefined
-          : `${options.id}-option-${item.value}`,
-      onPicked:
-        item.disabled === true ? undefined : options.onPicked(item.value),
-      selected,
-    }).children(
-      h.span
-        .class("min-w-0 flex-1 truncate")
-        .children(
-          Str.slice(item.label, 0, at),
-          h.span
-            .class("font-bold")
-            .children(Str.slice(item.label, at, at + query.length)),
-          Str.slice(item.label, at + query.length)
-        ),
-      selected
-        ? LucideIcon(h, {
-            class: "text-foreground size-4 shrink-0",
-            icon: Check,
-          })
-        : h.span.class("size-4 shrink-0")
-    );
-  });
-
-  const entries = showUseRow ? [...optionRows, useRow] : optionRows;
-
-  const emptyRow =
-    visible.length === 0 && !showUseRow
-      ? [
-          h.p
-            .class("px-4 py-3 text-base text-muted-foreground")
-            .children("No matching tag"),
-        ]
-      : [];
 
   const sheet = SheetDialog(h, {
     edgeToEdge: options.edgeToEdge,
@@ -188,13 +108,21 @@ const PickerComboboxSheet = <Msg>(
                   .attr("aria-label", `${options.label} Clear`)
                   .children("Clear"),
         }),
-        search,
-        h.div
-          .attr("role", "listbox")
-          .attr("aria-label", `${options.label} options`)
-          .attr("data-swipe-ignore", "y")
-          .class("flex max-h-68 flex-col gap-1 overflow-y-auto")
-          .children(...entries, ...emptyRow)
+        SheetCombobox(h, {
+          id: options.id,
+          items: options.items,
+          label: options.label,
+          onInputValue: (value) => options.onInputValue(value),
+          onOpenChange: (open) => options.onOpenChange(open),
+          onPicked: (value) => options.onPicked(value),
+          onQuery: (value) => options.onQuery(value),
+          open: options.open,
+          placeholder: options.placeholder,
+          query: options.query,
+          searchLabel: searchLabelFor(options.label),
+          useRowLabel: (query) => newLabelFor(options.label, query),
+          value: options.value,
+        })
       )
     );
 
@@ -275,7 +203,7 @@ const PickerComboboxPopover = <Msg>(
           const labelledItem = isUseItem
             ? comboboxItem.attr(
                 "aria-label",
-                `Add “${trimmedQuery}” as a new tag`
+                newLabelFor(options.label, trimmedQuery)
               )
             : comboboxItem.attr("aria-label", `${options.label} ${item.label}`);
 
@@ -291,7 +219,9 @@ const PickerComboboxPopover = <Msg>(
             h.span
               .class("min-w-0 flex-1 truncate")
               .children(
-                isUseItem ? `Add “${trimmedQuery}” as a new tag` : item.label
+                isUseItem
+                  ? newLabelFor(options.label, trimmedQuery)
+                  : item.label
               ),
             selected
               ? LucideIcon(h, {
@@ -310,15 +240,16 @@ const PickerComboboxPopover = <Msg>(
 
       const positioned = ComboboxPositioner(h, combobox).children(popup);
 
+      const label = ComboboxLabel(h, combobox).children(options.label);
+
       const control = ComboboxInputGroup(h, combobox, {
         size: "touch",
       }).children(
         ComboboxInput(h, combobox, { size: "touch" })
-          .attr("aria-label", "Search tags")
           .attr(
             "placeholder",
             options.open && trimmedQuery === ""
-              ? "Search tags"
+              ? searchLabelFor(options.label)
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),
@@ -326,16 +257,13 @@ const PickerComboboxPopover = <Msg>(
           "aria-label",
           `${options.label} Clear`
         ),
-        ComboboxTrigger(h, combobox).attr("aria-label", options.label)
+        ComboboxTrigger(h, combobox).attr(
+          "aria-label",
+          `Show ${Str.toLowerCase(options.label)} options`
+        )
       );
 
-      return h.div
-        .class("flex flex-col")
-        .children(
-          ComboboxLabel(h, combobox).children(options.label),
-          control,
-          positioned
-        );
+      return h.div.class("flex flex-col").children(label, control, positioned);
     },
   });
 };

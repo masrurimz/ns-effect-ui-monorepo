@@ -3,18 +3,18 @@ import * as Option from "effect/Option";
 
 import { resolveNav, spaceItems } from "./nav-model.ts";
 import type { NavSpace, ResolvedNav } from "./nav-model.ts";
-import type { AppPage, SpaceId } from "./spaces.ts";
+import type { AppPage } from "./spaces.ts";
 
 export type NavTravel = "cross" | "fall" | "next" | "none" | "prev" | "rise";
 
 export const travelTypeTo = (
-  spaces: readonly NavSpace<AppPage, SpaceId>[],
+  spaces: readonly NavSpace<AppPage>[],
   from: AppPage,
   to: AppPage
 ): string | null => travelType(spaces, from, to);
 
 export const travelKind = (
-  spaces: readonly NavSpace<AppPage, SpaceId>[],
+  spaces: readonly NavSpace<AppPage>[],
   from: AppPage,
   to: AppPage
 ): NavTravel => {
@@ -70,7 +70,7 @@ export const travelKind = (
 };
 
 export const travelType = (
-  spaces: readonly NavSpace<AppPage, SpaceId>[],
+  spaces: readonly NavSpace<AppPage>[],
   from: AppPage,
   to: AppPage
 ): string | null => {
@@ -91,7 +91,7 @@ const indexOfId = (
   );
 
 const siblingList = (
-  resolved: ResolvedNav<AppPage, SpaceId>
+  resolved: ResolvedNav<AppPage>
 ): readonly { readonly id: string }[] => {
   const parent = Arr.last(resolved.parents).pipe(Option.getOrUndefined);
 

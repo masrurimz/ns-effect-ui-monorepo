@@ -1,5 +1,6 @@
 import {
   Access,
+  CurrentSubject,
   InviteMailFailed,
   InviteRejected,
 } from "@ns-effect-ui/contracts";
@@ -9,18 +10,12 @@ import type {
   WriteChange,
   WriteManyContext,
 } from "@ns-effect-ui/contracts";
-import {
-  AccessRepo,
-  Database,
-  accessDecisions,
-  currentTenantId,
-} from "@ns-effect-ui/db";
+import { AccessRepo, Database, accessDecisions } from "@ns-effect-ui/db";
 import type { ApprovalRow } from "@ns-effect-ui/db";
 import {
   ApprovalPending,
   ConditionValueSchema,
   DatabaseError,
-  DeniedSchema,
   Forbidden,
   NotFound,
   assignActionForRole,
@@ -33,9 +28,8 @@ import {
   userSubject,
 } from "@ns-effect-ui/domain";
 import type {
+  AccessSubject,
   ActionName,
-  ConditionValue,
-  Decision,
   Grants,
   ResourceValue,
   WriteAction,
@@ -59,31 +53,20 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
-import { CurrentSubject } from "./current-subject.ts";
+import {
+  approvalDigestInput,
+  authorized,
+  denial,
+  denyError,
+  evaluate,
+  grantReason,
+  placementOrgIds,
+  placeholder,
+  stripApproval,
+} from "./access-decision.ts";
+import type { AuditEntry, Config, DigestResource } from "./access-decision.ts";
 import { isUniqueViolation } from "./is-unique-violation.ts";
 import { DenialRecorder } from "./request-context.ts";
-
-type Config = typeof model.config;
-
-interface AuditEntry {
-  readonly actChain?: readonly string[] | undefined;
-  readonly actorId?: string | undefined;
-  readonly after?: unknown;
-  readonly approvalId?: string | undefined;
-  readonly action: string;
-  readonly before?: unknown;
-  readonly decision: "allow" | "deny";
-  readonly reasons: readonly string[];
-  readonly resourceId: string | null;
-  readonly resourceType: string;
-  readonly subjectId: string;
-}
-
-interface ResourceRef {
-  readonly id: string;
-  readonly type: string;
-  readonly hierarchy?: string;
-}
 
 class RowsRefused extends Data.TaggedError("RowsRefused")<{
   readonly entries: readonly AuditEntry[];
@@ -91,6 +74,13 @@ class RowsRefused extends Data.TaggedError("RowsRefused")<{
 }> {}
 
 const toDatabaseError = (cause: unknown) => new DatabaseError({ cause });
+
+const archivedForbidden = (orgId: string) =>
+  new Forbidden({
+    decisionId: "project.archived",
+    message: "project is archived",
+    rules: [`project:archived:${orgId}`],
+  });
 
 const normalizeEmail = (email: string) => Str.toLowerCase(Str.trim(email));
 
@@ -121,158 +111,29 @@ const escapeHtml = (value: string) =>
     "&#39;"
   );
 
-const tenantMissing = () =>
-  new DatabaseError({
-    cause: new Error("tenant context missing"),
-  });
-
-const grantReason = (grant: {
-  readonly seatId: string;
-  readonly source: string;
-}) => `grant:${grant.seatId}:${grant.source}`;
-
-const denial = (
-  action: string,
-  subjectId: string,
-  ref: ResourceRef,
-  reasons: readonly string[]
-): AuditEntry => ({
-  action,
-  decision: "deny",
-  reasons,
-  resourceId: ref.id,
-  resourceType: ref.type,
-  subjectId,
-});
-
-const placeholder = (id: string, type: string): ResourceValue => ({
-  facts: {},
-  id,
-  placements: [],
-  type,
-});
-
-const authorized = <R extends string>(
-  resource: ResourceValue,
-  ref: { readonly id: string; readonly type: R }
-): Authorized<R> => ({
-  ...resource,
-  type: ref.type,
-});
-
-const denyError = (
-  grants: Grants,
-  resource: ResourceValue,
-  decision: Decision
-): Effect.Effect<never, Forbidden | NotFound> => {
-  const readAction = model.readActionFor(resource.type);
-
-  const [second] =
-    readAction === undefined
-      ? []
-      : model.check(grants, [{ action: readAction, resource }]);
-
-  if (second?.allowed === true) {
-    return Effect.fail(
-      new Forbidden({
-        decisionId: grants.version,
-        message: "Forbidden",
-        rules: decision.reasons,
-      })
-    );
-  }
-
-  return Effect.fail(
-    new NotFound({ id: resource.id, resourceType: resource.type })
-  );
-};
-
-const evaluate = (
-  grants: Grants,
-  action: ActionName<Config>,
-  resource: ResourceValue,
-  context?: ConditionValue
-): Decision => {
-  const [decision] = model.check(grants, [{ action, context, resource }]);
-
-  return (
-    decision ??
-    DeniedSchema.make({
-      allowed: false,
-      decision: false,
-      reasons: ["no_grant"],
-    })
-  );
-};
-
-interface DigestResource {
-  readonly hierarchy?: string | undefined;
-  readonly id?: string | undefined;
-  readonly ids?: readonly string[] | undefined;
-  readonly type: string;
-}
-
-const stripApproval = (
-  context: Readonly<Record<string, ConditionValue>> | undefined
-) => {
-  if (context === undefined) {
-    return {};
-  }
-
-  return Rec.fromEntries(
-    Arr.filter(Rec.toEntries(context), ([key]) => key !== "approvalId")
-  );
-};
-
-const approvalDigestInput = (input: {
-  readonly action: string;
-  readonly resource: DigestResource;
-  readonly context: object;
-  readonly payloadJson: string;
-  readonly delegationId: string;
-}): Effect.Effect<string, Schema.SchemaError> =>
-  Effect.gen(function* buildDigestInput() {
-    const contextJson = yield* Schema.encodeEffect(
-      Schema.fromJsonString(Schema.Unknown)
-    )(input.context);
-
-    const resourceJson = yield* Schema.encodeEffect(
-      Schema.fromJsonString(Schema.Unknown)
-    )(input.resource);
-
-    return `${input.action}|${input.delegationId}|${contextJson}|${input.payloadJson}|${resourceJson}`;
-  });
-
-export const AccessLive = Layer.effect(
-  Access,
-  Effect.gen(function* buildAccessLive() {
+const makeAccessService = Effect.fn("access.makeService")(
+  function* makeAccessService(
+    subject: AccessSubject,
+    tenantId: string
+  ): Effect.fn.Return<
+    Access["Service"],
+    DatabaseError,
+    AccessRepo | Database | SecureRandom.SecureRandom | Digest.Digest | Mailer
+  > {
     const repo = yield* AccessRepo;
     const db = yield* Database;
     const random = yield* SecureRandom.SecureRandom;
     const digestService = yield* Digest.Digest;
     const mailer = yield* Mailer;
 
-    const withTenant = <A, E, R>(
-      tenantId: string | undefined,
-      effect: Effect.Effect<A, E, R>
-    ): Effect.Effect<A, DatabaseError | E, R> =>
-      tenantId === undefined
-        ? Effect.fail(tenantMissing())
-        : db.withTenant(tenantId, effect);
+    const withTenant = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      db.withTenant(tenantId, effect);
 
     const insertAudit = Effect.fn("access.audit")(function* insertAudit(
       entries: readonly AuditEntry[]
     ) {
       if (entries.length === 0) {
         return yield* Effect.void;
-      }
-
-      const tenantId = yield* currentTenantId(db).pipe(
-        Effect.mapError(toDatabaseError)
-      );
-
-      if (tenantId === undefined) {
-        return yield* tenantMissing();
       }
 
       const rows = yield* Effect.all(
@@ -305,15 +166,26 @@ export const AccessLive = Layer.effect(
       return yield* Effect.void;
     });
 
+    const refuseIfArchived = (resources: readonly ResourceValue[]) =>
+      Effect.gen(function* checkArchived() {
+        const orgIds = placementOrgIds(resources);
+
+        for (const orgId of orgIds) {
+          if (yield* repo.lockProjectRow(orgId)) {
+            return yield* archivedForbidden(orgId);
+          }
+        }
+
+        return yield* Effect.void;
+      });
+
     const compileForSubject = Effect.fn("access.compileForSubject")(
-      function* compileForSubject(subject: Grants["subject"]) {
+      function* compileForSubject(target: Grants["subject"]) {
         const delegations =
-          subject.type === "Agent"
-            ? yield* repo.loadDelegations(subject.id)
-            : [];
+          target.type === "Agent" ? yield* repo.loadDelegations(target.id) : [];
 
         const ownerId =
-          subject.type === "Agent" ? subject.delegatingUserId : subject.id;
+          target.type === "Agent" ? target.delegatingUserId : target.id;
 
         const seats = yield* repo.loadSeats(ownerId, true);
         const overrides = yield* repo.loadOverrides(seats, true);
@@ -323,14 +195,11 @@ export const AccessLive = Layer.effect(
           seats,
           overrides,
           now,
-          subject,
+          target,
           delegations[0]
         );
       }
     );
-
-    const currentSubject = yield* CurrentSubject;
-    const { subject, tenantId } = currentSubject;
 
     const grants = yield* db.withTenant(tenantId, compileForSubject(subject));
 
@@ -346,7 +215,7 @@ export const AccessLive = Layer.effect(
           return yield* Effect.void;
         }
 
-        yield* withTenant(tenantId, insertAudit(entries));
+        yield* withTenant(insertAudit(entries));
 
         return yield* Effect.void;
       }
@@ -546,13 +415,20 @@ export const AccessLive = Layer.effect(
       const reasons = Arr.map(scope.grants, grantReason);
 
       return withTenant(
-        tenantId,
         Effect.gen(function* writeRows() {
-          const lockedGrants = yield* compileForSubject(grants.subject);
+          if (resourceType === "Project") {
+            yield* repo.loadFactsLocked(
+              Arr.map(ids, (id) => ({ id, type: "Org" }))
+            );
+          }
 
           const beforeRows = yield* repo.loadFactsLocked(
             Arr.map(ids, (id) => ({ id, type: resourceType }))
           );
+
+          const lockedGrants = yield* compileForSubject(grants.subject);
+
+          yield* refuseIfArchived(beforeRows);
 
           const beforeById = new Map(
             Arr.map(beforeRows, (resource) => [resource.id, resource])
@@ -617,9 +493,12 @@ export const AccessLive = Layer.effect(
 
           const sortedIds = Arr.sort([...ids], Order.String);
 
-          const payloadJson = yield* Schema.encodeEffect(
-            Schema.fromJsonString(Schema.Unknown)
-          )(payload ?? null).pipe(Effect.orDie);
+          const payloadJson =
+            subject.type === "Agent"
+              ? yield* Schema.encodeEffect(
+                  Schema.fromJsonString(Schema.Unknown)
+                )(payload ?? null).pipe(Effect.orDie)
+              : "";
 
           const gated = yield* agentApprovalGate({
             action,
@@ -731,41 +610,57 @@ export const AccessLive = Layer.effect(
         return Arr.filter(seats, (seat) => seatLive(seat, now));
       });
 
-    const strongestSeatOrg = (ownerId: string) =>
-      Effect.gen(function* loadStrongestSeat() {
-        const seats = yield* liveSeats(ownerId, true);
+    const homeSeat = Effect.fn("access.homeSeat")(function* homeSeat(
+      ownerId: string
+    ) {
+      const seats = yield* liveSeats(ownerId, true);
 
-        const [targetSeat] = Arr.sort(
-          seats,
-          Order.combine(
-            Order.mapInput(Order.Number, (seat: (typeof seats)[number]) =>
-              roleRank(seat.role)
-            ),
-            Order.mapInput(
-              Order.make<string>((a, b) => Str.localeCompare(b)(a)),
-              (seat: (typeof seats)[number]) => seat.orgId
-            )
-          )
-        );
+      const projects = yield* repo.loadFacts(
+        Arr.map(seats, (seat) => ({ id: seat.orgId, type: "Project" }))
+      );
 
-        return targetSeat?.orgId;
-      });
+      const pool = Arr.filter(
+        seats,
+        (seat) => !Arr.some(projects, (project) => project.id === seat.orgId)
+      );
+
+      const candidates = pool.length === 0 ? seats : pool;
+
+      const byRank = Order.combine(
+        Order.mapInput(Order.Number, (seat: (typeof seats)[number]) =>
+          roleRank(seat.role)
+        ),
+        Order.mapInput(
+          Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+          (seat: (typeof seats)[number]) => seat.orgId
+        )
+      );
+
+      const [targetSeat] = Arr.sort(candidates, byRank);
+
+      return targetSeat;
+    });
 
     const listMembers = withTenant(
-      tenantId,
       Effect.gen(function* listMembersEffect() {
         const ownerId = yield* humanSubjectId();
         const lockedGrants = yield* compileForSubject(subject);
-        const members = yield* repo.listTenantMembers;
-        const seats = yield* liveSeats(ownerId);
 
-        const myRoleKey =
-          Arr.sort(
-            Arr.map(seats, (seat) => seat.role),
-            Order.mapInput(Order.Number, roleRank)
-          )[0] ?? "";
+        const home = yield* homeSeat(ownerId);
+        const targetOrgId = home?.orgId;
+        const myRoleKey = home?.role ?? "";
 
-        const targetOrgId = yield* strongestSeatOrg(ownerId);
+        const homePlacement = Option.getOrUndefined(
+          Arr.findFirst(
+            home?.placements ?? [],
+            (entry) => entry.hierarchy === "ledger"
+          )
+        );
+
+        const members =
+          homePlacement === undefined
+            ? []
+            : yield* repo.listMembersNear(homePlacement.path);
 
         const facts =
           targetOrgId === undefined
@@ -843,12 +738,12 @@ export const AccessLive = Layer.effect(
 
     const createInvite = (input: {
       readonly email: string;
+      readonly orgId?: string;
       readonly roleKey: string;
     }) =>
       Effect.gen(function* createInviteOuter() {
         const created = yield* onRowsRefused(
           withTenant(
-            tenantId,
             Effect.gen(function* createInviteEffect() {
               const ownerId = yield* humanSubjectId();
               const email = normalizeEmail(input.email);
@@ -861,7 +756,9 @@ export const AccessLive = Layer.effect(
               }
 
               const lockedGrants = yield* compileForSubject(subject);
-              const targetOrgId = yield* strongestSeatOrg(ownerId);
+
+              const targetOrgId =
+                input.orgId ?? (yield* homeSeat(ownerId))?.orgId;
 
               if (targetOrgId === undefined) {
                 return yield* refuseWithAudit(
@@ -884,6 +781,12 @@ export const AccessLive = Layer.effect(
               const [resource] = yield* repo.loadFactsLocked([
                 { id: targetOrgId, type: "Org" },
               ]);
+
+              if (yield* repo.lockProjectRow(targetOrgId)) {
+                return yield* new InviteRejected({
+                  reason: "invite-target-archived",
+                });
+              }
 
               if (resource === undefined) {
                 return yield* new NotFound({
@@ -984,7 +887,7 @@ export const AccessLive = Layer.effect(
                 }
               }
 
-              yield* repo.revokePendingByEmail(email);
+              yield* repo.revokePendingByEmail(email, targetOrgId);
 
               const token = `inv_${yield* random.uuidV4()}`;
               const tokenHash = yield* hashToken(token);
@@ -1127,11 +1030,10 @@ export const AccessLive = Layer.effect(
 
     const listPendingInvites = onRowsRefused(
       withTenant(
-        tenantId,
         Effect.gen(function* listPendingEffect() {
           const ownerId = yield* humanSubjectId();
           const lockedGrants = yield* compileForSubject(subject);
-          const targetOrgId = yield* strongestSeatOrg(ownerId);
+          const targetOrgId = (yield* homeSeat(ownerId))?.orgId;
 
           if (targetOrgId === undefined) {
             return yield* refuseWithAudit(
@@ -1182,7 +1084,9 @@ export const AccessLive = Layer.effect(
             );
           }
 
-          const rows = yield* repo.listPendingInvites;
+          const rows = yield* repo.listPendingInvites(
+            model.scopeFilter(lockedGrants, "org.invite")
+          );
 
           return Arr.map(rows, (row) => ({
             email: row.email,
@@ -1197,7 +1101,6 @@ export const AccessLive = Layer.effect(
     const revokeInvite = (input: { readonly id: string }) =>
       onRowsRefused(
         withTenant(
-          tenantId,
           Effect.gen(function* revokeInviteEffect() {
             yield* humanSubjectId();
 
@@ -1219,6 +1122,29 @@ export const AccessLive = Layer.effect(
             ]);
 
             if (resource === undefined) {
+              return yield* new NotFound({
+                id: invite.targetOrgId,
+                resourceType: "Org",
+              });
+            }
+
+            const [project] = yield* repo.loadFacts([
+              { id: invite.targetOrgId, type: "Project" },
+            ]);
+
+            if (
+              project !== undefined &&
+              !evaluate(lockedGrants, "project.read", project).allowed
+            ) {
+              yield* recordAudits([
+                denial(
+                  "org.invite",
+                  subjectUserId(subject),
+                  { id: resource.id, type: resource.type },
+                  ["project:hidden"]
+                ),
+              ]);
+
               return yield* new NotFound({
                 id: invite.targetOrgId,
                 resourceType: "Org",
@@ -1369,7 +1295,6 @@ export const AccessLive = Layer.effect(
 
     const createAgent = (input: { readonly name: string }) =>
       withTenant(
-        tenantId,
         Effect.gen(function* createAgentEffect() {
           const ownerUserId = yield* humanSubjectId();
 
@@ -1398,7 +1323,6 @@ export const AccessLive = Layer.effect(
 
     const revokeAgent = (id: string) =>
       withTenant(
-        tenantId,
         Effect.gen(function* revokeAgentEffect() {
           const ownerUserId = yield* humanSubjectId();
           const agent = Option.getOrUndefined(yield* repo.loadAgent(id));
@@ -1425,7 +1349,6 @@ export const AccessLive = Layer.effect(
 
     const createAgentCredential = (agentId: string) =>
       withTenant(
-        tenantId,
         Effect.gen(function* createAgentCredentialEffect() {
           const ownerUserId = yield* humanSubjectId();
           const agent = Option.getOrUndefined(yield* repo.loadAgent(agentId));
@@ -1469,7 +1392,6 @@ export const AccessLive = Layer.effect(
 
     const revokeAgentCredential = (id: string) =>
       withTenant(
-        tenantId,
         Effect.gen(function* revokeAgentCredentialEffect() {
           const ownerUserId = yield* humanSubjectId();
 
@@ -1503,7 +1425,6 @@ export const AccessLive = Layer.effect(
 
     const createDelegation = (input: DelegationCreateInput) =>
       withTenant(
-        tenantId,
         Effect.gen(function* createDelegationEffect() {
           const ownerUserId = yield* humanSubjectId();
 
@@ -1604,7 +1525,6 @@ export const AccessLive = Layer.effect(
 
     const revokeDelegation = (id: string) =>
       withTenant(
-        tenantId,
         Effect.gen(function* revokeDelegationEffect() {
           const ownerUserId = yield* humanSubjectId();
 
@@ -1644,6 +1564,34 @@ export const AccessLive = Layer.effect(
         })
       ).pipe(onRowsRefused);
 
+    const decideItems = Effect.fn("access.decideItems")(function* decideItems(
+      items: Parameters<Access["Service"]["check"]>[0]
+    ) {
+      const resources = yield* repo.loadFacts(
+        Arr.map(items, (item) => ({
+          id: item.ref.id,
+          type: item.ref.type,
+        }))
+      );
+
+      const byKey = new Map(
+        Arr.map(resources, (resource) => [
+          `${resource.type}:${resource.id}`,
+          resource,
+        ])
+      );
+
+      return Arr.map(items, (item) =>
+        evaluate(
+          grants,
+          item.action,
+          byKey.get(`${item.ref.type}:${item.ref.id}`) ??
+            placeholder(item.ref.id, item.ref.type),
+          item.context
+        )
+      );
+    });
+
     const service: Access["Service"] = {
       createInvite,
       listMembers,
@@ -1651,7 +1599,6 @@ export const AccessLive = Layer.effect(
       revokeInvite,
       approveApproval: (approvalId) =>
         withTenant(
-          tenantId,
           Effect.gen(function* approveApprovalEffect() {
             const approverId = yield* humanSubjectId();
 
@@ -1729,31 +1676,8 @@ export const AccessLive = Layer.effect(
         ),
       check: (items) =>
         withTenant(
-          tenantId,
           Effect.gen(function* checkItems() {
-            const resources = yield* repo.loadFacts(
-              Arr.map(items, (item) => ({
-                id: item.ref.id,
-                type: item.ref.type,
-              }))
-            );
-
-            const byKey = new Map(
-              Arr.map(resources, (resource) => [
-                `${resource.type}:${resource.id}`,
-                resource,
-              ])
-            );
-
-            const decisions = Arr.map(items, (item) =>
-              evaluate(
-                grants,
-                item.action,
-                byKey.get(`${item.ref.type}:${item.ref.id}`) ??
-                  placeholder(item.ref.id, item.ref.type),
-                item.context
-              )
-            );
+            const decisions = yield* decideItems(items);
 
             const audits: AuditEntry[] = [];
 
@@ -1786,6 +1710,7 @@ export const AccessLive = Layer.effect(
             return decisions;
           })
         ),
+      allowed: (items) => withTenant(decideItems(items)),
       createAgent,
       createAgentCredential,
       createDelegation,
@@ -1793,7 +1718,6 @@ export const AccessLive = Layer.effect(
       grants: Effect.succeed(grants),
       require: (action, ref) =>
         withTenant(
-          tenantId,
           Effect.gen(function* requireResource() {
             const [loaded] = yield* repo.loadFacts([
               { hierarchy: ref.hierarchy, id: ref.id, type: ref.type },
@@ -1837,15 +1761,22 @@ export const AccessLive = Layer.effect(
       write: (action, ref, context, payload, body) =>
         Effect.gen(function* writeResource() {
           const outcome = yield* withTenant(
-            tenantId,
             Effect.gen(function* writeLocked() {
-              const lockedGrants = yield* compileForSubject(grants.subject);
+              if (ref.type === "Project") {
+                yield* repo.loadFactsLocked([{ id: ref.id, type: "Org" }]);
+              }
 
               const [loaded] = yield* repo.loadFactsLocked([
                 { hierarchy: ref.hierarchy, id: ref.id, type: ref.type },
               ]);
 
+              const lockedGrants = yield* compileForSubject(grants.subject);
+
               const resource = loaded ?? placeholder(ref.id, ref.type);
+
+              if (action !== "org.seat.remove") {
+                yield* refuseIfArchived([resource]);
+              }
 
               const decision = evaluate(
                 lockedGrants,
@@ -1871,9 +1802,12 @@ export const AccessLive = Layer.effect(
 
               const approvalId = context?.approvalId;
 
-              const payloadJson = yield* Schema.encodeEffect(
-                Schema.fromJsonString(Schema.Unknown)
-              )(payload ?? null).pipe(Effect.orDie);
+              const payloadJson =
+                subject.type === "Agent"
+                  ? yield* Schema.encodeEffect(
+                      Schema.fromJsonString(Schema.Unknown)
+                    )(payload ?? null).pipe(Effect.orDie)
+                  : "";
 
               const gated = yield* agentApprovalGate({
                 action,
@@ -1942,6 +1876,69 @@ export const AccessLive = Layer.effect(
       writeMany,
     };
 
-    return Access.of(service);
+    return service;
+  }
+);
+
+export const AccessLive = Layer.effect(
+  Access,
+  Effect.gen(function* buildAccessLive() {
+    const repo = yield* AccessRepo;
+    const db = yield* Database;
+    const random = yield* SecureRandom.SecureRandom;
+    const digestService = yield* Digest.Digest;
+    const mailer = yield* Mailer;
+
+    const dispatch = <A, E, R>(
+      run: (service: Access["Service"]) => Effect.Effect<A, E, R>
+    ) =>
+      Effect.gen(function* runForCurrentSubject() {
+        const { subject, tenantId } = yield* CurrentSubject;
+
+        const service = yield* makeAccessService(subject, tenantId).pipe(
+          Effect.provideService(AccessRepo, repo),
+          Effect.provideService(Database, db),
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          Effect.provideService(Digest.Digest, digestService),
+          Effect.provideService(Mailer, mailer)
+        );
+
+        return yield* run(service);
+      });
+
+    return Access.of({
+      allowed: (items) => dispatch((service) => service.allowed(items)),
+      approveApproval: (approvalId) =>
+        dispatch((service) => service.approveApproval(approvalId)),
+      check: (items) => dispatch((service) => service.check(items)),
+      createAgent: (input) => dispatch((service) => service.createAgent(input)),
+      createAgentCredential: (agentId) =>
+        dispatch((service) => service.createAgentCredential(agentId)),
+      createDelegation: (input) =>
+        dispatch((service) => service.createDelegation(input)),
+      createInvite: (input) =>
+        dispatch((service) => service.createInvite(input)),
+      filter: (action) => dispatch((service) => service.filter(action)),
+      grants: dispatch((service) => service.grants),
+      listMembers: dispatch((service) => service.listMembers),
+      listPendingInvites: dispatch((service) => service.listPendingInvites),
+      require: (action, ref) =>
+        dispatch((service) => service.require(action, ref)),
+      revokeAgent: (id) => dispatch((service) => service.revokeAgent(id)),
+      revokeAgentCredential: (id) =>
+        dispatch((service) => service.revokeAgentCredential(id)),
+      revokeDelegation: (id) =>
+        dispatch((service) => service.revokeDelegation(id)),
+      revokeInvite: (input) =>
+        dispatch((service) => service.revokeInvite(input)),
+      write: (action, ref, context, payload, body) =>
+        dispatch((service) =>
+          service.write(action, ref, context, payload, body)
+        ),
+      writeMany: (action, refs, context, payload, body) =>
+        dispatch((service) =>
+          service.writeMany(action, refs, context, payload, body)
+        ),
+    });
   })
 );

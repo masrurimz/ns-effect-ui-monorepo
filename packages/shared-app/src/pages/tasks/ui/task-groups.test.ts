@@ -17,10 +17,16 @@ const timeZone = "Asia/Jakarta";
 const now = DateTime.makeUnsafe("2026-12-28T10:00:00Z");
 
 const task = (id: string, dueAt: string | null, done = false): Task => ({
+  canDelete: false,
+  canEdit: false,
+  createdAt: DateTime.makeUnsafe("2026-12-01T10:00:00Z"),
   done,
   dueAt: dueAt === null ? null : DateTime.makeUnsafe(dueAt),
   id,
+  notes: "",
+  orgId: "root",
   priority: "normal",
+  startedAt: null,
   tag: "General",
   title: id,
 });

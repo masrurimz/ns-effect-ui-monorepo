@@ -4,23 +4,32 @@ import type {
   Override,
   Placement,
   ResourceValue,
+  ScopeFilter,
   Seat,
+  WorkspaceSummary,
 } from "@ns-effect-ui/domain";
 import {
   DatabaseError,
   agentSubject,
+  defaultPlace,
   hierarchy,
-  orgId,
   path,
   placement,
-  roleName,
-  roleRank,
-  seatId,
   seatLive,
-  subjectId,
   userSubject,
 } from "@ns-effect-ui/domain";
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   Context,
   DateTime,
@@ -36,7 +45,21 @@ import * as Str from "effect/String";
 import { user } from "../auth/schema.ts";
 import { currentTenantId, Database } from "../database.ts";
 import { invites, orgPaths, orgs } from "../orgs/schema.ts";
-import { tasks } from "../tasks/schema.ts";
+import { projects } from "../projects/schema.ts";
+import { loadFacts } from "./access-facts.ts";
+import {
+  InviteLookupRow,
+  TenantMemberRow,
+  seatWindow,
+  toOverride,
+  toSeat,
+} from "./access-rows.ts";
+import type {
+  InviteLookup,
+  InviteRow,
+  PendingInviteRow,
+  TenantMemberSummary,
+} from "./access-rows.ts";
 import {
   accessDecisions,
   agentCredentials,
@@ -46,6 +69,7 @@ import {
   roleOverrides,
   seats,
 } from "./schema.ts";
+import { scopeWhere } from "./scope-where.ts";
 
 export interface AccessRef {
   readonly id: string;
@@ -95,142 +119,6 @@ export interface DelegationInput {
 }
 
 const toDatabaseError = (cause: unknown) => new DatabaseError({ cause });
-
-const seatWindow = (row: {
-  readonly validFrom: Date;
-  readonly validTo: Date | null;
-  readonly orgEndsAt: Date | null;
-}): Pick<Seat, "validFrom" | "validTo" | "orgEndsAt"> => ({
-  orgEndsAt:
-    row.orgEndsAt === null
-      ? undefined
-      : DateTime.makeUnsafe(row.orgEndsAt.toISOString()),
-  validFrom: DateTime.makeUnsafe(row.validFrom.toISOString()),
-  validTo:
-    row.validTo === null
-      ? undefined
-      : DateTime.makeUnsafe(row.validTo.toISOString()),
-});
-
-const toSeat = (
-  row: typeof seats.$inferSelect,
-  placements: readonly Placement[],
-  orgEndsAt: Date | null
-): Seat => ({
-  ...seatWindow({ ...row, orgEndsAt }),
-  id: seatId(row.id),
-  orgId: orgId(row.orgId),
-  placements,
-  role: roleName(row.roleKey),
-  userId: subjectId(row.userId),
-});
-
-const scopeOf = (value: string): Override["scope"] | undefined => {
-  if (
-    value === "self" ||
-    value === "own_org" ||
-    value === "subtree" ||
-    value === "tree"
-  ) {
-    return value;
-  }
-
-  return undefined;
-};
-
-const toOverride = (
-  row: typeof roleOverrides.$inferSelect
-): Override | undefined => {
-  const scope = scopeOf(row.scope);
-
-  if (scope === undefined) {
-    return undefined;
-  }
-
-  return {
-    action: row.action,
-    orgId: orgId(row.orgId),
-    role: roleName(row.roleKey),
-    scope,
-  };
-};
-
-const TaskFactRow = Schema.Struct({
-  done: Schema.Boolean,
-  id: Schema.String,
-  ledgerPath: Schema.String,
-  ownerId: Schema.String,
-});
-
-const OrgFactRow = Schema.Struct({
-  endsAt: Schema.NullOr(Schema.Date),
-  id: Schema.String,
-});
-
-const TenantMemberRow = Schema.Struct({
-  org_ends_at: Schema.NullOr(Schema.Date),
-  org_id: Schema.NullOr(Schema.String),
-  role_key: Schema.NullOr(Schema.String),
-  tenant_id: Schema.String,
-  valid_from: Schema.NullOr(Schema.Date),
-  valid_to: Schema.NullOr(Schema.Date),
-});
-
-const InviteLookupRow = Schema.Struct({
-  email: Schema.String,
-  expires_at: Schema.Date,
-  id: Schema.String,
-  inviter_user_id: Schema.String,
-  org_id: Schema.String,
-  revoked_at: Schema.NullOr(Schema.Date),
-  role_key: Schema.String,
-  tenant_id: Schema.String,
-  used_at: Schema.NullOr(Schema.Date),
-});
-
-export interface InviteLookup {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly orgId: string;
-  readonly roleKey: string;
-  readonly inviterUserId: string;
-  readonly email: string;
-  readonly expiresAt: Date;
-  readonly usedAt: Date | null;
-  readonly revokedAt: Date | null;
-}
-
-export interface WorkspaceRow {
-  readonly tenantId: string;
-  readonly name: string;
-  readonly roleKey: string;
-}
-
-export interface TenantMemberSummary {
-  readonly userId: string;
-  readonly email: string;
-  readonly name: string;
-  readonly roleKey: string;
-}
-
-export interface PendingInviteRow {
-  readonly id: string;
-  readonly email: string;
-  readonly roleKey: string;
-  readonly expiresAt: Date;
-}
-
-export interface InviteRow {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly targetOrgId: string;
-  readonly roleKey: string;
-  readonly invitedBy: string;
-  readonly email: string;
-  readonly expiresAt: Date;
-  readonly usedAt: Date | null;
-  readonly revokedAt: Date | null;
-}
 
 export interface AccessRepoService {
   readonly loadSeats: (
@@ -346,6 +234,9 @@ export interface AccessRepoService {
     readonly after: unknown;
     readonly approvalId: string | undefined;
   }) => Effect.Effect<void, DatabaseError>;
+  readonly lockProjectRow: (
+    orgId: string
+  ) => Effect.Effect<boolean, DatabaseError>;
   readonly lookupInvite: (
     tokenHash: string
   ) => Effect.Effect<Option.Option<InviteLookup>, DatabaseError>;
@@ -362,7 +253,10 @@ export interface AccessRepoService {
   readonly markInviteUsed: (id: string) => Effect.Effect<void, DatabaseError>;
   readonly loadWorkspaces: (
     userId: string
-  ) => Effect.Effect<readonly WorkspaceRow[], DatabaseError>;
+  ) => Effect.Effect<readonly WorkspaceSummary[], DatabaseError>;
+  readonly listMembersNear: (
+    homePath: string
+  ) => Effect.Effect<readonly TenantMemberSummary[], DatabaseError>;
   readonly listTenantMembers: Effect.Effect<
     readonly TenantMemberSummary[],
     DatabaseError
@@ -403,13 +297,13 @@ export interface AccessRepoService {
     readonly tokenHash: string;
     readonly expiresAt: Date;
   }) => Effect.Effect<void, DatabaseError>;
-  readonly listPendingInvites: Effect.Effect<
-    readonly PendingInviteRow[],
-    DatabaseError
-  >;
+  readonly listPendingInvites: (
+    scope: ScopeFilter
+  ) => Effect.Effect<readonly PendingInviteRow[], DatabaseError>;
   readonly revokeInvite: (id: string) => Effect.Effect<boolean, DatabaseError>;
   readonly revokePendingByEmail: (
-    email: string
+    email: string,
+    targetOrgId: string
   ) => Effect.Effect<void, DatabaseError>;
 }
 
@@ -448,7 +342,10 @@ export class AccessRepo extends Context.Service<
           .where(eq(seats.userId, userId))
           .orderBy(asc(orgPaths.hierarchy), asc(orgPaths.path));
 
-        const rows = lock === true ? yield* query.for("share") : yield* query;
+        const rows =
+          lock === true
+            ? yield* query.for("share", { of: seats })
+            : yield* query;
 
         const grouped = new Map<
           string,
@@ -508,109 +405,6 @@ export class AccessRepo extends Context.Service<
         },
         Effect.mapError(toDatabaseError)
       );
-
-      const taskFacts = (ids: readonly string[], lock: boolean) => {
-        const query = db
-          .select({
-            done: tasks.done,
-            id: tasks.id,
-            ledgerPath: tasks.ledgerPath,
-            ownerId: tasks.ownerId,
-          })
-          .from(tasks)
-          .where(inArray(tasks.id, ids));
-
-        return lock ? query.for("update") : query;
-      };
-
-      const orgFactsWithLock = (ids: readonly string[], lock: boolean) => {
-        const query = db
-          .select({ endsAt: orgs.endsAt, id: orgs.id })
-          .from(orgs)
-          .where(inArray(orgs.id, ids));
-
-        return lock ? query.for("update") : query;
-      };
-
-      const loadFactsWith = Effect.fn("db.loadFacts")(function* loadFacts(
-        refs: readonly AccessRef[],
-        lock: boolean
-      ) {
-        const taskIds = Arr.flatMap(refs, (ref) =>
-          ref.type === "Task" ? [ref.id] : []
-        );
-
-        const orgIds = Arr.flatMap(refs, (ref) =>
-          ref.type === "Org" ? [ref.id] : []
-        );
-
-        const hierarchyByOrgId = new Map(
-          Arr.flatMap(refs, (ref) =>
-            ref.type === "Org"
-              ? [[ref.id, ref.hierarchy ?? "ledger"] as const]
-              : []
-          )
-        );
-
-        const values: ResourceValue[] = [];
-
-        if (taskIds.length > 0) {
-          const rows = yield* taskFacts(taskIds, lock);
-
-          for (const row of rows) {
-            const decoded = yield* Schema.decodeEffect(TaskFactRow)(row);
-
-            values.push({
-              facts: { done: decoded.done },
-              hierarchy: hierarchy("ledger"),
-              id: decoded.id,
-              ownerId: subjectId(decoded.ownerId),
-              placements: [placement("ledger", decoded.ledgerPath)],
-              type: "Task",
-            });
-          }
-        }
-
-        if (orgIds.length > 0) {
-          const rows = yield* orgFactsWithLock(orgIds, lock);
-
-          const pathRows = yield* db
-            .select()
-            .from(orgPaths)
-            .where(inArray(orgPaths.orgId, orgIds));
-
-          const pathsByOrg = new Map<
-            string,
-            { hierarchy: string; path: string }[]
-          >();
-
-          for (const p of pathRows) {
-            const list = pathsByOrg.get(p.orgId) ?? [];
-            list.push({ hierarchy: p.hierarchy, path: p.path });
-            pathsByOrg.set(p.orgId, list);
-          }
-
-          for (const row of rows) {
-            const decoded = yield* Schema.decodeEffect(OrgFactRow)(row);
-
-            const hierarchyName = hierarchyByOrgId.get(decoded.id) ?? "ledger";
-
-            const placements = Arr.map(pathsByOrg.get(decoded.id) ?? [], (p) =>
-              placement(p.hierarchy, p.path)
-            );
-
-            values.push({
-              facts: {},
-              hierarchy: hierarchy(hierarchyName),
-              id: decoded.id,
-              placements,
-              type: "Org",
-            });
-          }
-        }
-
-        return values;
-      }, Effect.mapError(toDatabaseError));
 
       const loadTenantMembers = Effect.fn("db.loadTenantMembers")(
         function* loadTenantMembers(userId: string) {
@@ -1314,47 +1108,59 @@ export class AccessRepo extends Context.Service<
             byTenant.set(member.tenantId, group);
           }
 
-          const workspaces: WorkspaceRow[] = [];
+          const workspaces: WorkspaceSummary[] = [];
 
           for (const [tenantId, group] of byTenant) {
-            const sorted = Arr.sort(
-              group,
-              Order.mapInput(Order.Number, (member: TenantMember) =>
-                roleRank(member.roleKey ?? "")
-              )
-            );
-
-            const [chosen] = sorted;
-
-            const orgNames = yield* db
+            const places = yield* db
               .withTenant(
                 tenantId,
-                Effect.gen(function* loadNames() {
-                  const rows = yield* db
-                    .select({ id: orgs.id, name: orgs.name })
-                    .from(orgs)
-                    .pipe(Effect.mapError(toDatabaseError));
-
-                  return rows;
-                })
+                db
+                  .select({
+                    hue: orgs.hue,
+                    id: orgs.id,
+                    name: orgs.name,
+                    path: orgPaths.path,
+                  })
+                  .from(orgs)
+                  .leftJoin(
+                    orgPaths,
+                    and(
+                      eq(orgPaths.orgId, orgs.id),
+                      eq(orgPaths.hierarchy, "ledger")
+                    )
+                  )
               )
               .pipe(Effect.mapError(toDatabaseError));
 
-            const own = Option.getOrUndefined(
-              Arr.findFirst(
-                orgNames,
-                (org) => org.id === (chosen?.orgId ?? tenantId)
+            const placeById = new Map(
+              Arr.map(places, (place) => [place.id, place] as const)
+            );
+
+            const chosenId = defaultPlace(
+              Arr.flatMap(group, (member) =>
+                member.orgId === null
+                  ? []
+                  : [
+                      {
+                        ledgerPath:
+                          placeById.get(member.orgId)?.path ?? member.orgId,
+                        orgId: member.orgId,
+                        roleKey: member.roleKey ?? "",
+                      },
+                    ]
               )
             );
 
-            const root = Option.getOrUndefined(
-              Arr.findFirst(orgNames, (org) => org.id === tenantId)
+            const chosen = Option.getOrUndefined(
+              Arr.findFirst(group, (member) => member.orgId === chosenId)
             );
 
-            const name = own?.name ?? root?.name ?? chosen?.orgId ?? tenantId;
+            const root =
+              placeById.get(tenantId) ?? placeById.get(chosenId ?? tenantId);
 
             workspaces.push({
-              name,
+              hue: root?.hue ?? null,
+              name: root?.name ?? tenantId,
               roleKey: chosen?.roleKey ?? "",
               tenantId,
             });
@@ -1364,47 +1170,70 @@ export class AccessRepo extends Context.Service<
             workspaces,
             Order.mapInput(
               Order.make<string>((a, b) => Str.localeCompare(b)(a)),
-              (workspace: WorkspaceRow) => workspace.tenantId
+              (workspace: WorkspaceSummary) => workspace.tenantId
             )
           );
         }
       );
 
-      const listTenantMembers = Effect.gen(function* listTenantMembersEffect() {
-        const rows = yield* db
-          .select({
-            email: user.email,
-            name: user.name,
-            orgEndsAt: orgs.endsAt,
-            roleKey: seats.roleKey,
-            userId: seats.userId,
-            validFrom: seats.validFrom,
-            validTo: seats.validTo,
-          })
-          .from(seats)
-          .innerJoin(user, eq(seats.userId, user.id))
-          .innerJoin(
-            orgs,
-            and(eq(seats.tenantId, orgs.tenantId), eq(seats.orgId, orgs.id))
-          )
-          .orderBy(asc(user.email))
-          .pipe(Effect.mapError(toDatabaseError));
+      const listMembersWithin = Effect.fn("db.listMembersWithin")(
+        function* listMembersWithinEffect(homePath?: string) {
+          const rows = yield* db
+            .select({
+              email: user.email,
+              name: user.name,
+              orgEndsAt: orgs.endsAt,
+              roleKey: seats.roleKey,
+              userId: seats.userId,
+              validFrom: seats.validFrom,
+              validTo: seats.validTo,
+            })
+            .from(seats)
+            .innerJoin(user, eq(seats.userId, user.id))
+            .innerJoin(
+              orgs,
+              and(eq(seats.tenantId, orgs.tenantId), eq(seats.orgId, orgs.id))
+            )
+            .leftJoin(
+              orgPaths,
+              and(
+                eq(seats.tenantId, orgPaths.tenantId),
+                eq(seats.orgId, orgPaths.orgId),
+                eq(orgPaths.hierarchy, "ledger")
+              )
+            )
+            .where(
+              homePath === undefined
+                ? undefined
+                : sql`(${orgPaths.path} = ${homePath} OR ${orgPaths.path} LIKE ${homePath} || '.%' OR ${homePath} LIKE ${orgPaths.path} || '.%')`
+            )
+            .orderBy(
+              asc(user.email),
+              sql`array_length(string_to_array(${orgPaths.path}, '.'), 1)`
+            )
+            .pipe(Effect.mapError(toDatabaseError));
 
-        const now = yield* DateTime.now;
+          const now = yield* DateTime.now;
 
-        return Arr.flatMap(rows, (row) =>
-          seatLive(seatWindow(row), now)
-            ? [
-                {
-                  email: row.email,
-                  name: row.name,
-                  roleKey: row.roleKey,
-                  userId: row.userId,
-                },
-              ]
-            : []
-        );
-      }).pipe(Effect.withSpan("db.listTenantMembers"));
+          const live = Arr.filter(rows, (row) =>
+            seatLive(seatWindow(row), now)
+          );
+
+          return Arr.map(
+            Arr.dedupeWith(live, (a, b) => a.userId === b.userId),
+            (row) => ({
+              email: row.email,
+              name: row.name,
+              roleKey: row.roleKey,
+              userId: row.userId,
+            })
+          );
+        }
+      );
+
+      const listMembersNear = (homePath: string) => listMembersWithin(homePath);
+
+      const listTenantMembers = listMembersWithin();
 
       const loadUserIdByEmail = Effect.fn("db.loadUserIdByEmail")(
         function* loadUserIdByEmailEffect(email: string) {
@@ -1521,6 +1350,19 @@ export class AccessRepo extends Context.Service<
         }
       );
 
+      const lockProjectRow = Effect.fn("db.lockProjectRow")(
+        function* lockProjectRowEffect(orgId: string) {
+          const [row] = yield* db
+            .select({ archivedAt: projects.archivedAt })
+            .from(projects)
+            .where(eq(projects.orgId, orgId))
+            .for("share")
+            .pipe(Effect.mapError(toDatabaseError));
+
+          return row !== undefined && row.archivedAt !== null;
+        }
+      );
+
       const lockUserRow = Effect.fn("db.lockUserRow")(
         function* lockUserRowEffect(userId: string) {
           yield* db
@@ -1576,8 +1418,8 @@ export class AccessRepo extends Context.Service<
         }
       );
 
-      const listPendingInvites = Effect.gen(
-        function* listPendingInvitesEffect() {
+      const listPendingInvites = Effect.fn("db.listPendingInvites")(
+        function* listPendingInvitesEffect(scope: ScopeFilter) {
           const now = DateTime.toDateUtc(yield* DateTime.now);
 
           const rows = yield* db
@@ -1592,7 +1434,8 @@ export class AccessRepo extends Context.Service<
               and(
                 isNull(invites.usedAt),
                 isNull(invites.revokedAt),
-                gt(invites.expiresAt, now)
+                gt(invites.expiresAt, now),
+                scopeWhere(invites, scope)
               )
             )
             .orderBy(asc(invites.createdAt), asc(invites.id))
@@ -1600,7 +1443,7 @@ export class AccessRepo extends Context.Service<
 
           return rows;
         }
-      ).pipe(Effect.withSpan("db.listPendingInvites"));
+      );
 
       const revokeInvite = Effect.fn("db.revokeInvite")(
         function* revokeInviteEffect(id: string) {
@@ -1624,7 +1467,10 @@ export class AccessRepo extends Context.Service<
       );
 
       const revokePendingByEmail = Effect.fn("db.revokePendingByEmail")(
-        function* revokePendingByEmailEffect(email: string) {
+        function* revokePendingByEmailEffect(
+          email: string,
+          targetOrgId: string
+        ) {
           const now = DateTime.toDateUtc(yield* DateTime.now);
 
           yield* db
@@ -1634,7 +1480,11 @@ export class AccessRepo extends Context.Service<
               and(
                 eq(invites.email, email),
                 isNull(invites.usedAt),
-                isNull(invites.revokedAt)
+                isNull(invites.revokedAt),
+                or(
+                  eq(invites.targetOrgId, targetOrgId),
+                  lt(invites.expiresAt, now)
+                )
               )
             )
             .pipe(Effect.mapError(toDatabaseError));
@@ -1655,14 +1505,15 @@ export class AccessRepo extends Context.Service<
         loadApproval,
         loadDelegationById,
         loadDelegations,
-        loadFacts: (refs) => loadFactsWith(refs, false),
-        loadFactsLocked: (refs) => loadFactsWith(refs, true),
+        loadFacts: (refs) => loadFacts(db, refs, false),
+        loadFactsLocked: (refs) => loadFacts(db, refs, true),
         loadOrgIdByPath,
         loadOverrides,
         loadSeats,
         loadSubjects,
         insertInvite,
         listPendingInvites,
+        listMembersNear,
         listTenantMembers,
         loadOrgName,
         loadTenantMembers,
@@ -1676,6 +1527,7 @@ export class AccessRepo extends Context.Service<
         lockUserRow,
         loadWorkspaces,
         lockInviteForAccept,
+        lockProjectRow,
         lookupInvite,
         markInviteUsed,
         recordDecision,
@@ -1730,7 +1582,8 @@ export class AccessRepo extends Context.Service<
       loadSeats: () => Effect.succeed(facts.seats ?? []),
       loadSubjects: () => Effect.succeed([]),
       insertInvite: () => Effect.void,
-      listPendingInvites: Effect.succeed([]),
+      listPendingInvites: () => Effect.succeed([]),
+      listMembersNear: () => Effect.succeed([]),
       listTenantMembers: Effect.succeed([]),
       loadOrgName: () => Effect.succeedNone,
       loadTenantMembers: () => Effect.succeed([]),
@@ -1744,6 +1597,7 @@ export class AccessRepo extends Context.Service<
       loadUserIdByEmail: () => Effect.succeedNone,
       loadWorkspaces: () => Effect.succeed([]),
       lockInviteForAccept: () => Effect.succeed(null),
+      lockProjectRow: () => Effect.succeed(false),
       lookupInvite: () => Effect.succeedNone,
       markInviteUsed: () => Effect.void,
       recordDecision: () => Effect.void,

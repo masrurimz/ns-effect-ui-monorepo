@@ -6,7 +6,9 @@ import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
-import { isShellBranch } from "./shell-types.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
+import { NavBadgeView } from "./nav-badge.ts";
+import { badgeName, isShellBranch } from "./shell-types.ts";
 import type {
   ShellBranch,
   ShellGroup,
@@ -100,6 +102,7 @@ const LeafLink = <Msg, Page = string>(
   const classes = cn(
     `relative flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
     depth === 0 && "gap-2.75",
+    leaf.detail !== undefined && "py-1.5",
     rowKinds[rowKind],
     leafTextLook,
     leaf.current
@@ -111,13 +114,32 @@ const LeafLink = <Msg, Page = string>(
     h.a
       .class(classes)
       .attr("aria-current", leaf.current ? "page" : undefined)
-      .attr("aria-label", leaf.label),
-    { href: leaf.href, messages: options.messages, page: leaf.page }
+      .attr(
+        "aria-label",
+        leaf.badge === undefined
+          ? leaf.label
+          : badgeName(leaf.label, leaf.badge)
+      ),
+    {
+      href: leaf.href,
+      messages: options.messages,
+      page: leaf.page,
+      projectId: leaf.projectId,
+    }
   );
 
   return link.children(
     leaf.current ? selectedMark(h) : null,
-    child
+    leaf.tileHue === undefined
+      ? null
+      : h.span.class("relative ms-2 flex shrink-0").children(
+          WorkspaceTile(h, {
+            hue: leaf.tileHue,
+            name: leaf.label,
+            size: "sm",
+          })
+        ),
+    child || leaf.tileHue !== undefined
       ? null
       : LucideIcon(h, {
           class: `relative ms-3 size-4.5 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
@@ -131,7 +153,19 @@ const LeafLink = <Msg, Page = string>(
           depth > 1 && "ps-14"
         )
       )
-      .children(leaf.label)
+      .children(
+        leaf.label,
+        leaf.detail === undefined
+          ? null
+          : h.span
+              .class(
+                "block truncate text-xs leading-4 font-normal text-muted-foreground"
+              )
+              .children(leaf.detail)
+      ),
+    leaf.badge === undefined
+      ? null
+      : NavBadgeView(h, { badge: leaf.badge, place: "row" })
   );
 };
 
@@ -169,11 +203,17 @@ const BranchRow = <Msg, Page = string>(
         "aria-current",
         branch.current && !branch.expanded ? "page" : undefined
       )
-      .attr("aria-label", branch.label),
+      .attr(
+        "aria-label",
+        branch.badge === undefined
+          ? branch.label
+          : badgeName(branch.label, branch.badge)
+      ),
     {
       href: branch.href,
       messages: options.messages,
       page: branch.openPage,
+      projectId: branch.projectId,
     }
   ).children(
     child
@@ -182,7 +222,10 @@ const BranchRow = <Msg, Page = string>(
           class: `size-4.5 shrink-0 ${branch.current ? "text-brand" : "text-muted-foreground"}`,
           icon: branch.icon,
         }),
-    h.span.class("min-h-0 min-w-0 flex-1 truncate").children(branch.label)
+    h.span.class("min-h-0 min-w-0 flex-1 truncate").children(branch.label),
+    branch.badge === undefined
+      ? null
+      : NavBadgeView(h, { badge: branch.badge, place: "row" })
   );
 
   const toggle = Button(h, {

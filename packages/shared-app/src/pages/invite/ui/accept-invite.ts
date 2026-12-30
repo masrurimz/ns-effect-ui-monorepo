@@ -7,10 +7,13 @@ import { Command } from "effect/ui";
 import {
   AccessApiFailure,
   AccessClient,
+  AlertsTag,
   MembersQuery,
   PendingInvitesQuery,
+  ProjectsTag,
   TasksQuery,
   TasksTag,
+  UserScopedTag,
   WorkspacesQuery,
 } from "../../../shared/api/index.ts";
 import { TokenStore } from "../../../shared/auth/index.ts";
@@ -26,6 +29,9 @@ export class AcceptInvite extends Command.Service<AcceptInvite>()(
       WorkspacesQuery,
       MembersQuery,
       PendingInvitesQuery,
+      ProjectsTag,
+      AlertsTag,
+      UserScopedTag,
     ],
   }
 ) {

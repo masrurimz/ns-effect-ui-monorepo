@@ -3,49 +3,20 @@ import type { Html } from "effect/ui/html";
 import { Check } from "lucide";
 
 import { cn } from "#lib/cn";
-import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog, SheetHeader } from "../picker-surface.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
+import type { TileSize } from "../workspace-tile.ts";
 import type { ShellUser, ShellWorkspaceOption } from "./shell-types.ts";
-import { initialsFor } from "./shell-types.ts";
-
-export type TileSize = "xs" | "sm";
-
-const hueKinds: Record<HueClass, string> = {
-  "hue-blue": "hue-blue",
-  "hue-honey": "hue-honey",
-  "hue-indigo": "hue-indigo",
-  "hue-plum": "hue-plum",
-  "hue-slate": "hue-slate",
-  "hue-violet": "hue-violet",
-};
 
 const tileSizes = {
+  lg: "size-11 text-sm",
   md: "size-9 text-[12.5px]",
   sm: "size-7.5 text-[10.5px]",
   xs: "size-6.5 text-[9.5px]",
 } as const;
-
-export const WorkspaceTile = <Msg>(
-  h: Html.H<Msg>,
-  options: {
-    readonly hue?: HueClass | undefined;
-    readonly name: string;
-    readonly size?: TileSize | undefined;
-  }
-) =>
-  h.span
-    .attr("aria-hidden", "true")
-    .class(
-      cn(
-        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-md font-bold",
-        tileSizes[options.size ?? "md"],
-        options.hue === undefined ? null : hueKinds[options.hue]
-      )
-    )
-    .children(initialsFor(options.name));
 
 export const UserTile = <Msg>(
   h: Html.H<Msg>,

@@ -1,11 +1,9 @@
-import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Subscription } from "effect/ui";
 
 export const KeyboardStateSchema = Schema.Struct({
@@ -24,12 +22,6 @@ export interface KeyboardService {
   readonly changes: Stream.Stream<KeyboardState>;
   readonly current: Effect.Effect<KeyboardState>;
 }
-
-const queueListener =
-  (queue: Queue.Queue<KeyboardState, Cause.Done>) =>
-  (state: KeyboardState): void => {
-    Queue.offerUnsafe(queue, state);
-  };
 
 const sampleWebKeyboard = (): KeyboardState => {
   const viewport = globalThis.visualViewport;
@@ -64,130 +56,67 @@ export interface TestKeyboard {
   readonly layer: Layer.Layer<Keyboard>;
 }
 
-export const makeTestKeyboard = (
+export const testKeyboard = (
   initial: KeyboardState = hiddenKeyboardState
 ): TestKeyboard => {
   let latest = initial;
-
-  const listeners = new Set<(state: KeyboardState) => void>();
+  let ref: SubscriptionRef.SubscriptionRef<KeyboardState> | undefined;
 
   const emit = (state: KeyboardState): void => {
     latest = state;
 
-    for (const listener of listeners) {
-      listener(state);
+    if (ref !== undefined) {
+      Effect.runFork(SubscriptionRef.set(ref, state));
     }
   };
 
-  const layer = Layer.succeed(Keyboard, {
-    changes: Stream.callback<KeyboardState>((queue) =>
-      Effect.gen(function* register() {
-        const listener = queueListener(queue);
+  const layer = Layer.effect(
+    Keyboard,
+    Effect.gen(function* build() {
+      ref = yield* SubscriptionRef.make(latest);
 
-        listeners.add(listener);
-
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => listeners.delete(listener))
-        );
-      })
-    ),
-    current: Effect.sync(() => latest),
-  });
+      return {
+        changes: SubscriptionRef.changes(ref),
+        current: SubscriptionRef.get(ref),
+      };
+    })
+  );
 
   return { emit, layer };
 };
 
-export const keyboardLayerWeb: Layer.Layer<Keyboard> = Layer.sync(
+export const keyboardLayerWeb: Layer.Layer<Keyboard> = Layer.effect(
   Keyboard,
-  () => {
-    let latest = hiddenKeyboardState;
-
-    const queues = new Set<Queue.Queue<KeyboardState, Cause.Done>>();
+  Effect.gen(function* build() {
+    const context = yield* Effect.context();
+    const runFork = Effect.runForkWith(context);
+    const ref = yield* SubscriptionRef.make(sampleWebKeyboard());
+    const viewport = globalThis.visualViewport;
 
     const push = (): void => {
-      latest = sampleWebKeyboard();
-
-      for (const queue of queues) {
-        Queue.offerUnsafe(queue, latest);
-      }
+      runFork(SubscriptionRef.set(ref, sampleWebKeyboard()));
     };
 
-    const changes = Stream.callback<KeyboardState>((queue) =>
-      Effect.gen(function* watch() {
-        const viewport = globalThis.visualViewport;
-
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            queues.delete(queue);
-            viewport?.removeEventListener("resize", push);
-            viewport?.removeEventListener("scroll", push);
-            globalThis.removeEventListener?.("resize", push);
-          })
-        );
-
-        yield* Effect.sync(() => {
-          queues.add(queue);
-          viewport?.addEventListener("resize", push);
-          viewport?.addEventListener("scroll", push);
-          globalThis.addEventListener?.("resize", push);
-          push();
-        });
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        viewport?.removeEventListener("resize", push);
+        viewport?.removeEventListener("scroll", push);
+        globalThis.removeEventListener?.("resize", push);
       })
     );
 
+    yield* Effect.sync(() => {
+      viewport?.addEventListener("resize", push);
+      viewport?.addEventListener("scroll", push);
+      globalThis.addEventListener?.("resize", push);
+    });
+
     return {
-      changes,
-      current: Effect.sync(() => latest),
+      changes: SubscriptionRef.changes(ref),
+      current: SubscriptionRef.get(ref),
     };
-  }
+  })
 );
-
-export type KeyboardShortcut = "b" | "k";
-
-const shortcutListener =
-  (queue: Queue.Queue<KeyboardShortcut, Cause.Done>) =>
-  (event: KeyboardEvent): void => {
-    if (
-      event.isComposing ||
-      event.repeat ||
-      event.defaultPrevented ||
-      (!event.ctrlKey && !event.metaKey)
-    ) {
-      return;
-    }
-
-    const key = Str.toLowerCase(event.key);
-
-    if (key === "b") {
-      event.preventDefault();
-      Queue.offerUnsafe(queue, "b");
-    } else if (key === "k") {
-      event.preventDefault();
-      Queue.offerUnsafe(queue, "k");
-    }
-  };
-
-export const watchKeyboardShortcuts = <Msg>(
-  toMessage: (key: KeyboardShortcut) => Msg
-): Subscription.Subscription<Msg> =>
-  Subscription.make(
-    "app/Keyboard/watchKeyboardShortcuts",
-    Stream.callback<KeyboardShortcut>((queue) => {
-      const onKeydown = shortcutListener(queue);
-
-      return Effect.gen(function* watch() {
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            globalThis.removeEventListener?.("keydown", onKeydown);
-          })
-        );
-
-        yield* Effect.sync(() => {
-          globalThis.addEventListener?.("keydown", onKeydown);
-        });
-      });
-    }).pipe(Stream.map(toMessage))
-  );
 
 export const watchKeyboard = <Msg>(
   toMessage: (state: KeyboardState) => Msg

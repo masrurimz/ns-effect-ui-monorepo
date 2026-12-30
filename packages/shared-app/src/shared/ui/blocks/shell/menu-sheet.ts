@@ -7,6 +7,7 @@ import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog } from "../picker-surface.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
 import { isShellBranch } from "./shell-types.ts";
 import type {
   ShellGroup,
@@ -15,7 +16,7 @@ import type {
   ShellUser,
 } from "./shell-types.ts";
 import { ShellTree } from "./sidebar-rows.ts";
-import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
+import { UserTile } from "./workspace-switcher.ts";
 
 export interface MenuSheetOptions<Msg, Page = string> {
   readonly edgeToEdge?: boolean | undefined;

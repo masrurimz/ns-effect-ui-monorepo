@@ -1,15 +1,16 @@
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
-import type * as Redacted from "effect/Redacted";
+import * as Predicate from "effect/Predicate";
+import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
-import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Field, OTPField } from "effect/ui/kit";
+import type * as Validation from "effect/ui/Validation";
 import { CircleAlert, Eye, EyeOff } from "lucide";
 
 import { Button } from "#ui/button";
 import { FieldError, FieldLabel, FieldRoot } from "#ui/field";
+import type { FieldParts } from "#ui/field";
 import { Input, InputGroup } from "#ui/input";
 import { OTPFieldInput, OTPFieldRoot } from "#ui/otp-field";
 
@@ -107,51 +108,13 @@ export const codeVerifyErrorText = (
     Match.exhaustive
   );
 
-const firstInputIn = (node: Element): HTMLElement | null => {
-  for (let index = 0; index < node.children.length; index += 1) {
-    const child = node.children.item(index);
-
-    if (child === null) {
-      continue;
-    }
-
-    if (child instanceof HTMLElement && child.tagName === "INPUT") {
-      return child;
-    }
-
-    const nested = firstInputIn(child);
-
-    if (nested !== null) {
-      return nested;
-    }
-  }
-
-  return null;
-};
-
-const FocusFirstFieldMountFactory = Mount.make(
-  "AuthStepFocusFirstField",
-  { args: {} },
-  (node: Element) =>
-    Effect.sync(() => {
-      const input = firstInputIn(node);
-
-      if (input !== null) {
-        input.focus();
-      }
-    })
-);
-
-export const FocusFirstFieldMount = FocusFirstFieldMountFactory({}).pipe(
-  Mount.map(() => Component.noop)
-);
-
 export const formatWait = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${Str.padStart(String(seconds % 60), 2, "0")}`;
 
 export interface AuthStepTextFieldOptions<Msg> {
   readonly autocomplete: string;
-  readonly error: string;
+  readonly error?: string | undefined;
+  readonly field: Validation.Field<string>;
   readonly id: string;
   readonly inputType: string;
   readonly label: string;
@@ -165,15 +128,26 @@ export const AuthStepTextField = <Msg>(
   h: Html.H<Msg>,
   options: AuthStepTextFieldOptions<Msg>
 ) => {
-  const hasError = options.error !== "";
+  const { field } = options;
+
+  const errorText = Predicate.isTagged("Invalid")(field)
+    ? field.errors[0]
+    : options.error;
+
+  const hasError = errorText !== undefined && errorText !== "";
+
+  const textFieldProps = {
+    id: options.id,
+    invalid: hasError ? true : undefined,
+  };
 
   return Field(h, {
     key: options.id,
-    props: { id: options.id, invalid: hasError },
-    view: (field) =>
-      FieldRoot(h, field).children(
-        FieldLabel(h, field).children(options.label),
-        field
+    props: textFieldProps,
+    view: (fieldParts: FieldParts) =>
+      FieldRoot(h, fieldParts).children(
+        FieldLabel(h, fieldParts).children(options.label),
+        fieldParts
           .control(
             Input(h, {
               onUpdate: ({ value }) => options.onInput(value),
@@ -182,20 +156,19 @@ export const AuthStepTextField = <Msg>(
             })
           )
           .attrs({
-            autofocus: "",
             autocomplete: options.autocomplete,
             name: options.name,
             placeholder: options.placeholder,
             type: options.inputType,
           }),
         hasError
-          ? (FieldError(h, field)?.children(
+          ? (FieldError(h, fieldParts)?.children(
               h.span.class("flex gap-1.5 text-sm text-destructive").children(
                 LucideIcon(h, {
                   class: "mt-0.5 size-4 shrink-0",
                   icon: CircleAlert,
                 }),
-                h.span.children(options.error)
+                h.span.children(errorText ?? "")
               )
             ) ?? null)
           : null
@@ -205,7 +178,7 @@ export const AuthStepTextField = <Msg>(
 
 export interface AuthStepPasswordFieldOptions<Msg> {
   readonly autocomplete: string;
-  readonly error: string;
+  readonly field: Validation.Field<Redacted.Redacted>;
   readonly id: string;
   readonly label: string;
   readonly labelAsideText: string;
@@ -215,22 +188,30 @@ export interface AuthStepPasswordFieldOptions<Msg> {
   readonly onToggleVisibility: Msg;
   readonly placeholder: string;
   readonly showPassword: boolean;
-  readonly value: string;
+  readonly value: Redacted.Redacted;
 }
 
 export const AuthStepPasswordField = <Msg>(
   h: Html.H<Msg>,
   options: AuthStepPasswordFieldOptions<Msg>
 ) => {
-  const hasError = options.error !== "";
+  const { field } = options;
+
+  const hasError = Predicate.isTagged("Invalid")(field);
+
+  const passwordFieldProps = {
+    described: false,
+    id: options.id,
+    invalid: hasError ? true : undefined,
+  };
 
   return Field(h, {
     key: options.id,
-    props: { described: false, id: options.id, invalid: hasError },
-    view: (field) =>
-      FieldRoot(h, field).children(
+    props: passwordFieldProps,
+    view: (fieldParts: FieldParts) =>
+      FieldRoot(h, fieldParts).children(
         h.div.class("flex items-center justify-between gap-3").children(
-          FieldLabel(h, field).children(options.label),
+          FieldLabel(h, fieldParts).children(options.label),
           Button(h, {
             class: "-my-2.5",
             onPress: options.onLabelAside,
@@ -241,16 +222,15 @@ export const AuthStepPasswordField = <Msg>(
         InputGroup(h, { size: "field" })
           .attr("data-invalid", hasError ? "" : undefined)
           .children(
-            field
+            fieldParts
               .control(
                 Input(h, {
                   onUpdate: ({ value }) => options.onInput(value),
-                  props: { value: options.value },
+                  props: { value: Redacted.value(options.value) },
                   size: "grouped",
                 })
               )
               .attrs({
-                autofocus: "",
                 autocomplete: options.autocomplete,
                 name: options.name,
                 placeholder: options.placeholder,
@@ -275,13 +255,13 @@ export const AuthStepPasswordField = <Msg>(
               )
           ),
         hasError
-          ? (FieldError(h, field)?.children(
+          ? (FieldError(h, fieldParts)?.children(
               h.span.class("flex gap-1.5 text-sm text-destructive").children(
                 LucideIcon(h, {
                   class: "mt-0.5 size-4 shrink-0",
                   icon: CircleAlert,
                 }),
-                h.span.children(options.error)
+                h.span.children(field.errors[0])
               )
             ) ?? null)
           : null
@@ -320,9 +300,8 @@ export const AuthAddressPill = <Msg>(
 
 export interface AuthCodeFieldOptions<Msg> {
   readonly disabled: boolean;
-  readonly epoch: number;
+  readonly field: Validation.Field<Redacted.Redacted>;
   readonly id: string;
-  readonly invalid: boolean;
   readonly onCompleted: Msg;
   readonly onUpdate: (value: Redacted.Redacted) => Msg;
   readonly value: Redacted.Redacted;
@@ -331,47 +310,72 @@ export interface AuthCodeFieldOptions<Msg> {
 export const AuthCodeField = <Msg>(
   h: Html.H<Msg>,
   options: AuthCodeFieldOptions<Msg>
-) =>
-  h.div
-    .key(`code-${options.epoch}`)
-    .onMount(FocusFirstFieldMount)
-    .children(
-      OTPField(h, {
-        props: {
-          autoComplete: "one-time-code",
-          autoSubmit: true,
-          disabled: options.disabled,
-          id: options.id,
-          inputMode: "numeric",
-          length: 6,
-          name: "code",
-          required: true,
-          validationType: "numeric",
-          value: options.value,
-        },
-        onEmit: {
-          Updated: ({ value }) => options.onUpdate(value),
-          Completed: () => options.onCompleted,
-          Rejected: () => options.onUpdate(options.value),
-        },
-        view: (otpField) => {
-          const root = OTPFieldRoot(h, otpField).attr("aria-label", "Code");
+) => {
+  const { field } = options;
 
-          const marked = options.invalid
-            ? root.attr("aria-invalid", "true")
-            : root;
+  const hasError = Predicate.isTagged("Invalid")(field);
 
-          return marked.children(
-            Arr.map([0, 1, 2, 3, 4, 5], (index) => {
-              const slot = OTPFieldInput(h, otpField, {
-                index,
-                length: 6,
-                size: "code",
-              });
+  const codeFieldProps = {
+    described: false,
+    id: options.id,
+    invalid: hasError ? true : undefined,
+  };
 
-              return index === 0 ? slot.attr("autofocus", "") : slot;
-            })
-          );
-        },
-      })
-    );
+  return Field(h, {
+    key: options.id,
+    props: codeFieldProps,
+    view: (fieldParts: FieldParts) =>
+      FieldRoot(h, fieldParts).children(
+        OTPField(h, {
+          props: {
+            autoComplete: "one-time-code",
+            autoSubmit: true,
+            disabled: options.disabled,
+            id: options.id,
+            inputMode: "numeric",
+            length: 6,
+            name: "code",
+            required: true,
+            validationType: "numeric",
+            value: options.value,
+          },
+          onEmit: {
+            Updated: ({ value }) => options.onUpdate(value),
+            Completed: () => options.onCompleted,
+            Rejected: () => options.onUpdate(options.value),
+          },
+          view: (otpField) =>
+            OTPFieldRoot(h, otpField, {
+              element: fieldParts.group(h.div),
+            }).children(
+              fieldParts.legend(h.div.class("sr-only")).children("Code"),
+              Arr.map([0, 1, 2, 3, 4, 5], (index) =>
+                OTPFieldInput(h, otpField, {
+                  element: fieldParts.member(
+                    Input(h, {
+                      props: {
+                        value: Redacted.value(options.value)[index] ?? "",
+                      },
+                    })
+                  ),
+                  index,
+                  length: 6,
+                  size: "code",
+                })
+              )
+            ),
+        }),
+        hasError
+          ? (FieldError(h, fieldParts)?.children(
+              h.span.class("flex gap-1.5 text-sm text-destructive").children(
+                LucideIcon(h, {
+                  class: "mt-0.5 size-4 shrink-0",
+                  icon: CircleAlert,
+                }),
+                h.span.children(field.errors[0])
+              )
+            ) ?? null)
+          : null
+      ),
+  });
+};

@@ -3,11 +3,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Command } from "effect/ui";
 
+import { Preferences } from "./preferences.ts";
+
 export class TriggerHaptic extends Command.Service<TriggerHaptic>()(
   "app/TriggerHaptic",
   {
     args: {
-      enabled: Schema.Boolean,
       style: Schema.Literals([
         "tick",
         "tap",
@@ -22,9 +23,15 @@ export class TriggerHaptic extends Command.Service<TriggerHaptic>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* build() {
       const haptics = yield* Haptics;
+      const preferences = yield* Preferences;
 
-      return ({ style, enabled }) =>
-        enabled ? haptics.trigger(style) : Effect.void;
+      return Effect.fnUntraced(function* trigger({ style }) {
+        const { haptics: enabled } = yield* preferences.current;
+
+        if (enabled) {
+          yield* haptics.trigger(style);
+        }
+      });
     })
   );
 }

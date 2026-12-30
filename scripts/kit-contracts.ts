@@ -9,8 +9,32 @@ const kitDirectory = fileURLToPath(
   new URL("../packages/shared-app/src/shared/ui/", import.meta.url)
 );
 
-const component =
-  /^export const (?<name>[A-Z]\w*) = <[^>]*>\(\s*h: [^,]*?(?:\{[^}]*\})?,\s*(?<second>\w+)/gmu;
+const component = /^export const (?<name>[A-Z]\w*) = <[^>]*>\((?=\s*h: )/gmu;
+
+const optionsIndexOf = (parameters: string): number => {
+  let depth = 0;
+  let index = 0;
+
+  for (const [position, char] of Str.split(parameters, "").entries()) {
+    if ("({[<".includes(char)) {
+      depth += 1;
+    } else if (")}]>".includes(char)) {
+      depth -= 1;
+    } else if (char === "," && depth === 0) {
+      index += 1;
+    }
+
+    if (depth < 0) {
+      return 2;
+    }
+
+    if (depth === 0 && /^options\??:/u.test(parameters.slice(position))) {
+      return index;
+    }
+  }
+
+  return 2;
+};
 
 const replacements: ReadonlyMap<string, string> = new Map([
   ["Button", "button"],
@@ -31,16 +55,20 @@ export const kitComponents: readonly KitComponent[] = Arr.flatMap(
   (file: string) => {
     const source = readFileSync(path.join(kitDirectory, file), "utf-8");
 
-    return Arr.flatMap([...source.matchAll(component)], ({ groups }) =>
-      groups?.name === undefined
-        ? []
-        : [
-            {
-              from: `#ui/${path.basename(file, ".ts")}`,
-              name: groups.name,
-              optionsIndex: groups.second === "options" ? 1 : 2,
-            },
-          ]
+    return Arr.flatMap(
+      [...source.matchAll(component)],
+      ({ 0: match, groups, index }) =>
+        groups?.name === undefined
+          ? []
+          : [
+              {
+                from: `#ui/${path.basename(file, ".ts")}`,
+                name: groups.name,
+                optionsIndex: optionsIndexOf(
+                  source.slice(index + match.length)
+                ),
+              },
+            ]
     );
   }
 );

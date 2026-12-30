@@ -24,6 +24,13 @@ const groups = {
   stacked: "[&>input]:border-l-0 [&>input]:text-left"
 } as const
 
+const groupSizes = {
+  default: "h-8.5",
+  touch: "h-13 w-full bg-card [&>input]:flex-1 [&>input]:text-base [&>button]:w-11"
+} as const
+
+export type NumberFieldSize = keyof typeof groupSizes
+
 export type NumberFieldVariant = keyof typeof groups
 
 /** The root. Pass `element: field.root(h.div)` when the number field is a `Field`. */
@@ -49,13 +56,17 @@ export const NumberFieldLabel = <Msg>(h: Html.H<Msg>, numberField: NumberFieldPa
 export const NumberFieldGroup = <Msg>(
   h: Html.H<Msg>,
   numberField: NumberFieldParts,
-  options: ClassOption & { readonly variant?: NumberFieldVariant | undefined } = {}
+  options: ClassOption & {
+    readonly variant?: NumberFieldVariant | undefined
+    readonly size?: NumberFieldSize | undefined
+  } = {}
 ) =>
   numberField.group(
     h.div.class(cn(
-      "inline-flex h-8.5 items-stretch rounded-md border border-input bg-background shadow-sm",
+      "inline-flex items-stretch rounded-md border border-input bg-background shadow-sm",
       "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
       "has-[input[aria-invalid=true]]:border-destructive data-[disabled]:opacity-50",
+      groupSizes[options.size ?? "default"],
       groups[options.variant ?? "default"],
       options.class
     ))

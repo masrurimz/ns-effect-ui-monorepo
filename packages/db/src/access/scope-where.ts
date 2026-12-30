@@ -1,9 +1,11 @@
 import type { Condition, Operand, ScopeFilter } from "@ns-effect-ui/domain";
+import { model } from "@ns-effect-ui/domain";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
-import { Match } from "effect";
+import { Match, Option } from "effect";
 import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 type ScopedTable = PgTable & {
@@ -12,6 +14,7 @@ type ScopedTable = PgTable & {
   readonly orgId?: PgColumn;
   readonly ownerId?: PgColumn;
   readonly path?: PgColumn;
+  readonly targetOrgId?: PgColumn;
 };
 
 const anchorOrgOf = (anchorPath: string): string => {
@@ -46,24 +49,26 @@ const grantCondition = (
   subjectId: string,
   grant: ScopeFilter["grants"][number]
 ): SQL => {
-  if (table.orgId !== undefined) {
+  const orgColumn = table.orgId ?? table.targetOrgId;
+
+  if (orgColumn !== undefined) {
     if (grant.scope === "self") {
       if (table.ownerId === undefined) {
         return sql`false`;
       }
 
-      return sql`(${table.orgId} = ${anchorOrgOf(grant.anchor.path)} AND ${table.ownerId} = ${subjectId})`;
+      return sql`(${orgColumn} = ${anchorOrgOf(grant.anchor.path)} AND ${table.ownerId} = ${subjectId})`;
     }
 
     if (grant.scope === "own_org") {
-      return sql`(${table.orgId} = ${anchorOrgOf(grant.anchor.path)})`;
+      return sql`(${orgColumn} = ${anchorOrgOf(grant.anchor.path)})`;
     }
 
     if (grant.scope === "subtree") {
-      return sql`${table.orgId} IN (SELECT org_id FROM org_paths WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '') AND hierarchy = ${grant.anchor.hierarchy} AND ${subtreeCondition(grant.anchor.path)})`;
+      return sql`${orgColumn} IN (SELECT org_id FROM org_paths WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '') AND hierarchy = ${grant.anchor.hierarchy} AND ${subtreeCondition(grant.anchor.path)})`;
     }
 
-    return sql`${table.orgId} IN (SELECT org_id FROM org_paths WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '') AND hierarchy = ${grant.anchor.hierarchy} AND ${treeCondition(grant.anchor.path)})`;
+    return sql`${orgColumn} IN (SELECT org_id FROM org_paths WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '') AND hierarchy = ${grant.anchor.hierarchy} AND ${treeCondition(grant.anchor.path)})`;
   }
 
   if (grant.scope === "self" || grant.scope === "own_org") {
@@ -216,13 +221,45 @@ const conditionSql = (
   );
 
 export const scopeWhere = (table: ScopedTable, filter: ScopeFilter): SQL => {
-  const allowed = combine(
-    Arr.map(filter.grants, (grant) =>
-      grantCondition(table, filter.subjectId, grant)
-    ),
-    sql`false`,
-    (a, b) => sql`(${a} OR ${b})`
+  const { actions } = model.config;
+
+  const actionName = Option.getOrUndefined(
+    Arr.findFirst(
+      Rec.keys(actions),
+      (name): name is keyof typeof actions => name === filter.action
+    )
   );
+
+  const action = actionName === undefined ? undefined : actions[actionName];
+
+  const allowed =
+    action !== undefined &&
+    "allHierarchies" in action &&
+    action.allHierarchies === true
+      ? combine(
+          Arr.map(Rec.keys(model.config.hierarchies), (hierarchy) =>
+            combine(
+              Arr.map(
+                Arr.filter(
+                  filter.grants,
+                  (grant) => grant.anchor.hierarchy === hierarchy
+                ),
+                (grant) => grantCondition(table, filter.subjectId, grant)
+              ),
+              sql`false`,
+              (a, b) => sql`(${a} OR ${b})`
+            )
+          ),
+          sql`false`,
+          (a, b) => sql`(${a} AND ${b})`
+        )
+      : combine(
+          Arr.map(filter.grants, (grant) =>
+            grantCondition(table, filter.subjectId, grant)
+          ),
+          sql`false`,
+          (a, b) => sql`(${a} OR ${b})`
+        );
 
   if (filter.forbids.length === 0) {
     return allowed;

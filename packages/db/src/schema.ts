@@ -23,3 +23,11 @@ export {
 } from "./auth/schema.ts";
 
 export { tasks } from "./tasks/schema.ts";
+
+export { projects } from "./projects/schema.ts";
+
+export { invoices } from "./invoices/schema.ts";
+
+export { files } from "./files/schema.ts";
+
+export { userAlerts } from "./alerts/schema.ts";

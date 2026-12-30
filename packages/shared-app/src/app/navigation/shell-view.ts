@@ -1,5 +1,4 @@
 import * as Arr from "effect/Array";
-import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { Building2, LogOut, Plus } from "lucide";
@@ -18,15 +17,11 @@ import type {
   ShellUser,
   ShellWorkspaceOption,
 } from "../../shared/ui/blocks/index.ts";
-import {
-  initialsFor,
-  roleLabel,
-  searchGroupsMatching,
-} from "../../shared/ui/blocks/index.ts";
+import { initialsFor, roleLabel } from "../../shared/ui/blocks/index.ts";
 import type { NavBranch, NavNode, NavSpace, ResolvedNav } from "./nav-model.ts";
-import { isBranch, openPage, spaceItems } from "./nav-model.ts";
+import { isBranch, openTarget, spaceItems } from "./nav-model.ts";
 import type { AppPage } from "./spaces.ts";
-import { spaces } from "./spaces.ts";
+import { spacesFor } from "./spaces.ts";
 
 export interface ShellBranchState {
   readonly closedIds: readonly string[];
@@ -88,7 +83,8 @@ export const isBranchExpanded = <Page extends string>(
 
 interface Conversion<Page extends string> {
   readonly currentPage: Page;
-  readonly hrefFor: (page: Page) => string;
+  readonly currentProjectId: string | undefined;
+  readonly hrefFor: (page: Page, projectId?: string) => string;
   readonly resolved: ResolvedNav<Page>;
   readonly state: ShellBranchState;
 }
@@ -98,14 +94,22 @@ const toShellNode = <Page extends string>(
   context: Conversion<Page>
 ): ShellNode<Page> => {
   if (!isBranch(node)) {
+    const isCurrent =
+      node.page === context.currentPage &&
+      node.projectId === context.currentProjectId;
+
     const leaf: ShellLeaf<Page> = {
-      current: node.page === context.currentPage,
-      href: context.hrefFor(node.page),
+      badge: node.badge,
+      current: isCurrent,
+      detail: node.detail,
+      href: context.hrefFor(node.page, node.projectId),
       icon: node.icon,
       id: node.id,
       label: node.label,
       page: node.page,
-      tone: node.page === context.currentPage ? "nav-3" : null,
+      projectId: node.projectId,
+      tileHue: node.tileHue,
+      tone: isCurrent ? "nav-3" : null,
     };
 
     return leaf;
@@ -118,16 +122,20 @@ const toShellNode = <Page extends string>(
     ? context.resolved.parents.length - branchIndex
     : -1;
 
+  const target = openTarget(node);
+
   const branch: ShellBranch<Page> = {
+    badge: node.badge,
     behind: ancestor ? behindFor(context.resolved.parents, branchIndex) : [],
     children: Arr.map(node.children, (child) => toShellNode(child, context)),
     current: ancestor,
     expanded: isBranchExpanded(context.resolved, node.id, context.state),
-    href: context.hrefFor(openPage(node)),
+    href: context.hrefFor(target.page, target.projectId),
     icon: node.icon,
     id: node.id,
     label: node.label,
-    openPage: openPage(node),
+    openPage: target.page,
+    projectId: node.projectId,
     tone: ancestor ? toneFor(branchIndex, distance) : null,
   };
 
@@ -136,11 +144,12 @@ const toShellNode = <Page extends string>(
 
 export const shellGroupsFor = <Page extends string>(
   resolved: ResolvedNav<Page>,
-  hrefFor: (page: Page) => string,
+  hrefFor: (page: Page, projectId?: string) => string,
   state: ShellBranchState
 ): readonly ShellGroup<Page>[] => {
   const context: Conversion<Page> = {
     currentPage: resolved.current.page,
+    currentProjectId: resolved.current.projectId,
     hrefFor,
     resolved,
     state,
@@ -154,17 +163,28 @@ export const shellGroupsFor = <Page extends string>(
 
 export const shellSiblingsFor = <Page extends string>(
   resolved: ResolvedNav<Page>,
-  hrefFor: (page: Page) => string,
+  hrefFor: (page: Page, projectId?: string) => string,
   state: ShellBranchState
 ): readonly ShellNode<Page>[] => {
   const context: Conversion<Page> = {
     currentPage: resolved.current.page,
+    currentProjectId: resolved.current.projectId,
     hrefFor,
     resolved,
     state,
   };
 
-  return Arr.map(resolved.siblings, (node) => toShellNode(node, context));
+  const tabs = Arr.filter(
+    resolved.siblings,
+    (node) => isBranch(node) || node.tileHue === undefined
+  );
+
+  return Arr.map(tabs, (node) =>
+    toShellNode(
+      isBranch(node) ? node : { ...node, label: node.tabLabel ?? node.label },
+      context
+    )
+  );
 };
 
 export const labelForPage = <Page extends string>(
@@ -198,51 +218,158 @@ export const labelForPage = <Page extends string>(
   return null;
 };
 
-const hrefs: Readonly<Record<AppPage, string>> = {
+export const parentLabelForPage = <Page extends string>(
+  allSpaces: readonly NavSpace<Page>[],
+  page: Page
+): string | null => {
+  const findParent = (
+    nodes: readonly NavNode<Page>[],
+    parents: readonly NavBranch<Page>[]
+  ): string | null => {
+    for (const node of nodes) {
+      if (isBranch(node)) {
+        const found = findParent(node.children, [...parents, node]);
+
+        if (found !== null) {
+          return found;
+        }
+      } else if (node.page === page) {
+        return Arr.last(parents).pipe(
+          Option.getOrUndefined,
+          (parent) => parent?.label ?? null
+        );
+      }
+    }
+
+    return null;
+  };
+
+  for (const space of allSpaces) {
+    const found = findParent(spaceItems(space), []);
+
+    if (found !== null) {
+      return found;
+    }
+  }
+
+  return null;
+};
+
+const hrefs: Readonly<Partial<Record<AppPage, string>>> = {
   Account: "/account",
-  AccountSettings: "/account/settings",
-  AccountWorkspaces: "/account/workspaces",
-  Charts: "/charts",
+  AccountAlerts: "/account/alerts",
+  AccountLook: "/account/look",
+  AccountSecurityDevices: "/account/security/devices",
+  AccountSecuritySignIn: "/account/security/sign-in",
+  AccountSpaces: "/account/spaces",
+  ChartsBars: "/charts/bars",
+  ChartsLines: "/charts/lines",
+  ChartsShares: "/charts/shares",
   Home: "/",
-  Members: "/members",
+  MembersInvites: "/members/invites",
+  MembersPeople: "/members/people",
+  Projects: "/projects",
+  Settings: "/settings",
   TasksAll: "/tasks/all",
   TasksDone: "/tasks/done",
   TasksToday: "/tasks/today",
   TasksUpcoming: "/tasks/upcoming",
 };
 
-export const hrefForPage = (page: AppPage): string => hrefs[page];
+const projectHrefs: Readonly<Partial<Record<AppPage, string>>> = {
+  ProjectFiles: "/files",
+  ProjectMoneyInvoices: "/money/invoices",
+  ProjectMoneyReportsMonthly: "/money/reports/monthly",
+  ProjectMoneyReportsSuppliers: "/money/reports/suppliers",
+  ProjectMoneySummary: "/money/summary",
+  ProjectOverview: "/overview",
+  ProjectPlanBoard: "/plan/board",
+  ProjectPlanTimeline: "/plan/timeline",
+  ProjectTeam: "/team",
+};
 
-const pageItemFor = (node: NavNode<AppPage>): ShellSearchItem<AppPage> => {
-  const page = openPage(node);
+export const hrefForPage = (page: AppPage, projectId?: string): string => {
+  const projectSuffix = projectHrefs[page];
+
+  return projectSuffix === undefined
+    ? (hrefs[page] ?? "")
+    : `/projects/${projectId ?? ""}${projectSuffix}`;
+};
+
+const pageItemFor = (
+  node: NavNode<AppPage>,
+  path: readonly string[]
+): ShellSearchItem<AppPage> => {
+  const target = openTarget(node);
+  const label = Arr.join([...path, node.label], " · ");
 
   return {
-    href: hrefs[page],
+    badge: node.badge,
+    href: hrefForPage(target.page, target.projectId),
     icon: node.icon,
-    id: `page-${node.id}`,
+    id: `page-${target.projectId ?? "own"}/${Arr.join([...path, node.id], "/")}`,
     kind: "page",
-    label: node.label,
-    page,
+    label,
+    page: target.page,
+    projectId: target.projectId,
     tenantId: null,
   };
 };
 
-export const searchGroupsFor = (
-  workspaceName: string,
-  workspaces: readonly ShellWorkspaceOption[]
-): readonly ShellSearchGroup<AppPage>[] => {
-  const firstSpace = Option.getOrUndefined(Arr.get(spaces, 0));
-
-  const ownPages =
-    firstSpace === undefined
-      ? []
-      : Arr.map(spaceItems(firstSpace), pageItemFor);
-
-  const youPages = Arr.flatMap(Arr.drop(spaces, 1), (space) =>
-    Arr.map(spaceItems(space), pageItemFor)
+const pageItemsFor = (
+  nodes: readonly NavNode<AppPage>[],
+  path: readonly string[]
+): readonly ShellSearchItem<AppPage>[] =>
+  Arr.flatMap(nodes, (node) =>
+    isBranch(node)
+      ? pageItemsFor(node.children, [...path, node.label])
+      : [pageItemFor(node, path)]
   );
 
-  return [
+const withDistinctLabels = (
+  groups: readonly ShellSearchGroup<AppPage>[]
+): readonly ShellSearchGroup<AppPage>[] => {
+  const taken = new Set<string>();
+
+  const distinct = (label: string): string => {
+    let candidate = label;
+
+    for (let copy = 2; taken.has(candidate); copy += 1) {
+      candidate = `${label} (${copy})`;
+    }
+
+    taken.add(candidate);
+
+    return candidate;
+  };
+
+  return Arr.map(groups, (group) => ({
+    ...group,
+    items: Arr.map(group.items, (item) => ({
+      ...item,
+      label: distinct(item.label),
+    })),
+  }));
+};
+
+export const searchGroupsFor = (
+  workspaceName: string,
+  workspaces: readonly ShellWorkspaceOption[],
+  navSpaces: readonly NavSpace<AppPage>[] = spacesFor([], {
+    invitesWaiting: 0,
+    openTasks: 0,
+  })
+): readonly ShellSearchGroup<AppPage>[] => {
+  const firstSpace = Option.getOrUndefined(Arr.get(navSpaces, 0));
+
+  const ownPages =
+    firstSpace === undefined ? [] : pageItemsFor(spaceItems(firstSpace), []);
+
+  const youPages = Arr.flatMap(Arr.drop(navSpaces, 1), (space) =>
+    pageItemsFor(spaceItems(space), space.name === null ? [] : [space.name])
+  );
+
+  return withDistinctLabels([
     { items: ownPages, label: `In ${workspaceName}` },
     {
       items: [
@@ -253,6 +380,7 @@ export const searchGroupsFor = (
           kind: "new-task",
           label: "New task",
           page: null,
+          projectId: undefined,
           tenantId: null,
         },
         {
@@ -262,6 +390,7 @@ export const searchGroupsFor = (
           kind: "sign-out",
           label: "Sign out",
           page: null,
+          projectId: undefined,
           tenantId: null,
         },
       ],
@@ -277,40 +406,14 @@ export const searchGroupsFor = (
           label: workspace.name,
           page: null,
           hue: workspace.hue,
+          projectId: undefined,
           tenantId: workspace.tenantId,
         })),
         ...youPages,
       ],
       label: "Go to",
     },
-  ];
-};
-
-export const searchItemsMatching = (
-  groups: readonly ShellSearchGroup<AppPage>[],
-  query: string
-): readonly ShellSearchItem<AppPage>[] =>
-  Arr.flatMap(searchGroupsMatching(groups, query), (group) => group.items);
-
-export const initialSearchIndex = (count: number): number =>
-  count > 0 ? 0 : -1;
-
-export const moveSearchIndex = (
-  activeIndex: number,
-  count: number,
-  delta: number
-): number => {
-  if (count <= 0) {
-    return -1;
-  }
-
-  let base = activeIndex;
-
-  if (activeIndex < 0) {
-    base = delta < 0 ? count : -1;
-  }
-
-  return Num.clamp(base + delta, { maximum: count - 1, minimum: 0 });
+  ]);
 };
 
 export const workspaceOptionsFor = (

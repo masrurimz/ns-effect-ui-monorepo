@@ -74,7 +74,10 @@ export const DrawerViewport = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options
 export const DrawerPopup = <Msg>(
   h: Html.H<Msg>,
   drawer: DrawerParts,
-  options: ClassOption & { readonly size?: "auto" | "full" | undefined } = {}
+  options: ClassOption & {
+    readonly size?: "auto" | "full" | undefined
+    readonly variant?: "floating" | undefined
+  } = {}
 ) =>
   drawer.popup(
     h.div.class(cn(
@@ -87,6 +90,8 @@ export const DrawerPopup = <Msg>(
       "after:pointer-events-none after:absolute after:bg-inherit",
       edges[drawer.swipeDirection],
       options.size === "full" && "h-[calc(100%-3rem)]",
+      options.variant === "floating" &&
+        "m-2 h-auto w-66 overflow-hidden rounded-panel border-r-0 shadow-float [view-transition-name:shell-sidebar]",
       options.class
     ))
   )
@@ -115,8 +120,20 @@ export const DrawerContent = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
 export const DrawerHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn("flex flex-col gap-1.5", options.class))
 
-export const DrawerTitle = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options: ClassOption = {}) =>
-  drawer.title(h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.class)))
+export const DrawerTitle = <Msg>(
+  h: Html.H<Msg>,
+  drawer: DrawerParts,
+  options: ClassOption & { readonly variant?: "hidden" | undefined } = {}
+) =>
+  drawer.title(
+    h.h2.class(
+      cn(
+        "m-0 border-0 p-0 text-bar-title",
+        options.variant === "hidden" && "sr-only",
+        options.class
+      )
+    )
+  )
 
 export const DrawerDescription = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options: ClassOption = {}) =>
   drawer.description(h.p.class(cn("m-0 text-detail text-muted-foreground", options.class)))

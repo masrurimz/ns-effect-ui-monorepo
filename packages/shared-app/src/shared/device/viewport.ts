@@ -1,16 +1,16 @@
-import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Subscription } from "effect/ui";
 
 export const ViewportStateSchema = Schema.Struct({
   height: Schema.Finite,
   isNative: Schema.Boolean,
   pointerCoarse: Schema.Boolean,
+  tracksScroll: Schema.Boolean,
   width: Schema.Finite,
 });
 
@@ -20,7 +20,13 @@ export const nativeViewportState: ViewportState = {
   height: 0,
   isNative: true,
   pointerCoarse: true,
+  tracksScroll: true,
   width: 0,
+};
+
+const desktopViewportState: ViewportState = {
+  ...nativeViewportState,
+  tracksScroll: false,
 };
 
 export interface ViewportService {
@@ -36,15 +42,10 @@ const sampleWebViewport = (): ViewportState => {
     isNative: false,
     pointerCoarse:
       width > 0 && globalThis.matchMedia("(pointer: coarse)").matches,
+    tracksScroll: true,
     width,
   };
 };
-
-const queueListener =
-  (queue: Queue.Queue<ViewportState, Cause.Done>) =>
-  (state: ViewportState): void => {
-    Queue.offerUnsafe(queue, state);
-  };
 
 export class Viewport extends Context.Service<Viewport, ViewportService>()(
   "app/Viewport"
@@ -53,6 +54,14 @@ export class Viewport extends Context.Service<Viewport, ViewportService>()(
     changes: Stream.make(nativeViewportState),
     current: Effect.succeed(nativeViewportState),
   });
+
+  static readonly layerDesktop: Layer.Layer<Viewport> = Layer.succeed(
+    Viewport,
+    {
+      changes: Stream.make(desktopViewportState),
+      current: Effect.succeed(desktopViewportState),
+    }
+  );
 
   static layerTest(
     initial: ViewportState = nativeViewportState
@@ -63,53 +72,47 @@ export class Viewport extends Context.Service<Viewport, ViewportService>()(
     });
   }
 
-  static readonly layerWeb: Layer.Layer<Viewport> = Layer.sync(Viewport, () => {
-    let latest = sampleWebViewport();
+  static readonly layerWeb: Layer.Layer<Viewport> = Layer.effect(
+    Viewport,
+    Effect.gen(function* build() {
+      const context = yield* Effect.context();
+      const runFork = Effect.runForkWith(context);
+      const ref = yield* SubscriptionRef.make(sampleWebViewport());
+      const coarseQuery = globalThis.matchMedia("(pointer: coarse)");
 
-    const queues = new Set<Queue.Queue<ViewportState, Cause.Done>>();
+      const push = (): void => {
+        const next = sampleWebViewport();
+        const latest = SubscriptionRef.getUnsafe(ref);
 
-    const push = (): void => {
-      const next = sampleWebViewport();
+        if (
+          next.width === latest.width &&
+          next.height === latest.height &&
+          next.pointerCoarse === latest.pointerCoarse
+        ) {
+          return;
+        }
 
-      if (
-        next.width === latest.width &&
-        next.height === latest.height &&
-        next.pointerCoarse === latest.pointerCoarse
-      ) {
-        return;
-      }
+        runFork(SubscriptionRef.set(ref, next));
+      };
 
-      latest = next;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          globalThis.removeEventListener?.("resize", push);
+          coarseQuery.removeEventListener("change", push);
+        })
+      );
 
-      for (const queue of queues) {
-        Queue.offerUnsafe(queue, latest);
-      }
-    };
+      yield* Effect.sync(() => {
+        globalThis.addEventListener?.("resize", push);
+        coarseQuery.addEventListener("change", push);
+      });
 
-    const changes = Stream.callback<ViewportState>((queue) =>
-      Effect.gen(function* watch() {
-        const listener = queueListener(queue);
-
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            queues.delete(queue);
-            globalThis.removeEventListener?.("resize", push);
-          })
-        );
-
-        yield* Effect.sync(() => {
-          queues.add(queue);
-          globalThis.addEventListener?.("resize", push);
-          listener(latest);
-        });
-      })
-    );
-
-    return {
-      changes,
-      current: Effect.sync(() => latest),
-    };
-  });
+      return {
+        changes: SubscriptionRef.changes(ref),
+        current: SubscriptionRef.get(ref),
+      };
+    })
+  );
 }
 
 export interface TestViewport {
@@ -117,35 +120,31 @@ export interface TestViewport {
   readonly layer: Layer.Layer<Viewport>;
 }
 
-export const makeTestViewport = (
+export const testViewport = (
   initial: ViewportState = nativeViewportState
 ): TestViewport => {
   let latest = initial;
-
-  const listeners = new Set<(state: ViewportState) => void>();
+  let ref: SubscriptionRef.SubscriptionRef<ViewportState> | undefined;
 
   const emit = (state: ViewportState): void => {
     latest = state;
 
-    for (const listener of listeners) {
-      listener(state);
+    if (ref !== undefined) {
+      Effect.runFork(SubscriptionRef.set(ref, state));
     }
   };
 
-  const layer = Layer.succeed(Viewport, {
-    changes: Stream.callback<ViewportState>((queue) =>
-      Effect.gen(function* register() {
-        const listener = queueListener(queue);
+  const layer = Layer.effect(
+    Viewport,
+    Effect.gen(function* build() {
+      ref = yield* SubscriptionRef.make(latest);
 
-        listeners.add(listener);
-
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => listeners.delete(listener))
-        );
-      })
-    ),
-    current: Effect.sync(() => latest),
-  });
+      return {
+        changes: SubscriptionRef.changes(ref),
+        current: SubscriptionRef.get(ref),
+      };
+    })
+  );
 
   return { emit, layer };
 };

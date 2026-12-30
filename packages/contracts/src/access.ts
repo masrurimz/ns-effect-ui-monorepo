@@ -25,6 +25,7 @@ import { Context, Effect, Layer } from "effect";
 import type { DateTime as DateTimeType } from "effect";
 import * as Arr from "effect/Array";
 
+import type { CurrentSubject } from "./access/current-subject.ts";
 import type { InviteMailFailed } from "./invite-mail-failed.ts";
 import type { InviteRejected } from "./invite-rejected.ts";
 
@@ -105,12 +106,6 @@ export { InviteMailFailed } from "./invite-mail-failed.ts";
 
 export { InviteRejected } from "./invite-rejected.ts";
 
-export interface WorkspaceSummary {
-  readonly tenantId: string;
-  readonly name: string;
-  readonly roleKey: string;
-}
-
 export interface MemberSummary {
   readonly userId: string;
   readonly email: string;
@@ -164,7 +159,8 @@ export interface AccessService {
     ref: Ref<ActionResourceName<Config, A>>
   ) => Effect.Effect<
     Authorized<ActionResourceName<Config, A>>,
-    Forbidden | NotFound | DatabaseError
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
   >;
   readonly write: <A extends WriteOrCreateAction<Config>, E, P, T, R>(
     action: A,
@@ -178,7 +174,7 @@ export interface AccessService {
   ) => Effect.Effect<
     T,
     ApprovalPending | Forbidden | NotFound | DatabaseError | E,
-    R
+    R | CurrentSubject
   >;
   readonly writeMany: <A extends WriteAction<Config>, P, E, R>(
     action: A,
@@ -194,61 +190,93 @@ export interface AccessService {
   ) => Effect.Effect<
     readonly WriteChange[],
     ApprovalPending | Forbidden | DatabaseError | E,
-    R
+    R | CurrentSubject
   >;
   readonly filter: <A extends NoContextAction<Config>>(
     action: A
-  ) => Effect.Effect<ScopeFilter<Config, A>>;
+  ) => Effect.Effect<ScopeFilter<Config, A>, DatabaseError, CurrentSubject>;
   readonly check: (
     items: readonly {
       readonly action: ActionName<Config>;
       readonly ref: Ref;
       readonly context?: ConditionValue;
     }[]
-  ) => Effect.Effect<readonly Decision[], DatabaseError>;
-  readonly listMembers: Effect.Effect<MembersView, Forbidden | DatabaseError>;
+  ) => Effect.Effect<readonly Decision[], DatabaseError, CurrentSubject>;
+  readonly allowed: (
+    items: readonly {
+      readonly action: ActionName<Config>;
+      readonly ref: Ref;
+      readonly context?: ConditionValue;
+    }[]
+  ) => Effect.Effect<readonly Decision[], DatabaseError, CurrentSubject>;
+  readonly listMembers: Effect.Effect<
+    MembersView,
+    Forbidden | DatabaseError,
+    CurrentSubject
+  >;
   readonly createInvite: (input: {
     readonly email: string;
+    readonly orgId?: string;
     readonly roleKey: string;
   }) => Effect.Effect<
     PendingInvite,
-    Forbidden | InviteRejected | InviteMailFailed | NotFound | DatabaseError
+    Forbidden | InviteRejected | InviteMailFailed | NotFound | DatabaseError,
+    CurrentSubject
   >;
   readonly listPendingInvites: Effect.Effect<
     readonly PendingInvite[],
-    Forbidden | NotFound | DatabaseError
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
   >;
   readonly revokeInvite: (input: {
     readonly id: string;
   }) => Effect.Effect<
     boolean,
-    Forbidden | InviteRejected | NotFound | DatabaseError
+    Forbidden | InviteRejected | NotFound | DatabaseError,
+    CurrentSubject
   >;
-  readonly grants: Effect.Effect<Grants>;
+  readonly grants: Effect.Effect<Grants, DatabaseError, CurrentSubject>;
   readonly createAgent: (input: {
     readonly name: string;
-  }) => Effect.Effect<AgentRecord, Forbidden | NotFound | DatabaseError>;
+  }) => Effect.Effect<
+    AgentRecord,
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
+  >;
   readonly revokeAgent: (
     id: string
-  ) => Effect.Effect<boolean, Forbidden | DatabaseError>;
+  ) => Effect.Effect<boolean, Forbidden | DatabaseError, CurrentSubject>;
   readonly createAgentCredential: (
     agentId: string
   ) => Effect.Effect<
     AgentCredentialSecret,
-    Forbidden | NotFound | DatabaseError
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
   >;
   readonly revokeAgentCredential: (
     id: string
-  ) => Effect.Effect<boolean, Forbidden | DatabaseError>;
+  ) => Effect.Effect<boolean, Forbidden | DatabaseError, CurrentSubject>;
   readonly createDelegation: (
     input: DelegationCreateInput
-  ) => Effect.Effect<DelegationRecord, Forbidden | NotFound | DatabaseError>;
+  ) => Effect.Effect<
+    DelegationRecord,
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
+  >;
   readonly revokeDelegation: (
     id: string
-  ) => Effect.Effect<boolean, Forbidden | NotFound | DatabaseError>;
+  ) => Effect.Effect<
+    boolean,
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
+  >;
   readonly approveApproval: (
     approvalId: string
-  ) => Effect.Effect<void, Forbidden | NotFound | DatabaseError>;
+  ) => Effect.Effect<
+    void,
+    Forbidden | NotFound | DatabaseError,
+    CurrentSubject
+  >;
 }
 
 export class Access extends Context.Service<Access, AccessService>()(
@@ -388,6 +416,17 @@ export class Access extends Context.Service<Access, AccessService>()(
           })
         ),
       check: (items) =>
+        Effect.succeed(
+          model.check(
+            grants,
+            Arr.map(items, (item) => ({
+              action: item.action,
+              context: item.context,
+              resource: resolve(item.ref),
+            }))
+          )
+        ),
+      allowed: (items) =>
         Effect.succeed(
           model.check(
             grants,

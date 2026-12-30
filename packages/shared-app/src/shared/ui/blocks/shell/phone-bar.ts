@@ -8,14 +8,17 @@ import type { Html } from "effect/ui/html";
 import { ChevronsUpDown, CornerLeftUp, Plus, Search } from "lucide";
 
 import { cn } from "#lib/cn";
+import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { ScrollEdge } from "../scroll-edge.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
+import { NavBadgeView } from "./nav-badge.ts";
 import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
 import { navLinkAttrs } from "./sidebar-link.ts";
-import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
+import { UserTile } from "./workspace-switcher.ts";
 
 interface TabScrollRect {
   readonly left: number;
@@ -68,6 +71,7 @@ const ScrollTabIntoView = Mount.make(
 
 export interface PhoneBarPlace {
   readonly current: string;
+  readonly hue: HueClass;
   readonly tile: "user" | "workspace" | null;
 }
 
@@ -75,6 +79,7 @@ export interface PhoneBarUp<Page = string> {
   readonly href: string;
   readonly label: string;
   readonly page: Page;
+  readonly projectId?: string | undefined;
 }
 
 export interface PhoneBarOptions<Msg, Page = string> {
@@ -112,8 +117,19 @@ const TabLink = <Msg, Page>(
             : "text-caption text-muted-foreground hover:bg-accent"
         )
       )
-      .attr("aria-current", current ? "page" : undefined),
-    { href, messages: options.messages, page }
+      .attr("aria-current", current ? "page" : undefined)
+      .attr(
+        "aria-label",
+        node.badge === undefined
+          ? undefined
+          : `${label}, ${node.badge.kind === "dot" ? "needs attention" : `${node.badge.count} ${node.badge.word}`}`
+      ),
+    {
+      href,
+      messages: options.messages,
+      page,
+      projectId: node.projectId,
+    }
   );
 
   return link.children(
@@ -124,7 +140,14 @@ const TabLink = <Msg, Page>(
           ? "absolute inset-0 rounded-full bg-brand-soft [view-transition-name:phonebar-selected]"
           : "absolute inset-0"
       ),
-    LucideIcon(h, { class: "relative size-5 shrink-0", icon }),
+    h.span
+      .class("relative flex shrink-0")
+      .children(
+        LucideIcon(h, { class: "size-5 shrink-0", icon }),
+        node.badge === undefined
+          ? null
+          : NavBadgeView(h, { badge: node.badge, place: "corner" })
+      ),
     h.span
       .class("relative min-h-0 w-full min-w-0 truncate px-2")
       .children(label)
@@ -204,6 +227,7 @@ export const PhoneBar = <Msg, Page = string>(
             href: options.up.href,
             messages,
             page: options.up.page,
+            projectId: options.up.projectId,
           }
         ).children(
           LucideIcon(h, { class: "size-4 shrink-0", icon: CornerLeftUp }),
@@ -231,7 +255,11 @@ export const PhoneBar = <Msg, Page = string>(
   let placeTile = null;
 
   if (options.place.tile === "workspace") {
-    placeTile = WorkspaceTile(h, { name: options.place.current, size: "xs" });
+    placeTile = WorkspaceTile(h, {
+      hue: options.place.hue,
+      name: options.place.current,
+      size: "xs",
+    });
   } else if (options.place.tile === "user") {
     placeTile = UserTile(h, {
       size: "xs",

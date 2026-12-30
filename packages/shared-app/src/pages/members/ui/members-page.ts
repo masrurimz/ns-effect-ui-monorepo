@@ -4,12 +4,11 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Command, UiSchema } from "effect/ui";
+import { Command, UiStruct } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { MailWarning } from "lucide";
+import { UserRoundPlus } from "lucide";
 
-import { Button } from "#ui/button";
-import { Card } from "#ui/card";
+import { ButtonLink } from "#ui/button";
 
 import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import type { AccessApiFailure } from "../../../shared/api/index.ts";
@@ -18,97 +17,34 @@ import {
   PendingInvitesQuery,
 } from "../../../shared/api/index.ts";
 import { CurrentUserQuery } from "../../../shared/auth/index.ts";
+import { Device } from "../../../shared/device/index.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import {
-  FetchSnapshot,
-  browserViewport,
-  watchInsets,
-  watchKeyboard,
-} from "../../../shared/device/index.ts";
-import {
-  GroupedSeparator,
+  compactInputFor,
   LucideIcon,
   Page,
-  PickerSelect,
   pickerSurface,
-  roleLabel,
-  RowText,
-  SectionTitle,
-  TextField,
 } from "../../../shared/ui/blocks/index.ts";
-import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
 import { InviteMember } from "./invite-member.ts";
+import {
+  MembersInviteSections,
+  MembersStatusSections,
+} from "./members-cards.ts";
+import {
+  blankInviteForm,
+  InviteValidation,
+  MembersEventsSchema,
+  MembersMessageSchema,
+  MembersPageModelSchema,
+  MembersSectionSchema,
+} from "./members-schema.ts";
+import { RetryMembers } from "./retry-members.ts";
 import { RevokeInvite } from "./revoke-invite.ts";
-
-export const MembersPageModelSchema = Schema.Struct({
-  busy: Schema.Boolean,
-  email: Schema.String,
-  error: Schema.String,
-  insetBottom: Schema.Finite,
-  insetTop: Schema.Finite,
-  keyboardHeight: Schema.Finite,
-  notice: Schema.String,
-  roleKey: InviteRoleSchema,
-  roleOpen: Schema.Boolean,
-});
-
-export type MembersPageModel = typeof MembersPageModelSchema.Type;
-
-export const MembersEventsSchema = UiSchema.TaggedEnum({});
-
-export const MembersMessageSchema = UiSchema.TaggedEnum({
-  ClickedInvite: {},
-  ClickedResend: {},
-  ClickedRevoke: { id: Schema.String },
-  EmailUpdated: { value: Schema.String },
-  InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
-  InviteFailed: { message: Schema.String },
-  InviteSucceeded: {},
-  KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },
-  RequestedCloseRole: {},
-  RequestedOpenRole: {},
-  ResendFailed: {},
-  ResendSucceeded: {},
-  RevokeFailed: { message: Schema.String },
-  RevokeSucceeded: {},
-  RolePicked: { value: Schema.String },
-});
-
-export type MembersPageMessage = typeof MembersMessageSchema.Type;
-
-interface MemberRow {
-  readonly email: string;
-  readonly name: string;
-  readonly roleKey: string;
-}
-
-interface PendingRow {
-  readonly email: string;
-  readonly id: string;
-  readonly roleKey: string;
-}
 
 const successOr = <A, E>(
   result: AsyncResult.AsyncResult<A, E>,
   fallback: A
 ): A => Option.getOrElse(AsyncResult.value(result), () => fallback);
-
-const membersSurface = (
-  snapshot:
-    | {
-        readonly isNative: boolean;
-        readonly pointerCoarse: boolean;
-        readonly width: number;
-      }
-    | undefined
-) => {
-  const viewport = snapshot ?? browserViewport();
-
-  return pickerSurface({
-    host: snapshot?.isNative === true ? "device" : "web",
-    pointer: viewport.pointerCoarse ? "coarse" : "fine",
-    width: viewport.width,
-  });
-};
 
 const decodeRole = (value: string): InviteRole | undefined =>
   Option.getOrUndefined(Schema.decodeUnknownOption(InviteRoleSchema)(value));
@@ -139,219 +75,86 @@ const membersSections = (input: {
   showPending: input.pendingCount > 0 && input.canInvite,
 });
 
-const MembersCard = (
-  h: Html.H<MembersPageMessage>,
-  members: readonly MemberRow[]
-) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(members, (member, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      h.div
-        .class(
-          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-        )
-        .children(
-          RowText(h, {
-            detail: member.name === member.email ? null : member.email,
-            title: member.name,
-          }),
-          h.p
-            .class("m-0 shrink-0 text-sm text-muted-foreground")
-            .children(roleLabel(member.roleKey))
-        ),
-    ])
-  );
-
-const PendingCard = (
-  h: Html.H<MembersPageMessage>,
-  pending: readonly PendingRow[]
-) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(pending, (invite, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      h.div
-        .class(
-          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-        )
-        .children(
-          RowText(h, {
-            detail: roleLabel(invite.roleKey),
-            title: invite.email,
-          }),
-          Button(h, {
-            onPress: MembersMessageSchema.ClickedRevoke({ id: invite.id }),
-            size: "touch",
-            variant: "secondary",
-          })
-            .id(`revoke-invite-${invite.id}`)
-            .attr("aria-label", `Revoke invite for ${invite.email}`)
-            .children("Revoke")
-        ),
-    ])
-  );
-
-const InviteFormCard = (
-  h: Html.H<MembersPageMessage>,
-  model: MembersPageModel,
-  roles: readonly InviteRole[],
-  roleKey: InviteRole,
-  surface: PickerSurfaceKind
-) =>
-  Card(h, { size: "list" }).children(
-    h.form
-      .class("flex flex-col gap-4 p-4")
-      .on("submit", MembersMessageSchema.ClickedInvite())
-      .children(
-        TextField(h, {
-          autocomplete: "email",
-          id: "invite-email-input",
-          inputType: "email",
-          label: "Email",
-          name: "email",
-          onInput: (value) => MembersMessageSchema.EmailUpdated({ value }),
-          placeholder: "person@example.com",
-          value: model.email,
-        }),
-        PickerSelect(h, {
-          id: "invite-role-select",
-          insetBottom: model.insetBottom,
-          items: Arr.map(roles, (role) => ({
-            label: roleLabel(role),
-            value: role,
-          })),
-          keyboardHeight: model.keyboardHeight,
-          label: "Role",
-          onOpenChange: (open) =>
-            open
-              ? MembersMessageSchema.RequestedOpenRole()
-              : MembersMessageSchema.RequestedCloseRole(),
-          onPicked: (value) => MembersMessageSchema.RolePicked({ value }),
-          open: model.roleOpen,
-          placeholder: "Select role",
-          surface,
-          value: roleKey,
-        }),
-        Button(h, {
-          class: "w-full",
-          props: { disabled: model.busy, type: "submit" },
-          size: "touch-lg",
-        })
-          .id("send-invite-btn")
-          .children(model.busy ? "Sending…" : "Send invite")
-      )
-  );
-
-const ConfirmEmailCard = (h: Html.H<MembersPageMessage>) =>
-  Card(h, { size: "list" }).children(
-    h.div
-      .class(
-        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-      )
-      .children(
-        LucideIcon(h, {
-          class: "size-5 shrink-0 text-destructive",
-          icon: MailWarning,
-        }),
-        RowText(h, {
-          detail: "We sent a link to your inbox",
-          title: "Confirm your email to invite people.",
-        }),
-        Button(h, {
-          onPress: MembersMessageSchema.ClickedResend(),
-          size: "touch",
-          variant: "secondary",
-        })
-          .id("resend-confirmation-btn")
-          .children("Resend")
-      )
-  );
-
 export const MembersPageNoDeps = Html.component({
   events: MembersEventsSchema,
   message: MembersMessageSchema,
   model: MembersPageModelSchema,
   name: "MembersPage",
-  props: Schema.Struct({}),
+  props: Schema.Struct({ section: MembersSectionSchema }),
+  reads: { device: Device },
+  restore: (model) =>
+    UiStruct.evolve(model, {
+      confirmingRevokeId: null,
+      revoking: false,
+      sending: false,
+    }),
   queries: {
-    currentUser: {
-      args: () => ({ cycle: 0 }),
-      query: CurrentUserQuery,
-    },
-    snapshot: {
-      args: () => ({ cycle: 0 }),
-      query: FetchSnapshot,
-    },
-    members: {
-      args: () => ({ cycle: 0 }),
-      query: MembersQuery,
-    },
-    pendingInvites: {
-      args: () => ({ cycle: 0 }),
-      query: PendingInvitesQuery,
-    },
+    currentUser: { args: () => ({}), query: CurrentUserQuery },
+    members: { args: () => ({}), query: MembersQuery },
+    pendingInvites: { args: () => ({}), query: PendingInvitesQuery },
   },
 }).make({
   init: () => ({
-    busy: false,
-    email: "",
+    confirmingRevokeId: null,
     error: "",
-    insetBottom: 0,
-    insetTop: 0,
-    keyboardHeight: 0,
+    form: blankInviteForm,
     notice: "",
+    revoking: false,
     roleKey: "member",
     roleOpen: false,
+    sending: false,
   }),
-  subscriptions: () => [
-    watchKeyboard((state) =>
-      MembersMessageSchema.KeyboardChanged({
-        height: state.height,
-        visible: state.visible,
-      })
-    ),
-    watchInsets((state) =>
-      MembersMessageSchema.InsetsChanged({
-        bottom: state.bottom,
-        top: state.top,
-      })
-    ),
-  ],
   update: {
     ClickedInvite: ($) => {
-      if ($.model.busy) {
-        return $.model;
-      }
+      const form = InviteValidation.submit($.model.form);
 
-      const view = AsyncResult.isSuccess($.queries.members)
-        ? $.queries.members.value
-        : null;
+      return Option.match(InviteValidation.validate(form).value, {
+        onNone: () => $.evolve({ form }),
+        onSome: ({ email }) => {
+          if ($.model.sending) {
+            return $.model;
+          }
 
-      const roles = assignableRoles(view?.assignableRoles ?? []);
+          const view = AsyncResult.isSuccess($.queries.members)
+            ? $.queries.members.value
+            : null;
 
-      const roleKey = roles.includes($.model.roleKey)
-        ? $.model.roleKey
-        : (roles[0] ?? $.model.roleKey);
+          const roles = assignableRoles(view?.assignableRoles ?? []);
 
-      return $.evolve({ busy: true, error: "", notice: "" }).run(
-        InviteMember.make({ email: $.model.email, roleKey }).pipe(
-          Command.match({
-            onFailure: (error: AccessApiFailure) =>
-              MembersMessageSchema.InviteFailed({ message: error.message }),
-            onSuccess: () => MembersMessageSchema.InviteSucceeded(),
-          })
-        )
-      );
+          const roleKey = roles.includes($.model.roleKey)
+            ? $.model.roleKey
+            : (roles[0] ?? $.model.roleKey);
+
+          return $.evolve({ error: "", form, notice: "", sending: true }).run(
+            InviteMember.make({ email, roleKey }).pipe(
+              Command.match({
+                onFailure: (error: AccessApiFailure) =>
+                  MembersMessageSchema.InviteFailed({ message: error.message }),
+                onSuccess: () => MembersMessageSchema.InviteSucceeded(),
+              }),
+              Command.afterRefetch("5 seconds")
+            )
+          );
+        },
+      });
     },
-    ClickedRevoke: ($, { id }) =>
-      $.run(
-        RevokeInvite.make({ id }).pipe(
-          Command.match({
-            onFailure: (error: AccessApiFailure) =>
-              MembersMessageSchema.RevokeFailed({ message: error.message }),
-            onSuccess: () => MembersMessageSchema.RevokeSucceeded(),
-          })
-        )
-      ),
+    CancelRevoke: ($) => $.evolve({ confirmingRevokeId: null }),
+    ClickedRevoke: ($, { id }) => $.evolve({ confirmingRevokeId: id }),
+    RevokeConfirmed: ($, { id }) =>
+      $.model.revoking
+        ? $.model
+        : $.evolve({ revoking: true }).run(
+            RevokeInvite.make({ id }).pipe(
+              Command.match({
+                onFailure: (error: AccessApiFailure) =>
+                  MembersMessageSchema.RevokeFailed({
+                    message: error.message,
+                  }),
+                onSuccess: () => MembersMessageSchema.RevokeSucceeded(),
+              }),
+              Command.afterRefetch("5 seconds")
+            )
+          ),
     ClickedResend: ($) => {
       const user = AsyncResult.isSuccess($.queries.currentUser)
         ? $.queries.currentUser.value
@@ -368,21 +171,40 @@ export const MembersPageNoDeps = Html.component({
             )
           );
     },
-    EmailUpdated: ($, { value }) => $.evolve({ email: value }),
-    InsetsChanged: ($, { bottom, top }) =>
-      $.evolve({ insetBottom: bottom, insetTop: top }),
+    EmailUpdated: ($, { value }) =>
+      $.evolve({ form: InviteValidation.change($.model.form, "email", value) }),
     InviteFailed: ($, { message }) =>
-      $.evolve({ busy: false, error: message, notice: "" }),
+      $.evolve({
+        form: InviteValidation.reject($.model.form, { email: [message] }),
+        sending: false,
+      }),
     InviteSucceeded: ($) =>
-      $.evolve({ busy: false, email: "", error: "", notice: "Invite sent." }),
-    KeyboardChanged: ($, { height }) => $.evolve({ keyboardHeight: height }),
+      $.evolve({
+        error: "",
+        form: blankInviteForm,
+        notice: "Invite sent.",
+        sending: false,
+      }),
     RequestedCloseRole: ($) => $.evolve({ roleOpen: false }),
     RequestedOpenRole: ($) => $.evolve({ roleOpen: true }),
     ResendFailed: ($) =>
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
-    RevokeFailed: ($, { message }) => $.evolve({ error: message, notice: "" }),
-    RevokeSucceeded: ($) => $.evolve({ error: "", notice: "Invite revoked." }),
+    Retried: ($) => $.run(RetryMembers.make()),
+    RevokeFailed: ($, { message }) =>
+      $.evolve({
+        confirmingRevokeId: null,
+        error: message,
+        notice: "",
+        revoking: false,
+      }),
+    RevokeSucceeded: ($) =>
+      $.evolve({
+        confirmingRevokeId: null,
+        error: "",
+        notice: "Invite revoked.",
+        revoking: false,
+      }),
     RolePicked: ($, { value }) =>
       $.evolve({
         roleKey: decodeRole(value) ?? $.model.roleKey,
@@ -391,20 +213,16 @@ export const MembersPageNoDeps = Html.component({
   },
   view(h, model) {
     const view = successOr(h.queries.members, null);
-
     const members = view?.members ?? [];
-
     const pending = successOr(h.queries.pendingInvites, []);
-
     const failed = AsyncResult.isFailure(h.queries.members);
+    const loaded = AsyncResult.isSuccess(h.queries.members);
 
     const loading = AsyncResult.isInitial(h.queries.members);
 
     const roles = assignableRoles(view?.assignableRoles ?? []);
 
-    const snapshot = successOr(h.queries.snapshot, undefined);
-
-    const surface = membersSurface(snapshot);
+    const surface = pickerSurface(compactInputFor(h.reads.device));
 
     const roleKey = pickRole(roles, model.roleKey);
 
@@ -418,42 +236,58 @@ export const MembersPageNoDeps = Html.component({
       userLoaded: AsyncResult.isSuccess(h.queries.currentUser),
     });
 
-    const { showConfirm, showForm, showPending } = sections;
+    const { section } = h.props;
 
-    return Page(h, { title: "Members" }).children(
-      failed
-        ? h.p
-            .attr("role", "alert")
-            .class("m-0 text-sm text-destructive")
-            .children("Could not load members. Reload the page.")
-        : null,
-      loading
-        ? h.p
-            .class("m-0 text-sm text-muted-foreground")
-            .children("Loading members…")
-        : null,
-      failed || loading ? null : MembersCard(h, members),
-      showPending
-        ? h.section
-            .class("flex flex-col gap-3")
-            .children(
-              SectionTitle(h, "Pending invites"),
-              PendingCard(h, pending)
-            )
-        : null,
-      showForm
-        ? h.section
-            .class("flex flex-col gap-3")
-            .children(
-              SectionTitle(h, "Invite someone"),
-              InviteFormCard(h, model, roles, roleKey, surface)
-            )
-        : null,
-      showConfirm
-        ? h.section
-            .class("flex flex-col gap-3")
-            .children(SectionTitle(h, "Invite someone"), ConfirmEmailCard(h))
-        : null,
+    const header =
+      section === "people"
+        ? {
+            action:
+              view?.canInvite === true
+                ? ButtonLink(h, {
+                    href: AppRoute.MembersInvites.href(),
+                    size: "touch",
+                  })
+                    .id("invite-link")
+                    .children(
+                      LucideIcon(h, {
+                        class: "size-4.5 shrink-0",
+                        icon: UserRoundPlus,
+                      }),
+                      "Invite"
+                    )
+                : undefined,
+            subtitle: loaded
+              ? `${members.length} in this workspace`
+              : undefined,
+            title: "People",
+          }
+        : {
+            action: undefined,
+            subtitle:
+              pending.length === 0 ? undefined : `${pending.length} waiting`,
+            title: "Invites",
+          };
+
+    return Page(h, { ...header, eyebrow: "Members" }).children(
+      ...MembersStatusSections(h, {
+        failed,
+        inviteBlocked: loaded && view !== null && !view.canInvite,
+        loaded,
+        loading,
+        members,
+        section,
+      }),
+      ...MembersInviteSections(h, {
+        insetBottom: h.reads.device.insetBottom,
+        keyboardHeight: h.reads.device.keyboardHeight,
+        model,
+        pending,
+        roleKey,
+        roles,
+        section,
+        sections,
+        surface,
+      }),
       h.p
         .id("invite-error")
         .attr("role", "alert")

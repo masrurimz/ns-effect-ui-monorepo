@@ -6,7 +6,7 @@ import { Canvas } from "effect/ui/html";
 import type { ChartConfig } from "./chart-config.ts";
 import { withAlpha } from "./chart-palette.ts";
 import type { ChartPalette } from "./chart-palette.ts";
-import { bandScale, linearScale, niceTicks } from "./chart-scale.ts";
+import { bandScale, linearScale, niceTicks, tickLabel } from "./chart-scale.ts";
 import type { ChartRow, ChartSpec } from "./chart-spec.ts";
 
 type CanvasDrawItem = Canvas.Shape;
@@ -236,7 +236,7 @@ const yAxisMarks = (
       Canvas.Text({
         align: "right",
         baseline: "middle",
-        content: String(tick),
+        content: tickLabel(tick),
         fill: palette.axis,
         font: axisFont,
         x: plot.left - 6,
@@ -271,7 +271,7 @@ const xAxisMarks = (
       Canvas.Text({
         align: "center",
         baseline: "top",
-        content: String(tick),
+        content: tickLabel(tick),
         fill: palette.axis,
         font: axisFont,
         x,

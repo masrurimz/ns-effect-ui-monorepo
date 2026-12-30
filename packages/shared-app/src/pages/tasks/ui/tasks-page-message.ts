@@ -5,10 +5,11 @@ import { UiSchema } from "effect/ui";
 export const TasksPageMessageSchema = UiSchema.TaggedEnum({
   ClickedOpenComposer: {},
   ClickedSyncFeed: {},
-  ClickedUndo: {},
+  ClosedTaskDetail: {},
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
+  OpenedTaskDetail: { id: Schema.String },
   RequestedCloseComposer: {},
   SubmittedDraft: {
     dueAt: Schema.NullOr(Schema.DateTimeUtc),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Access } from "@ns-effect-ui/contracts";
+import { Access, CurrentSubject } from "@ns-effect-ui/contracts";
 import type { FactStore } from "@ns-effect-ui/contracts";
 import {
   model,
@@ -8,8 +8,9 @@ import {
   roleName,
   seatId,
   subjectId,
+  userSubject,
 } from "@ns-effect-ui/domain";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 import * as Arr from "effect/Array";
 
 const now = DateTime.makeUnsafe("2026-12-08T00:00:00Z");
@@ -56,9 +57,19 @@ const chairFacts: FactStore = {
   "Task:t1": { facts: { done: false }, ownerId: "u9", placements: ["a.b"] },
 };
 
-const asMember = Effect.provide(Access.layerTest(memberGrants, memberFacts));
+const subjectLayer = (userId: string) =>
+  Layer.succeed(CurrentSubject, {
+    subject: userSubject(userId),
+    tenantId: "a",
+  });
 
-const asChair = Effect.provide(Access.layerTest(chairGrants, chairFacts));
+const asMember = Effect.provide(
+  Layer.merge(Access.layerTest(memberGrants, memberFacts), subjectLayer("u2"))
+);
+
+const asChair = Effect.provide(
+  Layer.merge(Access.layerTest(chairGrants, chairFacts), subjectLayer("u1"))
+);
 
 describe("Access service", () => {
   it.effect("require resolves an allowed resource", () =>

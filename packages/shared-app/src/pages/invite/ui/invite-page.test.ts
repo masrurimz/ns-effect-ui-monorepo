@@ -22,8 +22,10 @@ import { InvitePreviewQuery } from "./invite-preview-query.ts";
 
 const byId = (id: string) => Locator.attr("id", id);
 
-const makeDomain = (sessionEmail: string, passwordRemoved = false) =>
-  Layer.mergeAll(
+const makeDomain = (sessionEmail: string, passwordRemoved = false) => {
+  const tokenStore = TokenStore.layerTest();
+
+  return Layer.mergeAll(
     InvitePreviewQuery.layer,
     Authenticate.layer,
     RequestCode.layer,
@@ -33,10 +35,17 @@ const makeDomain = (sessionEmail: string, passwordRemoved = false) =>
     CurrentUserQuery.layer,
     SessionQuery.layer
   ).pipe(
-    Layer.provide(AccessClient.layerTest()),
-    Layer.provide(AuthClient.layerTest(sessionEmail, true, passwordRemoved)),
-    Layer.provide(TokenStore.layerTest())
+    Layer.provideMerge(
+      AccessClient.layerTest().pipe(Layer.provide(tokenStore))
+    ),
+    Layer.provideMerge(tokenStore),
+    Layer.provideMerge(
+      AuthClient.layerTest(sessionEmail, true, passwordRemoved).pipe(
+        Layer.provide(tokenStore)
+      )
+    )
   );
+};
 
 const htmlHostStub = Layer.succeed(Html.Host, {
   blur: () => {},

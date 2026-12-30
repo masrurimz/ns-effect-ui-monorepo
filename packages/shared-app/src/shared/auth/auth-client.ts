@@ -22,7 +22,7 @@ import {
   UnauthorizedReasonSchema,
 } from "./auth-failure.ts";
 import type { AuthFailureReason } from "./auth-failure.ts";
-import { TokenStore } from "./token-store.ts";
+import { SignedTokenHeaders, TokenStore } from "./token-store.ts";
 
 export interface AuthCredentials {
   readonly email: string;
@@ -34,7 +34,7 @@ export interface SignUpCredentials extends AuthCredentials {
 }
 
 export interface CodeSignInInput {
-  readonly code: string;
+  readonly code: Redacted.Redacted;
   readonly email: string;
 }
 
@@ -84,7 +84,6 @@ export interface AuthClientService {
 
 const AuthBodySchema = Schema.Struct({
   passwordRemoved: Schema.optional(Schema.Boolean),
-  token: Schema.String,
   user: Schema.Struct({
     email: Schema.String,
     id: Schema.String,
@@ -122,8 +121,7 @@ const ErrorBodySchema = Schema.Struct({
 
 const AuthResponseSchema = Schema.Struct({
   body: AuthBodySchema,
-  headers: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
-  status: Schema.Finite,
+  headers: SignedTokenHeaders,
 });
 
 const toAuthFailureReason = (
@@ -269,7 +267,7 @@ export class AuthClient extends Context.Service<
               )
             );
 
-          const { body } = yield* HttpClientResponse.schemaJson(
+          const { headers } = yield* HttpClientResponse.schemaJson(
             AuthResponseSchema
           )(response).pipe(
             Effect.mapError(
@@ -281,7 +279,7 @@ export class AuthClient extends Context.Service<
             )
           );
 
-          yield* tokenStore.set(Option.some(Redacted.make(body.token)));
+          yield* tokenStore.set(Option.some(headers["set-auth-token"]));
         }
       );
 
@@ -358,13 +356,13 @@ export class AuthClient extends Context.Service<
             ).pipe(
               HttpClientRequest.bodyJsonUnsafe({
                 email: Str.trim(input.email),
-                otp: Str.trim(input.code),
+                otp: Str.trim(Redacted.value(input.code)),
               })
             ),
             "sign-in"
           );
 
-          const { body } = yield* HttpClientResponse.schemaJson(
+          const { body, headers } = yield* HttpClientResponse.schemaJson(
             AuthResponseSchema
           )(response).pipe(
             Effect.mapError(
@@ -376,7 +374,7 @@ export class AuthClient extends Context.Service<
             )
           );
 
-          yield* tokenStore.set(Option.some(Redacted.make(body.token)));
+          yield* tokenStore.set(Option.some(headers["set-auth-token"]));
 
           return {
             needsName: Str.trim(body.user.name).length === 0,

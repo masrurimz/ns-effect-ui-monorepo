@@ -1,3 +1,4 @@
+import { HueSchema } from "@ns-effect-ui/domain";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -17,6 +18,7 @@ export const orgs = pgTable(
   "orgs",
   {
     endsAt: timestamp("ends_at", { withTimezone: true }),
+    hue: text("hue", { enum: HueSchema.literals }),
     id: text("id").notNull(),
     kindId: text("kind_id").notNull(),
     name: text("name"),
@@ -26,6 +28,10 @@ export const orgs = pgTable(
     primaryKey({ columns: [table.tenantId, table.id], name: "orgs_pkey" }),
     unique("orgs_tenant_id_key").on(table.tenantId, table.id),
     check("orgs_id_format", sql`${table.id} ~ '^[a-z0-9]+$'`),
+    check(
+      "orgs_hue",
+      sql`${table.hue} IS NULL OR ${table.hue} IN ('blue', 'honey', 'indigo', 'plum', 'slate', 'violet')`
+    ),
     index("orgs_tenant_idx").on(table.tenantId),
   ]
 );

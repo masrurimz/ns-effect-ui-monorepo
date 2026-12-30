@@ -1,4 +1,3 @@
-import type { DatabaseError } from "@ns-effect-ui/domain";
 import { Context } from "effect";
 import type { Effect } from "effect";
 
@@ -19,7 +18,7 @@ export interface DenialEntry {
 export class DenialRecorder extends Context.Service<
   DenialRecorder,
   {
-    readonly flush: Effect.Effect<void, DatabaseError>;
+    readonly flush: Effect.Effect<void>;
     readonly record: (entry: DenialEntry) => Effect.Effect<void>;
   }
 >()("api/DenialRecorder") {}

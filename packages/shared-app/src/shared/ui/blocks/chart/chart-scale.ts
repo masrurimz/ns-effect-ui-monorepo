@@ -86,3 +86,17 @@ export const bandScale = (
     step,
   };
 };
+
+export const tickLabel = (value: number): string => {
+  const size = Math.abs(value);
+
+  if (size >= 1_000_000_000) {
+    return `${Number((value / 1_000_000_000).toFixed(2))}B`;
+  }
+
+  if (size >= 1_000_000) {
+    return `${Number((value / 1_000_000).toFixed(2))}M`;
+  }
+
+  return size >= 1000 ? `${Number((value / 1000).toFixed(2))}K` : String(value);
+};

@@ -21,7 +21,8 @@
           "@effect/platform-bun",
           "@effect/platform-node",
           "effect/ai",
-          "effect/encoding"
+          "effect/encoding",
+          "effect/persistence"
         ],
         "allowedExperimentalApis": [
           "effect/ui",
@@ -226,6 +227,14 @@
             "options": {
               "diagnosticSeverity": {
                 "globalJson": "off"
+              }
+            }
+          },
+          {
+            "include": ["apps/api/src/server.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "unstableApiUsage": "off"
               }
             }
           }

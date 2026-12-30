@@ -9,8 +9,8 @@ import {
   decodeStoredToken,
   App,
   AppRoute,
+  Preferences,
   SharedDomainLayer,
-  SidebarPreference,
   TokenStore,
   Viewport,
 } from "@ns-effect-ui/shared";
@@ -18,8 +18,10 @@ import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 
@@ -75,29 +77,39 @@ const authClientLayer = AuthClient.layer.pipe(
   Layer.provideMerge(clientSupport)
 );
 
-const readSidebarClosed = (): boolean => {
-  try {
-    return globalThis.localStorage.getItem("app-sidebar-closed") === "true";
-  } catch {
-    return false;
-  }
-};
+const preferencesLayer = Preferences.layer.pipe(
+  Layer.provide(KeyValueStore.layerStorage(() => globalThis.localStorage))
+);
 
-const writeSidebarClosed = (closed: boolean): void => {
-  Effect.runSync(
-    Effect.sync(() => {
-      if (closed) {
-        globalThis.localStorage.setItem("app-sidebar-closed", "true");
-      } else {
-        globalThis.localStorage.removeItem("app-sidebar-closed");
-      }
-    }).pipe(Effect.ignore)
+const applyAppearance = (dark: boolean) =>
+  Effect.sync(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#161518" : "#f5f5f7");
+  });
+
+const systemDark = Stream.suspend(() => {
+  const query = globalThis.matchMedia("(prefers-color-scheme: dark)");
+
+  return Stream.fromEventListener(query, "change").pipe(
+    Stream.map(() => query.matches),
+    Stream.prepend([query.matches])
   );
-};
+});
 
-const sidebarPreferenceLayer = SidebarPreference.layerWith(
-  readSidebarClosed(),
-  writeSidebarClosed
+const appearanceLayer = Layer.effectDiscard(
+  Effect.gen(function* followAppearance() {
+    const { changes } = yield* Preferences;
+
+    yield* Stream.zipLatestWith(changes, systemDark, ({ appearance }, dark) =>
+      appearance === "system" ? dark : appearance === "dark"
+    ).pipe(
+      Stream.changes,
+      Stream.runForEach(applyAppearance),
+      Effect.forkScoped
+    );
+  })
 );
 
 const AppLayer = SharedDomainLayer.pipe(
@@ -107,19 +119,10 @@ const AppLayer = SharedDomainLayer.pipe(
   Layer.provideMerge(keyboardLayerWeb),
   Layer.provideMerge(Insets.layerWeb),
   Layer.provideMerge(Viewport.layerWeb),
-  Layer.provideMerge(sidebarPreferenceLayer),
+  Layer.provideMerge(appearanceLayer),
+  Layer.provideMerge(preferencesLayer),
   Layer.provideMerge(BrowserRouter.layer({ routes: AppRoute }))
 );
-
-const darkScheme = globalThis.matchMedia("(prefers-color-scheme: dark)");
-
-const applyColorScheme = () => {
-  document.documentElement.classList.toggle("dark", darkScheme.matches);
-};
-
-applyColorScheme();
-
-darkScheme.addEventListener("change", applyColorScheme);
 
 const appElement = document.querySelector("#app");
 

@@ -1,3 +1,4 @@
+import { CurrentSubject } from "@ns-effect-ui/contracts";
 import { AccessRepo, Database } from "@ns-effect-ui/db";
 import {
   CurrentUser,
@@ -5,8 +6,7 @@ import {
   agentSubject,
   userSubject,
 } from "@ns-effect-ui/domain";
-import type { AccessSubject } from "@ns-effect-ui/domain";
-import { Context, Effect, Option, Ref } from "effect";
+import { Effect, Option, Ref } from "effect";
 import * as Arr from "effect/Array";
 import { SecureRandom } from "effect/crypto";
 
@@ -14,27 +14,17 @@ import { DenialRecorder } from "./request-context.ts";
 import type { DenialEntry } from "./request-context.ts";
 import { selectTenant } from "./tenant-selection.ts";
 
-export interface CurrentSubjectService {
-  readonly subject: AccessSubject;
-  readonly tenantId: string;
-}
+export { CurrentSubject } from "@ns-effect-ui/contracts";
 
-export class CurrentSubject extends Context.Service<
-  CurrentSubject,
-  CurrentSubjectService
->()("api/CurrentSubject") {}
-
-const denialRecorder = (tenantId: string) =>
-  Effect.gen(function* createDenialRecorder() {
+const denialRecorder = Effect.fn("currentSubject.denialRecorder")(
+  function* createDenialRecorder(tenantId: string) {
     const repo = yield* AccessRepo;
     const db = yield* Database;
     const entries = yield* Ref.make<readonly DenialEntry[]>([]);
 
     return DenialRecorder.of({
       flush: Effect.gen(function* flushDenials() {
-        const pending = yield* Ref.get(entries);
-
-        yield* Ref.set(entries, []);
+        const pending = yield* Ref.getAndSet(entries, []);
 
         if (pending.length === 0) {
           return;
@@ -61,13 +51,14 @@ const denialRecorder = (tenantId: string) =>
             )
           )
         );
-      }),
+      }).pipe(Effect.orDie),
       record: (entry) => Ref.update(entries, (list) => [...list, entry]),
     });
-  });
+  }
+);
 
-export const currentSubject = (requestedTenant?: string) =>
-  Effect.gen(function* resolveCurrentSubject() {
+export const currentSubject = Effect.fn("currentSubject.resolve")(
+  function* resolveCurrentSubject(requestedTenant?: string) {
     const current = yield* CurrentUser;
     const repo = yield* AccessRepo;
     const members = yield* repo.loadTenantMembers(current.id);
@@ -103,13 +94,14 @@ export const currentSubject = (requestedTenant?: string) =>
       recorder,
       resolved: CurrentSubject.of({ subject, tenantId }),
     };
-  });
+  }
+);
 
-export const withCurrentSubject = <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
-  requestedTenant?: string
-) =>
-  Effect.gen(function* provideCurrentSubject() {
+export const withCurrentSubject = Effect.fn("currentSubject.with")(
+  function* provideCurrentSubject<A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    requestedTenant?: string
+  ) {
     const requested = yield* Effect.serviceOption(RequestedTenant);
 
     const headerTenant =
@@ -118,7 +110,9 @@ export const withCurrentSubject = <A, E, R>(
         ? Option.getOrUndefined(requested.value)
         : undefined);
 
-    const { recorder, resolved } = yield* currentSubject(headerTenant);
+    const { recorder, resolved } = yield* currentSubject(headerTenant).pipe(
+      Effect.catchTag("DatabaseError", Effect.die)
+    );
 
     const provided = Effect.provideService(
       Effect.provideService(effect, CurrentSubject, resolved),
@@ -126,9 +120,6 @@ export const withCurrentSubject = <A, E, R>(
       recorder
     );
 
-    const exit = yield* Effect.exit(provided);
-
-    yield* recorder.flush;
-
-    return yield* exit;
-  });
+    return yield* Effect.onExit(provided, () => recorder.flush);
+  }
+);

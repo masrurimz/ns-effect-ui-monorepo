@@ -1,5 +1,4 @@
 import { CreateTask, CurrentUserProvider } from "@ns-effect-ui/contracts";
-import { AccessRepo, Database, TasksRepo } from "@ns-effect-ui/db";
 import {
   ApprovalPending,
   CurrentUser,
@@ -10,14 +9,12 @@ import {
 } from "@ns-effect-ui/domain";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-import { Digest, SecureRandom } from "effect/crypto";
 
-import { AccessLive } from "./access/access-live.ts";
 import {
   CurrentSubject,
   withCurrentSubject,
 } from "./access/current-subject.ts";
-import { MailerFromContext } from "./access/mailer-from-context.ts";
+import { requestServices } from "./access/request-services.ts";
 import { McpTenantSelectionRequired } from "./mcp-tenant-selection-required.ts";
 import {
   createHandler,
@@ -45,15 +42,17 @@ const WriteFailure = Schema.Union([TaskFailure, ApprovalPending]);
 
 const TaskId = Schema.Struct({ id: Schema.String });
 
+const taskToolDependencies = [CurrentUser, CurrentSubject] as const;
+
 const ListTasks = Tool.make("tasks.list", {
-  dependencies: [CurrentUser, CurrentSubject],
+  dependencies: [...taskToolDependencies],
   description: "List the current user's tasks",
   failure: TaskFailure,
   success: Schema.Struct({ tasks: Schema.Array(TaskSchema) }),
 });
 
 const CreateTaskTool = Tool.make("tasks.create", {
-  dependencies: [CurrentUser, CurrentSubject],
+  dependencies: [...taskToolDependencies],
   description: "Create a task for the current user",
   failure: WriteFailure,
   parameters: CreateTask,
@@ -61,7 +60,7 @@ const CreateTaskTool = Tool.make("tasks.create", {
 });
 
 const ToggleTask = Tool.make("tasks.toggle", {
-  dependencies: [CurrentUser, CurrentSubject],
+  dependencies: [...taskToolDependencies],
   description: "Toggle whether the current user's task is done",
   failure: WriteFailure,
   parameters: TaskId,
@@ -69,7 +68,7 @@ const ToggleTask = Tool.make("tasks.toggle", {
 });
 
 const DeleteTask = Tool.make("tasks.delete", {
-  dependencies: [CurrentUser, CurrentSubject],
+  dependencies: [...taskToolDependencies],
   description: "Delete a task owned by the current user",
   failure: WriteFailure,
   parameters: TaskId,
@@ -82,21 +81,10 @@ const TasksToolkit = Toolkit.make(
   DeleteTask
 );
 
-const AccessLiveFull = AccessLive.pipe(
-  Layer.provide(AccessRepo.layer),
-  Layer.provide(Database.layer),
-  Layer.provide(SecureRandom.layerWebCrypto),
-  Layer.provide(Digest.layerWebCrypto),
-  Layer.provide(MailerFromContext)
-);
-
 const Registrations = Layer.unwrap(
   Effect.gen(function* buildRegistrations() {
-    const repo = yield* TasksRepo;
-    const accessRepo = yield* AccessRepo;
     const provider = yield* CurrentUserProvider;
-
-    const db = yield* Database;
+    const services = yield* requestServices;
 
     const Auth = McpServer.middleware<{
       provides: CurrentUser | CurrentSubject;
@@ -112,15 +100,10 @@ const Registrations = Layer.unwrap(
             )
           );
 
-        return yield* Effect.provideService(
-          withCurrentSubject(effect, headers["x-tenant-id"]),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
+        return yield* withCurrentSubject(effect, headers["x-tenant-id"]).pipe(
+          Effect.provideContext(services),
           Effect.provideService(CurrentUser, user),
           Effect.catchTags({
-            DatabaseError: Effect.die,
             TenantSelectionRequired: () =>
               new McpTenantSelectionRequired({
                 message: "Tenant selection required",
@@ -135,54 +118,16 @@ const Registrations = Layer.unwrap(
       Layer.provide(
         TasksToolkit.toLayer({
           "tasks.create": (input) =>
-            Effect.provideService(createHandler(input), TasksRepo, repo).pipe(
-              Effect.provideService(AccessRepo, accessRepo),
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            ),
+            Effect.provideContext(createHandler(input), services),
           "tasks.delete": (input) =>
-            Effect.provideService(
-              deleteHandler(input.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            ),
+            Effect.provideContext(deleteHandler(input.id), services),
           "tasks.list": () =>
             Effect.map(
-              Effect.provideService(listHandler(), TasksRepo, repo).pipe(
-                Effect.provideService(AccessRepo, accessRepo),
-                Effect.provide(Layer.merge(AccessLiveFull, Database.layer)),
-                Effect.catchTags({
-                  ConfigError: Effect.die,
-                  DatabaseError: Effect.die,
-                  SqlError: Effect.die,
-                })
-              ),
+              Effect.provideContext(listHandler(), services),
               (tasks) => ({ tasks })
             ),
           "tasks.toggle": (input) =>
-            Effect.provideService(
-              toggleHandler(input.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            ),
+            Effect.provideContext(toggleHandler(input.id), services),
         })
       )
     );

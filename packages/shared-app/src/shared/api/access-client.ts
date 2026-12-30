@@ -5,8 +5,8 @@ import type {
   InviteRole,
   MembersViewSchema,
   PendingInviteSchema,
-  WorkspaceSummarySchema,
 } from "@ns-effect-ui/contracts";
+import type { WorkspaceSummary } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -19,6 +19,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 
 import { TokenStore } from "../auth/token-store.ts";
 import { AccessApiFailure } from "./access-failure.ts";
@@ -104,7 +105,7 @@ export interface AccessApiService {
     AccessApiFailure
   >;
   readonly listWorkspaces: Effect.Effect<
-    readonly (typeof WorkspaceSummarySchema.Type)[],
+    readonly WorkspaceSummary[],
     AccessApiFailure
   >;
   readonly previewInvite: (
@@ -290,8 +291,9 @@ export class AccessClient extends Context.Service<
       readonly pendingInvites?:
         | readonly (typeof PendingInviteSchema.Type)[]
         | undefined;
-      readonly workspaces?:
-        | readonly (typeof WorkspaceSummarySchema.Type)[]
+      readonly workspaces?: readonly WorkspaceSummary[] | undefined;
+      readonly workspacesByEmail?:
+        | Readonly<Record<string, readonly WorkspaceSummary[]>>
         | undefined;
       readonly workspacesDelayMs?: number | undefined;
       readonly workspacesFailTimes?: number | undefined;
@@ -299,63 +301,83 @@ export class AccessClient extends Context.Service<
   ) => {
     let workspacesCalls = 0;
 
-    return Layer.succeed(
+    return Layer.effect(
       AccessClient,
-      AccessClient.of({
-        acceptInvite: () =>
-          Effect.succeed({
-            orgId: "test-org",
-            roleKey: "member",
-            tenantId: "test-tenant",
-          }),
-        createInvite: (input) =>
-          Effect.succeed({
-            email: input.email,
-            expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
-            id: "test-invite",
-            roleKey: input.roleKey,
-          }),
-        listMembers:
-          initial.membersError === undefined
-            ? Effect.succeed(
-                initial.members ?? {
-                  assignableRoles: ["member"],
-                  canInvite: true,
-                  members: [],
-                  myRoleKey: "chair",
-                }
-              )
-            : Effect.fail(initial.membersError),
-        listPendingInvites:
-          initial.pendingError === undefined
-            ? Effect.succeed(initial.pendingInvites ?? [])
-            : Effect.fail(initial.pendingError),
-        listWorkspaces: Effect.suspend(() => {
-          workspacesCalls += 1;
+      Effect.gen(function* buildTest() {
+        const tokenStore = yield* TokenStore;
 
-          const loaded =
-            workspacesCalls <= (initial.workspacesFailTimes ?? 0)
-              ? Effect.fail(
-                  new AccessApiFailure({
-                    code: "unauthorized",
-                    message: "Sign in required.",
-                  })
+        return AccessClient.of({
+          acceptInvite: () =>
+            Effect.succeed({
+              orgId: "test-org",
+              roleKey: "member",
+              tenantId: "test-tenant",
+            }),
+          createInvite: (input) =>
+            Effect.succeed({
+              email: input.email,
+              expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+              id: "test-invite",
+              roleKey: input.roleKey,
+            }),
+          listMembers:
+            initial.membersError === undefined
+              ? Effect.succeed(
+                  initial.members ?? {
+                    assignableRoles: ["member"],
+                    canInvite: true,
+                    members: [],
+                    myRoleKey: "chair",
+                  }
                 )
-              : Effect.succeed(initial.workspaces ?? []);
+              : Effect.fail(initial.membersError),
+          listPendingInvites:
+            initial.pendingError === undefined
+              ? Effect.succeed(initial.pendingInvites ?? [])
+              : Effect.fail(initial.pendingError),
+          listWorkspaces: Effect.gen(function* loadWorkspaces() {
+            workspacesCalls += 1;
 
-          return initial.workspacesDelayMs === undefined
-            ? loaded
-            : loaded.pipe(Effect.delay(`${initial.workspacesDelayMs} millis`));
-        }),
-        previewInvite: () =>
-          Effect.succeed({
-            email: "invitee@example.com",
-            roleKey: "member",
-            status: "pending" as const,
-            tenantId: "test-tenant",
-            workspaceName: "Test workspace",
+            if (
+              workspacesCalls <= (initial.workspacesFailTimes ?? 0) ||
+              Option.isNone(yield* tokenStore.get)
+            ) {
+              return yield* new AccessApiFailure({
+                code: "unauthorized",
+                message: "Sign in required.",
+              });
+            }
+
+            const byEmail = initial.workspacesByEmail;
+
+            const token = yield* tokenStore.get;
+
+            const email = Option.isSome(token)
+              ? Str.replace(/^test-token-/u, "")(Redacted.value(token.value))
+              : "";
+
+            const loaded = Effect.succeed(
+              (byEmail !== undefined && byEmail[email] !== undefined
+                ? byEmail[email]
+                : initial.workspaces) ?? []
+            );
+
+            return yield* initial.workspacesDelayMs === undefined
+              ? loaded
+              : loaded.pipe(
+                  Effect.delay(`${initial.workspacesDelayMs} millis`)
+                );
           }),
-        revokeInvite: () => Effect.succeed(true),
+          previewInvite: () =>
+            Effect.succeed({
+              email: "invitee@example.com",
+              roleKey: "member",
+              status: "pending" as const,
+              tenantId: "test-tenant",
+              workspaceName: "Test workspace",
+            }),
+          revokeInvite: () => Effect.succeed(true),
+        });
       })
     );
   };

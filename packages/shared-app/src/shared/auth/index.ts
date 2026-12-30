@@ -5,12 +5,19 @@ export {
   AuthFailureReasonSchema,
   InvalidCodeReasonSchema,
   NetworkReasonSchema,
+  RejectedReasonSchema,
   UnauthorizedReasonSchema,
 } from "./auth-failure.ts";
 
 export type { AuthFailureReason } from "./auth-failure.ts";
 
 export { TokenStore } from "./token-store.ts";
+
+export { SecurityClient } from "./security-client.ts";
+
+export type { SecuritySession } from "./security-client.ts";
+
+export { formatDeviceDate } from "./user-agent.ts";
 
 export { CurrentUserQuery } from "./current-user-query.ts";
 
@@ -20,7 +27,11 @@ export { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from "./password.ts";
 
 export { SessionQuery } from "./session.ts";
 
+export { UserScopedTag } from "./user-scoped-tag.ts";
+
 export { Authenticate } from "./authenticate.ts";
+
+export { AuthCodeForm } from "./auth-code-form.ts";
 
 export { AuthLayout } from "./auth-layout.ts";
 
@@ -32,20 +43,17 @@ export { SignInWithCode } from "./sign-in-with-code.ts";
 
 export {
   AuthAddressPill,
-  AuthCodeField,
-  FocusFirstFieldMount,
   AuthStepPasswordField,
   AuthStepTextField,
   codeRequestErrorText,
-  codeVerifyErrorText,
-  formatWait,
 } from "./auth-step-ui.ts";
 
 export {
   AuthFieldError,
   AuthPasswordField,
   AuthTextField,
-  authFailureErrors,
+  authFailureMessage,
+  authFailureTarget,
   emailLooksValid,
 } from "./auth-ui.ts";
 

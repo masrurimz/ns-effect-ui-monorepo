@@ -9,7 +9,7 @@ import {
   Keyboard,
   Insets,
   SharedDomainLayer,
-  SidebarPreference,
+  Preferences,
   TokenStore,
   Viewport,
 } from "@ns-effect-ui/shared";
@@ -58,8 +58,8 @@ const AppLayer = SharedDomainLayer.pipe(
   Layer.provideMerge(LinuxPlatform.layer),
   Layer.provideMerge(Keyboard.layerTest()),
   Layer.provideMerge(Insets.layerTest),
-  Layer.provideMerge(Viewport.layerNative),
-  Layer.provideMerge(SidebarPreference.layer),
+  Layer.provideMerge(Viewport.layerDesktop),
+  Layer.provideMerge(Preferences.layerMemory),
   Layer.provideMerge(RouterStack.layer({ routes: AppRoute }))
 );
 

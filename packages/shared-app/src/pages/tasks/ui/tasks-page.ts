@@ -3,83 +3,78 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Command, Head, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { TasksQuery } from "../../../shared/api/index.ts";
+import {
+  AlertsQuery,
+  CreateTaskCommand,
+  MembersQuery,
+  ProjectsQuery,
+  TasksQuery,
+  WorkspacesQuery,
+} from "../../../shared/api/index.ts";
 import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import {
-  browserViewport,
-  FetchSnapshot,
+  Device,
+  Settings,
+  TriggerHaptic,
 } from "../../../shared/device/index.ts";
-import type { Snapshot } from "../../../shared/device/index.ts";
 import {
-  APP_TITLE,
+  compactInputFor,
   isCompact,
   pickerSurface,
   ScrollView,
 } from "../../../shared/ui/blocks/index.ts";
-import { CreateTaskCommand } from "./create-task.ts";
+import { homeWorkspaceFor } from "./home-workspace-card.ts";
 import { PendingDelete } from "./pending-delete.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { TaskComposer } from "./task-composer.ts";
+import { TaskDetail } from "./task-detail.ts";
 import { TaskViewSchema } from "./task-groups.ts";
-import { HomeMain, TaskStatus, UndoToast } from "./task-home.ts";
+import { HomeMain, TaskStatus } from "./task-home.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
 export type { TaskView } from "./task-groups.ts";
 
+const tasksStateFor = (
+  failed: boolean,
+  loaded: boolean
+): "failed" | "loading" | "ready" => {
+  if (failed) {
+    return "failed";
+  }
+
+  return loaded ? "ready" : "loading";
+};
+
 export const TasksPagePropsSchema = Schema.Struct({
-  compactMode: Schema.Boolean,
   composerOpen: Schema.Boolean,
-  hapticsEnabled: Schema.Boolean,
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
   newInHeader: Schema.Boolean,
-  syncCycle: Schema.Finite,
+  selectedTaskId: Schema.optional(Schema.NullOr(Schema.String)),
   taskError: Schema.String,
+  tenantId: Schema.String,
   view: TaskViewSchema,
-  workspaceCycle: Schema.Finite,
 });
 
 export const TasksPageModelSchema = Schema.Struct({
+  creating: Schema.Boolean,
   justFinishedTaskId: Schema.NullOr(Schema.String),
 });
 
 export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   ClickedOpenComposer: {},
-  ClickedSyncFeed: {},
-  ClickedUndo: {},
+  ClosedTaskDetail: {},
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
+  OpenedTaskDetail: { id: Schema.String, view: TaskViewSchema },
   RequestedCloseComposer: {},
   UpdatedTask: {},
 });
-
-const presentationForSnapshot = (snapshot: Snapshot | null) => {
-  const isNative = snapshot?.isNative === true;
-
-  const viewport = snapshot ?? browserViewport();
-
-  const compactInput = {
-    host: isNative ? ("device" as const) : ("web" as const),
-    pointer: viewport.pointerCoarse ? ("coarse" as const) : ("fine" as const),
-    width: viewport.width,
-  };
-
-  const phoneComposer = isCompact(compactInput);
-
-  return {
-    locale: snapshot?.locale,
-    phoneComposer,
-    renderAllRows: snapshot?.tracksScroll === false,
-    sheetEdgeToEdge: isNative,
-    surface: pickerSurface(compactInput),
-    timeZone: snapshot?.timeZone ?? "UTC",
-  };
-};
 
 export const TasksPageNoDeps = Html.component({
   events: TasksPageEventsSchema,
@@ -87,62 +82,80 @@ export const TasksPageNoDeps = Html.component({
   model: TasksPageModelSchema,
   name: "TasksPage",
   props: TasksPagePropsSchema,
-  reads: { pendingDelete: PendingDelete },
+  reads: { device: Device, pendingDelete: PendingDelete, settings: Settings },
+  restore: (model) => ({ ...model, creating: false }),
   queries: {
     currentUser: {
-      args: () => ({ cycle: 0 }),
+      args: () => ({}),
       query: CurrentUserQuery,
     },
-    snapshot: {
-      args: ({ props }) => ({ cycle: props.syncCycle }),
-      query: FetchSnapshot,
-    },
     tasks: {
-      args: ({ props }) => ({ cycle: props.workspaceCycle }),
+      args: ({ props }) => ({ tenantId: props.tenantId }),
       dropPrevious: true,
       query: TasksQuery,
     },
+    alerts: {
+      args: ({ props }) => ({ tenantId: props.tenantId }),
+      dropPrevious: true,
+      query: AlertsQuery,
+    },
+    members: {
+      args: () => ({}),
+      query: MembersQuery,
+    },
+    projects: {
+      args: ({ props }) => ({ tenantId: props.tenantId }),
+      dropPrevious: true,
+      query: ProjectsQuery,
+    },
+    workspaces: {
+      args: () => ({}),
+      query: WorkspacesQuery,
+    },
   },
 }).make({
-  head: ({ queries }) => {
-    if (AsyncResult.isSuccess(queries.tasks)) {
-      const remaining = Arr.filter(queries.tasks.value, (t) => !t.done).length;
-
-      return [
-        Head.title(remaining > 0 ? `${APP_TITLE} (${remaining})` : APP_TITLE),
-      ];
-    }
-
-    return [Head.title(APP_TITLE)];
-  },
-  init: () => ({ justFinishedTaskId: null }),
+  init: () => ({ creating: false, justFinishedTaskId: null }),
   update: {
     ClickedOpenComposer: ($) =>
       $.emit(TasksPageEventsSchema.ClickedOpenComposer()),
-    ClickedUndo: ($) => $.emit(TasksPageEventsSchema.ClickedUndo()),
-    ClickedSyncFeed: ($) =>
-      $.run(RefreshTasksCommand.make()).emit(
-        TasksPageEventsSchema.ClickedSyncFeed()
+    ClosedTaskDetail: ($) => $.emit(TasksPageEventsSchema.ClosedTaskDetail()),
+    OpenedTaskDetail: ($, { id }) =>
+      $.emit(
+        TasksPageEventsSchema.OpenedTaskDetail({ id, view: $.props.view })
       ),
-    CreatedTask: ($) => $.emit(TasksPageEventsSchema.CreatedTask()),
-    DeletedTask: ($, { id, title }) =>
-      $.emit(TasksPageEventsSchema.DeletedTask({ id, title })),
+    ClickedSyncFeed: ($) =>
+      $.run(RefreshTasksCommand.make()).run(
+        TriggerHaptic.make({ style: "tap" })
+      ),
+    CreatedTask: ($) =>
+      $.evolve({ creating: false }).emit(TasksPageEventsSchema.CreatedTask()),
     FailedTask: ($, { reason }) =>
-      $.emit(TasksPageEventsSchema.FailedTask({ reason })),
+      $.evolve({ creating: false }).emit(
+        TasksPageEventsSchema.FailedTask({ reason })
+      ),
+    DeletedTask: ($, { id, title }) =>
+      $.props.selectedTaskId === id
+        ? $.emit(TasksPageEventsSchema.DeletedTask({ id, title })).emit(
+            TasksPageEventsSchema.ClosedTaskDetail()
+          )
+        : $.emit(TasksPageEventsSchema.DeletedTask({ id, title })),
     RequestedCloseComposer: ($) =>
       $.emit(TasksPageEventsSchema.RequestedCloseComposer()),
     SubmittedDraft: ($, { dueAt, priority, tag, title }) =>
-      $.run(
-        CreateTaskCommand.make({ dueAt, priority, tag, title }).pipe(
-          Command.match({
-            onFailure: () =>
-              TasksPageMessageSchema.FailedTask({
-                reason: "The task could not be created.",
+      $.model.creating
+        ? $.model
+        : $.evolve({ creating: true }).run(
+            CreateTaskCommand.make({ dueAt, priority, tag, title }).pipe(
+              Command.match({
+                onFailure: () =>
+                  TasksPageMessageSchema.FailedTask({
+                    reason: "The task could not be created.",
+                  }),
+                onSuccess: () => TasksPageMessageSchema.CreatedTask(),
               }),
-            onSuccess: () => TasksPageMessageSchema.CreatedTask(),
-          })
-        )
-      ),
+              Command.afterRefetch("5 seconds")
+            )
+          ),
     ToggledTask: ($, { id }) => {
       const toggle = ToggleTaskCommand.make({ id }).pipe(
         Command.match({
@@ -183,20 +196,12 @@ export const TasksPageNoDeps = Html.component({
     const hidden = new Set(h.reads.pendingDelete.hiddenTaskIds);
     const tasks = Arr.filter(taskList.items, (task) => !hidden.has(task.id));
 
-    const snapshot = AsyncResult.match(h.queries.snapshot, {
-      onFailure: () => null,
-      onInitial: () => null,
-      onSuccess: ({ value }) => value,
-    });
-
-    const {
-      locale,
-      phoneComposer,
-      renderAllRows,
-      sheetEdgeToEdge,
-      surface,
-      timeZone,
-    } = presentationForSnapshot(snapshot);
+    const { device } = h.reads;
+    const { locale, timeZone } = device;
+    const compactInput = compactInputFor(device);
+    const phoneComposer = isCompact(compactInput);
+    const surface = pickerSurface(compactInput);
+    const wideDetail = !device.viewportNative && device.viewportWidth >= 1024;
 
     const now = DateTime.nowUnsafe();
 
@@ -206,6 +211,13 @@ export const TasksPageNoDeps = Html.component({
       onFailure: () => null,
       onInitial: () => null,
       onSuccess: ({ value }) => value?.name ?? null,
+    });
+
+    const workspaceCard = homeWorkspaceFor({
+      alerts: AsyncResult.value(h.queries.alerts),
+      members: AsyncResult.value(h.queries.members),
+      projects: AsyncResult.value(h.queries.projects),
+      workspaces: AsyncResult.value(h.queries.workspaces),
     });
 
     const taskStatus = TaskStatus(h, {
@@ -239,17 +251,54 @@ export const TasksPageNoDeps = Html.component({
               }),
           },
           props: {
-            hapticsEnabled: h.props.hapticsEnabled,
+            failure: model.creating ? "" : h.props.taskError,
             insetBottom: h.props.insetBottom,
+            keyboardHeight: device.keyboardVisible ? device.keyboardHeight : 0,
             locale,
             phoneComposer,
-            sheetEdgeToEdge,
+            sheetEdgeToEdge: device.viewportNative,
+            submitting: model.creating,
             surface,
             tagItems,
             timeZone,
           },
         })
       : undefined;
+
+    const selectedTaskId = h.props.selectedTaskId ?? null;
+
+    const selectedTask =
+      selectedTaskId === null
+        ? null
+        : (Option.getOrUndefined(
+            Arr.findFirst(taskList.items, (task) => task.id === selectedTaskId)
+          ) ?? null);
+
+    const detailNode =
+      selectedTaskId === null
+        ? null
+        : TaskDetail(h, {
+            key: `detail-${selectedTaskId}`,
+            onEmit: {
+              Closed: () => TasksPageEventsSchema.ClosedTaskDetail(),
+              Deleted: ({ id, title }) =>
+                TasksPageMessageSchema.DeletedTask({ id, title }),
+              Updated: () => TasksPageMessageSchema.UpdatedTask(),
+            },
+            props: {
+              insetBottom: h.props.insetBottom,
+              keyboardHeight: device.keyboardVisible
+                ? device.keyboardHeight
+                : 0,
+              locale,
+              panel: wideDetail,
+              selected: selectedTask,
+              selectedTaskId,
+              surface,
+              tasksState: tasksStateFor(tasksFailed, tasksLoaded),
+              timeZone,
+            },
+          });
 
     const scrollView = () =>
       ScrollView(h, {
@@ -267,29 +316,40 @@ export const TasksPageNoDeps = Html.component({
       );
     }
 
-    return h.div.class("relative h-full w-full").children(
-      scrollView().children(
-        HomeMain(h, {
-          compact: phoneComposer,
-          compactRows: h.props.compactMode,
-          justFinishedTaskId: model.justFinishedTaskId,
-          loaded: taskList.loaded,
-          locale,
-          newInHeader: h.props.newInHeader,
-          now,
-          renderAll: renderAllRows,
-          status: taskStatus,
-          tasks,
-          timeZone,
-          userName,
-          view: h.props.view,
-        })
-      ),
-      UndoToast(h, {
-        bottom: h.props.insetBottom + (h.props.newInHeader ? 26 : 130),
-        title: h.reads.pendingDelete.undoTask?.title ?? null,
-      }),
-      composerNode
-    );
+    const home = HomeMain(h, {
+      compact: phoneComposer,
+      compactRows: h.reads.settings.compactList,
+      justFinishedTaskId: model.justFinishedTaskId,
+      loaded: taskList.loaded,
+      locale,
+      newInHeader: h.props.newInHeader,
+      now,
+      renderAll: !device.tracksScroll,
+      selectedTaskId,
+      status: taskStatus,
+      tasks,
+      timeZone,
+      userName,
+      view: h.props.view,
+      workspaceCard,
+    });
+
+    if (detailNode !== null && wideDetail) {
+      return scrollView().children(
+        h.div
+          .class(
+            "flex min-h-full w-full flex-row items-stretch gap-4 px-4 py-4"
+          )
+          .children(h.div.class("min-w-0 flex-1").children(home), detailNode)
+      );
+    }
+
+    if (detailNode !== null) {
+      return scrollView().children(detailNode);
+    }
+
+    return h.div
+      .class("relative h-full w-full")
+      .children(scrollView().children(home), composerNode);
   },
 });

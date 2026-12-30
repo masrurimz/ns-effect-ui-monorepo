@@ -1,10 +1,15 @@
-import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
-import { Component, Mount } from "effect/ui";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import { Drawer } from "effect/ui/kit";
 
 import { cn } from "#lib/cn";
+import {
+  DrawerBackdrop,
+  DrawerPopup,
+  DrawerTitle,
+  DrawerViewport,
+} from "#ui/drawer";
 
 import type { ShellMode } from "../../../device/shell-mode.ts";
 import type { HueClass } from "../../../lib/hue.ts";
@@ -22,47 +27,7 @@ import type { SidebarRailOptions } from "./sidebar-rail.ts";
 import { WorkspaceSheet } from "./workspace-switcher.ts";
 import type { WorkspaceSheetOptions } from "./workspace-switcher.ts";
 
-const firstControlIn = (node: Element): HTMLElement | null => {
-  for (let index = 0; index < node.children.length; index += 1) {
-    const child = node.children.item(index);
-
-    if (child === null) {
-      continue;
-    }
-
-    if (
-      child instanceof HTMLElement &&
-      (child.tagName === "BUTTON" || child.tagName === "A")
-    ) {
-      return child;
-    }
-
-    const nested = firstControlIn(child);
-
-    if (nested !== null) {
-      return nested;
-    }
-  }
-
-  return null;
-};
-
-const FocusFirstControlMountFactory = Mount.make(
-  "ShellFocusFirstControl",
-  { args: {} },
-  (node: Element) =>
-    Effect.sync(() => {
-      const control = firstControlIn(node);
-
-      if (control !== null) {
-        control.focus();
-      }
-    })
-);
-
-const FocusFirstControlMount = FocusFirstControlMountFactory({}).pipe(
-  Mount.map(() => Component.noop)
-);
+const ignoreDrawerEvent = (): undefined => undefined;
 
 export type { MenuSheetOptions } from "./menu-sheet.ts";
 
@@ -157,7 +122,6 @@ export const Shell = <Msg, Page = string>(
   const panel = h.div
     .key("shell-panel")
     .id("shell-panel")
-    .attr("inert", mode === "over" ? "" : undefined)
     .class(cn(panelKinds[panelKind], "[view-transition-name:shell-panel]"))
     .children(
       options.body,
@@ -166,30 +130,36 @@ export const Shell = <Msg, Page = string>(
         : null
     );
 
+  const openSidebarNode =
+    openSidebar === null
+      ? null
+      : SidebarOpen(h, {
+          accountHref: openSidebar.accountHref,
+          accountPage: openSidebar.accountPage,
+          back: openSidebar.back,
+          groups: openSidebar.groups,
+          hue: openSidebar.hue,
+          kind: openSidebar.kind,
+          messages: openSidebar.messages,
+          name: openSidebar.name,
+          switcher: openSidebar.switcher,
+          tile: openSidebar.tile,
+          touchTargets: openSidebar.touchTargets,
+          user: openSidebar.user,
+          workspaceOpen: openSidebar.workspaceOpen,
+        });
+
   let frame;
 
   if (mode === "open" && openSidebar !== null) {
-    frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
-      h.div
-        .class("w-66 shrink-0 [view-transition-name:shell-sidebar]")
-        .children(
-          SidebarOpen(h, {
-            accountHref: openSidebar.accountHref,
-            accountPage: openSidebar.accountPage,
-            back: openSidebar.back,
-            groups: openSidebar.groups,
-            kind: openSidebar.kind,
-            messages: openSidebar.messages,
-            name: openSidebar.name,
-            switcher: openSidebar.switcher,
-            tile: openSidebar.tile,
-            touchTargets: openSidebar.touchTargets,
-            user: openSidebar.user,
-            workspaceOpen: openSidebar.workspaceOpen,
-          })
-        ),
-      panel
-    );
+    frame = h.div
+      .class("flex h-full w-full min-w-0 flex-1")
+      .children(
+        h.div
+          .class("w-66 shrink-0 [view-transition-name:shell-sidebar]")
+          .children(openSidebarNode),
+        panel
+      );
   } else if (mode === "rail" && railSidebar !== null) {
     frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
       h.div.class("shrink-0 [view-transition-name:shell-sidebar]").children(
@@ -199,6 +169,7 @@ export const Shell = <Msg, Page = string>(
           back: railSidebar.back,
           compact: railSidebar.compact,
           groups: railSidebar.groups,
+          hue: railSidebar.hue,
           kind: railSidebar.kind,
           messages: railSidebar.messages,
           name: railSidebar.name,
@@ -213,38 +184,41 @@ export const Shell = <Msg, Page = string>(
       panel
     );
   } else if (mode === "over" && openSidebar !== null) {
-    frame = h.div.class("relative flex h-full w-full flex-col").children(
+    frame = h.div.class("flex h-full w-full flex-col").children(
       panel,
-      h.div
-        .attr("data-shell-float", "true")
-        .class("absolute inset-0 z-40")
-        .children(
-          h.div
-            .attr("aria-hidden", "true")
-            .class("absolute inset-0 bg-scrim scrim-in")
-            .on("click", () => messages.onCloseOver),
-          h.div
-            .class(
-              "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float [view-transition-name:shell-sidebar]"
+      Drawer(h, {
+        onEmit: {
+          RequestedClose: () => messages.onCloseOver,
+          RequestedOpen: ignoreDrawerEvent,
+          Settled: ignoreDrawerEvent,
+          Snapped: ignoreDrawerEvent,
+        },
+        props: {
+          id: "shell-sidebar-drawer",
+          open: true,
+          swipeDirection: "left",
+          triggerId: "shell-sidebar-toggle",
+        },
+        view: (drawer) => {
+          const portal = drawer.portal(h.div);
+
+          if (portal === undefined) {
+            return h.div;
+          }
+
+          return portal.children(
+            DrawerBackdrop(h, drawer),
+            DrawerViewport(h, drawer).children(
+              DrawerPopup(h, drawer, { variant: "floating" }).children(
+                DrawerTitle(h, drawer, { variant: "hidden" }).children(
+                  openSidebar.kind
+                ),
+                openSidebarNode
+              )
             )
-            .onMount(FocusFirstControlMount)
-            .children(
-              SidebarOpen(h, {
-                accountHref: openSidebar.accountHref,
-                accountPage: openSidebar.accountPage,
-                back: openSidebar.back,
-                groups: openSidebar.groups,
-                kind: openSidebar.kind,
-                messages: openSidebar.messages,
-                name: openSidebar.name,
-                switcher: openSidebar.switcher,
-                tile: openSidebar.tile,
-                touchTargets: openSidebar.touchTargets,
-                user: openSidebar.user,
-                workspaceOpen: openSidebar.workspaceOpen,
-              })
-            )
-        )
+          );
+        },
+      })
     );
   } else {
     frame = h.div.class("flex h-full w-full flex-col").children(
@@ -288,7 +262,6 @@ export const Shell = <Msg, Page = string>(
         user: menuSheet.user,
       }),
       SearchDialog(h, {
-        activeIndex: searchDialog.activeIndex,
         edgeToEdge: searchDialog.edgeToEdge,
         insetBottom: searchDialog.insetBottom,
         groups: searchDialog.groups,

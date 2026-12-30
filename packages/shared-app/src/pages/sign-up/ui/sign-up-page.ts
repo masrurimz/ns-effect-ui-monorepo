@@ -1,35 +1,60 @@
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, UiSchema } from "effect/ui";
+import { Command, UiSchema, Validation } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Form } from "effect/ui/kit";
 
 import { Button } from "#ui/button";
 
 import {
   AuthFailureReasonSchema,
-  AuthFieldError,
   AuthLayout,
   AuthPasswordField,
   AuthTextField,
   Authenticate,
   MIN_PASSWORD_LENGTH,
   PASSWORD_TOO_SHORT,
-  authFailureErrors,
-  emailLooksValid,
+  authFailureMessage,
+  authFailureTarget,
 } from "../../../shared/auth/index.ts";
 
 export const SignUpPagePropsSchema = Schema.Struct({});
 
+const SignUpValidation = Validation.make({
+  email: {
+    required: "Enter your email.",
+    rules: [[(value) => emailIsValid(value), "Enter a valid email address."]],
+  },
+  name: { required: "Enter your name." },
+  password: {
+    value: Schema.Redacted(Schema.String),
+    required: "Choose a password",
+    rules: [
+      [
+        (password) => Redacted.value(password).length >= MIN_PASSWORD_LENGTH,
+        PASSWORD_TOO_SHORT,
+      ],
+    ],
+  },
+});
+
+const emailIsValid = (value: string) => {
+  const email = Str.trim(value);
+
+  return email !== "" && Str.includes(email, "@");
+};
+
+const blankForm = SignUpValidation.init({
+  email: "",
+  name: "",
+  password: Redacted.make(""),
+});
+
 export const SignUpPageModelSchema = Schema.Struct({
-  busy: Schema.Boolean,
-  email: Schema.String,
-  emailError: Schema.String,
-  formError: Schema.String,
-  name: Schema.String,
-  nameError: Schema.String,
-  password: Schema.Redacted(Schema.String),
-  passwordError: Schema.String,
+  form: SignUpValidation.State,
+  saving: Schema.Boolean,
   showPassword: Schema.Boolean,
 });
 
@@ -41,12 +66,14 @@ export const SignUpPageEventsSchema = UiSchema.TaggedEnum({
 export const SignUpPageMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   AuthenticationFailed: { reason: AuthFailureReasonSchema },
-  ClickedAuthenticate: {},
+  ChangedField: {
+    name: Schema.Literals(["email", "name"]),
+    value: Schema.String,
+  },
+  ChangedPassword: { value: Schema.Redacted(Schema.String) },
   ClickedSignIn: {},
-  EmailUpdated: { value: Schema.String },
-  NameUpdated: { value: Schema.String },
-  PasswordUpdated: { value: Schema.Redacted(Schema.String) },
-  TogglePasswordVisibility: {},
+  SubmittedForm: {},
+  ToggledPasswordVisibility: {},
 });
 
 export const SignUpPageNoDeps = Html.component({
@@ -55,152 +82,136 @@ export const SignUpPageNoDeps = Html.component({
   model: SignUpPageModelSchema,
   name: "SignUpPage",
   props: SignUpPagePropsSchema,
+  restore: (model) => ({ ...model, saving: false }),
 }).make({
-  init: () => ({
-    busy: false,
-    email: "",
-    emailError: "",
-    formError: "",
-    name: "",
-    nameError: "",
-    password: Redacted.make(""),
-    passwordError: "",
-    showPassword: false,
-  }),
+  init: () => ({ form: blankForm, saving: false, showPassword: false }),
   update: {
     Authenticated: ($) => $.emit(SignUpPageEventsSchema.Authenticated()),
-    AuthenticationFailed: ($, { reason }) => {
-      const errors = authFailureErrors(reason);
-
-      return $.evolve({ busy: false, ...errors });
-    },
-    ClickedAuthenticate: ($) => {
-      if ($.model.busy) {
-        return $.model;
-      }
-
-      const name = Str.trim($.model.name);
-
-      const email = Str.trim($.model.email);
-
-      const nameError = name === "" ? "Enter your name." : "";
-
-      const emailError = email === "" ? "Enter your email." : "";
-
-      const passwordError =
-        Redacted.value($.model.password).length < MIN_PASSWORD_LENGTH
-          ? PASSWORD_TOO_SHORT
-          : "";
-
-      if (nameError !== "" || emailError !== "" || passwordError !== "") {
-        return $.evolve({
-          emailError,
-          formError: "",
-          nameError,
-          passwordError,
-        });
-      }
-
-      return $.evolve({
-        busy: true,
-        emailError: "",
-        formError: "",
-        nameError: "",
-        passwordError: "",
-      }).run(
-        Authenticate.make({
-          email,
-          mode: "sign-up",
-          name,
-          password: $.model.password,
-        }).pipe(
-          Command.match({
-            onFailure: (error) =>
-              SignUpPageMessageSchema.AuthenticationFailed({
-                reason: error.reason,
-              }),
-            onSuccess: () => SignUpPageMessageSchema.Authenticated(),
-          })
-        )
-      );
-    },
+    AuthenticationFailed: ($, { reason }) =>
+      $.evolve({
+        saving: false,
+        form: SignUpValidation.reject($.model.form, {
+          [authFailureTarget(reason)]: [authFailureMessage(reason)],
+        }),
+      }),
+    ChangedField: ($, { name, value }) =>
+      $.evolve({ form: SignUpValidation.change($.model.form, name, value) }),
+    ChangedPassword: ($, { value }) =>
+      $.evolve({
+        form: SignUpValidation.change($.model.form, "password", value),
+      }),
     ClickedSignIn: ($) => $.emit(SignUpPageEventsSchema.RequestedSignIn()),
-    EmailUpdated: ($, { value }) => $.evolve({ email: value, emailError: "" }),
-    NameUpdated: ($, { value }) => $.evolve({ name: value, nameError: "" }),
-    PasswordUpdated: ($, { value }) =>
-      $.evolve({ formError: "", password: value, passwordError: "" }),
-    TogglePasswordVisibility: ($) =>
+    SubmittedForm: ($) => {
+      const form = SignUpValidation.submit(
+        SignUpValidation.reject($.model.form, {
+          email: [],
+          name: [],
+          password: [],
+        })
+      );
+
+      return Option.match(SignUpValidation.validate(form).value, {
+        onNone: () => $.evolve({ form }),
+        onSome: ({ email, name, password }) =>
+          $.model.saving
+            ? $.model
+            : $.evolve({ form, saving: true }).run(
+                Authenticate.make({
+                  email: Str.trim(email),
+                  mode: "sign-up",
+                  name: Str.trim(name),
+                  password,
+                }).pipe(
+                  Command.match({
+                    onFailure: (error) =>
+                      SignUpPageMessageSchema.AuthenticationFailed({
+                        reason: error.reason,
+                      }),
+                    onSuccess: () => SignUpPageMessageSchema.Authenticated(),
+                  })
+                )
+              ),
+      });
+    },
+    ToggledPasswordVisibility: ($) =>
       $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
+    const { fields } = SignUpValidation.validate(model.form);
+
+    const progress =
+      (Str.trim(fields.name.value) === "" ? 0 : 2) +
+      (emailIsValid(fields.email.value) ? 2 : 0) +
+      (Redacted.value(fields.password.value).length >= MIN_PASSWORD_LENGTH
+        ? 2
+        : 0);
+
     return AuthLayout(h, {
       detail: null,
-      progress:
-        (Str.trim(model.name) === "" ? 0 : 2) +
-        (emailLooksValid(model.email) ? 2 : 0) +
-        (Redacted.value(model.password).length >= MIN_PASSWORD_LENGTH ? 2 : 0),
+      progress,
       title: "Create your account",
       children: [
-        h.form
-          .class("flex flex-col gap-5")
-          .on("submit", SignUpPageMessageSchema.ClickedAuthenticate())
-          .children(
-            AuthTextField(h, {
-              autocomplete: "name",
-              error: model.nameError,
-              id: "name-input",
-              inputType: "text",
-              label: "Name",
-              name: "name",
-              onInput: (value) =>
-                SignUpPageMessageSchema.NameUpdated({ value }),
-              placeholder: "Your name",
-              value: model.name,
-            }),
-            AuthTextField(h, {
-              autocomplete: "email",
-              error: model.emailError,
-              id: "email-input",
-              inputType: "email",
-              label: "Email",
-              name: "email",
-              onInput: (value) =>
-                SignUpPageMessageSchema.EmailUpdated({ value }),
-              placeholder: "you@example.com",
-              value: model.email,
-            }),
-            AuthPasswordField(h, {
-              autocomplete: "new-password",
-              error: model.passwordError,
-              id: "password-input",
-              label: "Password",
-              name: "password",
-              onInput: (value) =>
-                SignUpPageMessageSchema.PasswordUpdated({
-                  value: Redacted.make(value),
-                }),
-              onToggleVisibility:
-                SignUpPageMessageSchema.TogglePasswordVisibility(),
-              placeholder: "Choose a password",
-              showLengthHint: true,
-              showPassword: model.showPassword,
-              value: Redacted.value(model.password),
-            }),
-            model.formError === ""
-              ? null
-              : AuthFieldError(h, {
-                  id: "sign-up-form-error",
-                  text: model.formError,
-                }),
-            Button(h, {
-              class: "w-full",
-              props: { disabled: model.busy, type: "submit" },
-              size: "touch-lg",
-            })
-              .id("submit-auth-btn")
-              .attr("aria-busy", model.busy ? "true" : "false")
-              .children(model.busy ? "Creating account…" : "Create account")
-          ),
+        Form(h, {
+          onEmit: { Submitted: () => SignUpPageMessageSchema.SubmittedForm() },
+          view: (form) =>
+            form.root(h.form.class("flex flex-col gap-5")).children(
+              AuthTextField(h, {
+                autocomplete: "name",
+                field: fields.name,
+                id: "name-input",
+                inputType: "text",
+                label: "Name",
+                name: "name",
+                onInput: (value) =>
+                  SignUpPageMessageSchema.ChangedField({
+                    name: "name",
+                    value,
+                  }),
+                placeholder: "Your name",
+                value: fields.name.value,
+              }),
+              AuthTextField(h, {
+                autocomplete: "email",
+                field: fields.email,
+                id: "email-input",
+                inputType: "email",
+                label: "Email",
+                name: "email",
+                onInput: (value) =>
+                  SignUpPageMessageSchema.ChangedField({
+                    name: "email",
+                    value,
+                  }),
+                placeholder: "you@example.com",
+                value: fields.email.value,
+              }),
+              AuthPasswordField(h, {
+                autocomplete: "new-password",
+                field: fields.password,
+                id: "password-input",
+                label: "Password",
+                name: "password",
+                onInput: (value) =>
+                  SignUpPageMessageSchema.ChangedPassword({
+                    value: Redacted.make(value),
+                  }),
+                onToggleVisibility:
+                  SignUpPageMessageSchema.ToggledPasswordVisibility(),
+                placeholder: "Choose a password",
+                showLengthHint: true,
+                showPassword: model.showPassword,
+                value: fields.password.value,
+              }),
+              Button(h, {
+                class: "w-full",
+                loading: model.saving,
+                props: { type: "submit" },
+                size: "touch-lg",
+              })
+                .id("submit-auth-btn")
+                .children(model.saving ? "Creating account…" : "Create account")
+            ),
+        }),
         h.p.class("text-center text-sm text-muted-foreground").children(
           "Have an account? ",
           Button(h, {

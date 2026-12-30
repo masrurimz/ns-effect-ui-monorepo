@@ -1,5 +1,8 @@
 import { Access } from "@ns-effect-ui/access";
+import * as Arr from "effect/Array";
+import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 const UserId = Schema.String;
 
@@ -7,6 +10,12 @@ export const model = Access.model(
   {
     actions: {
       "delegation.create": { hierarchy: "ref", kind: "write", on: "Org" },
+      "file.create": { hierarchy: "ledger", kind: "create", on: "Org" },
+      "file.delete": { hierarchy: "ledger", kind: "write", on: "File" },
+      "file.read": { hierarchy: "ledger", kind: "read", on: "File" },
+      "invoice.create": { hierarchy: "ledger", kind: "create", on: "Org" },
+      "invoice.decide": { hierarchy: "ledger", kind: "write", on: "Invoice" },
+      "invoice.read": { hierarchy: "ledger", kind: "read", on: "Invoice" },
       "org.create": { hierarchy: "ref", kind: "create", on: "Org" },
       "org.invite": {
         allHierarchies: true,
@@ -43,10 +52,29 @@ export const model = Access.model(
         kind: "write",
         on: "Org",
       },
+      "org.update": { hierarchy: "ref", kind: "write", on: "Org" },
+      "project.archive": {
+        hierarchy: "ledger",
+        kind: "write",
+        on: "Project",
+      },
+      "project.create": { hierarchy: "ledger", kind: "create", on: "Org" },
+      "project.money.read": {
+        hierarchy: "ledger",
+        kind: "read",
+        on: "Project",
+      },
+      "project.read": { hierarchy: "ledger", kind: "read", on: "Project" },
+      "project.update": {
+        hierarchy: "ledger",
+        kind: "write",
+        on: "Project",
+      },
       "task.create": { hierarchy: "ledger", kind: "create", on: "Org" },
       "task.delete": { hierarchy: "ledger", kind: "write", on: "Task" },
       "task.read": { hierarchy: "ledger", kind: "read", on: "Task" },
       "task.toggle": { hierarchy: "ledger", kind: "write", on: "Task" },
+      "task.update": { hierarchy: "ledger", kind: "write", on: "Task" },
     },
     ceiling: "chair",
     hierarchies: {
@@ -70,9 +98,15 @@ export const model = Access.model(
       "org.seat.assign_officer",
       "org.seat.remove",
       "delegation.create",
+      "org.update",
+      "project.archive",
+      "project.create",
     ],
     resources: {
+      File: { owner: true, read: "file.read" },
+      Invoice: { facts: ["status"], owner: true, read: "invoice.read" },
       Org: { read: "org.read" },
+      Project: { facts: ["archived"], owner: true, read: "project.read" },
       Task: { facts: ["done"], owner: true, read: "task.read" },
     },
   },
@@ -91,6 +125,12 @@ export const model = Access.model(
     roles: {
       chair: {
         "delegation.create": "subtree",
+        "file.create": "subtree",
+        "file.delete": "subtree",
+        "file.read": "subtree",
+        "invoice.create": "subtree",
+        "invoice.decide": "subtree",
+        "invoice.read": "subtree",
         "org.create": "subtree",
         "org.invite": "subtree",
         "org.read": "tree",
@@ -99,28 +139,49 @@ export const model = Access.model(
         "org.seat.assign_member": "subtree",
         "org.seat.assign_officer": "subtree",
         "org.seat.remove": "subtree",
+        "org.update": "own_org",
+        "project.archive": "subtree",
+        "project.create": "subtree",
+        "project.money.read": "subtree",
+        "project.read": "subtree",
+        "project.update": "subtree",
         "task.create": "subtree",
         "task.delete": "subtree",
         "task.read": "subtree",
         "task.toggle": "subtree",
+        "task.update": "subtree",
       },
       member: {
         "delegation.create": "own_org",
+        "file.create": "own_org",
+        "file.delete": "self",
+        "file.read": "own_org",
         "org.read": "tree",
+        "project.read": "own_org",
         "task.create": "own_org",
         "task.delete": "self",
         "task.read": "own_org",
         "task.toggle": "self",
+        "task.update": "self",
       },
       officer: {
         "delegation.create": "own_org",
+        "file.create": "own_org",
+        "file.delete": "own_org",
+        "file.read": "subtree",
+        "invoice.create": "own_org",
+        "invoice.read": "own_org",
         "org.invite": "own_org",
         "org.read": "tree",
         "org.seat.assign_member": "own_org",
+        "project.money.read": "own_org",
+        "project.read": "subtree",
+        "project.update": "own_org",
         "task.create": "own_org",
         "task.delete": "self",
         "task.read": "subtree",
         "task.toggle": "own_org",
+        "task.update": "own_org",
       },
     },
   })
@@ -138,6 +199,34 @@ export const roleRank = (roleKey: string) => {
   }
 
   return 2;
+};
+
+export const defaultPlace = (
+  seats: readonly {
+    readonly orgId: string;
+    readonly roleKey: string;
+    readonly ledgerPath: string;
+  }[]
+): string | null => {
+  type Seat = (typeof seats)[number];
+
+  const [chosen] = Arr.sort(
+    seats,
+    Order.combine(
+      Order.mapInput(Order.Number, (seat: Seat) =>
+        Arr.length(Str.split(seat.ledgerPath, "."))
+      ),
+      Order.combine(
+        Order.mapInput(Order.Number, (seat: Seat) => roleRank(seat.roleKey)),
+        Order.mapInput(
+          Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+          (seat: Seat) => seat.orgId
+        )
+      )
+    )
+  );
+
+  return chosen?.orgId ?? null;
 };
 
 export const assignActionForRole = (roleKey: string) => {

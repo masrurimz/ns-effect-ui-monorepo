@@ -5,8 +5,10 @@ import { House } from "lucide";
 
 import { isBranch, openPage, resolveNav, spaceItems } from "./nav-model.ts";
 import type { NavNode, NavSpace } from "./nav-model.ts";
-import { pageOf, spaces } from "./spaces.ts";
+import { emptyBadges, pageOf, spacesFor } from "./spaces.ts";
 import type { AppPage } from "./spaces.ts";
+
+const spaces = spacesFor([], emptyBadges);
 
 type DeepPage = "Home" | "Invoices" | "Monthly" | "Suppliers" | "You";
 
@@ -41,15 +43,19 @@ const deep: readonly NavSpace<DeepPage>[] = [
         label: null,
       },
     ],
+    hue: null,
     id: "work",
     kind: "Workspace",
+    name: null,
     parent: null,
   },
   {
     groups: [{ items: [leaf("You")], label: null }],
+    hue: null,
     id: "you",
     kind: "You",
-    parent: "work",
+    name: null,
+    parent: { id: "work", page: "Home" },
   },
 ];
 
@@ -75,18 +81,22 @@ describe("resolveNav", () => {
     ]);
     assert.deepStrictEqual(
       nav.up,
-      Option.some({ label: Option.some("Money"), page: "Invoices" })
+      Option.some({
+        label: Option.some("Money"),
+        page: "Invoices",
+        projectId: undefined,
+      })
     );
   });
 
   it("goes up from a nested space to its parent space, and nowhere from the root", () => {
     assert.deepStrictEqual(
       at(deep, "Invoices").up,
-      Option.some({ label: Option.none(), page: "Home" })
+      Option.some({ label: Option.none(), page: "Home", projectId: undefined })
     );
     assert.deepStrictEqual(
       at(deep, "You").up,
-      Option.some({ label: Option.none(), page: "Home" })
+      Option.some({ label: Option.none(), page: "Home", projectId: undefined })
     );
     assert.deepStrictEqual(at(deep, "Home").up, Option.none());
   });
@@ -103,9 +113,13 @@ describe("the app menu", () => {
     }
   });
 
-  it("keeps the new task form and unknown addresses under Home", () => {
-    assert.strictEqual(pageOf("NewTask"), "Home");
-    assert.strictEqual(pageOf("NotFound"), "Home");
+  it("maps task and home routes, and leaves unknown addresses unmapped", () => {
+    assert.strictEqual(pageOf("NewTask"), null);
+    assert.strictEqual(pageOf("NotFound"), null);
     assert.strictEqual(pageOf("TasksDone"), "TasksDone");
+    assert.strictEqual(
+      pageOf("ProjectMoneyReportsMonthly"),
+      "ProjectMoneyReportsMonthly"
+    );
   });
 });

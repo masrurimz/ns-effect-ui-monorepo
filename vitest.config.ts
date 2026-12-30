@@ -41,6 +41,7 @@ export default defineConfig({
     ],
   },
   test: {
+    env: { TZ: "UTC" },
     include: [
       "packages/**/*.test.ts",
       "apps/mobile/*.test.ts",

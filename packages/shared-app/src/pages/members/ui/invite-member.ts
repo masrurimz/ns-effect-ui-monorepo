@@ -7,6 +7,7 @@ import { Command } from "effect/ui";
 import {
   AccessApiFailure,
   AccessClient,
+  AlertsTag,
   MembersQuery,
   PendingInvitesQuery,
 } from "../../../shared/api/index.ts";
@@ -16,7 +17,7 @@ export class InviteMember extends Command.Service<InviteMember>()(
   {
     args: { email: Schema.String, roleKey: InviteRoleSchema },
     error: AccessApiFailure,
-    invalidates: () => [MembersQuery, PendingInvitesQuery],
+    invalidates: () => [MembersQuery, PendingInvitesQuery, AlertsTag],
   }
 ) {
   static readonly layer = this.toLayer(

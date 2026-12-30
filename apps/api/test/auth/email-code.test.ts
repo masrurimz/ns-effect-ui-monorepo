@@ -54,6 +54,7 @@ const postAuth = Effect.fn("postAuth")(function* postAuth(
 
   return {
     contentType: response.headers["content-type"] ?? "",
+    token: response.headers["set-auth-token"] ?? "",
     status: response.status,
     text: yield* response.text,
   };
@@ -378,7 +379,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           expect(body.user.emailVerified).toBe(true);
           expect(body.user.name).toBe("");
 
-          const session = yield* getAuth("/get-session", body.token);
+          const session = yield* getAuth("/get-session", signedIn.token);
 
           expect(session.text).toContain(email);
 
@@ -389,12 +390,12 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           const named = yield* postAuth(
             "/update-user",
             { name: "Code Person" },
-            body.token
+            signedIn.token
           );
 
           expect(named.status).toBe(200);
 
-          const afterName = yield* getAuth("/get-session", body.token);
+          const afterName = yield* getAuth("/get-session", signedIn.token);
 
           expect(afterName.text).toContain('"name":"Code Person"');
         })

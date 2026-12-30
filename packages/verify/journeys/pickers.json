@@ -6,7 +6,7 @@
   { "do": "click", "label": "Sign in" },
   { "do": "expect", "label": "New task details" },
   { "do": "click", "label": "Account" },
-  { "do": "click", "text": "Settings" },
+  { "do": "click", "text": "Look" },
   { "do": "expectThumbInside", "label": "Compact list" },
   { "do": "back" },
   { "do": "foreground" },

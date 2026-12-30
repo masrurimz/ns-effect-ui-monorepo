@@ -6,7 +6,13 @@ import { ListChecks, Plus } from "lucide";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 
-import { LucideIcon, Page } from "../../../shared/ui/blocks/index.ts";
+import {
+  LucideIcon,
+  Page,
+  ProgressCard,
+} from "../../../shared/ui/blocks/index.ts";
+import { HomeWorkspaceCard } from "./home-workspace-card.ts";
+import type { HomeWorkspaceCardOptions } from "./home-workspace-card.ts";
 import {
   dateLabelFor,
   dueLabeller,
@@ -73,108 +79,19 @@ const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskView) =>
         .children(emptyCopy[view].sentence)
     );
 
-const ProgressCard = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
+const TodayProgress = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
   const { done, total } = progress;
-
   const left = total - done;
 
-  const radius = 16;
-
-  const length = 2 * Math.PI * radius;
-
-  const share = total === 0 ? 0 : Math.min(done / total, 1);
-
-  const circle = { cx: "20", cy: "20", r: String(radius) };
-
-  const layer = {
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": "4",
-    viewBox: "0 0 40 40",
-  };
-
-  const ring = h.div
-    .attrs({ "aria-label": `${done} of ${total} done`, role: "img" })
-    .class("relative size-12 shrink-0")
-    .children(
-      h.svg
-        .attrs(layer)
-        .class("absolute inset-0 size-12 text-border")
-        .children(h.circle.attrs(circle)),
-      h.svg
-        .attrs(layer)
-        .class("absolute inset-0 size-12 text-primary")
-        .children(
-          h.circle.attrs({
-            ...circle,
-            "stroke-dasharray": `${length * share} ${length}`,
-            "stroke-linecap": "round",
-            transform: "rotate(-90 20 20)",
-          })
-        )
-    );
-
-  return Card(h, { size: "list" }).children(
-    h.div
-      .class("flex min-w-0 flex-row items-center gap-4 px-4 py-3")
-      .children(
-        ring,
-        h.div
-          .class("flex min-w-0 flex-col")
-          .children(
-            h.p
-              .class("m-0 text-base leading-6 font-semibold text-foreground")
-              .children(
-                left === 0 ? "All done for today" : `${left} left for today`
-              ),
-            h.p
-              .id("task-progress")
-              .class("m-0 text-sm leading-5 text-muted-foreground tabular-nums")
-              .children(`${done} of ${total} done`)
-          )
-      )
-  );
+  return ProgressCard(h, {
+    detail: `${done} of ${total} done`,
+    detailId: "task-progress",
+    done,
+    label: "Done today",
+    title: left === 0 ? "All done for today" : `${left} left for today`,
+    total,
+  });
 };
-
-export const UndoToast = (
-  h: Html.H<TasksPageMessage>,
-  options: {
-    readonly bottom: number;
-    readonly title: string | null;
-  }
-) =>
-  h.div
-    .id("undo-toast")
-    .attr("role", "status")
-    .class(
-      "pointer-events-none absolute inset-x-0 flex flex-row justify-center px-4"
-    )
-    .style({ bottom: `${options.bottom}px` })
-    .children(
-      options.title === null
-        ? null
-        : h.div
-            .class(
-              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-xl bg-foreground pe-2 ps-4 text-sm text-background shadow-float ring-1 ring-foreground/10"
-            )
-            .children(
-              h.span
-                .class("min-w-0 flex-1 truncate")
-                .children(`Deleted “${options.title}”`),
-              Button(h, {
-                class: "shrink-0",
-                onPress: TasksPageMessageSchema.ClickedUndo(),
-                size: "touch-link",
-                variant: "link",
-              })
-                .id("undo-delete-btn")
-                .children(
-                  h.span
-                    .class("text-background underline underline-offset-4")
-                    .children("Undo")
-                )
-            )
-    );
 
 export const TaskStatus = (
   h: Html.H<TasksPageMessage>,
@@ -237,19 +154,6 @@ const viewTitles: Record<TaskView, string> = {
   upcoming: "Upcoming",
 };
 
-const homeDate = (
-  h: Html.H<TasksPageMessage>,
-  options: {
-    readonly locale: string | undefined;
-    readonly now: DateTime.Utc;
-    readonly timeZone: string;
-  }
-) =>
-  h.p
-    .id("home-date")
-    .class("m-0 mt-0.5 min-w-0 wrap-anywhere text-body text-muted-foreground")
-    .children(dateLabelFor(options.now, options.timeZone, options.locale));
-
 export interface HomeOptions {
   readonly compact: boolean;
   readonly compactRows: boolean;
@@ -259,11 +163,13 @@ export interface HomeOptions {
   readonly newInHeader: boolean;
   readonly now: DateTime.Utc;
   readonly renderAll: boolean;
+  readonly selectedTaskId: string | null;
   readonly status: ReturnType<typeof TaskStatus>;
   readonly tasks: readonly Task[];
   readonly timeZone: string;
   readonly userName: string | null;
   readonly view: TaskView;
+  readonly workspaceCard: HomeWorkspaceCardOptions | null;
 }
 
 export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
@@ -278,6 +184,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     itemSize: options.compactRows ? 53 : 62,
     justFinishedTaskId: options.justFinishedTaskId,
     renderAll: options.renderAll,
+    selectedTaskId: options.selectedTaskId,
   };
 
   const isEmpty = viewTasks.groups.length === 0 && viewTasks.done.length === 0;
@@ -297,11 +204,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     view === "home" ? homeProgress(grouped, now, timeZone) : null;
 
   const progress =
-    todayProgress === null
-      ? null
-      : h.aside
-          .class("order-first w-full min-w-0 lg:order-2 lg:w-80 lg:shrink-0")
-          .children(ProgressCard(h, todayProgress));
+    todayProgress === null ? null : TodayProgress(h, todayProgress);
 
   const content =
     view === "home"
@@ -311,7 +214,21 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
             h.div
               .class("order-2 w-full min-w-0 flex-1 lg:order-1")
               .children(list),
-            progress
+            h.aside
+              .class(
+                "order-1 flex w-full min-w-0 flex-col gap-6 lg:order-2 lg:w-80 lg:shrink-0"
+              )
+              .children(
+                progress,
+                options.workspaceCard === null
+                  ? null
+                  : HomeWorkspaceCard(h, {
+                      invitesWaiting: options.workspaceCard.invitesWaiting,
+                      people: options.workspaceCard.people,
+                      projects: options.workspaceCard.projects,
+                      workspaceName: options.workspaceCard.workspaceName,
+                    })
+              )
           )
       : list;
 
@@ -322,7 +239,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
   if (view === "home") {
     return Page(h, {
       action,
-      subtitle: homeDate(h, { locale, now, timeZone }),
+      subtitle: dateLabelFor(now, timeZone, locale),
       title: greetingFor(now, timeZone, options.userName),
       wide: true,
     }).children(content);

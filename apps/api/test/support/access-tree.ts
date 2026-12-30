@@ -66,12 +66,15 @@ const currentSubjectLive = (userId: string) =>
   ).pipe(Layer.provide(Layer.merge(AccessRepo.layer, Database.layer)));
 
 const accessAs = (userId: string) =>
-  AccessLive.pipe(
-    Layer.provide(AccessRepo.layer),
-    Layer.provide(SecureRandom.layerWebCrypto),
-    Layer.provide(Digest.layerWebCrypto),
-    Layer.provide(Mailer.layerTest([])),
-    Layer.provide(currentSubjectLive(userId))
+  Layer.mergeAll(
+    AccessLive.pipe(
+      Layer.provide(AccessRepo.layer),
+      Layer.provide(SecureRandom.layerWebCrypto),
+      Layer.provide(Digest.layerWebCrypto),
+      Layer.provide(Mailer.layerTest([]))
+    ),
+    AccessRepo.layer,
+    currentSubjectLive(userId)
   );
 
 export const asUser = <A, E, R>(

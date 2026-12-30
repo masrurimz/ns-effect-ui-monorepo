@@ -13,8 +13,8 @@ const drawing: AuthDrawing = "ring";
 
 const appName: string = APP_TITLE;
 
-export interface AuthLayoutOptions<Msg> {
-  readonly children: View.Children<Msg, never>;
+export interface AuthLayoutOptions<Msg, C extends View.Children<Msg>> {
+  readonly children: C;
   readonly detail: string | null;
   readonly progress: number;
   readonly title: string;
@@ -87,9 +87,9 @@ const spacerLooks = {
   ring: "hidden min-h-0 flex-1 min-[600px]:block",
 } as const;
 
-export const AuthLayout = <Msg>(
+export const AuthLayout = <Msg, C extends View.Children<Msg>>(
   h: Html.H<Msg>,
-  options: AuthLayoutOptions<Msg>
+  options: AuthLayoutOptions<Msg, C>
 ) => {
   const progress = Num.clamp({ maximum: 6, minimum: 0 })(
     Math.trunc(options.progress)
@@ -141,7 +141,7 @@ export const AuthLayout = <Msg>(
                     .class("m-0 text-base leading-6 text-muted-foreground")
                     .children(options.detail)
             ),
-          ...options.children
+          options.children
         ),
       h.div.class(spacerLooks[drawing])
     );

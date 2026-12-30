@@ -71,8 +71,8 @@ export const TableCell = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.td.class(cn("align-middle whitespace-nowrap has-[[role=checkbox]]:w-px has-[[role=checkbox]]:pr-0", options.class))
 
 /** A line under the table that says what it holds. */
-export const TableCaption = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.caption.class(cn("mt-3 text-xs text-muted-foreground", options.class))
+export const TableCaption = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly variant?: "default" | "hidden" | undefined } = {}) =>
+  h.caption.class(options.variant === "hidden" ? "sr-only" : cn("mt-3 text-xs text-muted-foreground", options.class))
 
 /**
  * A header cell's button that sorts by its column. Put it in a `TableHead` that has `aria-sort`,

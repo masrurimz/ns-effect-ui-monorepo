@@ -5,7 +5,7 @@
   { "do": "fill", "label": "Password", "value": "verify-password-123" },
   { "do": "click", "label": "Sign in" },
   { "do": "expect", "text": "Verify the web journey" },
-  { "do": "click", "text": "Verify the web journey" },
+  { "do": "click", "label": "Mark Verify the web journey done" },
   { "do": "expect", "text": "Verify the web journey", "gone": true },
   {
     "do": "sql",

@@ -4,6 +4,7 @@ import {
   TaskNotFound,
   TaskSchema,
   TenantSelectionRequired,
+  UpdateTaskSchema,
 } from "@ns-effect-ui/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -18,6 +19,7 @@ export const TasksGroup = HttpApiGroup.make("tasks")
   .add(
     HttpApiEndpoint.get("list", "/tasks", {
       error: taskErrors,
+      query: Schema.Struct({ orgId: Schema.optionalKey(Schema.String) }),
       success: Schema.Array(TaskSchema),
     })
   )
@@ -25,6 +27,14 @@ export const TasksGroup = HttpApiGroup.make("tasks")
     HttpApiEndpoint.post("create", "/tasks", {
       error: writeErrors,
       payload: CreateTask,
+      success: TaskSchema,
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("update", "/tasks/:id/update", {
+      error: writeErrors,
+      params: Schema.Struct({ id: Schema.String }),
+      payload: UpdateTaskSchema,
       success: TaskSchema,
     })
   )

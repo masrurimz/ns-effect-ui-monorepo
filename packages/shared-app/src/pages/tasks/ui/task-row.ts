@@ -3,14 +3,14 @@ import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
-import { VirtualList } from "effect/ui/kit";
-import { Check, X } from "lucide";
+import { Checkbox, VirtualList } from "effect/ui/kit";
+import { X } from "lucide";
 
 import { Button } from "#ui/button";
+import { CheckboxIndicator, CheckboxRoot } from "#ui/checkbox";
 import { Separator } from "#ui/separator";
 
-import { LucideIcon } from "../../../shared/ui/blocks/index.ts";
-import { priorityLabel } from "./task-groups.ts";
+import { LucideIcon, priorityLabel } from "../../../shared/ui/blocks/index.ts";
 import type { DueGroup, DueLabel, ViewTasks } from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
@@ -22,6 +22,7 @@ export interface TaskListOptions {
   readonly itemSize: number;
   readonly justFinishedTaskId: string | null;
   readonly renderAll: boolean;
+  readonly selectedTaskId: string | null;
 }
 
 const doneDotIndexes = [0, 1, 2, 3, 4, 5] as const;
@@ -84,7 +85,13 @@ const TaskRow = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   overdue: boolean,
-  { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
+  {
+    compact,
+    compactRows,
+    dueLabel,
+    justFinishedTaskId,
+    selectedTaskId,
+  }: TaskListOptions
 ) => {
   const justFinished = task.done && justFinishedTaskId === task.id;
 
@@ -106,44 +113,45 @@ const TaskRow = (
 
   return h.div
     .attr("data-task-row", "")
+    .attr("data-selected", String(selectedTaskId === task.id))
     .class(rowLooks[compactRows ? "compact" : "regular"])
     .children(
+      h.span
+        .class("relative flex size-6.5 shrink-0 items-center justify-center")
+        .children(
+          Checkbox(h, {
+            key: `done-${task.id}`,
+            onEmit: {
+              Toggled: () =>
+                TasksPageMessageSchema.ToggledTask({ id: task.id }),
+            },
+            props: { checked: task.done, id: `task-${task.id}-done` },
+            view: (checkbox) =>
+              CheckboxRoot(h, checkbox)
+                .attr("aria-label", `Mark ${task.title} done`)
+                .attr("data-just-finished", String(justFinished))
+                .attr("data-done", String(task.done))
+                .children(CheckboxIndicator(h, checkbox)),
+          }),
+          justFinished
+            ? Arr.map(doneDotIndexes, (index) =>
+                h.span
+                  .key(`done-dot-${index}`)
+                  .attr("data-task-done-dot", String(index))
+                  .class(
+                    "pointer-events-none absolute inset-0 m-auto size-1.75 rounded-full bg-primary"
+                  )
+              )
+            : null
+        ),
       Button(h, {
         class: "min-w-0 shrink grow",
-        onPress: TasksPageMessageSchema.ToggledTask({ id: task.id }),
+        onPress: TasksPageMessageSchema.OpenedTaskDetail({ id: task.id }),
         size: "touch-inline",
         variant: "bare",
       })
-        .attr("aria-pressed", task.done ? "true" : "false")
+        .attr("aria-label", task.title)
         .children(
-          h.span
-            .class(
-              "relative flex size-6.5 shrink-0 items-center justify-center"
-            )
-            .children(
-              h.span
-                .attr("data-done", String(task.done))
-                .attr("data-just-finished", String(justFinished))
-                .attr("data-task-circle", task.id)
-                .class(
-                  "relative flex size-full items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
-                )
-                .children(
-                  task.done
-                    ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
-                    : null
-                ),
-              justFinished
-                ? Arr.map(doneDotIndexes, (index) =>
-                    h.span
-                      .key(`done-dot-${index}`)
-                      .attr("data-task-done-dot", String(index))
-                      .class(
-                        "pointer-events-none absolute inset-0 m-auto size-1.75 rounded-full bg-primary"
-                      )
-                  )
-                : null
-            ),
           h.div
             .class("flex min-w-0 flex-1 flex-col text-start")
             .children(

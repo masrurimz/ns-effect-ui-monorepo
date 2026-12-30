@@ -1,16 +1,12 @@
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 
+import { AppRoute } from "../shared/routes/index.ts";
 import { AppPageSchema } from "./navigation/spaces.ts";
-import { AppRoute } from "./routes.ts";
 
 export const AppModelSchema = Schema.Struct({
-  compactMode: Schema.Boolean,
-  hapticsEnabled: Schema.Boolean,
   route: AppRoute,
-  syncCycle: Schema.Finite,
   taskError: Schema.String,
-  workspaceCycle: Schema.Finite,
   workspaceFailed: Schema.Boolean,
 });
 
@@ -20,26 +16,29 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
   ChangedRoute: { route: AppRoute },
   ClickedOpenMembers: {},
-  ClickedSyncFeed: {},
-  ClickedUndo: {},
+  ClosedTaskDetail: { view: Schema.String },
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
-  Navigated: { page: AppPageSchema, travel: Schema.Boolean },
+  Navigated: {
+    page: AppPageSchema,
+    projectId: Schema.optional(Schema.String),
+    travel: Schema.Boolean,
+  },
   NewTaskRequested: {},
+  OpenedTaskDetail: { id: Schema.String, view: Schema.String },
   WorkspaceSwitchFailed: {},
   WorkspaceSwitchRequested: { tenantId: Schema.String },
-  WorkspaceSwitched: {},
+  WorkspaceSwitched: { deletedId: Schema.NullOr(Schema.String) },
   InviteAccepted: {},
   PasswordResetFinished: {},
   RequestedCloseComposer: {},
+  RequestedReload: {},
   RequestedCloseInvite: {},
   RequestedForgotPassword: {},
   RequestedSignIn: {},
   RequestedSignOut: {},
   RequestedSignUp: {},
-  ToggledCompactMode: { checked: Schema.Boolean },
-  ToggledHaptics: { checked: Schema.Boolean },
   UpdatedTask: {},
   ReturnedToSignIn: {},
   SignedOut: {},

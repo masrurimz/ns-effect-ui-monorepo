@@ -19,6 +19,16 @@ export interface PickerCompactInput {
 export const isCompact = (input: PickerCompactInput): boolean =>
   input.host === "device" || input.width < 768 || input.pointer === "coarse";
 
+export const compactInputFor = (device: {
+  readonly viewportCoarse: boolean;
+  readonly viewportNative: boolean;
+  readonly viewportWidth: number;
+}): PickerCompactInput => ({
+  host: device.viewportNative ? "device" : "web",
+  pointer: device.viewportCoarse ? "coarse" : "fine",
+  width: device.viewportWidth,
+});
+
 export const pickerSurface = (input: PickerCompactInput): PickerSurfaceKind =>
   isCompact(input) ? "sheet" : "popover";
 
@@ -52,6 +62,7 @@ export const SheetDialog = <Msg>(
 ) => {
   const dialog = h.dialog
     .attr("aria-label", options.label)
+    .attr("closedby", "any")
     .attr("data-presentation", "sheet")
     .attr("data-corner-radius", options.edgeToEdge === true ? "28" : "32")
     .modal(options.open)
@@ -137,6 +148,7 @@ export const SheetHeader = <Msg>(
     );
 
 export interface PickerFieldTriggerOptions<Msg> {
+  readonly compact?: boolean | undefined;
   readonly id?: string | undefined;
   readonly label: string;
   readonly onOpen: Msg;
@@ -148,23 +160,49 @@ export const PickerFieldTrigger = <Msg>(
   h: Html.H<Msg>,
   options: PickerFieldTriggerOptions<Msg>
 ) => {
+  const labelId = options.id === undefined ? undefined : `${options.id}-label`;
+
+  const valueId = options.id === undefined ? undefined : `${options.id}-value`;
+
   const trigger = Button(h, {
-    class: "w-full justify-between",
+    class:
+      options.compact === true
+        ? "min-w-28 justify-between"
+        : "w-full justify-between",
     onPress: options.onOpen,
-    size: "touch-field",
+    size: options.compact === true ? "touch" : "touch-field",
     variant: "outline",
   })
-    .attr("aria-label", options.label)
+    .attr(
+      "aria-labelledby",
+      labelId === undefined || valueId === undefined
+        ? undefined
+        : `${labelId} ${valueId}`
+    )
     .children(
-      h.span
-        .class(
-          options.text === ""
-            ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
-            : "min-w-0 flex-1 truncate text-start"
-        )
-        .children(
-          options.text === "" ? (options.placeholder ?? "") : options.text
-        ),
+      labelId === undefined
+        ? h.span.class("sr-only").children(options.label)
+        : h.span.id(labelId).class("sr-only").children(options.label),
+      valueId === undefined
+        ? h.span
+            .class(
+              options.text === ""
+                ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-start"
+            )
+            .children(
+              options.text === "" ? (options.placeholder ?? "") : options.text
+            )
+        : h.span
+            .id(valueId)
+            .class(
+              options.text === ""
+                ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-start"
+            )
+            .children(
+              options.text === "" ? (options.placeholder ?? "") : options.text
+            ),
       LucideIcon(h, {
         class: "text-muted-foreground size-4 shrink-0",
         icon: ChevronDown,

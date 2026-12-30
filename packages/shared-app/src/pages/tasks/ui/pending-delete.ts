@@ -13,7 +13,6 @@ import {
 import { AuthFailure } from "../../../shared/auth/index.ts";
 import { TriggerHaptic } from "../../../shared/device/index.ts";
 import { DeleteTaskCommand } from "./delete-task.ts";
-import { UndoWindow } from "./undo-window.ts";
 
 export const PendingDeleteModelSchema = Schema.Struct({
   error: Schema.String,
@@ -28,10 +27,10 @@ export const PendingDeleteMessageSchema = UiSchema.TaggedEnum({
   DeletedTask: { id: Schema.String, title: Schema.String },
   DeleteFailed: { id: Schema.String },
   DeleteSucceeded: { id: Schema.String },
-  FlushStarted: { id: Schema.NullOr(Schema.String) },
+  FlushStarted: {},
   RemovePending: {},
   UndoRequested: {},
-  UndoWindowEnded: { id: Schema.String },
+  WorkspaceSwitched: { deletedId: Schema.NullOr(Schema.String) },
 });
 
 const without = (id: string) => (ids: readonly string[]) =>
@@ -55,6 +54,7 @@ export class FlushThenSwitch extends Command.Service<FlushThenSwitch>()(
     },
     error: Schema.Union([AccessApiFailure, AuthFailure]),
     invalidates: () => [WorkspacesQuery, MembersQuery, PendingInvitesQuery],
+    success: Schema.Struct({ deletedId: Schema.NullOr(Schema.String) }),
   }
 ) {
   static readonly layer = this.toLayer(
@@ -64,11 +64,13 @@ export class FlushThenSwitch extends Command.Service<FlushThenSwitch>()(
 
       return ({ pendingDeleteId, tenantId }) =>
         Effect.gen(function* flushThenSwitch() {
-          if (pendingDeleteId !== null) {
-            yield* deleteTask({ id: pendingDeleteId }).pipe(Effect.ignore);
-          }
+          const deleted =
+            pendingDeleteId !== null &&
+            (yield* deleteTask({ id: pendingDeleteId }).pipe(Effect.isSuccess));
 
           yield* switchWorkspace({ tenantId });
+
+          return { deletedId: deleted ? pendingDeleteId : null };
         });
     })
   );
@@ -78,7 +80,7 @@ export const PendingDelete = Component.define({
   message: PendingDeleteMessageSchema,
   model: PendingDeleteModelSchema,
   name: "PendingDelete",
-  props: Schema.Struct({ hapticsEnabled: Schema.Boolean }),
+
   shares: {
     receives: [
       "Cleared",
@@ -86,9 +88,11 @@ export const PendingDelete = Component.define({
       "FlushStarted",
       "RemovePending",
       "UndoRequested",
+      "WorkspaceSwitched",
     ],
     value: ({ model }) => model,
   },
+  restore: false,
 }).make({
   init: () => ({ error: "", hiddenTaskIds: [], undoTask: null }),
   update: {
@@ -98,14 +102,9 @@ export const PendingDelete = Component.define({
 
       const next = $.evolve({
         error: "",
-        hiddenTaskIds: (ids) => [...ids, id],
+        hiddenTaskIds: (ids) => Arr.append(ids, id),
         undoTask: { id, title },
-      }).run(
-        UndoWindow.make({ id }).pipe(
-          Command.map(() => PendingDeleteMessageSchema.UndoWindowEnded({ id }))
-        ),
-        TriggerHaptic.make({ enabled: $.props.hapticsEnabled, style: "thud" })
-      );
+      }).run(TriggerHaptic.make({ style: "thud" }));
 
       return previous === null ? next : next.run(removeTaskNow(previous.id));
     },
@@ -115,25 +114,24 @@ export const PendingDelete = Component.define({
         hiddenTaskIds: without(id),
       }).run(
         TriggerHaptic.make({
-          enabled: $.props.hapticsEnabled,
           style: "warning",
         })
       ),
     DeleteSucceeded: ($, { id }) => $.evolve({ hiddenTaskIds: without(id) }),
-    FlushStarted: ($, { id }) =>
-      $.model.undoTask?.id === id
-        ? $.evolve({ undoTask: null }).run(Command.interrupt(UndoWindow))
-        : $.model,
+    FlushStarted: ($) => $.evolve({ undoTask: null }),
     RemovePending: ($) => {
       const pending = $.model.undoTask;
 
       return pending === null
         ? $.model
-        : $.evolve({ undoTask: null }).run(
-            Command.interrupt(UndoWindow),
-            removeTaskNow(pending.id)
-          );
+        : $.evolve({ undoTask: null }).run(removeTaskNow(pending.id));
     },
+    WorkspaceSwitched: ($, { deletedId }) =>
+      $.evolve({
+        error: "",
+        hiddenTaskIds: deletedId === null ? [] : [deletedId],
+        undoTask: null,
+      }),
     UndoRequested: ($) => {
       const pending = $.model.undoTask;
 
@@ -143,16 +141,10 @@ export const PendingDelete = Component.define({
             hiddenTaskIds: without(pending.id),
             undoTask: null,
           }).run(
-            Command.interrupt(UndoWindow),
             TriggerHaptic.make({
-              enabled: $.props.hapticsEnabled,
               style: "tick",
             })
           );
     },
-    UndoWindowEnded: ($, { id }) =>
-      $.model.undoTask?.id === id
-        ? $.evolve({ undoTask: null }).run(removeTaskNow(id))
-        : $.model,
   },
 });

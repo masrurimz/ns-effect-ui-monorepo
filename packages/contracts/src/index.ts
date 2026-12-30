@@ -18,7 +18,6 @@ export type {
   MemberSummary,
   MembersView,
   PendingInvite,
-  WorkspaceSummary,
   Model,
   Ref,
   ResourceFacts,
@@ -42,7 +41,6 @@ export {
   MembersViewSchema,
   MemberSummarySchema,
   PendingInviteSchema,
-  WorkspaceSummarySchema,
 } from "./access/access-api.ts";
 
 export type { InviteRole } from "./access/access-api.ts";
@@ -61,3 +59,23 @@ export {
 } from "./current-user/current-user.ts";
 
 export { TasksRpc } from "./tasks/tasks-rpc.ts";
+
+export { AppRpc, appRpcGroups } from "./app-rpc.ts";
+
+export { CurrentSubject } from "./access/current-subject.ts";
+
+export type { CurrentSubjectService } from "./access/current-subject.ts";
+
+export { ProjectsRpc } from "./projects/projects-rpc.ts";
+
+export { TeamRpc } from "./team/team-rpc.ts";
+
+export { MoneyRpc } from "./money/money-rpc.ts";
+
+export { FilesRpc } from "./files/files-rpc.ts";
+
+export { AlertsRpc } from "./alerts/alerts-rpc.ts";
+
+export { WorkspaceRpc } from "./workspace/workspace-rpc.ts";
+
+export { UpdateWorkspaceSchema } from "@ns-effect-ui/domain";

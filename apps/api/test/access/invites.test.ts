@@ -372,14 +372,14 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           const forgedRpc = yield* rpcWithTenant(a.token, "forged-tenant");
 
-          const rpcError = yield* Effect.flip(forgedRpc["tasks.list"]());
+          const rpcError = yield* Effect.flip(forgedRpc["tasks.list"]({}));
 
           expect(rpcError._tag).toBe("TenantSelectionRequired");
 
           const rightRpc = yield* rpcWithTenant(a.token, tenantId);
 
           expect(
-            Arr.map(yield* rightRpc["tasks.list"](), (task) => task.title)
+            Arr.map(yield* rightRpc["tasks.list"]({}), (task) => task.title)
           ).toEqual(["Tenant A task"]);
 
           const forgedMcp = yield* Effect.gen(function* mcpForged() {
@@ -488,15 +488,15 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
           const bClient = yield* rpcWithTenant(b.token, tenantId);
 
           expect(
-            Arr.map(yield* bClient["tasks.list"](), (task) => task.title)
+            Arr.map(yield* bClient["tasks.list"]({}), (task) => task.title)
           ).toEqual(["Shared A task"]);
           expect(
-            Arr.map(yield* aClient["tasks.list"](), (task) => task.title)
+            Arr.map(yield* aClient["tasks.list"]({}), (task) => task.title)
           ).toEqual(["Shared A task"]);
 
           const noHeader = yield* rpcWithTenant(b.token);
 
-          const noHeaderError = yield* Effect.flip(noHeader["tasks.list"]());
+          const noHeaderError = yield* Effect.flip(noHeader["tasks.list"]({}));
 
           expect(noHeaderError._tag).toBe("TenantSelectionRequired");
 
@@ -1278,7 +1278,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(bTask.title).toBe("B task in shared workspace");
 
-          const listed = yield* bClient["tasks.list"]();
+          const listed = yield* bClient["tasks.list"]({});
 
           expect(Arr.map(listed, (task) => task.title)).toContain(
             "B task in shared workspace"
@@ -1336,7 +1336,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
 
           expect(mcpCreatedJson).toContain("B task over MCP");
 
-          const aListed = yield* aClient["tasks.list"]();
+          const aListed = yield* aClient["tasks.list"]({});
 
           expect(Arr.map(aListed, (task) => task.title)).toContain(
             "B task in shared workspace"
@@ -1618,8 +1618,13 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         expect(workspaces).toHaveLength(2);
         expect(workspaces).toEqual(
           expect.arrayContaining([
-            { name: "Shared", roleKey: "member", tenantId: chairTenant },
-            { name: "Own", roleKey: "chair", tenantId: guestTenant },
+            {
+              hue: null,
+              name: "Shared",
+              roleKey: "member",
+              tenantId: chairTenant,
+            },
+            { hue: null, name: "Own", roleKey: "chair", tenantId: guestTenant },
           ])
         );
       })

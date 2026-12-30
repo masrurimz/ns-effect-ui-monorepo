@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "@effect/ui-nativescript": "workspace:*",
-    "@ns-effect-ui/access": "workspace:*",
     "@ns-effect-ui/contracts": "workspace:*",
     "@ns-effect-ui/domain": "workspace:*",
     "effect": "catalog:",

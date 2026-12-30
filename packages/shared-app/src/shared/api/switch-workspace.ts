@@ -6,8 +6,10 @@ import { Command } from "effect/ui";
 
 import { TokenStore } from "../auth/token-store.ts";
 import { AccessApiFailure } from "./access-failure.ts";
+import { AlertsTag } from "./alerts-query.ts";
 import { MembersQuery } from "./members-query.ts";
 import { PendingInvitesQuery } from "./pending-invites-query.ts";
+import { TasksTag } from "./tasks-query.ts";
 import { WorkspacesQuery } from "./workspaces-query.ts";
 
 export class SwitchWorkspace extends Command.Service<SwitchWorkspace>()(
@@ -15,7 +17,13 @@ export class SwitchWorkspace extends Command.Service<SwitchWorkspace>()(
   {
     args: { tenantId: Schema.String },
     error: AccessApiFailure,
-    invalidates: () => [WorkspacesQuery, MembersQuery, PendingInvitesQuery],
+    invalidates: () => [
+      WorkspacesQuery,
+      MembersQuery,
+      PendingInvitesQuery,
+      TasksTag,
+      AlertsTag,
+    ],
   }
 ) {
   static readonly layer = this.toLayer(

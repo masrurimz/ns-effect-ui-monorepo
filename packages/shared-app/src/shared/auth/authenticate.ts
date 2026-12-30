@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Command } from "effect/ui";
 
-import { TasksQuery, TasksTag, WorkspacesQuery } from "../api/index.ts";
+import { UserScopedTag, WorkspacesQuery } from "../api/index.ts";
 import { AuthClient } from "./auth-client.ts";
 import { AuthFailure } from "./auth-failure.ts";
 import { CurrentUserQuery } from "./current-user-query.ts";
@@ -21,9 +21,8 @@ export class Authenticate extends Command.Service<Authenticate>()(
     invalidates: () => [
       CurrentUserQuery,
       SessionQuery,
-      TasksTag,
-      TasksQuery,
       WorkspacesQuery,
+      UserScopedTag,
     ],
   }
 ) {

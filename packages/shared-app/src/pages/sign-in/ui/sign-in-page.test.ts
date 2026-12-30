@@ -7,6 +7,7 @@ import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import type { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
 import {
@@ -16,6 +17,7 @@ import {
   CurrentUserQuery,
   InvalidCodeReasonSchema,
   NetworkReasonSchema,
+  RejectedReasonSchema,
   RequestCode,
   SessionQuery,
   SetName,
@@ -41,11 +43,13 @@ interface AuthBehaviours {
   readonly seedSession?: boolean | undefined;
   readonly sessionName?: string | undefined;
   readonly setNameFailures?: number | undefined;
+  readonly signInReason?: AuthFailureReason | undefined;
 }
 
 interface AuthCalls {
   requestCodeCount: number;
   readonly savedNames: string[];
+  signInCount?: number | undefined;
 }
 
 const fail = (reason: AuthFailureReason) =>
@@ -100,10 +104,15 @@ const authLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
 
           return Effect.void;
         },
-        signIn: (input) =>
-          tokenStore.set(
-            Option.some(Redacted.make(`test-token-${input.email}`))
-          ),
+        signIn: (input) => {
+          calls.signInCount = (calls.signInCount ?? 0) + 1;
+
+          return behaviours.signInReason === undefined
+            ? tokenStore.set(
+                Option.some(Redacted.make(`test-token-${input.email}`))
+              )
+            : fail(behaviours.signInReason);
+        },
         signInWithCode: (input) => {
           if (behaviours.codeSignInReason !== undefined) {
             return fail(behaviours.codeSignInReason);
@@ -150,8 +159,10 @@ const htmlHostStub = Layer.succeed(Html.Host, {
   showPicker: () => false,
 });
 
-const makeLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
-  Layer.mergeAll(
+const makeLayer = (behaviours: AuthBehaviours, calls: AuthCalls) => {
+  const tokenStore = TokenStore.layerTest();
+
+  return Layer.mergeAll(
     TestHost.layer(),
     htmlHostStub,
     Layer.mergeAll(
@@ -161,11 +172,14 @@ const makeLayer = (behaviours: AuthBehaviours, calls: AuthCalls) =>
       SetName.layer,
       CurrentUserQuery.layer,
       SessionQuery.layer
-    ).pipe(
-      Layer.provide(authLayer(behaviours, calls)),
-      Layer.provide(TokenStore.layerTest())
+    )
+  ).pipe(
+    Layer.provideMerge(tokenStore),
+    Layer.provideMerge(
+      authLayer(behaviours, calls).pipe(Layer.provide(tokenStore))
     )
   );
+};
 
 const fireValue = (play: SignInPlay, id: string, value: string) =>
   play.fire(byId(id), "input", {
@@ -191,6 +205,15 @@ const submitNameForm = (play: SignInPlay) =>
     fields: { name: "Dewi Lestari" },
   });
 
+const submitPasswordForm = (play: SignInPlay) =>
+  play.fire(Locator.tag("form"), "submit", {
+    entries: [
+      ["email", "dewi@example.com"],
+      ["password", "wrong-password"],
+    ],
+    fields: { email: "dewi@example.com", password: "wrong-password" },
+  });
+
 const fillCode = (play: SignInPlay, digits: readonly string[]) =>
   Effect.gen(function* typeCode() {
     for (const [index, digit] of digits.entries()) {
@@ -208,6 +231,9 @@ const toCodeStep = (play: SignInPlay) =>
     yield* submitEmailForm(play);
     yield* play.expect(byId("code-input")).toExist();
   });
+
+const codeValue = (play: SignInPlay) =>
+  HtmlLocator.value(play.root.get(byId("code-input")));
 
 const isAuthenticated = (play: SignInPlay) =>
   Arr.some(play.root.emitted, (event) =>
@@ -280,8 +306,8 @@ const codeFailureTest = (
 
       yield* toCodeStep(play);
       yield* fillCode(play, ["1", "1", "1", "1", "1", "1"]).pipe(Effect.exit);
-      yield* TestHost.expectProblem("InterruptedByRemount");
       yield* play.expect(Locator.text(message)).toExist();
+      assert.strictEqual(codeValue(play), "");
       assert.isFalse(isAuthenticated(play));
     }).pipe(Effect.provide(makeLayer({ codeSignInReason: reason }, calls)));
   });
@@ -303,12 +329,12 @@ it.effect("a cleared code asks for the six digits again on submit", () => {
 
     yield* toCodeStep(play);
     yield* fillCode(play, ["1", "1", "1", "1", "1", "1"]).pipe(Effect.exit);
-    yield* TestHost.expectProblem("InterruptedByRemount");
     yield* play
       .expect(
         Locator.text("That code is not right. Check the code and try again.")
       )
       .toExist();
+    assert.strictEqual(codeValue(play), "");
     yield* play.fire(Locator.tag("form"), "submit", {
       entries: [["code", ""]],
       fields: { code: "" },
@@ -454,4 +480,36 @@ it.effect("password step keeps its form and can go back to a code", () => {
     });
     assert.isTrue(isAuthenticated(play));
   }).pipe(Effect.provide(makeLayer({}, calls)));
+});
+
+it.effect("shows a refused password and can retry the same password", () => {
+  const calls: AuthCalls = { requestCodeCount: 0, savedNames: [] };
+
+  return Effect.gen(function* test() {
+    const play = yield* Play.make(SignInPageNoDeps, {});
+
+    yield* fillEmail(play);
+    yield* play.click(Locator.text("Use a password"));
+    yield* play.expect(byId("password-input")).toExist();
+    yield* fireValue(play, "password-input", "wrong-password");
+    yield* submitPasswordForm(play);
+    yield* play.expect(Locator.text("That password is not right.")).toExist();
+    yield* play.expect(byId("password-input")).toExist();
+    assert.isFalse(isAuthenticated(play));
+    assert.strictEqual(calls.signInCount, 1);
+    yield* submitPasswordForm(play);
+    assert.strictEqual(calls.signInCount, 2);
+    assert.isFalse(isAuthenticated(play));
+  }).pipe(
+    Effect.provide(
+      makeLayer(
+        {
+          signInReason: RejectedReasonSchema.make({
+            message: "That password is not right.",
+          }),
+        },
+        calls
+      )
+    )
+  );
 });

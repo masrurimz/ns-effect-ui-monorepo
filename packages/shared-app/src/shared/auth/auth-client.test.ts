@@ -27,14 +27,13 @@ it.effect("sends the trimmed name on sign-up and no name on sign-in", () => {
 
           return Response.json(
             {
-              token: "test-token",
               user: {
                 email: "dewi@example.com",
                 id: "user-1",
                 name: "Dewi Lestari",
               },
             },
-            { status: 200 }
+            { headers: { "set-auth-token": "test-token" }, status: 200 }
           );
         })
       )
@@ -153,7 +152,10 @@ it.effect("maps code failures to typed reasons with plain messages", () =>
       const authClient = yield* AuthClient;
 
       const wrong = yield* authClient
-        .signInWithCode({ code: "111111", email: "dewi@example.com" })
+        .signInWithCode({
+          code: Redacted.make("111111"),
+          email: "dewi@example.com",
+        })
         .pipe(Effect.catch((error) => Effect.succeed(error.reason)));
 
       expect(wrong).toEqual(
@@ -163,7 +165,10 @@ it.effect("maps code failures to typed reasons with plain messages", () =>
       );
 
       const expired = yield* authClient
-        .signInWithCode({ code: "222222", email: "dewi@example.com" })
+        .signInWithCode({
+          code: Redacted.make("222222"),
+          email: "dewi@example.com",
+        })
         .pipe(Effect.catch((error) => Effect.succeed(error.reason)));
 
       expect(expired).toEqual(
@@ -173,7 +178,10 @@ it.effect("maps code failures to typed reasons with plain messages", () =>
       );
 
       const attempts = yield* authClient
-        .signInWithCode({ code: "333333", email: "dewi@example.com" })
+        .signInWithCode({
+          code: Redacted.make("333333"),
+          email: "dewi@example.com",
+        })
         .pipe(Effect.catch((error) => Effect.succeed(error.reason)));
 
       expect(attempts).toEqual(
@@ -244,7 +252,10 @@ it.effect("maps server failures to the network reason", () =>
 
       const reasonOf = Effect.fn("reasonOf")(function* reasonOf(code: string) {
         const exit = yield* Effect.exit(
-          authClient.signInWithCode({ code, email: "dewi@example.com" })
+          authClient.signInWithCode({
+            code: Redacted.make(code),
+            email: "dewi@example.com",
+          })
         );
 
         return Exit.isFailure(exit)
@@ -287,14 +298,16 @@ it.effect("reports when code sign-in removed the old password", () =>
           Response.json(
             {
               passwordRemoved: true,
-              token: "code-token",
               user: {
                 email: "dewi@example.com",
                 id: "user-1",
                 name: "Dewi Lestari",
               },
             },
-            { status: 200 }
+            {
+              headers: { "set-auth-token": "signed-token" },
+              status: 200,
+            }
           )
         );
       }
@@ -302,14 +315,16 @@ it.effect("reports when code sign-in removed the old password", () =>
       return Promise.resolve(
         Response.json(
           {
-            token: "code-token",
             user: {
               email: "dewi@example.com",
               id: "user-1",
               name: "Dewi Lestari",
             },
           },
-          { status: 200 }
+          {
+            headers: { "set-auth-token": "signed-token" },
+            status: 200,
+          }
         )
       );
     }, []);
@@ -318,17 +333,23 @@ it.effect("reports when code sign-in removed the old password", () =>
       const authClient = yield* AuthClient;
 
       const removed = yield* authClient.signInWithCode({
-        code: "123456",
+        code: Redacted.make("123456"),
         email: "dewi@example.com",
       });
 
       const kept = yield* authClient.signInWithCode({
-        code: "654321",
+        code: Redacted.make("654321"),
         email: "dewi@example.com",
       });
 
       expect(removed).toEqual({ needsName: false, passwordRemoved: true });
       expect(kept).toEqual({ needsName: false, passwordRemoved: false });
+
+      const stored = yield* (yield* TokenStore).get;
+
+      expect(Option.map(stored, Redacted.value)).toEqual(
+        Option.some("signed-token")
+      );
     }).pipe(Effect.provide(layer));
   })
 );

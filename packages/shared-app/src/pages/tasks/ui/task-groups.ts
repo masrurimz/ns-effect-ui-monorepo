@@ -1,4 +1,4 @@
-import type { Priority, Task } from "@ns-effect-ui/domain";
+import type { Task } from "@ns-effect-ui/domain";
 import { Array as Arr, DateTime, Order } from "effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -13,14 +13,6 @@ export const TaskViewSchema = Schema.Literals([
 ]);
 
 export type TaskView = typeof TaskViewSchema.Type;
-
-export const priorityLabel: Record<Priority, string> = {
-  high: "High",
-  low: "Low",
-  normal: "Normal",
-};
-
-export const priorities: readonly Priority[] = ["high", "normal", "low"];
 
 export type DueGroupKey = "done" | "none" | "overdue" | "today" | "upcoming";
 

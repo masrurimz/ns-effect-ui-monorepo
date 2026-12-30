@@ -5,6 +5,7 @@ import { Command } from "effect/ui";
 import {
   AccessApiFailure,
   AccessClient,
+  AlertsTag,
   PendingInvitesQuery,
 } from "../../../shared/api/index.ts";
 
@@ -13,7 +14,7 @@ export class RevokeInvite extends Command.Service<RevokeInvite>()(
   {
     args: { id: Schema.String },
     error: AccessApiFailure,
-    invalidates: () => [PendingInvitesQuery],
+    invalidates: () => [PendingInvitesQuery, AlertsTag],
   }
 ) {
   static readonly layer = this.toLayer(

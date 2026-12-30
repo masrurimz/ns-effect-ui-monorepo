@@ -118,9 +118,9 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
       Effect.gen(function* rpcAuth() {
         const { token } = yield* signUp("viewer-rpc@example.com");
         const authed = yield* rpcClient(token);
-        expect(yield* authed["tasks.list"]()).toEqual([]);
+        expect(yield* authed["tasks.list"]({})).toEqual([]);
         const anonymous = yield* rpcClient();
-        expect(yield* Effect.flip(anonymous["tasks.list"]())).toBeInstanceOf(
+        expect(yield* Effect.flip(anonymous["tasks.list"]({}))).toBeInstanceOf(
           Unauthorized
         );
       })
@@ -238,7 +238,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
           true
         );
         yield* client["tasks.delete"]({ id: created.id });
-        expect(yield* client["tasks.list"]()).toEqual([]);
+        expect(yield* client["tasks.list"]({})).toEqual([]);
       })
     );
   }

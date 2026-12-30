@@ -3,7 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <script>
+      (function () {
+        var os = "linux";
+        var platform = navigator.platform || "";
+        if (/iphone|ipad|ipod|mac/i.test(platform)) os = "apple";
+        else if (/android/i.test(platform)) os = "android";
+        else if (/win/i.test(platform)) os = "windows";
+        document.documentElement.dataset.os = os;
+        try {
+          var stored = JSON.parse(
+            localStorage.getItem("app-preferences") || "{}"
+          );
+          var appearance = stored.appearance || "system";
+          var dark =
+            appearance === "dark" ||
+            (appearance === "system" &&
+              matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", dark);
+          var themeColor = document.querySelector(
+            'meta[name="theme-color"]:not([media])'
+          );
+          if (themeColor)
+            themeColor.setAttribute("content", dark ? "#161518" : "#f5f5f7");
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>App</title>
   </head>

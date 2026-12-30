@@ -1,19 +1,21 @@
 import { TestPlatform } from "@effect/ui-nativescript/testing";
-import { it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Locator, Play, TestHost } from "effect/ui/testing";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, Story, TestHost } from "effect/ui/testing";
 
 import { Button } from "#ui/button";
 
+import { Preferences, TriggerHaptic } from "../../../shared/device/index.ts";
 import {
-  TriggerHaptic,
-  makeTestKeyboard,
-} from "../../../shared/device/index.ts";
-import { TaskComposer } from "./task-composer.ts";
+  TaskComposer,
+  TaskComposerEventsSchema,
+  TaskComposerMessageSchema,
+} from "./task-composer.ts";
 
 const FixtureMessageSchema = UiSchema.TaggedEnum({
   Failed: { reason: Schema.String },
@@ -23,6 +25,7 @@ const FixtureMessageSchema = UiSchema.TaggedEnum({
 
 const FixtureModelSchema = Schema.Struct({
   failed: Schema.String,
+  failure: Schema.String,
   phone: Schema.Boolean,
   submitted: Schema.String,
 });
@@ -33,10 +36,11 @@ const Fixture = Html.component({
   name: "TaskComposerFixture",
   props: Schema.Struct({}),
 }).make({
-  init: () => ({ failed: "", phone: false, submitted: "" }),
+  init: () => ({ failed: "", failure: "", phone: false, submitted: "" }),
   update: {
     Failed: ($, { reason }) => $.evolve({ failed: reason }),
-    Submitted: ($, { title }) => $.evolve({ submitted: title }),
+    Submitted: ($, { title }) =>
+      $.evolve({ failure: "The task could not be created.", submitted: title }),
     ToggledLayout: ($) => $.evolve({ phone: (phone) => !phone }),
   },
   view: (h, model) =>
@@ -57,11 +61,13 @@ const Fixture = Html.component({
             FixtureMessageSchema.Submitted({ title }),
         },
         props: {
-          hapticsEnabled: false,
+          failure: model.failure,
           insetBottom: 0,
+          keyboardHeight: 0,
           locale: "en-US",
           phoneComposer: model.phone,
           sheetEdgeToEdge: false,
+          submitting: false,
           surface: "popover",
           tagItems: [],
           timeZone: "UTC",
@@ -74,9 +80,8 @@ const Fixture = Html.component({
     ),
 });
 
-const keyboard = makeTestKeyboard();
-
-const services = Layer.mergeAll(TriggerHaptic.layer, keyboard.layer).pipe(
+const services = TriggerHaptic.layer.pipe(
+  Layer.provideMerge(Preferences.layerMemory),
   Layer.provideMerge(
     TestPlatform.layer({
       device: {
@@ -90,32 +95,89 @@ const services = Layer.mergeAll(TriggerHaptic.layer, keyboard.layer).pipe(
   )
 );
 
-const testLayer = Layer.mergeAll(TestHost.layer(), services);
+const testLayer = services.pipe(Layer.provideMerge(TestHost.layer()));
 
-const byId = (id: string) => Locator.attr("id", id);
+const createButton = HtmlLocator.role("button", { name: "Create task" });
+
+it.effect("shows the title error next to the field on a blank submit", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(createButton);
+
+    yield* play.expect(Locator.text("Give the task a title")).toExist();
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("shows the title error on a phone with a blank title", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(Locator.attr("id", "toggle-layout-btn"));
+    yield* play.click(createButton);
+
+    yield* play.expect(Locator.text("Give the task a title")).toExist();
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("shows a failed create inside the phone composer", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(Locator.attr("id", "toggle-layout-btn"));
+    yield* play.type(HtmlLocator.label("Title"), "Buy milk");
+    yield* play.click(createButton);
+
+    yield* play
+      .expect(Locator.text("The task could not be created."))
+      .toExist();
+  }).pipe(Effect.provide(testLayer))
+);
 
 it.effect(
   "keeps the draft and open picker across phone and dialog layouts",
   () =>
     Effect.gen(function* test() {
-      const play = yield* Play.make(Fixture, {});
+      const play = yield* HtmlPlay.make(Fixture, {});
 
-      yield* play.fire(byId("draft-title-input"), "input", {
-        checked: false,
-        composing: false,
-        files: [],
-        inputType: "insertText",
-        value: "Keep me rotating",
-      });
-      yield* play.click(byId("draft-priority-select"));
+      yield* play.type(HtmlLocator.label("Title"), "Keep me rotating");
+      yield* play.click(Locator.attr("id", "draft-priority-select"));
       yield* play.expect(Locator.text("High")).toExist();
-      yield* play.expectIgnored();
-      yield* play.click(byId("toggle-layout-btn"));
+      yield* play.click(Locator.attr("id", "toggle-layout-btn"));
       yield* play.expect(Locator.text("High")).toExist();
-      yield* play.fire(Locator.tag("form"), "submit", {
-        entries: [["title", "Keep me rotating"]],
-        fields: { title: "Keep me rotating" },
-      });
+      yield* play.click(createButton);
       yield* play.expect(Locator.text("Keep me rotating")).toExist();
     }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("does not emit a draft for a blank title in a story", () =>
+  Effect.gen(function* test() {
+    const story = yield* Story.make(TaskComposer, {
+      failure: "",
+      insetBottom: 0,
+      keyboardHeight: 0,
+      locale: "en-US",
+      phoneComposer: false,
+      sheetEdgeToEdge: false,
+      submitting: false,
+      surface: "popover",
+      tagItems: [],
+      timeZone: "UTC",
+    });
+
+    story.send(TaskComposerMessageSchema.SubmittedComposer());
+
+    assert.strictEqual(story.model.form.submitted, true);
+    assert.strictEqual(story.model.form.edited.length, 0);
+    assert.throws(() => {
+      story.emitted(
+        TaskComposerEventsSchema.SubmittedDraft({
+          dueAt: null,
+          priority: "normal",
+          tag: "General",
+          title: "",
+        })
+      );
+    });
+  }).pipe(Effect.provide(testLayer))
 );

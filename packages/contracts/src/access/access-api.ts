@@ -3,6 +3,7 @@ import {
   GrantsSchema,
   NotFound,
   TenantSelectionRequired,
+  WorkspaceSummarySchema,
 } from "@ns-effect-ui/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -10,12 +11,6 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { CurrentUserHttp } from "../current-user/current-user.ts";
 import { InviteMailFailed } from "../invite-mail-failed.ts";
 import { InviteRejected } from "../invite-rejected.ts";
-
-export const WorkspaceSummarySchema = Schema.Struct({
-  name: Schema.String,
-  roleKey: Schema.String,
-  tenantId: Schema.String,
-});
 
 export const MemberSummarySchema = Schema.Struct({
   email: Schema.String,

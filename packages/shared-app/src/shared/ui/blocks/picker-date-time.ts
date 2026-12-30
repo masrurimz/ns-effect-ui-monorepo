@@ -334,14 +334,15 @@ export const PickerDateTime = <Msg>(
       ? h.div
           .class("grid w-full grid-cols-label-value items-center px-4")
           .children(
-            h.span
+            h.label
+              .attr("for", `${options.id ?? "due-date"}-time`)
               .class("col-start-1 row-start-1 text-base text-foreground")
-              .children("Time"),
+              .children("Due time"),
             TimeFieldInput(h, timeParts, {
               class: "col-start-2 row-start-1",
               size: "pill",
             })
-              .attr("aria-label", "Due time")
+              .id(`${options.id ?? "due-date"}-time`)
               .on("input", ({ value }) => {
                 const time = draftTimeFromText(value);
 
@@ -350,12 +351,13 @@ export const PickerDateTime = <Msg>(
           )
       : h.div.class("flex flex-col gap-1.5").children(
           h.label
+            .attr("for", `${options.id ?? "due-date"}-time`)
             .class("text-sm leading-snug font-semibold text-foreground")
             .children("Due time"),
           TimeFieldInput(h, timeParts, {
             size: "touch",
           })
-            .attr("aria-label", "Due time")
+            .id(`${options.id ?? "due-date"}-time`)
             .on("input", ({ value }) => {
               const time = draftTimeFromText(value);
 
@@ -411,6 +413,7 @@ export const PickerDateTime = <Msg>(
 
   if (options.surface === "popover") {
     const fieldId = `${options.id ?? "due-date"}-field`;
+    const inputId = `${fieldId}-input`;
 
     return DatePicker(h, {
       onEmit: {
@@ -442,15 +445,14 @@ export const PickerDateTime = <Msg>(
           .class("flex flex-col")
           .children(
             h.label
-              .attr("for", "due-date-input")
+              .attr("for", inputId)
               .class(
                 "mb-1.5 text-sm leading-snug font-semibold text-foreground"
               )
               .children(options.label),
             DatePickerControl(h, { class: "w-full" }).children(
               DatePickerInput(h, datePicker, { size: "touch" })
-                .attr("aria-label", `${options.label} text`)
-                .id("due-date-input")
+                .id(inputId)
                 .on("focus", options.onOpenChange(true))
                 .on("input", ({ value }) => {
                   const date = draftDateFromText(value);
@@ -459,7 +461,7 @@ export const PickerDateTime = <Msg>(
                 }),
               DatePickerTrigger(h, datePicker, {
                 class: "end-1.5 size-7",
-              }).attr("aria-label", options.label),
+              }).attr("aria-label", `${options.label} calendar`),
               DatePickerPopup(h, datePicker, { class: "flex-col" })
                 .attr("aria-label", "Choose due date")
                 .children(withTimeField(datePicker))

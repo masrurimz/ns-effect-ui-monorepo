@@ -170,11 +170,11 @@ export const createWebDriver = async ({
     },
     expectComposerDialog: async () => {
       const state = await page.evaluate(() => {
-        const dialog = document.querySelector("dialog#task-composer-dialog");
+        const dialog = document.querySelector("#task-composer-dialog");
 
         return {
           behind: document.querySelector("#new-task-btn") !== null,
-          open: dialog?.hasAttribute("open") ?? false,
+          open: dialog?.checkVisibility() ?? false,
         };
       });
 

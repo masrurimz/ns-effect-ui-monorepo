@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Command } from "effect/ui";
 
-import { TasksQuery, TasksTag } from "../api/index.ts";
+import { UserScopedTag, WorkspacesQuery } from "../api/index.ts";
 import { AuthClient } from "./auth-client.ts";
 import { AuthFailure } from "./auth-failure.ts";
 import { CurrentUserQuery } from "./current-user-query.ts";
@@ -12,11 +12,16 @@ export class SignInWithCode extends Command.Service<SignInWithCode>()(
   "app/SignInWithCode",
   {
     args: {
-      code: Schema.String,
+      code: Schema.Redacted(Schema.String),
       email: Schema.String,
     },
     error: AuthFailure,
-    invalidates: () => [CurrentUserQuery, SessionQuery, TasksTag, TasksQuery],
+    invalidates: () => [
+      CurrentUserQuery,
+      SessionQuery,
+      UserScopedTag,
+      WorkspacesQuery,
+    ],
     success: Schema.Struct({
       needsName: Schema.Boolean,
       passwordRemoved: Schema.Boolean,

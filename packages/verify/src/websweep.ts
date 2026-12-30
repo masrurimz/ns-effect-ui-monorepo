@@ -23,12 +23,33 @@ const pages = [
   "/tasks/upcoming",
   "/tasks/all",
   "/tasks/done",
-  "/charts",
-  "/members",
+  "/charts/bars",
+  "/charts/lines",
+  "/charts/shares",
+  "/projects",
+  "/projects/new",
+  "/members/people",
+  "/members/invites",
+  "/settings",
   "/account",
-  "/account/workspaces",
-  "/account/settings",
-] as const;
+  "/account/spaces",
+  "/account/alerts",
+  "/account/look",
+  "/account/security/sign-in",
+  "/account/security/devices",
+];
+
+const projectPages = [
+  "overview",
+  "plan/board",
+  "plan/timeline",
+  "money/summary",
+  "money/invoices",
+  "money/reports/monthly",
+  "money/reports/suppliers",
+  "team",
+  "files",
+];
 
 const StateSchema = Schema.Struct({ webPort: Schema.Int });
 
@@ -51,7 +72,12 @@ const pageProblems = async (page: Page): Promise<readonly string[]> =>
 
     const scope: ParentNode = dialog ?? document.body;
 
-    const popover = document.querySelector(":popover-open");
+    const controls =
+      "a[href], button, input, select, textarea, [role='option']";
+
+    const popover = [...document.querySelectorAll(":popover-open")].findLast(
+      (layer) => layer.querySelector(controls) !== null
+    );
 
     const coverScope: ParentNode = popover ?? dialog ?? document.body;
 
@@ -110,12 +136,16 @@ const pageProblems = async (page: Page): Promise<readonly string[]> =>
     };
 
     const covered = (): void => {
-      for (const el of coverScope.querySelectorAll(
-        "a[href], button, input, select, textarea"
-      )) {
-        if (!shown(el, coverScope) || el.hasAttribute("disabled")) {
+      for (const el of coverScope.querySelectorAll(controls)) {
+        if (
+          !shown(el, coverScope) ||
+          el.hasAttribute("disabled") ||
+          el.closest("[inert]") !== null
+        ) {
           continue;
         }
+
+        el.scrollIntoView({ behavior: "instant", block: "center" });
 
         const rect = el.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
@@ -180,13 +210,15 @@ const checkPage = async (
     )
     .catch(() => null);
 
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".animate-pulse") === null &&
+      !/\bLoading\b/u.test(document.body.textContent ?? ""),
+    undefined,
+    { timeout: 10_000 }
+  );
+
   await waitForSettledAnimations(page).catch(() => null);
-
-  const problems = await pageProblems(page);
-
-  for (const problem of problems) {
-    failures.push(`${width} ${label}: ${problem}`);
-  }
 
   await page.screenshot({
     path: path.join(
@@ -194,6 +226,12 @@ const checkPage = async (
       `${width}-${label === "/" ? "home" : label.replaceAll("/", "-").replace(/^-/u, "")}.png`
     ),
   });
+
+  const problems = await pageProblems(page);
+
+  for (const problem of problems) {
+    failures.push(`${width} ${label}: ${problem}`);
+  }
 };
 
 const closeOverlays = async (page: Page): Promise<void> => {
@@ -257,6 +295,23 @@ const enter = async (page: Page, base: string): Promise<void> => {
   }
 };
 
+const finishesWithin = async (
+  work: Promise<void>,
+  timeoutMs: number
+): Promise<boolean> => {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+
+  const timer = setTimeout(resolve, timeoutMs, false);
+
+  const done = work.then(() => true).catch(() => false);
+
+  const finished = await Promise.race([done, promise]);
+
+  clearTimeout(timer);
+
+  return finished;
+};
+
 const runPages = async (
   page: Page,
   base: string,
@@ -269,9 +324,21 @@ const runPages = async (
     return;
   }
 
-  await page.goto(`${base}${route}`);
+  const label = route.replace(/^\/projects\/[^/]+\/(?=.)/u, "/project/");
 
-  await checkPage(page, width, route);
+  const visit = async (): Promise<void> => {
+    await page.goto(`${base}${route}`);
+
+    await checkPage(page, width, label);
+  };
+
+  const finished =
+    (await finishesWithin(visit(), 20_000)) ||
+    (await finishesWithin(visit(), 20_000));
+
+  if (!finished) {
+    failures.push(`${width} ${label}: did not finish loading`);
+  }
 
   await runPages(page, base, width, index + 1);
 };
@@ -282,6 +349,8 @@ const runStates = async (
   width: number
 ): Promise<void> => {
   await page.goto(`${base}/`);
+
+  await page.locator("#new-task-btn").waitFor();
 
   await page.keyboard.press("Control+K");
 
@@ -389,7 +458,21 @@ try {
 
   await page.locator("#task-composer #submit-task-btn").click();
 
-  await page.getByText("Sweep task 1", { exact: true }).waitFor();
+  await page.getByText("Sweep task 1", { exact: true }).first().waitFor();
+
+  await page.goto(`${base}/projects/new`);
+
+  await page.getByLabel("Name", { exact: true }).fill("Sweep project");
+
+  await page.getByText("Create project", { exact: true }).click();
+
+  await page.waitForURL(/\/projects\/[^/]+\/overview/u);
+
+  const projectPath = new URL(page.url()).pathname.replace(/overview$/u, "");
+
+  pages.push(
+    ...projectPages.map((projectPage) => `${projectPath}${projectPage}`)
+  );
 
   await runWidths(page, base, 0);
 } finally {

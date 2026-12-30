@@ -1,5 +1,16 @@
-import { DatabaseError, TaskNotFound, TaskSchema } from "@ns-effect-ui/domain";
-import type { Priority, ScopeFilter, Task } from "@ns-effect-ui/domain";
+import {
+  applyStage,
+  DatabaseError,
+  stageOf,
+  TaskNotFound,
+  TaskSchema,
+} from "@ns-effect-ui/domain";
+import type {
+  Priority,
+  ScopeFilter,
+  Task,
+  UpdateTask,
+} from "@ns-effect-ui/domain";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import * as Arr from "effect/Array";
@@ -31,7 +42,8 @@ export interface TasksRepoService {
     ownerId: string
   ) => Effect.Effect<readonly Task[], DatabaseError>;
   readonly listScoped: (
-    scope: ScopeFilter
+    scope: ScopeFilter,
+    orgId?: string
   ) => Effect.Effect<readonly Task[], DatabaseError>;
   readonly toggleTask: (
     ownerId: string,
@@ -40,6 +52,11 @@ export interface TasksRepoService {
   readonly toggleLocked: (
     before: readonly { id: string }[],
     scope: ScopeFilter
+  ) => Effect.Effect<readonly { id: string; after: Task }[], DatabaseError>;
+  readonly updateLocked: (
+    before: readonly { id: string }[],
+    scope: ScopeFilter,
+    input: UpdateTask
   ) => Effect.Effect<readonly { id: string; after: Task }[], DatabaseError>;
   readonly deleteLocked: (
     before: readonly { id: string }[],
@@ -57,26 +74,136 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
       const random = yield* SecureRandom.SecureRandom;
 
       const taskColumns = {
+        createdAt: tasks.createdAt,
         done: tasks.done,
         dueAt: tasks.dueAt,
         id: tasks.id,
+        notes: tasks.notes,
+        orgId: tasks.orgId,
         priority: tasks.priority,
+        startedAt: tasks.startedAt,
         tag: tasks.tag,
         title: tasks.title,
       };
 
       type TaskRow = Pick<
         typeof tasks.$inferSelect,
-        "done" | "dueAt" | "id" | "priority" | "tag" | "title"
+        | "createdAt"
+        | "done"
+        | "dueAt"
+        | "id"
+        | "notes"
+        | "orgId"
+        | "priority"
+        | "startedAt"
+        | "tag"
+        | "title"
       >;
 
       const decodeTasks = (rows: readonly TaskRow[]) =>
         Schema.decodeUnknownEffect(Schema.Array(TaskSchema))(
           Arr.map(rows, (row) => ({
-            ...row,
+            canDelete: false,
+            canEdit: false,
+            createdAt: DateTime.makeUnsafe(row.createdAt),
+            done: row.done,
             dueAt: row.dueAt === null ? null : DateTime.makeUnsafe(row.dueAt),
+            id: row.id,
+            notes: row.notes,
+            orgId: row.orgId,
+            priority: row.priority,
+            startedAt:
+              row.startedAt === null
+                ? null
+                : DateTime.makeUnsafe(row.startedAt),
+            tag: row.tag,
+            title: row.title,
           }))
         );
+
+      const updateLocked = Effect.fn("db.updateLocked")(function* updateLocked(
+        before: readonly { id: string }[],
+        scope: ScopeFilter,
+        input: UpdateTask
+      ) {
+        const ids = Arr.map(before, (item) => item.id);
+
+        if (ids.length === 0) {
+          return [];
+        }
+
+        const now = yield* DateTime.now;
+
+        const rows = yield* db
+          .select()
+          .from(tasks)
+          .where(and(inArray(tasks.id, ids), scopeWhere(tasks, scope)))
+          .for("update");
+
+        const changes = Arr.map(rows, (row) => {
+          const startedAt =
+            row.startedAt === null ? null : DateTime.makeUnsafe(row.startedAt);
+
+          const stage = input.stage ?? stageOf({ done: row.done, startedAt });
+
+          const transition = applyStage(
+            { done: row.done, startedAt },
+            stage,
+            now
+          );
+
+          return {
+            id: row.id,
+            input,
+            startedAt: transition.startedAt,
+            transition,
+          };
+        });
+
+        const updated: Task[] = [];
+
+        for (const change of changes) {
+          let dueAt: Date | null | undefined;
+
+          if (change.input.dueAt === undefined) {
+            dueAt = undefined;
+          } else if (change.input.dueAt === null) {
+            dueAt = null;
+          } else {
+            dueAt = DateTime.toDateUtc(change.input.dueAt);
+          }
+
+          const taskSet = {
+            dueAt,
+            done: change.transition.done,
+            notes: change.input.notes ?? undefined,
+            priority: change.input.priority ?? undefined,
+            startedAt:
+              change.startedAt === null
+                ? null
+                : DateTime.toDateUtc(change.startedAt),
+            tag: change.input.tag ?? undefined,
+            title: change.input.title ?? undefined,
+            updatedAt: DateTime.toDateUtc(now),
+          };
+
+          const [row] = yield* db
+            .update(tasks)
+            .set(taskSet)
+            .where(eq(tasks.id, change.id))
+            .returning(taskColumns);
+
+          if (row !== undefined) {
+            const [decoded] = yield* decodeTasks([row]);
+
+            if (decoded !== undefined) {
+              updated.push(decoded);
+            }
+          }
+        }
+
+        return Arr.map(updated, (task) => ({ after: task, id: task.id }));
+      }, Effect.mapError(toDatabaseError));
 
       const listTasks = Effect.fn("db.listTasks")(function* listTasks(
         ownerId: string
@@ -91,12 +218,17 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
       }, Effect.mapError(toDatabaseError));
 
       const listScoped = Effect.fn("db.listScoped")(function* listScoped(
-        scope: ScopeFilter
+        scope: ScopeFilter,
+        orgId?: string
       ) {
         const rows = yield* db
           .select(taskColumns)
           .from(tasks)
-          .where(scopeWhere(tasks, scope))
+          .where(
+            orgId === undefined
+              ? scopeWhere(tasks, scope)
+              : and(eq(tasks.orgId, orgId), scopeWhere(tasks, scope))
+          )
           .orderBy(desc(tasks.createdAt), asc(tasks.id));
 
         return yield* decodeTasks(rows);
@@ -124,10 +256,16 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
         }
 
         const task: Task = {
+          canDelete: false,
+          canEdit: false,
+          createdAt: yield* DateTime.now,
           done: false,
           dueAt: input.dueAt ?? null,
           id: yield* random.uuidV7(),
+          notes: "",
+          orgId: input.orgId,
           priority: input.priority,
+          startedAt: null,
           tag: input.tag,
           title: input.title,
         };
@@ -135,6 +273,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
         yield* db
           .insert(tasks)
           .values({
+            createdAt: DateTime.toDateUtc(task.createdAt),
             done: task.done,
             dueAt:
               task.dueAt === null || task.dueAt === undefined
@@ -242,6 +381,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
         listTasks,
         toggleLocked,
         toggleTask,
+        updateLocked,
       });
     })
   );

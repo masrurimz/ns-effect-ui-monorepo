@@ -6,14 +6,16 @@ import { Query } from "effect/ui";
 import { AuthClient } from "./auth-client.ts";
 import { AuthFailure } from "./auth-failure.ts";
 import { SessionUserSchema } from "./session.ts";
+import { UserScopedTag } from "./user-scoped-tag.ts";
 
 export class CurrentUserQuery extends Query.Service<CurrentUserQuery>()(
   "app/CurrentUser",
   {
-    args: { cycle: Schema.Finite },
+    args: {},
     error: AuthFailure,
     staleTime: "30 seconds",
     success: Schema.NullOr(SessionUserSchema),
+    tags: [UserScopedTag],
   }
 ) {
   static readonly layer = this.toLayer(

@@ -1,4 +1,5 @@
-import { WorkspaceSummarySchema } from "@ns-effect-ui/contracts";
+import { WorkspaceSummarySchema } from "@ns-effect-ui/domain";
+import type { WorkspaceSummary } from "@ns-effect-ui/domain";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -10,8 +11,6 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import type { TokenStoreService } from "../auth/token-store.ts";
-
-export type WorkspaceSummary = typeof WorkspaceSummarySchema.Type;
 
 export const pickWorkspace = (
   workspaces: readonly WorkspaceSummary[]

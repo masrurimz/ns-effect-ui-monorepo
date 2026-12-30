@@ -1,4 +1,4 @@
-import { WorkspaceSummarySchema } from "@ns-effect-ui/contracts";
+import { WorkspaceSummarySchema } from "@ns-effect-ui/domain";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -6,9 +6,12 @@ import * as Schema from "effect/Schema";
 import { Query } from "effect/ui";
 
 import { TokenStore } from "../auth/token-store.ts";
+import { UserScopedTag } from "../auth/user-scoped-tag.ts";
 import { AccessClient } from "./access-client.ts";
 import { AccessApiFailure } from "./access-failure.ts";
 import { currentTenantIdFor } from "./workspace-retry.ts";
+
+export const WorkspacesTag = Query.Tag("app/workspaces");
 
 export const WorkspacesViewSchema = Schema.Struct({
   currentTenantId: Schema.NullOr(Schema.String),
@@ -20,10 +23,10 @@ export type WorkspacesView = typeof WorkspacesViewSchema.Type;
 export class WorkspacesQuery extends Query.Service<WorkspacesQuery>()(
   "app/Workspaces",
   {
-    args: { cycle: Schema.Finite },
     error: AccessApiFailure,
     staleTime: "30 seconds",
     success: WorkspacesViewSchema,
+    tags: [WorkspacesTag, UserScopedTag],
   }
 ) {
   static readonly layer = this.toLayer(

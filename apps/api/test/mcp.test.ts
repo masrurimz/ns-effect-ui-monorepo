@@ -36,7 +36,7 @@ const createAndList = Effect.fn("createAndList")(function* createAndList() {
 
   const created = yield* client.callTool({
     arguments: { priority: "high", tag: "Core", title: "MCP task" },
-    schema: TaskSchema,
+    schema: Schema.toCodecJson(TaskSchema),
     tool: create,
   });
 
@@ -51,7 +51,9 @@ const createAndList = Effect.fn("createAndList")(function* createAndList() {
 
   const listed = yield* client.callTool({
     arguments: {},
-    schema: Schema.Struct({ tasks: Schema.Array(TaskSchema) }),
+    schema: Schema.toCodecJson(
+      Schema.Struct({ tasks: Schema.Array(TaskSchema) })
+    ),
     tool: list,
   });
 

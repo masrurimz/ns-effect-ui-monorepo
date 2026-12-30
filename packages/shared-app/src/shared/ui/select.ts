@@ -16,19 +16,28 @@ const triggerSizes = {
   sm: "h-8 min-w-36 gap-1.5 pr-2 pl-2.5 text-xs",
   default: "h-9.5 min-w-48 pr-2.5 pl-3 text-sm",
   lg: "h-11 min-w-56 pr-3 pl-3.5 text-sm",
+  icon: "size-11 justify-center border-transparent bg-transparent text-muted-foreground",
   touch: "h-13 w-full min-w-0 border-input bg-card px-4 text-base"
 } as const
 
 const popupSizes = {
   sm: "text-xs [&_[role=option]]:min-h-6.5 [&_[role=option]]:px-1.5 [&_[role=option]]:py-0.5",
   default: "text-[13px]",
+  icon: "min-w-44 text-sm [&_[role=option]]:min-h-9",
   lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
   touch: "text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-sm [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
 } as const
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */
-export const SelectLabel = <Msg>(h: Html.H<Msg>, select: SelectParts, options: ClassOption = {}) =>
-  select.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.class)))
+export const SelectLabel = <Msg>(
+  h: Html.H<Msg>,
+  select: SelectParts,
+  options: ClassOption & { readonly hidden?: boolean | undefined } = {}
+) =>
+  select.label(h.div.class(cn(
+    options.hidden === true ? "sr-only" : "mb-1.5 cursor-default text-sm leading-snug font-semibold",
+    options.class
+  )))
 
 /** The button that opens the popup. Put `SelectValue` and `SelectIcon` inside. */
 export const SelectTrigger = <Msg>(

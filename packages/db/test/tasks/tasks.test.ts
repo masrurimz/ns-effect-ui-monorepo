@@ -113,6 +113,93 @@ layer(TestPostgres.layer, {
         }).pipe(Effect.provide(tasksLayer(url)));
       })
   );
+  it.effect("listScoped filters by orgId in SQL within scope", () =>
+    Effect.gen(function* orgScoped() {
+      const testPostgres = yield* TestPostgres;
+      const url = yield* testPostgres.database;
+      yield* Effect.gen(function* queries() {
+        const db = yield* Database;
+        const repo = yield* TasksRepo;
+        yield* seedOwner("org-owner", "orgone", "tenant-d");
+        yield* db.withTenant(
+          "tenant-d",
+          Effect.gen(function* seedSecondOrg() {
+            yield* db.insert(orgs).values({
+              id: "orgtwo",
+              kindId: "personal",
+              name: "org-owner",
+              tenantId: "tenant-d",
+            });
+            yield* db.insert(orgPaths).values({
+              hierarchy: "ledger",
+              orgId: "orgtwo",
+              path: "orgtwo",
+              tenantId: "tenant-d",
+            });
+            yield* db.insert(seats).values({
+              id: "seat-orgtwo",
+              orgId: "orgtwo",
+              roleKey: "chair",
+              tenantId: "tenant-d",
+              userId: "org-owner",
+            });
+          })
+        );
+        yield* db.withTenant(
+          "tenant-d",
+          Effect.gen(function* orgRead() {
+            const one = yield* repo.createTask("org-owner", {
+              ledgerPath: "orgone",
+              orgId: "orgone",
+              priority: "low",
+              tag: "Core",
+              title: "In orgone",
+            });
+
+            const two = yield* repo.createTask("org-owner", {
+              ledgerPath: "orgtwo",
+              orgId: "orgtwo",
+              priority: "low",
+              tag: "Core",
+              title: "In orgtwo",
+            });
+
+            const scope = model.scopeFilter(
+              model.compileGrants(
+                [
+                  {
+                    id: seatId("seat-orgone"),
+                    orgId: orgIdBrand("orgone"),
+                    placements: [placement("ledger", "orgone")],
+                    role: roleName("chair"),
+                    userId: subjectId("org-owner"),
+                    validFrom: DateTime.makeUnsafe("2020-01-01T00:00:00Z"),
+                  },
+                  {
+                    id: seatId("seat-orgtwo"),
+                    orgId: orgIdBrand("orgtwo"),
+                    placements: [placement("ledger", "orgtwo")],
+                    role: roleName("chair"),
+                    userId: subjectId("org-owner"),
+                    validFrom: DateTime.makeUnsafe("2020-01-01T00:00:00Z"),
+                  },
+                ],
+                [],
+                now,
+                userSubject("org-owner")
+              ),
+              "task.read"
+            );
+
+            expect(yield* repo.listScoped(scope, "orgone")).toEqual([one]);
+            expect(yield* repo.listScoped(scope, "orgtwo")).toEqual([two]);
+            expect(yield* repo.listScoped(scope)).toHaveLength(2);
+          })
+        );
+      }).pipe(Effect.provide(tasksLayer(url)));
+    })
+  );
+
   it.effect("lists tasks in scope order", () =>
     Effect.gen(function* scoped() {
       const testPostgres = yield* TestPostgres;

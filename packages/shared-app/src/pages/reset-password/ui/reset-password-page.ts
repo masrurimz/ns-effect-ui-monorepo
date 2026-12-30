@@ -1,8 +1,10 @@
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { Command, UiSchema } from "effect/ui";
+import { Command, UiSchema, Validation } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Form } from "effect/ui/kit";
 
 import { Button } from "#ui/button";
 
@@ -19,11 +21,27 @@ export const ResetPasswordPagePropsSchema = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 });
 
+const ResetPasswordValidation = Validation.make({
+  password: {
+    value: Schema.Redacted(Schema.String),
+    required: "Choose a new password",
+    rules: [
+      [
+        (password) => Redacted.value(password).length >= MIN_PASSWORD_LENGTH,
+        PASSWORD_TOO_SHORT,
+      ],
+    ],
+  },
+});
+
+const blankResetPasswordForm = ResetPasswordValidation.init({
+  password: Redacted.make(""),
+});
+
 export const ResetPasswordPageModelSchema = Schema.Struct({
-  busy: Schema.Boolean,
-  error: Schema.String,
+  form: ResetPasswordValidation.State,
   linkDead: Schema.Boolean,
-  password: Schema.Redacted(Schema.String),
+  saving: Schema.Boolean,
   showPassword: Schema.Boolean,
 });
 
@@ -34,13 +52,13 @@ export const ResetPasswordEventsSchema = UiSchema.TaggedEnum({
 });
 
 export const ResetPasswordMessageSchema = UiSchema.TaggedEnum({
+  ChangedPassword: { value: Schema.Redacted(Schema.String) },
   ClickedForgot: {},
   ClickedSignIn: {},
-  ClickedSubmit: {},
-  PasswordUpdated: { value: Schema.Redacted(Schema.String) },
   ResetFailed: { reason: AuthFailureReasonSchema },
   ResetSucceeded: {},
-  TogglePasswordVisibility: {},
+  SubmittedForm: {},
+  ToggledPasswordVisibility: {},
 });
 
 export const ResetPasswordPageNoDeps = Html.component({
@@ -49,62 +67,70 @@ export const ResetPasswordPageNoDeps = Html.component({
   model: ResetPasswordPageModelSchema,
   name: "ResetPasswordPage",
   props: ResetPasswordPagePropsSchema,
+  restore: (model) => ({ ...model, saving: false }),
 }).make({
   init: () => ({
-    busy: false,
-    error: "",
+    form: blankResetPasswordForm,
     linkDead: false,
-    password: Redacted.make(""),
+    saving: false,
     showPassword: false,
   }),
   update: {
+    ChangedPassword: ($, { value }) =>
+      $.evolve({
+        form: ResetPasswordValidation.change($.model.form, "password", value),
+      }),
     ClickedForgot: ($) =>
       $.emit(ResetPasswordEventsSchema.RequestedForgotPassword()),
     ClickedSignIn: ($) => $.emit(ResetPasswordEventsSchema.RequestedSignIn()),
-    ClickedSubmit: ($) => {
-      if ($.model.busy) {
-        return $.model;
-      }
-
+    ResetFailed: ($, { reason }) =>
+      Predicate.isTagged("Rejected")(reason)
+        ? $.evolve({ linkDead: true, saving: false })
+        : $.evolve({
+            form: ResetPasswordValidation.reject($.model.form, {
+              password: ["Could not set the password. Try again."],
+            }),
+            saving: false,
+          }),
+    ResetSucceeded: ($) => $.emit(ResetPasswordEventsSchema.PasswordReset()),
+    SubmittedForm: ($) => {
       const { token } = $.props;
 
       if (token === null || token === "") {
-        return $.evolve({ error: "", linkDead: true });
+        return $.evolve({ linkDead: true });
       }
 
-      if (Redacted.value($.model.password).length < MIN_PASSWORD_LENGTH) {
-        return $.evolve({
-          busy: false,
-          error: PASSWORD_TOO_SHORT,
-          linkDead: false,
-        });
-      }
-
-      return $.evolve({ busy: true, error: "" }).run(
-        ResetPassword.make({ newPassword: $.model.password, token }).pipe(
-          Command.match({
-            onFailure: ({ reason }) =>
-              ResetPasswordMessageSchema.ResetFailed({ reason }),
-            onSuccess: () => ResetPasswordMessageSchema.ResetSucceeded(),
-          })
-        )
+      const form = ResetPasswordValidation.submit(
+        ResetPasswordValidation.reject($.model.form, { password: [] })
       );
+
+      return Option.match(ResetPasswordValidation.validate(form).value, {
+        onNone: () => $.evolve({ form }),
+        onSome: ({ password }) =>
+          $.model.saving
+            ? $.model
+            : $.evolve({ form, saving: true }).run(
+                ResetPassword.make({
+                  newPassword: password,
+                  token,
+                }).pipe(
+                  Command.match({
+                    onFailure: ({ reason }) =>
+                      ResetPasswordMessageSchema.ResetFailed({ reason }),
+                    onSuccess: () =>
+                      ResetPasswordMessageSchema.ResetSucceeded(),
+                  })
+                )
+              ),
+      });
     },
-    PasswordUpdated: ($, { value }) => $.evolve({ error: "", password: value }),
-    ResetFailed: ($, { reason }) =>
-      Predicate.isTagged("Rejected")(reason)
-        ? $.evolve({ busy: false, error: "", linkDead: true })
-        : $.evolve({
-            busy: false,
-            error: "Could not set the password. Try again.",
-            linkDead: false,
-          }),
-    ResetSucceeded: ($) => $.emit(ResetPasswordEventsSchema.PasswordReset()),
-    TogglePasswordVisibility: ($) =>
+    ToggledPasswordVisibility: ($) =>
       $.evolve({ showPassword: !$.model.showPassword }),
   },
   view(h, model) {
     const { token } = h.props;
+
+    const { fields } = ResetPasswordValidation.validate(model.form);
 
     if (token === null || token === "" || model.linkDead) {
       return AuthLayout(h, {
@@ -132,39 +158,44 @@ export const ResetPasswordPageNoDeps = Html.component({
     return AuthLayout(h, {
       detail: "You'll be signed out on your other devices.",
       progress:
-        Redacted.value(model.password).length >= MIN_PASSWORD_LENGTH ? 6 : 0,
+        Redacted.value(fields.password.value).length >= MIN_PASSWORD_LENGTH
+          ? 6
+          : 0,
       title: "Choose a new password",
       children: [
-        h.form
-          .class("flex flex-col gap-5")
-          .on("submit", ResetPasswordMessageSchema.ClickedSubmit())
-          .children(
-            AuthPasswordField(h, {
-              autocomplete: "new-password",
-              error: model.error,
-              id: "reset-password-input",
-              label: "New password",
-              name: "password",
-              onInput: (value) =>
-                ResetPasswordMessageSchema.PasswordUpdated({
-                  value: Redacted.make(value),
-                }),
-              onToggleVisibility:
-                ResetPasswordMessageSchema.TogglePasswordVisibility(),
-              placeholder: "New password",
-              showLengthHint: true,
-              showPassword: model.showPassword,
-              value: Redacted.value(model.password),
-            }),
-            Button(h, {
-              class: "w-full",
-              props: { disabled: model.busy, type: "submit" },
-              size: "touch-lg",
-            })
-              .id("submit-reset-btn")
-              .attr("aria-busy", model.busy ? "true" : "false")
-              .children(model.busy ? "Saving…" : "Save password")
-          ),
+        Form(h, {
+          onEmit: {
+            Submitted: () => ResetPasswordMessageSchema.SubmittedForm(),
+          },
+          view: (form) =>
+            form.root(h.form.class("flex flex-col gap-5")).children(
+              AuthPasswordField(h, {
+                autocomplete: "new-password",
+                field: fields.password,
+                id: "reset-password-input",
+                label: "New password",
+                name: "password",
+                onInput: (value) =>
+                  ResetPasswordMessageSchema.ChangedPassword({
+                    value: Redacted.make(value),
+                  }),
+                onToggleVisibility:
+                  ResetPasswordMessageSchema.ToggledPasswordVisibility(),
+                placeholder: "New password",
+                showLengthHint: true,
+                showPassword: model.showPassword,
+                value: fields.password.value,
+              }),
+              Button(h, {
+                class: "w-full",
+                loading: model.saving,
+                props: { type: "submit" },
+                size: "touch-lg",
+              })
+                .id("submit-reset-btn")
+                .children(model.saving ? "Saving…" : "Save password")
+            ),
+        }),
       ],
     });
   },

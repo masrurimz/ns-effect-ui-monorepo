@@ -9,11 +9,8 @@ import { isShellBranch } from "../../shared/ui/blocks/index.ts";
 import { resolveNav } from "./nav-model.ts";
 import type { NavNode, NavSpace } from "./nav-model.ts";
 import {
-  initialSearchIndex,
   isBranchExpanded,
-  moveSearchIndex,
   searchGroupsFor,
-  searchItemsMatching,
   shellGroupsFor,
   shellSiblingsFor,
   workspaceOptionsFor,
@@ -52,8 +49,10 @@ const deepSpaces: readonly NavSpace<DeepPage>[] = [
         label: null,
       },
     ],
+    hue: null,
     id: "main",
     kind: "Main",
+    name: null,
     parent: null,
   },
 ];
@@ -141,21 +140,18 @@ describe("shellGroupsFor on a three-level tree", () => {
 });
 
 describe("search groups", () => {
-  it("filters by label without case and moves the active row", () => {
+  it("lists the go-to pages under their workspace", () => {
     const groups = searchGroupsFor("Studio Ruang", []);
-    const matching = searchItemsMatching(groups, "TASK");
 
-    assert.deepStrictEqual(
-      Arr.map(matching, (item) => item.label),
-      ["Tasks", "New task"]
+    const labels = Arr.flatMap(groups, (group) =>
+      Arr.map(group.items, (item) => item.label)
     );
-    assert.strictEqual(searchItemsMatching(groups, "  ")[0]?.label, "Home");
-    assert.strictEqual(initialSearchIndex(matching.length), 0);
-    assert.strictEqual(initialSearchIndex(0), -1);
-    assert.strictEqual(moveSearchIndex(0, 2, 1), 1);
-    assert.strictEqual(moveSearchIndex(1, 2, 1), 1);
-    assert.strictEqual(moveSearchIndex(-1, 2, -1), 1);
-    assert.strictEqual(moveSearchIndex(0, 0, 1), -1);
+
+    assert.strictEqual(labels[0], "Home");
+
+    assert.include(labels, "Tasks · Today");
+
+    assert.include(labels, "New task");
   });
 });
 
@@ -164,8 +160,13 @@ describe("workspace options and user", () => {
     const options = workspaceOptionsFor({
       currentTenantId: "tenant-2",
       workspaces: [
-        { name: "Studio Ruang", roleKey: "chair", tenantId: "tenant-1" },
-        { name: "Warga", roleKey: "member", tenantId: "tenant-2" },
+        {
+          hue: null,
+          name: "Studio Ruang",
+          roleKey: "chair",
+          tenantId: "tenant-1",
+        },
+        { hue: null, name: "Warga", roleKey: "member", tenantId: "tenant-2" },
       ],
     });
 

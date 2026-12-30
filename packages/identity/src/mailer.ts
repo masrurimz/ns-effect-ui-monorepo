@@ -60,24 +60,33 @@ export class Mailer extends Context.Service<Mailer, MailerService>()(
     );
 
   static readonly layerSmtp = (url: Redacted.Redacted, from: string) =>
-    Layer.sync(Mailer, () => {
-      const transport = nodemailer.createTransport(Redacted.value(url));
-
-      return Mailer.of({
-        send: (message) =>
-          Effect.tryPromise({
-            catch: (cause) => new MailError({ cause }),
-            try: () =>
-              transport.sendMail({
-                from,
-                html: message.html,
-                subject: message.subject,
-                text: message.text,
-                to: message.to,
-              }),
-          }).pipe(Effect.asVoid),
-      });
-    });
+    Layer.effect(
+      Mailer,
+      Effect.acquireRelease(
+        Effect.sync(() => nodemailer.createTransport(Redacted.value(url))),
+        (transport) =>
+          Effect.sync(() => {
+            transport.close();
+          })
+      ).pipe(
+        Effect.map((transport) =>
+          Mailer.of({
+            send: (message) =>
+              Effect.tryPromise({
+                catch: (cause) => new MailError({ cause }),
+                try: () =>
+                  transport.sendMail({
+                    from,
+                    html: message.html,
+                    subject: message.subject,
+                    text: message.text,
+                    to: message.to,
+                  }),
+              }).pipe(Effect.asVoid),
+          })
+        )
+      )
+    );
 
   static readonly layer = Layer.unwrap(
     Effect.gen(function* buildMailer() {

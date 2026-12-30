@@ -5,11 +5,14 @@ import { Popover } from "effect/ui/kit";
 import { PanelLeftOpen, Search } from "lucide";
 
 import { cn } from "#lib/cn";
+import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 import { PopoverPositioner } from "#ui/popover";
 
 import { LucideIcon } from "../lucide-icon.ts";
-import { isShellBranch } from "./shell-types.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
+import { NavBadgeView } from "./nav-badge.ts";
+import { badgeName, isShellBranch } from "./shell-types.ts";
 import type {
   ShellBranch,
   ShellGroup,
@@ -71,6 +74,13 @@ interface RailNodeOptions<Msg, Page = string> {
   readonly touchTargets: boolean;
 }
 
+const railCurrentLooks = {
+  compactCurrent: "font-semibold text-nav-foreground",
+  compactIdle: "text-foreground hover:bg-accent",
+  wideCurrent: "font-bold text-nav-foreground",
+  wideIdle: "text-foreground hover:bg-accent",
+} as const;
+
 const RailLeafLink = <Msg, Page = string>(
   h: Html.H<Msg>,
   options: RailNodeOptions<Msg, Page> & { readonly leaf: ShellLeaf<Page> }
@@ -78,21 +88,63 @@ const RailLeafLink = <Msg, Page = string>(
   const { leaf } = options;
   const { compact } = options;
 
+  let badgeText: string | undefined;
+
+  if (leaf.badge?.kind === "dot") {
+    badgeText = "needs attention";
+  } else if (leaf.badge !== undefined) {
+    badgeText = `${leaf.badge.count} ${leaf.badge.word}`;
+  }
+
+  let ariaLabel: string | undefined;
+
+  if (badgeText !== undefined) {
+    ariaLabel = `${leaf.label}, ${badgeText}`;
+  } else if (compact) {
+    ariaLabel = leaf.label;
+  }
+
+  let lookKey: keyof typeof railCurrentLooks = "wideIdle";
+
+  if (compact) {
+    lookKey = leaf.current ? "compactCurrent" : "compactIdle";
+  } else if (leaf.current) {
+    lookKey = "wideCurrent";
+  }
+
+  const currentLook = railCurrentLooks[lookKey];
+
   const link = navLinkAttrs(
     h.a
       .class(
         compact
-          ? `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
-          : `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          ? `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${currentLook}`
+          : `relative flex h-13.5 w-18 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md text-caption no-underline ${pressLook} ${currentLook}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined)
-      .attr("aria-label", compact ? leaf.label : undefined),
-    { href: leaf.href, messages: options.messages, page: leaf.page }
+      .attr("aria-label", ariaLabel),
+    {
+      href: leaf.href,
+      messages: options.messages,
+      page: leaf.page,
+      projectId: leaf.projectId,
+    }
   );
 
   return link.children(
     leaf.current ? selectedMark(h) : null,
-    LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
+    h.span.class("relative flex shrink-0").children(
+      leaf.tileHue === undefined
+        ? LucideIcon(h, { class: "size-5 shrink-0", icon: leaf.icon })
+        : WorkspaceTile(h, {
+            hue: leaf.tileHue,
+            name: leaf.label,
+            size: "xs",
+          }),
+      leaf.badge === undefined
+        ? null
+        : NavBadgeView(h, { badge: leaf.badge, place: "corner" })
+    ),
     h.span
       .class(
         compact
@@ -121,6 +173,8 @@ const RailStack = <Msg, Page = string>(
         id: branch.id,
         label: branch.label,
         page: branch.openPage,
+        badge: branch.badge,
+        projectId: branch.projectId,
         tone: null,
       },
     });
@@ -204,14 +258,28 @@ const RailStack = <Msg, Page = string>(
         .class(
           `flex min-w-0 items-center gap-2 rounded-sm px-3 text-sm no-underline ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
-        .attr("aria-current", leaf.current ? "page" : undefined),
-      { href: leaf.href, messages: options.messages, page: leaf.page }
+        .attr("aria-current", leaf.current ? "page" : undefined)
+        .attr(
+          "aria-label",
+          leaf.badge === undefined
+            ? undefined
+            : badgeName(leaf.label, leaf.badge)
+        ),
+      {
+        href: leaf.href,
+        messages: options.messages,
+        page: leaf.page,
+        projectId: leaf.projectId,
+      }
     ).children(
       LucideIcon(h, {
         class: `size-4 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
         icon: leaf.icon,
       }),
-      h.span.class("min-h-0 min-w-0 flex-1 truncate").children(leaf.label)
+      h.span.class("min-h-0 min-w-0 flex-1 truncate").children(leaf.label),
+      leaf.badge === undefined
+        ? null
+        : NavBadgeView(h, { badge: leaf.badge, place: "row" })
     )
   );
 
@@ -285,6 +353,7 @@ export interface SidebarRailOptions<Msg, Page = string> {
   readonly back: boolean;
   readonly compact: boolean;
   readonly groups: readonly ShellGroup<Page>[];
+  readonly hue: HueClass;
   readonly kind: string;
   readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
@@ -305,6 +374,7 @@ export const SidebarRail = <Msg, Page = string>(
   const workspaceControl = WorkspaceSwitcher(h, {
     buttonClassName: `shrink-0 justify-center ${compact ? "min-h-11 w-11" : "min-h-12"}`,
     buttonVariant: "bare",
+    hue: options.hue,
     messages,
     name: options.name,
     open: options.workspaceOpen,

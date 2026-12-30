@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 import { ArrowUp, ChevronsUpDown, PanelLeftClose, Search } from "lucide";
 
+import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 import { Kbd } from "#ui/kbd";
 
@@ -25,6 +26,7 @@ export interface SidebarOpenOptions<Msg, Page = string> {
     readonly page: Page;
   } | null;
   readonly groups: readonly ShellGroup<Page>[];
+  readonly hue: HueClass;
   readonly kind: string;
   readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
@@ -56,6 +58,7 @@ export const SidebarOpen = <Msg, Page = string>(
     buttonClassName: "w-full flex-1",
     buttonSize: "header-toggle",
     buttonVariant: "ghost",
+    hue: options.hue,
     messages,
     name: options.name,
     open: options.workspaceOpen,

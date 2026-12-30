@@ -1,14 +1,19 @@
 import { TasksRpc } from "@ns-effect-ui/contracts";
 import { UiRpc } from "effect/ui";
 
-import { ApiClient, TasksTag } from "../../../shared/api/index.ts";
+import {
+  AlertsTag,
+  ApiClient,
+  ProjectsTag,
+  TasksTag,
+} from "../../../shared/api/index.ts";
 
 export class ToggleTaskCommand extends UiRpc.CommandService<ToggleTaskCommand>()(
   "app/ToggleTask",
   {
     client: ApiClient,
     group: TasksRpc,
-    invalidates: () => [TasksTag],
+    invalidates: () => [TasksTag, AlertsTag, ProjectsTag],
     tag: "tasks.toggle",
   }
 ) {}

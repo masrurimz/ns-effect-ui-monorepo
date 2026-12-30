@@ -10,11 +10,15 @@ import { Card } from "#ui/card";
 import { Switch } from "#ui/switch";
 
 import { ResendVerification } from "../../../features/resend-verification/index.ts";
-import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
+import { WorkspacesQuery } from "../../../shared/api/index.ts";
 import type { WorkspacesView } from "../../../shared/api/index.ts";
 import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import type { SessionUser } from "../../../shared/auth/index.ts";
-import { FetchSnapshot } from "../../../shared/device/index.ts";
+import {
+  Device,
+  Settings,
+  UpdatePreferences,
+} from "../../../shared/device/index.ts";
 import {
   GroupedSeparator,
   initialsFor,
@@ -32,16 +36,13 @@ export const AccountPageModelSchema = Schema.Struct({
 export const AccountSectionSchema = Schema.Literals([
   "profile",
   "settings",
-  "workspaces",
+  "spaces",
 ]);
-
-export type AccountSection = typeof AccountSectionSchema.Type;
 
 export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
   RequestedSignOut: {},
-  ToggledCompactMode: { checked: Schema.Boolean },
-  ToggledHaptics: { checked: Schema.Boolean },
+  RequestedWorkspaceSwitch: { tenantId: Schema.String },
 });
 
 export const AccountMessageSchema = UiSchema.TaggedEnum({
@@ -53,8 +54,6 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
   ResendSucceeded: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
-  WorkspaceSwitched: {},
-  WorkspaceSwitchFailed: {},
 });
 
 export type AccountPageMessage = typeof AccountMessageSchema.Type;
@@ -187,24 +186,19 @@ export const AccountPageNoDeps = Html.component({
   model: AccountPageModelSchema,
   name: "AccountPage",
   props: Schema.Struct({
-    compactMode: Schema.Boolean,
-    hapticsEnabled: Schema.Boolean,
     section: AccountSectionSchema,
   }),
   queries: {
     currentUser: {
-      args: () => ({ cycle: 0 }),
+      args: () => ({}),
       query: CurrentUserQuery,
     },
-    snapshot: {
-      args: () => ({ cycle: 0 }),
-      query: FetchSnapshot,
-    },
     workspaces: {
-      args: () => ({ cycle: 0 }),
+      args: () => ({}),
       query: WorkspacesQuery,
     },
   },
+  reads: { device: Device, settings: Settings },
 }).make({
   init: () => ({ error: "", notice: "" }),
   update: {
@@ -235,36 +229,23 @@ export const AccountPageNoDeps = Html.component({
         return $.model;
       }
 
-      return $.run(
-        SwitchWorkspace.make({ tenantId }).pipe(
-          Command.match({
-            onFailure: () => AccountMessageSchema.WorkspaceSwitchFailed(),
-            onSuccess: () => AccountMessageSchema.WorkspaceSwitched(),
-          })
-        )
-      );
+      return $.emit(AccountEventsSchema.RequestedWorkspaceSwitch({ tenantId }));
     },
     ResendFailed: ($) =>
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
 
     ToggledCompactMode: ($, { checked }) =>
-      $.emit(AccountEventsSchema.ToggledCompactMode({ checked })),
+      $.run(UpdatePreferences.make({ compactList: checked })),
     ToggledHaptics: ($, { checked }) =>
-      $.emit(AccountEventsSchema.ToggledHaptics({ checked })),
-    WorkspaceSwitched: ($) =>
-      $.evolve({ error: "", notice: "Workspace switched." }),
-    WorkspaceSwitchFailed: ($) =>
-      $.evolve({ error: "Could not switch workspace. Try again." }),
+      $.run(UpdatePreferences.make({ haptics: checked })),
   },
   view(h, model) {
-    const vibrates =
-      AsyncResult.isSuccess(h.queries.snapshot) &&
-      h.queries.snapshot.value.isNative;
+    const vibrates = h.reads.device.viewportNative;
 
     const { section } = h.props;
 
-    if (section === "workspaces") {
+    if (section === "spaces") {
       return Page(h, {
         action: h.div.class("flex shrink-0").children(
           Button(h, {
@@ -299,7 +280,7 @@ export const AccountPageNoDeps = Html.component({
         Card(h, { size: "list" }).children(
           vibrates
             ? SettingRow(h, {
-                checked: h.props.hapticsEnabled,
+                checked: h.reads.settings.haptics,
                 detail: "Vibrate when you tap",
                 id: "switch-haptics",
                 onToggle: (checked) =>
@@ -309,7 +290,7 @@ export const AccountPageNoDeps = Html.component({
             : null,
           vibrates ? GroupedSeparator(h) : null,
           SettingRow(h, {
-            checked: h.props.compactMode,
+            checked: h.reads.settings.compactList,
             detail: "Show more tasks at once",
             id: "switch-compact",
             onToggle: (checked) =>

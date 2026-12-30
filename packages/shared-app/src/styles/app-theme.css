@@ -427,3 +427,52 @@
     corner-shape: squircle;
   }
 }
+
+[data-os="apple"] {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif;
+  --radius: 18px;
+  --radius-dock: 22px;
+  --radius-action: 99px;
+  --radius-action-squircle: 99px;
+  --radius-panel: 18px;
+  --radius-modal: 22px;
+  --radius-sheet: 22px;
+  --overlay-inset: 14px;
+}
+
+[data-os="android"] {
+  --font-sans: Roboto, sans-serif;
+  --radius: 20px;
+  --radius-dock: 28px;
+  --radius-action: 99px;
+  --radius-action-squircle: 99px;
+  --radius-panel: 20px;
+  --radius-modal: 28px;
+  --radius-sheet: 28px;
+  --overlay-inset: 14px;
+}
+
+[data-os="windows"] {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", Inter, sans-serif;
+  --radius: 8px;
+  --radius-dock: 8px;
+  --radius-action: 4px;
+  --radius-action-squircle: 4px;
+  --radius-panel: 8px;
+  --radius-modal: 8px;
+  --radius-sheet: 8px;
+  --overlay-inset: 4px;
+}
+
+[data-os="linux"] {
+  --font-sans: "Adwaita Sans", Cantarell, Inter, sans-serif;
+  --radius: 12px;
+  --radius-dock: 15px;
+  --radius-action: 9px;
+  --radius-action-squircle: 9px;
+  --radius-panel: 12px;
+  --radius-modal: 15px;
+  --radius-sheet: 15px;
+  --overlay-inset: 9px;
+}

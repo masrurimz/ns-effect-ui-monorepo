@@ -15,22 +15,12 @@ import type {
   AuthZenEvaluationsRequest,
   AuthZenEvaluationsResponse,
   Decision,
-  DatabaseError,
 } from "@ns-effect-ui/domain";
 import { Effect, Schema } from "effect";
 import * as Arr from "effect/Array";
-import type { ConfigError } from "effect/Config";
 import * as Rec from "effect/Record";
-import type { SqlError } from "effect/sql/SqlError";
 
 import { CurrentSubject } from "../access/current-subject.ts";
-
-export type AuthZenEvaluationError =
-  | ConfigError
-  | DatabaseError
-  | Forbidden
-  | InvalidEvaluation
-  | SqlError;
 
 type Action = ActionName<typeof model.config>;
 

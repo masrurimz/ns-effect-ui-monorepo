@@ -2,10 +2,10 @@ import type { Html } from "effect/ui/html";
 
 import { cn } from "#lib/cn";
 
-export interface PageOptions<Action = never, Subtitle = Action> {
+export interface PageOptions<Action = never> {
   readonly action?: Action | undefined;
   readonly eyebrow?: string | undefined;
-  readonly subtitle?: Subtitle | undefined;
+  readonly subtitle?: string | undefined;
   readonly title?: string | undefined;
   readonly wide?: boolean | undefined;
 }
@@ -13,16 +13,12 @@ export interface PageOptions<Action = never, Subtitle = Action> {
 const isActionElement = <Msg>(value: unknown): value is Html.Element<Msg> =>
   typeof value === "object" && value !== null;
 
-export const Page = <Msg, Action, Subtitle = Action>(
+export const Page = <Msg, Action>(
   h: Html.H<Msg>,
-  options?: PageOptions<Action, Subtitle>
+  options?: PageOptions<Action>
 ) => {
   const action = isActionElement<Msg>(options?.action)
     ? options.action
-    : undefined;
-
-  const subtitle = isActionElement<Msg>(options?.subtitle)
-    ? options.subtitle
     : undefined;
 
   const header =
@@ -44,7 +40,11 @@ export const Page = <Msg, Action, Subtitle = Action>(
                 h.h1
                   .class("m-0 text-title text-foreground")
                   .children(options.title),
-                subtitle ?? null
+                options.subtitle === undefined
+                  ? null
+                  : h.p
+                      .class("m-0 text-sm text-muted-foreground")
+                      .children(options.subtitle)
               ),
             action ?? null
           );

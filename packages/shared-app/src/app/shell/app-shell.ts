@@ -1,25 +1,19 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 
 import {
   Device,
   FocusById,
-  SetSidebarClosed,
+  Settings,
+  UpdatePreferences,
   shellModeFor,
-  watchKeyboardShortcuts,
-  watchSidebarPreference,
 } from "../../shared/device/index.ts";
 import { ScrollView } from "../../shared/ui/blocks/index.ts";
 import { resolveNav } from "../navigation/nav-model.ts";
 import type { ShellBranchState } from "../navigation/shell-view.ts";
-import {
-  initialSearchIndex,
-  isBranchExpanded,
-  moveSearchIndex,
-  searchItemsMatching,
-} from "../navigation/shell-view.ts";
-import { pageOf, spaces } from "../navigation/spaces.ts";
+import { isBranchExpanded } from "../navigation/shell-view.ts";
+import { menuPageOf, projectIdOf } from "../navigation/spaces.ts";
 import {
   AppShellEventsSchema,
   AppShellMessageSchema,
@@ -29,12 +23,25 @@ import {
 import {
   closedOverlays,
   modeInputOf,
-  searchGroupsOf,
+  navSpacesOf,
   shellElementFor,
 } from "./shell-build.ts";
 
 const without = (id: string) => (ids: readonly string[]) =>
   Arr.filter(ids, (hidden) => hidden !== id);
+
+const shortcut = { mod: true, shift: false, whileTyping: true };
+
+const openSearch = AppShellMessageSchema.OpenedSearch({ triggerId: "" });
+
+const toggleSidebar = AppShellMessageSchema.SidebarToggled();
+
+const shellShortcuts = [
+  { ...shortcut, key: "k", message: openSearch },
+  { ...shortcut, key: "K", message: openSearch },
+  { ...shortcut, key: "b", message: toggleSidebar },
+  { ...shortcut, key: "B", message: toggleSidebar },
+];
 
 export const AppShell = Html.component({
   events: AppShellEventsSchema,
@@ -42,7 +49,7 @@ export const AppShell = Html.component({
   model: AppShellModelSchema,
   name: "AppShell",
   props: AppShellPropsSchema,
-  reads: { device: Device },
+  reads: { device: Device, settings: Settings },
   slots: ["page"],
 }).make({
   init: () => ({
@@ -50,33 +57,26 @@ export const AppShell = Html.component({
     branchOpenIds: [],
     menuSheetOpen: false,
     railStackOpenId: null,
-    searchActiveIndex: -1,
     searchOpen: false,
     searchQuery: "",
     searchTriggerId: "",
-    sidebarClosed: false,
     sidebarOverOpen: false,
     switcherOpen: false,
   }),
   onPropsChange: (props, previous) =>
-    props.route === previous.route &&
-    props.workspaceCycle === previous.workspaceCycle
+    props.route === previous.route
       ? undefined
       : AppShellMessageSchema.RouteChanged(),
-  subscriptions: () => [
-    watchSidebarPreference((closed) =>
-      AppShellMessageSchema.SidebarClosedChanged({ closed })
-    ),
-    watchKeyboardShortcuts((key) =>
-      key === "k"
-        ? AppShellMessageSchema.OpenedSearch({ triggerId: "" })
-        : AppShellMessageSchema.SidebarToggled()
-    ),
-  ],
+  subscriptions: ({ props }) =>
+    props.shown ? [HtmlSubscription.shortcuts(shellShortcuts)] : [],
   update: {
     BranchToggled: ($, { branchId }) => {
       const resolved = Option.getOrUndefined(
-        resolveNav(spaces, pageOf($.props.route._tag))
+        resolveNav(
+          navSpacesOf($.props),
+          menuPageOf($.props.route) ?? "Home",
+          projectIdOf($.props.route)
+        )
       );
 
       if (resolved === undefined) {
@@ -119,14 +119,16 @@ export const AppShell = Html.component({
     ClosedWorkspaceSwitcher: ($) => {
       const step = $.evolve({ switcherOpen: false });
 
-      return shellModeFor(modeInputOf($.model, $.reads.device)) === "bar"
+      return shellModeFor(
+        modeInputOf($.model, $.reads.device, $.reads.settings)
+      ) === "bar"
         ? step.run(FocusById.make({ id: "phone-menu-trigger" }))
         : step;
     },
 
-    Navigated: ($, { page }) =>
+    Navigated: ($, { page, projectId }) =>
       $.evolve(closedOverlays).emit(
-        AppShellEventsSchema.Navigated({ page, travel: true })
+        AppShellEventsSchema.Navigated({ page, projectId, travel: true })
       ),
 
     NewTaskRequested: ($) =>
@@ -146,14 +148,12 @@ export const AppShell = Html.component({
       }
 
       const triggerId =
-        shellModeFor(modeInputOf($.model, $.reads.device)) === "bar"
+        shellModeFor(modeInputOf($.model, $.reads.device, $.reads.settings)) ===
+        "bar"
           ? "phone-search-trigger"
           : "shell-search-trigger";
 
-      const count = searchItemsMatching(searchGroupsOf($.props), "").length;
-
       return $.evolve({
-        searchActiveIndex: initialSearchIndex(count),
         searchOpen: true,
         searchQuery: "",
         searchTriggerId: triggerId,
@@ -191,57 +191,30 @@ export const AppShell = Html.component({
       return item.page === null
         ? step
         : step.emit(
-            AppShellEventsSchema.Navigated({ page: item.page, travel: false })
+            AppShellEventsSchema.Navigated({
+              page: item.page,
+              projectId: item.projectId,
+              travel: false,
+            })
           );
     },
 
-    SearchMoved: ($, { delta }) => {
-      const count = searchItemsMatching(
-        searchGroupsOf($.props),
-        $.model.searchQuery
-      ).length;
-
-      return $.evolve({
-        searchActiveIndex: moveSearchIndex(
-          $.model.searchActiveIndex,
-          count,
-          delta
-        ),
-      });
-    },
-
-    SearchQueryUpdated: ($, { value }) => {
-      const count = searchItemsMatching(searchGroupsOf($.props), value).length;
-
-      return $.evolve({
-        searchActiveIndex: initialSearchIndex(count),
-        searchQuery: value,
-      });
-    },
+    SearchQueryUpdated: ($, { value }) => $.evolve({ searchQuery: value }),
 
     SheetMenuToggled: ($) =>
       $.evolve({ menuSheetOpen: !$.model.menuSheetOpen }),
-
-    SidebarClosedChanged: ($, { closed }) => {
-      const input = modeInputOf($.model, $.reads.device);
-      const before = shellModeFor(input);
-      const after = shellModeFor({ ...input, sidebarClosed: closed });
-      const step = $.evolve({ sidebarClosed: closed });
-
-      return before === after || $.reads.device.reducedMotion
-        ? step
-        : step.viewTransition(["sidebar-toggle"]);
-    },
 
     SidebarToggled: ($) => {
       if (!$.props.shown) {
         return $.model;
       }
 
-      const mode = shellModeFor(modeInputOf($.model, $.reads.device));
+      const mode = shellModeFor(
+        modeInputOf($.model, $.reads.device, $.reads.settings)
+      );
 
       if (mode === "open") {
-        return $.run(SetSidebarClosed.make({ closed: true }));
+        return $.run(UpdatePreferences.make({ sidebarClosed: true }));
       }
 
       if (mode === "rail") {
@@ -249,7 +222,7 @@ export const AppShell = Html.component({
           $.reads.device.viewportWidth >= 1024 &&
           $.reads.device.viewportHeight >= 480
         ) {
-          return $.run(SetSidebarClosed.make({ closed: false }));
+          return $.run(UpdatePreferences.make({ sidebarClosed: false }));
         }
 
         const opened = $.evolve({ sidebarOverOpen: true });
@@ -260,11 +233,13 @@ export const AppShell = Html.component({
       }
 
       if (mode === "over") {
+        const step = $.evolve({ sidebarOverOpen: false }).run(
+          FocusById.make({ id: "shell-sidebar-toggle" })
+        );
+
         return $.reads.device.reducedMotion
-          ? $.evolve({ sidebarOverOpen: false })
-          : $.evolve({ sidebarOverOpen: false }).viewTransition([
-              "sidebar-over",
-            ]);
+          ? step
+          : step.viewTransition(["sidebar-over"]);
       }
 
       return $.model;
@@ -281,6 +256,13 @@ export const AppShell = Html.component({
       }).children(h.slots.page);
     }
 
-    return shellElementFor(h, model, h.props, h.reads.device, h.slots.page);
+    return shellElementFor(
+      h,
+      model,
+      h.props,
+      h.reads.device,
+      h.reads.settings,
+      h.slots.page
+    );
   },
 });

@@ -5,6 +5,7 @@ import type { Html } from "effect/ui/html";
 
 import type {
   DeviceModel,
+  PreferencesModel,
   ShellMode,
   ShellModeInput,
 } from "../../shared/device/index.ts";
@@ -21,7 +22,7 @@ import type {
   ShellUser,
   ShellWorkspaceOption,
 } from "../../shared/ui/blocks/index.ts";
-import { openPage, resolveNav, spaceHome } from "../navigation/nav-model.ts";
+import { openTarget, resolveNav } from "../navigation/nav-model.ts";
 import type { ResolvedNav } from "../navigation/nav-model.ts";
 import type { ShellBranchState } from "../navigation/shell-view.ts";
 import {
@@ -30,7 +31,7 @@ import {
   shellGroupsFor,
   shellSiblingsFor,
 } from "../navigation/shell-view.ts";
-import { pageOf, spaces } from "../navigation/spaces.ts";
+import { menuPageOf, projectIdOf, spacesFor } from "../navigation/spaces.ts";
 import type { AppPage } from "../navigation/spaces.ts";
 import { AppShellMessageSchema } from "./app-shell-schema.ts";
 import type {
@@ -48,12 +49,13 @@ export const closedOverlays = {
 } as const;
 
 export const modeInputOf = (
-  model: Pick<AppShellModel, "sidebarClosed" | "sidebarOverOpen">,
-  device: DeviceModel
+  model: Pick<AppShellModel, "sidebarOverOpen">,
+  device: DeviceModel,
+  settings: PreferencesModel
 ): ShellModeInput => ({
   height: device.viewportHeight,
   isNative: device.viewportNative,
-  sidebarClosed: model.sidebarClosed,
+  sidebarClosed: settings.sidebarClosed,
   sidebarOverOpen: model.sidebarOverOpen,
   width: device.viewportWidth,
 });
@@ -65,10 +67,14 @@ const currentWorkspaceOf = (
     Arr.findFirst(workspaces ?? [], (option) => option.current)
   );
 
+export const navSpacesOf = (props: AppShellProps) =>
+  spacesFor(props.projects, props.badges);
+
 export const searchGroupsOf = (props: AppShellProps) =>
   searchGroupsFor(
     currentWorkspaceOf(props.workspaces)?.name ?? "Workspace",
-    props.workspaces ?? []
+    props.workspaces ?? [],
+    navSpacesOf(props)
   );
 
 const shellMessages: ShellMessages<AppShellMessage, AppPage> = {
@@ -79,6 +85,7 @@ const shellMessages: ShellMessages<AppShellMessage, AppPage> = {
       kind: item.kind,
       label: item.label,
       page: item.page,
+      projectId: item.projectId,
       tenantId: item.tenantId,
     }),
   onCloseOver: AppShellMessageSchema.ClosedOverSidebar(),
@@ -86,14 +93,14 @@ const shellMessages: ShellMessages<AppShellMessage, AppPage> = {
   onCloseSearch: AppShellMessageSchema.ClosedSearch(),
   onCloseSheetMenu: AppShellMessageSchema.ClosedSheetMenu(),
   onCloseWorkspaceSwitcher: AppShellMessageSchema.ClosedWorkspaceSwitcher(),
-  onNavigate: (page) => AppShellMessageSchema.Navigated({ page }),
+  onNavigate: (page, projectId) =>
+    AppShellMessageSchema.Navigated({ page, projectId }),
   onNewTask: AppShellMessageSchema.NewTaskRequested(),
   onOpenRailStack: (branchId) =>
     AppShellMessageSchema.OpenedRailStack({ branchId }),
   onOpenSearch: (triggerId) =>
     AppShellMessageSchema.OpenedSearch({ triggerId }),
   onOpenWorkspaceSwitcher: AppShellMessageSchema.OpenedWorkspaceSwitcher(),
-  onSearchMove: (delta) => AppShellMessageSchema.SearchMoved({ delta }),
   onSearchQuery: (value) => AppShellMessageSchema.SearchQueryUpdated({ value }),
   onSwitchWorkspace: (tenantId) =>
     AppShellMessageSchema.SwitchWorkspaceRequested({ tenantId }),
@@ -133,26 +140,34 @@ const escapeMessageFor = (
   return escapeMessage;
 };
 
+interface ShellIdentity {
+  readonly hue: HueClass;
+  readonly name: string;
+  readonly parentName: string;
+  readonly tile: "user" | "workspace";
+}
+
 const phoneBarFor = (
   props: AppShellProps,
   resolved: ResolvedNav<AppPage>,
   page: AppPage,
   user: ShellUser,
   branchState: ShellBranchState,
-  workspaceName: string
+  identity: ShellIdentity
 ): PhoneBarOptions<AppShellMessage, AppPage> => {
   const isNewTaskRoute = Predicate.isTagged("NewTask")(props.route);
   const { parents } = resolved;
   const outer = Option.getOrUndefined(Arr.get(parents, 0));
   const inner = Option.getOrUndefined(Arr.get(parents, 1));
-  const isYouSpace = resolved.space.id === "you";
+  const { hue, name, parentName, tile } = identity;
 
   const spaceUp = Option.match(resolved.up, {
     onNone: () => null,
     onSome: (up) => ({
-      href: hrefForPage(up.page),
-      label: Option.getOrElse(up.label, () => workspaceName),
+      href: hrefForPage(up.page, up.projectId),
+      label: Option.getOrElse(up.label, () => parentName),
       page: up.page,
+      projectId: up.projectId,
     }),
   });
 
@@ -160,34 +175,23 @@ const phoneBarFor = (
   let up: PhoneBarOptions<AppShellMessage, AppPage>["up"] = spaceUp;
 
   if (isNewTaskRoute) {
-    place = { current: "New task", tile: null };
+    place = { current: "New task", hue, tile: null };
     up = { href: "/tasks/today", label: "Tasks", page: "TasksToday" };
   } else if (outer !== undefined && inner !== undefined) {
-    place = { current: inner.label, tile: null };
-    up = {
-      href: hrefForPage(openPage(outer)),
-      label: outer.label,
-      page: openPage(outer),
-    };
-  } else if (outer !== undefined) {
-    place = { current: outer.label, tile: null };
-    up = {
-      href: hrefForPage(spaceHome(resolved.space)),
-      label: workspaceName,
-      page: spaceHome(resolved.space),
-    };
-  } else if (isYouSpace) {
-    const workspacePage = spaceHome(Option.getOrThrow(Arr.get(spaces, 0)));
+    const upTarget = openTarget(outer);
 
-    place = { current: user.name, tile: "user" };
+    place = { current: inner.label, hue, tile: null };
     up = {
-      href: hrefForPage(workspacePage),
-      label: workspaceName,
-      page: workspacePage,
+      href: hrefForPage(upTarget.page, upTarget.projectId),
+      label: outer.label,
+      page: upTarget.page,
+      projectId: upTarget.projectId,
     };
+  } else if (outer === undefined) {
+    place = { current: name, hue, tile };
   } else {
-    place = { current: workspaceName, tile: "workspace" };
-    up = null;
+    place = { current: outer.label, hue, tile: null };
+    up = spaceUp && { ...spaceUp, label: name };
   }
 
   return {
@@ -202,7 +206,8 @@ const phoneBarFor = (
         page === "TasksDone" ||
         page === "TasksToday" ||
         page === "TasksUpcoming") &&
-      !isNewTaskRoute,
+      !isNewTaskRoute &&
+      !Predicate.isTagged("TaskDetail")(props.route),
     tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
     tabsLabel: `${resolved.space.kind} pages`,
     up,
@@ -215,19 +220,25 @@ export const shellElementFor = (
   model: AppShellModel,
   props: AppShellProps,
   device: DeviceModel,
+  settings: PreferencesModel,
   body: ShellOptions<AppShellMessage, AppPage>["body"]
 ) => {
-  const shellMode = shellModeFor(modeInputOf(model, device));
+  const shellMode = shellModeFor(modeInputOf(model, device, settings));
 
   const workspaceOptions = props.workspaces;
   const currentWorkspace = currentWorkspaceOf(workspaceOptions);
 
   const workspaceName = currentWorkspace?.name ?? "Workspace";
-  const page = pageOf(props.route._tag);
+  const navSpaces = navSpacesOf(props);
+  const page = menuPageOf(props.route);
+  const projectId = projectIdOf(props.route);
 
-  const resolved = Option.getOrElse(resolveNav(spaces, page), () =>
-    Option.getOrThrow(resolveNav(spaces, "Home"))
-  );
+  const resolved =
+    page === null
+      ? Option.getOrThrow(resolveNav(navSpaces, "Home"))
+      : Option.getOrElse(resolveNav(navSpaces, page, projectId), () =>
+          Option.getOrThrow(resolveNav(navSpaces, "Home"))
+        );
 
   const branchState: ShellBranchState = {
     closedIds: model.branchClosedIds,
@@ -236,8 +247,14 @@ export const shellElementFor = (
 
   const groups = shellGroupsFor(resolved, hrefForPage, branchState);
   const isYouSpace = resolved.space.id === "you";
-  const headerName = isYouSpace ? props.user.name : workspaceName;
-  const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
+  const { parent } = resolved.space;
+
+  const identity: ShellIdentity = {
+    hue: resolved.space.hue ?? currentWorkspace?.hue ?? ownHue,
+    name: resolved.space.name ?? (isYouSpace ? props.user.name : workspaceName),
+    parentName: workspaceName,
+    tile: isYouSpace ? "user" : "workspace",
+  };
 
   const touchTargets =
     device.viewportNative ||
@@ -258,21 +275,21 @@ export const shellElementFor = (
       ? {
           accountHref: "/account",
           accountPage: "Account" as const,
-          back: isYouSpace
-            ? {
-                href: hrefForPage(
-                  spaceHome(Option.getOrThrow(Arr.get(spaces, 0)))
-                ),
-                label: `Back to ${workspaceName}`,
-                page: spaceHome(Option.getOrThrow(Arr.get(spaces, 0))),
-              }
-            : null,
+          back:
+            parent === null
+              ? null
+              : {
+                  href: hrefForPage(parent.page),
+                  label: `Back to ${workspaceName}`,
+                  page: parent.page,
+                },
           groups,
+          hue: identity.hue,
           kind: resolved.space.kind,
           messages: shellMessages,
-          name: headerName,
+          name: identity.name,
           switcher,
-          tile,
+          tile: identity.tile,
           touchTargets,
           user: props.user,
           workspaceOpen: model.switcherOpen,
@@ -284,15 +301,16 @@ export const shellElementFor = (
       ? {
           accountHref: "/account",
           accountPage: "Account" as const,
-          back: isYouSpace,
-          compact: isCompactRail(modeInputOf(model, device)),
+          back: parent !== null,
+          compact: isCompactRail(modeInputOf(model, device, settings)),
           groups,
+          hue: identity.hue,
           kind: resolved.space.kind,
           messages: shellMessages,
-          name: headerName,
+          name: identity.name,
           railStackOpenId: model.railStackOpenId,
           switcher,
-          tile,
+          tile: identity.tile,
           touchTargets,
           user: props.user,
           workspaceOpen: model.switcherOpen,
@@ -302,10 +320,10 @@ export const shellElementFor = (
   const phoneBar = phoneBarFor(
     props,
     resolved,
-    page,
+    page ?? "Home",
     props.user,
     branchState,
-    workspaceName
+    identity
   );
 
   const menuSheet: MenuSheetOptions<AppShellMessage, AppPage> = {
@@ -314,18 +332,17 @@ export const shellElementFor = (
     insetBottom: device.insetBottom,
     kind: resolved.space.kind,
     messages: shellMessages,
-    name: headerName,
+    name: identity.name,
     open: model.menuSheetOpen,
-    hue: currentWorkspace?.hue ?? ownHue,
-    tile,
+    hue: identity.hue,
+    tile: identity.tile,
     user: props.user,
   };
 
   const searchDialog: SearchDialogOptions<AppShellMessage, AppPage> = {
-    activeIndex: model.searchActiveIndex,
     edgeToEdge: device.viewportNative,
     insetBottom: device.insetBottom,
-    groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
+    groups: searchGroupsOf(props),
     messages: shellMessages,
     open: model.searchOpen,
     phone: shellMode === "bar",
@@ -336,7 +353,7 @@ export const shellElementFor = (
   const shellOptions = {
     body,
     escapeMessage: escapeMessageFor(model, shellMode),
-    className: hueClassNames[currentWorkspace?.hue ?? ownHue],
+    className: hueClassNames[identity.hue],
     keyboardOpen: device.keyboardVisible,
     menuSheet,
     messages: shellMessages,

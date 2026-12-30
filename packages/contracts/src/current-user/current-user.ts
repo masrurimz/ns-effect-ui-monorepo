@@ -1,4 +1,4 @@
-import { PrioritySchema } from "@ns-effect-ui/domain";
+import { NameSchema, PrioritySchema } from "@ns-effect-ui/domain";
 import { Schema } from "effect";
 
 export { CurrentUserHttp, CurrentUserHttpLive } from "./current-user-http.ts";
@@ -11,6 +11,6 @@ export const CreateTask = Schema.Struct({
   dueAt: Schema.optionalKey(Schema.NullOr(Schema.DateTimeUtc)),
   orgId: Schema.optionalKey(Schema.String),
   priority: PrioritySchema,
-  tag: Schema.String,
-  title: Schema.String,
+  tag: NameSchema,
+  title: NameSchema,
 });

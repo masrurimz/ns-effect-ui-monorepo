@@ -54,12 +54,13 @@ export const InvitesLive = Layer.effect(
     const random = yield* SecureRandom.SecureRandom;
     const digestService = yield* Digest.Digest;
 
-    const currentUser = Option.getOrUndefined(
-      yield* Effect.serviceOption(CurrentUser)
-    );
-
     const humanUser = Effect.gen(function* readHumanUser() {
-      if (currentUser === undefined || currentUser.principalType === "Agent") {
+      const currentUser = yield* Effect.serviceOption(CurrentUser);
+
+      if (
+        Option.isNone(currentUser) ||
+        currentUser.value.principalType === "Agent"
+      ) {
         return yield* new Forbidden({
           decisionId: "agent",
           message: "agents cannot manage invites",
@@ -67,7 +68,7 @@ export const InvitesLive = Layer.effect(
         });
       }
 
-      return currentUser;
+      return currentUser.value;
     });
 
     const hashToken = (token: string) =>
@@ -78,6 +79,7 @@ export const InvitesLive = Layer.effect(
       const rows = yield* repo.loadWorkspaces(user.id);
 
       return Arr.map(rows, (row) => ({
+        hue: row.hue,
         name: row.name,
         roleKey: row.roleKey,
         tenantId: row.tenantId,
@@ -206,6 +208,12 @@ export const InvitesLive = Layer.effect(
             if (orgFacts.length === 0) {
               return yield* new InviteRejected({
                 reason: "invite-target-missing",
+              });
+            }
+
+            if (yield* repo.lockProjectRow(lockedInvite.targetOrgId)) {
+              return yield* new InviteRejected({
+                reason: "invite-target-archived",
               });
             }
 

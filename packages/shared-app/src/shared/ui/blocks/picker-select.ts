@@ -3,7 +3,9 @@ import * as Option from "effect/Option";
 import type { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 import { Check, ChevronDown } from "lucide";
+import type { IconNode } from "lucide";
 
+import { Button } from "#ui/button";
 import {
   SelectItem,
   SelectItemText,
@@ -15,7 +17,6 @@ import {
   SelectValue,
 } from "#ui/select";
 
-import { SheetOptionRow } from "./grouped-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
   PickerFieldTrigger,
@@ -31,8 +32,11 @@ export interface PickerSelectItem {
 }
 
 export interface PickerSelectOptions<Msg> {
+  readonly compact?: boolean | undefined;
   readonly edgeToEdge?: boolean | undefined;
+  readonly icon?: IconNode | undefined;
   readonly id?: string | undefined;
+  readonly key?: string | undefined;
   readonly insetBottom?: number | undefined;
   readonly items: readonly PickerSelectItem[];
   readonly keyboardHeight?: number | undefined;
@@ -51,18 +55,32 @@ export const PickerSelect = <Msg>(
   h: Html.H<Msg>,
   options: PickerSelectOptions<Msg>
 ) => {
+  const labelHidden = options.compact === true || options.icon !== undefined;
+
   if (options.surface === "sheet") {
     const current = Option.getOrUndefined(
       Arr.findFirst(options.items, (item) => item.value === options.value)
     );
 
-    const trigger = PickerFieldTrigger(h, {
-      id: options.id,
-      label: options.label,
-      onOpen: options.onOpenChange(true),
-      placeholder: options.placeholder,
-      text: current?.label ?? "",
-    });
+    const trigger =
+      options.icon === undefined
+        ? PickerFieldTrigger(h, {
+            compact: options.compact,
+            id: options.id,
+            label: options.label,
+            onOpen: options.onOpenChange(true),
+            placeholder: options.placeholder,
+            text: current?.label ?? "",
+          })
+        : Button(h, {
+            onPress: options.onOpenChange(true),
+            size: "touch-icon",
+            variant: "ghost",
+          })
+            .attr("aria-label", options.label)
+            .children(
+              LucideIcon(h, { class: "size-5 shrink-0", icon: options.icon })
+            );
 
     const sheet = SheetDialog(h, {
       edgeToEdge: options.edgeToEdge,
@@ -79,34 +97,28 @@ export const PickerSelect = <Msg>(
           onClose: options.onOpenChange(false),
         }),
         h.div
-          .attr("role", "listbox")
-          .attr("aria-label", `${options.label} options`)
+          .attr("role", "group")
+          .attr("aria-label", options.label)
           .class("flex flex-col gap-1")
           .children(
             Arr.map(options.items, (item) => {
               const selected = item.value === options.value;
 
-              return SheetOptionRow(h, {
-                ariaLabel: `${options.label} ${item.label}`,
-                disabled: item.disabled,
-                id:
-                  options.id === undefined
-                    ? undefined
-                    : `${options.id}-option-${item.value}`,
-                onPicked:
-                  item.disabled === true
-                    ? undefined
-                    : options.onPicked(item.value),
-                selected,
-              }).children(
-                h.span.class("min-w-0 flex-1 truncate").children(item.label),
-                selected
-                  ? LucideIcon(h, {
-                      class: "text-foreground size-4 shrink-0",
-                      icon: Check,
-                    })
-                  : h.span.class("size-4 shrink-0")
-              );
+              return Button(h, {
+                onPress: options.onPicked(item.value),
+                props: { disabled: item.disabled ?? false },
+                size: "touch-row",
+                variant: "option",
+              })
+                .key(item.value)
+                .attr("aria-current", selected ? "true" : undefined)
+                .attr("aria-label", `${options.label} ${item.label}`)
+                .children(
+                  h.span.class("min-w-0 flex-1 truncate").children(item.label),
+                  selected
+                    ? LucideIcon(h, { class: "size-4 shrink-0", icon: Check })
+                    : null
+                );
             })
           )
       )
@@ -115,15 +127,20 @@ export const PickerSelect = <Msg>(
     return h.div
       .class("flex flex-col")
       .children(
-        h.label
-          .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
-          .children(options.label),
+        labelHidden
+          ? null
+          : h.label
+              .class(
+                "mb-1.5 text-sm leading-snug font-semibold text-foreground"
+              )
+              .children(options.label),
         trigger,
         sheet
       );
   }
 
   return Select(h, {
+    key: options.key,
     onEmit: {
       Picked: ({ value }) => options.onPicked(String(value)),
       RequestedClose: () => options.onOpenChange(false),
@@ -140,7 +157,9 @@ export const PickerSelect = <Msg>(
       value: options.value,
     },
     view: (select) => {
-      const popup = SelectPopup(h, select, { size: "touch" }).children(
+      const popup = SelectPopup(h, select, {
+        size: options.icon === undefined ? "touch" : "icon",
+      }).children(
         SelectList(h, select).children(
           Arr.map(options.items, (item) => {
             const selected = item.value === options.value;
@@ -165,14 +184,23 @@ export const PickerSelect = <Msg>(
       const positioned = SelectPositioner(h, select).children(popup);
 
       return h.div.class("flex flex-col").children(
-        SelectLabel(h, select).children(options.label),
-        SelectTrigger(h, select, { size: "touch" }).children(
-          SelectValue(h, select),
-          LucideIcon(h, {
-            class: "text-muted-foreground size-4 shrink-0",
-            icon: ChevronDown,
-          })
-        ),
+        SelectLabel(h, select, {
+          hidden: labelHidden,
+        }).children(options.label),
+        options.icon === undefined
+          ? SelectTrigger(h, select, {
+              class: options.compact === true ? "min-w-32" : undefined,
+              size: options.compact === true ? "default" : "touch",
+            }).children(
+              SelectValue(h, select),
+              LucideIcon(h, {
+                class: "text-muted-foreground size-4 shrink-0",
+                icon: ChevronDown,
+              })
+            )
+          : SelectTrigger(h, select, { size: "icon" }).children(
+              LucideIcon(h, { class: "size-5 shrink-0", icon: options.icon })
+            ),
         positioned
       );
     },

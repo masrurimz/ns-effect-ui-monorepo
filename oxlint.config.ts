@@ -119,6 +119,10 @@ export default defineConfig({
     "anti-slop-effect/prefer-effect-match": "error",
     "anti-slop/no-shape-in-symbol-names": "off",
     "effect-tests/no-manual-effect-runtime-in-tests": "error",
+    "jsdoc/check-tag-names": [
+      "error",
+      { definedTags: ["effect-leakable-service"] },
+    ],
     "jsdoc/require-param-description": "off",
     "jsdoc/require-returns-description": "off",
     "landmines/colocated-tests": "off",

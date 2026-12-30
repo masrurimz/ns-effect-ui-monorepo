@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 import {
   Building2,
@@ -36,6 +37,7 @@ const leaf = (
   current: false,
   href: "/",
   icon: House,
+  projectId: undefined,
   tone: null,
   ...patch,
 });
@@ -100,6 +102,7 @@ const menuGroups: readonly ShellGroup[] = [
         current: true,
         expanded: true,
         href: "/tasks/today",
+        projectId: undefined,
         icon: Layers,
         id: "tasks",
         label: "Tasks",
@@ -140,6 +143,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "page",
         label: "Home",
         page: "Home",
+        projectId: undefined,
         tenantId: null,
       },
       {
@@ -149,6 +153,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "page",
         label: "Charts",
         page: "Charts",
+        projectId: undefined,
         tenantId: null,
       },
     ],
@@ -163,6 +168,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "new-task",
         label: "New task",
         page: null,
+        projectId: undefined,
         tenantId: null,
       },
       {
@@ -172,6 +178,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "sign-out",
         label: "Sign out",
         page: null,
+        projectId: undefined,
         tenantId: null,
       },
     ],
@@ -186,6 +193,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "workspace",
         label: "Studio Ruang",
         page: null,
+        projectId: undefined,
         tenantId: "tenant-1",
       },
       {
@@ -195,6 +203,7 @@ const searchGroups: readonly ShellSearchGroup[] = [
         kind: "workspace",
         label: "Warga RT 05",
         page: null,
+        projectId: undefined,
         tenantId: "tenant-2",
       },
     ],
@@ -221,7 +230,6 @@ const MessageSchema = UiSchema.TaggedEnum({
   OpenedWorkspaceSwitcher: {},
   PressedNewTask: {},
   SearchItemActivated: { itemId: Schema.String },
-  SearchMoved: { delta: Schema.Finite },
   SearchQueryChanged: { value: Schema.String },
   SwitchedWorkspace: { tenantId: Schema.String },
   ToggledBranch: { branchId: Schema.String },
@@ -232,7 +240,6 @@ const MessageSchema = UiSchema.TaggedEnum({
 type HarnessMessage = typeof MessageSchema.Type;
 
 const ModelSchema = Schema.Struct({
-  active: Schema.Finite,
   log: Schema.String,
   menuOpen: Schema.Boolean,
   query: Schema.String,
@@ -254,7 +261,6 @@ const messages: ShellMessages<HarnessMessage> = {
   onOpenRailStack: (branchId) => MessageSchema.OpenedRailStack({ branchId }),
   onOpenSearch: (triggerId) => MessageSchema.OpenedSearch({ triggerId }),
   onOpenWorkspaceSwitcher: MessageSchema.OpenedWorkspaceSwitcher(),
-  onSearchMove: (delta) => MessageSchema.SearchMoved({ delta }),
   onSearchQuery: (value) => MessageSchema.SearchQueryChanged({ value }),
   onSwitchWorkspace: (tenantId) =>
     MessageSchema.SwitchedWorkspace({ tenantId }),
@@ -270,7 +276,6 @@ const Harness = Html.component({
   props: Schema.Struct({ seed: Schema.String }),
 }).make({
   init: (): HarnessModel => ({
-    active: 0,
     log: "",
     menuOpen: false,
     query: "",
@@ -294,7 +299,6 @@ const Harness = Html.component({
       $.evolve({ log: `open-rail-stack:${branchId}` }),
     OpenedSearch: ($, { triggerId }) =>
       $.evolve({
-        active: 0,
         log: `open-search:${triggerId}`,
         query: "",
         searchOpen: true,
@@ -304,13 +308,8 @@ const Harness = Html.component({
     PressedNewTask: ($) => $.evolve({ log: "new-task" }),
     SearchItemActivated: ($, { itemId }) =>
       $.evolve({ log: `activate:${itemId}`, searchOpen: false }),
-    SearchMoved: ($, { delta }) =>
-      $.evolve({
-        active: Math.max(0, $.model.active + delta),
-        log: `search-move:${delta}`,
-      }),
     SearchQueryChanged: ($, { value }) =>
-      $.evolve({ active: 0, log: `search-query:${value}`, query: value }),
+      $.evolve({ log: `search-query:${value}`, query: value }),
     SwitchedWorkspace: ($, { tenantId }) =>
       $.evolve({ log: `switch-workspace:${tenantId}` }),
     ToggledBranch: ($, { branchId }) =>
@@ -326,7 +325,7 @@ const Harness = Html.component({
         accountPage: "Account",
         formOnly: false,
         messages,
-        place: { current: "Tasks", tile: null },
+        place: { current: "Tasks", hue: "hue-violet", tile: null },
         showNewTask: true,
         tabs: tasksTabs,
         tabsLabel: "Tasks pages",
@@ -344,7 +343,6 @@ const Harness = Html.component({
         user,
       }),
       SearchDialog(h, {
-        activeIndex: model.active,
         groups: searchGroups,
         messages,
         open: model.searchOpen,
@@ -389,26 +387,25 @@ it.effect(
       const play = yield* Play.make(Harness, { seed: "" });
 
       yield* play.click(byId("phone-search-trigger"));
-      yield* play.expect(byId("search-option-home")).toExist();
-      yield* play
-        .expect(byId("shell-search-input"))
-        .toHaveAttribute("aria-activedescendant", "search-option-home");
+      const home = HtmlLocator.role("option", { name: "Home" });
+      const charts = HtmlLocator.role("option", { name: "Charts" });
+
+      yield* play.expect(home).toExist();
+      yield* play.expect(home).toHaveAttribute("data-highlighted", "");
 
       yield* play.fire(byId("shell-search-input"), "input", typeQuery("cha"));
-      yield* play.expect(byId("search-option-charts")).toExist();
-      yield* play.expect(byId("search-option-home")).toBeAbsent();
+      yield* play.expect(charts).toExist();
+      yield* play.expect(home).toBeAbsent();
 
       yield* play.fire(byId("shell-search-input"), "input", typeQuery(""));
-      yield* play.expect(byId("search-option-home")).toExist();
+      yield* play.expect(home).toExist();
 
       yield* play.fire(
         byId("shell-search-input"),
         "keydown",
         keyPayload("ArrowDown")
       );
-      yield* play
-        .expect(byId("shell-search-input"))
-        .toHaveAttribute("aria-activedescendant", "search-option-charts");
+      yield* play.expect(charts).toHaveAttribute("data-highlighted", "");
 
       yield* play.fire(
         byId("shell-search-input"),

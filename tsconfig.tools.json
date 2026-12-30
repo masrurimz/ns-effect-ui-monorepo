@@ -24,6 +24,7 @@
           "@effect/platform-node",
           "effect/ai",
           "effect/encoding",
+          "effect/persistence",
           "effect/cli"
         ],
         "allowedExperimentalApis": [

@@ -5,23 +5,27 @@ import {
   BunHttpServer,
   BunServices,
 } from "@effect/platform-bun";
-import { PgClient } from "@effect/sql-pg";
-import type { Access } from "@ns-effect-ui/contracts";
+import { Api, CurrentUserHttpLive } from "@ns-effect-ui/contracts";
 import {
-  Api,
-  AuthZenApi,
-  CurrentUserHttpLive,
-  CurrentUserRpcLive,
-  TasksRpc,
-} from "@ns-effect-ui/contracts";
-import { AccessRepo, Database, TasksRepo } from "@ns-effect-ui/db";
-import { AuthBackendError } from "@ns-effect-ui/domain";
+  AccessRepo,
+  AlertsRepo,
+  Database,
+  FilesRepo,
+  InvoicesRepo,
+  PgPool,
+  ProjectsRepo,
+  TasksRepo,
+  TeamRepo,
+  WorkspaceRepo,
+} from "@ns-effect-ui/db";
+import { AuthBackendError, MAX_REQUEST_BODY_BYTES } from "@ns-effect-ui/domain";
 import {
   BetterAuth,
   CurrentUserProviderLive,
   Mailer,
 } from "@ns-effect-ui/identity";
 import {
+  ByteSize,
   Config,
   Effect,
   FileSystem,
@@ -34,6 +38,7 @@ import { Digest, SecureRandom } from "effect/crypto";
 import {
   Etag,
   FetchHttpClient,
+  HttpIncomingMessage,
   HttpRouter,
   HttpServerRespondable,
   HttpServerRequest,
@@ -43,38 +48,18 @@ import {
 } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
-import { RpcSerialization, RpcServer } from "effect/rpc";
 import * as Str from "effect/String";
 
-import {
-  acceptInviteHandler,
-  createInviteHandler,
-  grantsHandler,
-  listInvitesHandler,
-  membersHandler,
-  previewInviteHandler,
-  revokeInviteHandler,
-  workspacesHandler,
-} from "./access/access-handlers.ts";
+import { accessApiLive, invitePreviewLive } from "./access/access-api-live.ts";
 import { AccessLive } from "./access/access-live.ts";
-import { withCurrentSubject } from "./access/current-subject.ts";
-import type { CurrentSubject } from "./access/current-subject.ts";
 import { InvitesLive } from "./access/invites-live.ts";
 import { MailerFromContext } from "./access/mailer-from-context.ts";
+import { appRpcLive } from "./app-rpc.ts";
 import { AuthDb, AuthDbLive } from "./auth/auth-db.ts";
-import {
-  authZenConfiguration,
-  evaluate,
-  evaluateMany,
-} from "./authzen/authzen-handlers.ts";
-import type { AuthZenEvaluationError } from "./authzen/authzen-handlers.ts";
+import { authZenApiLive } from "./authzen/authzen-api-live.ts";
+import { healthLive } from "./health-live.ts";
 import { McpLive } from "./mcp.ts";
-import {
-  createHandler,
-  deleteHandler,
-  listHandler,
-  toggleHandler,
-} from "./tasks/handlers.ts";
+import { tasksApiLive } from "./tasks/tasks-api-live.ts";
 
 const logAuthBackendError = (error: AuthBackendError) =>
   Effect.logError("Auth backend failed", { cause: error.cause });
@@ -87,404 +72,62 @@ const toAuthBackendError = <E>(error: E) =>
     ? error
     : new AuthBackendError({ cause: error });
 
-const PgLive = PgClient.layerConfig({
-  url: Config.Redacted("DATABASE_URL"),
-});
+const DatabaseLive = Database.layer;
+
+const AccessRepoLive = AccessRepo.layer.pipe(Layer.provide(DatabaseLive));
 
 const TasksRepoLive = TasksRepo.layer.pipe(
-  Layer.provide(Database.layer),
+  Layer.provide(DatabaseLive),
   Layer.provide(SecureRandom.layerWebCrypto)
 );
 
-const AccessRepoLive = AccessRepo.layer.pipe(Layer.provide(Database.layer));
-
-const TaskHandlersLive = Layer.mergeAll(
-  TasksRepoLive,
-  AccessRepoLive,
-  Database.layer
+const FilesRepoLive = FilesRepo.layer.pipe(
+  Layer.provide(DatabaseLive),
+  Layer.provide(SecureRandom.layerWebCrypto)
 );
 
+const InvoicesRepoLive = InvoicesRepo.layer.pipe(
+  Layer.provide(DatabaseLive),
+  Layer.provide(SecureRandom.layerWebCrypto)
+);
+
+const AlertsRepoLive = AlertsRepo.layer.pipe(Layer.provide(DatabaseLive));
+
+const ProjectsRepoLive = ProjectsRepo.layer.pipe(
+  Layer.provide(DatabaseLive),
+  Layer.provide(SecureRandom.layerWebCrypto)
+);
+
+const TeamRepoLive = TeamRepo.layer.pipe(
+  Layer.provide(DatabaseLive),
+  Layer.provide(SecureRandom.layerWebCrypto)
+);
+
+const WorkspaceRepoLive = WorkspaceRepo.layer.pipe(Layer.provide(DatabaseLive));
+
 const AccessLiveFull = AccessLive.pipe(
-  Layer.provide(AccessRepo.layer),
-  Layer.provide(Database.layer),
+  Layer.provide(AccessRepoLive),
+  Layer.provide(DatabaseLive),
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provide(Digest.layerWebCrypto),
   Layer.provide(MailerFromContext)
 );
 
 const InvitesLiveFull = InvitesLive.pipe(
-  Layer.provide(AccessRepo.layer),
-  Layer.provide(Database.layer),
+  Layer.provide(AccessRepoLive),
+  Layer.provide(DatabaseLive),
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provide(Digest.layerWebCrypto)
 );
 
-const BetterAuthLive = Layer.unwrap(
+const AuthDbFull = AuthDbLive.pipe(Layer.provide(PgPool));
+
+const BetterAuthFull = Layer.unwrap(
   AuthDb.pipe(Effect.map(({ db }) => BetterAuth.layer(db)))
-);
-
-const AuthDbFull = AuthDbLive.pipe(Layer.provide(PgLive));
-
-const BetterAuthFull = BetterAuthLive.pipe(Layer.provide(AuthDbFull));
+).pipe(Layer.provide(AuthDbFull));
 
 const CurrentUserProviderFull = CurrentUserProviderLive.pipe(
   Layer.provide(BetterAuthFull)
-);
-
-const tasksRpcLive = Layer.unwrap(
-  Effect.gen(function* buildTasksRpc() {
-    const repo = yield* TasksRepo;
-    const accessRepo = yield* AccessRepo;
-    const db = yield* Database;
-
-    return TasksRpc.toLayer({
-      "tasks.create": (payload) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(createHandler(payload), TasksRepo, repo).pipe(
-              Effect.provideService(AccessRepo, accessRepo),
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      "tasks.delete": (payload) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(
-              deleteHandler(payload.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      "tasks.list": () =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(listHandler(), TasksRepo, repo).pipe(
-              Effect.provideService(AccessRepo, accessRepo),
-              Effect.provide(Layer.merge(AccessLiveFull, Database.layer)),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      "tasks.toggle": (payload) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(
-              toggleHandler(payload.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-    });
-  })
-).pipe(Layer.provide(TaskHandlersLive));
-
-const healthLive = HttpApiBuilder.group(Api, "health", (endpoints) =>
-  endpoints.handle("health", () => Effect.succeed({ status: "ok" as const }))
-);
-
-const tasksApiLive = HttpApiBuilder.group(
-  Api,
-  "tasks",
-  Effect.fn(function* buildTasksHandlers(handlers) {
-    const repo = yield* TasksRepo;
-    const accessRepo = yield* AccessRepo;
-    const db = yield* Database;
-
-    return handlers.handleAll({
-      create: ({ payload }) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(createHandler(payload), TasksRepo, repo).pipe(
-              Effect.provideService(AccessRepo, accessRepo),
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      list: () =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(listHandler(), TasksRepo, repo).pipe(
-              Effect.provideService(AccessRepo, accessRepo),
-              Effect.provide(Layer.merge(AccessLiveFull, Database.layer)),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      remove: ({ params }) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(
-              deleteHandler(params.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      toggle: ({ params }) =>
-        Effect.provideService(
-          withCurrentSubject(
-            Effect.provideService(
-              toggleHandler(params.id),
-              TasksRepo,
-              repo
-            ).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-    });
-  })
-);
-
-const accessApiLive = HttpApiBuilder.group(
-  Api,
-  "access",
-  Effect.fn(function* buildAccessHandlers(handlers) {
-    const accessRepo = yield* AccessRepo;
-    const db = yield* Database;
-
-    return handlers.handleAll({
-      acceptInvite: ({ payload }) =>
-        Effect.provideService(
-          Effect.provideService(
-            acceptInviteHandler(payload).pipe(
-              Effect.provide(InvitesLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            ),
-            AccessRepo,
-            accessRepo
-          ),
-          Database,
-          db
-        ),
-      createInvite: ({ payload }) =>
-        Effect.provideService(
-          withCurrentSubject(
-            createInviteHandler(payload).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      grants: () =>
-        Effect.provideService(
-          withCurrentSubject(
-            grantsHandler.pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      listInvites: () =>
-        Effect.provideService(
-          withCurrentSubject(
-            listInvitesHandler.pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      members: () =>
-        Effect.provideService(
-          withCurrentSubject(
-            membersHandler.pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      revokeInvite: ({ params }) =>
-        Effect.provideService(
-          withCurrentSubject(
-            revokeInviteHandler(params.id).pipe(
-              Effect.provide(AccessLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            )
-          ),
-          AccessRepo,
-          accessRepo
-        ).pipe(
-          Effect.provideService(Database, db),
-          Effect.catchTag("DatabaseError", Effect.die)
-        ),
-      workspaces: () =>
-        Effect.provideService(
-          Effect.provideService(
-            workspacesHandler.pipe(
-              Effect.provide(InvitesLiveFull),
-              Effect.catchTags({
-                ConfigError: Effect.die,
-                DatabaseError: Effect.die,
-                SqlError: Effect.die,
-              })
-            ),
-            AccessRepo,
-            accessRepo
-          ),
-          Database,
-          db
-        ),
-    });
-  })
-);
-
-const invitePreviewLive = HttpApiBuilder.group(
-  Api,
-  "invite-preview",
-  Effect.fn(function* buildPreviewHandlers(handlers) {
-    const accessRepo = yield* AccessRepo;
-    const db = yield* Database;
-
-    return handlers.handle("previewInvite", ({ query }) =>
-      Effect.provideService(
-        Effect.provideService(
-          previewInviteHandler(query.token).pipe(
-            Effect.provide(InvitesLiveFull),
-            Effect.catchTags({
-              ConfigError: Effect.die,
-              DatabaseError: Effect.die,
-              SqlError: Effect.die,
-            })
-          ),
-          AccessRepo,
-          accessRepo
-        ),
-        Database,
-        db
-      )
-    );
-  })
 );
 
 const authRoute = Layer.unwrap(
@@ -523,72 +166,10 @@ const apiLive = HttpApiBuilder.layer(Api).pipe(
   )
 );
 
-const authZenHandlersLive = HttpApiBuilder.group(
-  AuthZenApi,
-  "authzen",
-  Effect.fn(function* buildAuthZenHandlers(handlers) {
-    const accessRepo = yield* AccessRepo;
-    const db = yield* Database;
-
-    const withAccess = <A>(
-      effect: Effect.Effect<A, AuthZenEvaluationError, Access | CurrentSubject>
-    ) =>
-      Effect.provideService(
-        withCurrentSubject(
-          effect.pipe(
-            Effect.provide(AccessLiveFull),
-            Effect.catchTags({
-              ConfigError: Effect.die,
-              DatabaseError: Effect.die,
-              SqlError: Effect.die,
-            })
-          )
-        ),
-        AccessRepo,
-        accessRepo
-      ).pipe(
-        Effect.provideService(Database, db),
-        Effect.catchTag("DatabaseError", Effect.die)
-      );
-
-    return handlers.handleAll({
-      evaluation: ({ payload }) => withAccess(evaluate(payload)),
-      evaluations: ({ payload }) => withAccess(evaluateMany(payload)),
-    });
-  })
-);
-
-const authZenMetadataLive = HttpApiBuilder.group(
-  AuthZenApi,
-  "metadata",
-  Effect.fn(function* buildAuthZenMetadata(handlers) {
-    const url = yield* Config.URL("BETTER_AUTH_URL");
-    const configuration = authZenConfiguration(url.origin);
-
-    return handlers.handleAll({
-      configuration: () => Effect.succeed(configuration),
-    });
-  })
-);
-
-const authZenApiLive = HttpApiBuilder.layer(AuthZenApi).pipe(
-  Layer.provide(authZenHandlersLive),
-  Layer.provide(authZenMetadataLive),
+const authZenLive = authZenApiLive.pipe(
   Layer.provide(CurrentUserHttpLive),
   Layer.provide(
     Layer.mergeAll(BunServices.layer, BunHttpPlatform.layer, Etag.layer)
-  )
-);
-
-const rpcLive = RpcServer.layerHttp({
-  group: TasksRpc,
-  path: "/rpc",
-  protocol: "http",
-}).pipe(
-  Layer.provide(tasksRpcLive),
-  Layer.provide(CurrentUserRpcLive),
-  Layer.provide(
-    Layer.succeed(RpcSerialization.RpcSerialization, RpcSerialization.json)
   )
 );
 
@@ -661,16 +242,43 @@ const webStaticLive = isStandaloneExecutable
     )
   : Layer.empty;
 
+const maxBodySizeMiddleware = HttpRouter.middleware(
+  (httpEffect) =>
+    Effect.provideService(
+      httpEffect,
+      HttpIncomingMessage.MaxBodySize,
+      ByteSize.fromInputUnsafe(MAX_REQUEST_BODY_BYTES)
+    ),
+  { global: true }
+);
+
 export const AppLive = Layer.mergeAll(
-  rpcLive,
+  maxBodySizeMiddleware,
+  appRpcLive,
   apiLive,
-  authZenApiLive,
+  authZenLive,
   McpLive,
   authRoute,
   webStaticLive
 ).pipe(
   Layer.provide(
-    Layer.mergeAll(CurrentUserProviderFull, BetterAuthFull, TaskHandlersLive)
+    Layer.mergeAll(
+      CurrentUserProviderFull,
+      BetterAuthFull,
+      DatabaseLive,
+      AccessRepoLive,
+      TasksRepoLive,
+      ProjectsRepoLive,
+      TeamRepoLive,
+      FilesRepoLive,
+      InvoicesRepoLive,
+      AlertsRepoLive,
+      WorkspaceRepoLive,
+      AccessLiveFull,
+      InvitesLiveFull,
+      SecureRandom.layerWebCrypto,
+      Digest.layerWebCrypto
+    )
   )
 );
 

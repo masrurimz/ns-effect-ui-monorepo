@@ -5,7 +5,11 @@ export type Check =
       readonly model: string;
       readonly witness: readonly string[];
     }
-  | { readonly kind: "journey"; readonly needs: readonly string[] }
+  | {
+      readonly kind: "journey";
+      readonly needs: readonly string[];
+      readonly width?: number;
+    }
   | { readonly kind: "compiled"; readonly journeys: readonly string[] }
   | { readonly kind: "websweep" };
 
@@ -217,7 +221,7 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/orgs/**",
     ],
     id: "invite",
-    rule: "An owner invites an email as Member; the mail link opens the invite page, a mismatched account sees the mismatch message, the invited person signs up on that page and accepts, sees and creates tasks in the shared workspace, switches workspaces, and the owner sees the task. A member cannot list invites and sees no error or invite form. A revoked invite link shows as no longer valid.",
+    rule: "An owner invites an email as Member; the mail link opens the invite page, a mismatched account sees the mismatch message, the invited person signs up on that page and accepts, sees and creates tasks in the shared workspace, switches workspaces, and the owner sees the task. A member cannot list invites and sees no error or invite form. A workspace member sees no project until the owner adds them to its team, and then sees the project without Money. A revoked invite link shows as no longer valid.",
     sawFail:
       "Before the disabled fix the journey failed at the Send invite click with 'element is not enabled' because an empty disabled attribute still disabled the idle buttons. The access client tests failed with a 401 and a 500 both reporting 'Cannot reach the server' before the failure mapping split.",
   },
@@ -236,6 +240,24 @@ export const coverage: readonly Entry[] = [
       "Before the guard the HTTP test got 200 for an unconfirmed owner's invite instead of the refused 422.",
   },
   {
+    check: { kind: "journey", needs: [] },
+    covers: [
+      "packages/shared-app/src/pages/project/**",
+      "packages/shared-app/src/pages/projects/**",
+      "packages/shared-app/src/pages/project-files/**",
+      "packages/shared-app/src/pages/money/**",
+      "packages/shared-app/src/features/project-form/**",
+      "apps/api/src/projects/**",
+      "apps/api/src/money/**",
+      "packages/db/src/projects/**",
+      "packages/db/src/invoices/**",
+    ],
+    id: "projects",
+    rule: "A workspace chair creates a project, adds a task on its board and moves it to Doing, adds an invoice, approves it, and the money summary counts it as spent.",
+    sawFail:
+      "With the stored invoice status expected to be rejected after the approval, the journey failed at that sql step.",
+  },
+  {
     check: { kind: "journey", needs: ["create-task"] },
     covers: [
       "packages/shared-app/src/pages/tasks/**",
@@ -248,7 +270,7 @@ export const coverage: readonly Entry[] = [
       "With the row count expected at 1 after the delete, the journey failed at that step.",
   },
   {
-    check: { kind: "journey", needs: ["create-task"] },
+    check: { kind: "journey", needs: ["create-task"], width: 390 },
     covers: [
       "packages/shared-app/src/shared/ui/blocks/picker-*.ts",
       "packages/shared-app/src/shared/ui/*.ts",

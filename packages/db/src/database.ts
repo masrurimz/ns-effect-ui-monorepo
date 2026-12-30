@@ -33,6 +33,10 @@ export type DatabaseService = Effect.Success<typeof dbEffect> & {
   ) => EffectType.Effect<A, E | DatabaseError, R>;
 };
 
+export const PgPool = PgClient.layerConfig({
+  url: Config.Redacted("DATABASE_URL"),
+});
+
 export class Database extends Context.Service<Database, DatabaseService>()(
   "db/Database"
 ) {
@@ -81,11 +85,7 @@ export class Database extends Context.Service<Database, DatabaseService>()(
     })
   );
 
-  static readonly layer = this.layerClient.pipe(
-    Layer.provide(
-      PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") })
-    )
-  );
+  static readonly layer = this.layerClient.pipe(Layer.provide(PgPool));
 
   static readonly layerOwner = this.layerClient.pipe(
     Layer.provide(

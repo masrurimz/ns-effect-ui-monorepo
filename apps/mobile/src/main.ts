@@ -16,6 +16,8 @@ import {
   TouchManager,
   Utils,
   View,
+  isAndroid,
+  isIOS,
 } from "@nativescript/core";
 import type {
   AndroidActivityBackPressedEventData,
@@ -33,8 +35,8 @@ import {
   decodeStoredToken,
   App,
   AppRoute,
+  Preferences,
   SharedDomainLayer,
-  SidebarPreference,
   TokenStore,
   Viewport,
 } from "@ns-effect-ui/shared";
@@ -56,6 +58,7 @@ import {
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Predicate from "effect/Predicate";
 import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
@@ -383,10 +386,57 @@ const armBackNavigation = (page: Page): void => {
   root.on("activityBackPressed", handleRootBackPressed);
 };
 
+const systemName = (): string => {
+  if (isIOS) {
+    return "apple";
+  }
+
+  if (isAndroid) {
+    return "android";
+  }
+
+  return "linux";
+};
+
+const keyValueStoreLayer = Layer.succeed(
+  KeyValueStore.KeyValueStore,
+  KeyValueStore.makeStringOnly({
+    clear: Effect.sync(() => {
+      ApplicationSettings.clear();
+    }),
+    get: (key) =>
+      Effect.sync(() =>
+        ApplicationSettings.hasKey(key)
+          ? ApplicationSettings.getString(key, "")
+          : undefined
+      ),
+    keys: Effect.sync(() => ApplicationSettings.getAllKeys()),
+    remove: (key) =>
+      Effect.sync(() => {
+        ApplicationSettings.remove(key);
+      }),
+    set: (key, value) =>
+      Effect.sync(() => {
+        ApplicationSettings.setString(key, value);
+      }),
+    size: Effect.sync(() => ApplicationSettings.getAllKeys().length),
+  })
+);
+
+const preferencesLayer = Preferences.layer.pipe(
+  Layer.provide(keyValueStoreLayer)
+);
+
 const armPage = (page: Page): void => {
   if (armedPages.has(page)) {
     return;
   }
+
+  Object.assign(page, {
+    className: page.className
+      ? `${page.className} ${systemName()}`
+      : systemName(),
+  });
 
   armedPages.add(page);
   page.on(View.androidOverflowInsetEvent, handleOverflowInset);
@@ -491,7 +541,7 @@ const AppLayer = Layer.mergeAll(
   )
 ).pipe(
   Layer.provideMerge(Viewport.layerNative),
-  Layer.provideMerge(SidebarPreference.layer)
+  Layer.provideMerge(preferencesLayer)
 );
 
 MasonHost.run(App, Router.props(AppRoute), {

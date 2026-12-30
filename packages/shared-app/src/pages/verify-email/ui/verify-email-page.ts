@@ -1,4 +1,3 @@
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -6,13 +5,15 @@ import { Html } from "effect/ui/html";
 import { Button } from "#ui/button";
 
 import { AuthLayout, RefreshCurrentUser } from "../../../shared/auth/index.ts";
-import { VerifyEmailQuery } from "./verify-email-query.ts";
+import { VerifyEmail } from "./verify-email-query.ts";
 
 export const VerifyEmailPagePropsSchema = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 });
 
-export const VerifyEmailPageModelSchema = Schema.Struct({});
+export const VerifyEmailPageModelSchema = Schema.Struct({
+  status: Schema.Literals(["failed", "idle", "success"]),
+});
 
 export const VerifyEmailEventsSchema = UiSchema.TaggedEnum({
   RequestedSignIn: {},
@@ -20,6 +21,8 @@ export const VerifyEmailEventsSchema = UiSchema.TaggedEnum({
 
 export const VerifyEmailMessageSchema = UiSchema.TaggedEnum({
   ClickedSignIn: {},
+  VerificationFailed: {},
+  VerificationSucceeded: {},
 });
 
 export const VerifyEmailPageNoDeps = Html.component({
@@ -28,22 +31,28 @@ export const VerifyEmailPageNoDeps = Html.component({
   model: VerifyEmailPageModelSchema,
   name: "VerifyEmailPage",
   props: VerifyEmailPagePropsSchema,
-  queries: {
-    verification: {
-      args: ({ props }) => ({ token: props.token ?? "" }),
-      query: VerifyEmailQuery,
-    },
-  },
 }).make({
-  init: () => ({}),
+  init: ($) =>
+    $.props.token === null || $.props.token === ""
+      ? $.set({ status: "failed" as const })
+      : $.set({ status: "idle" as const }).run(
+          VerifyEmail.make({ token: $.props.token }).pipe(
+            Command.skipOnRestore,
+            Command.match({
+              onFailure: () => VerifyEmailMessageSchema.VerificationFailed(),
+              onSuccess: () => VerifyEmailMessageSchema.VerificationSucceeded(),
+            })
+          )
+        ),
   update: {
     ClickedSignIn: ($) =>
       $.emit(VerifyEmailEventsSchema.RequestedSignIn()).run(
         RefreshCurrentUser.make().pipe(Command.asNoop)
       ),
+    VerificationFailed: ($) => $.evolve({ status: "failed" as const }),
+    VerificationSucceeded: ($) => $.evolve({ status: "success" as const }),
   },
-  view(h) {
-    const result = h.queries.verification;
+  view(h, model) {
     const tokenMissing = h.props.token === null || h.props.token === "";
 
     let body = "";
@@ -52,9 +61,9 @@ export const VerifyEmailPageNoDeps = Html.component({
     if (tokenMissing) {
       body = "This link is missing its verification token.";
       statusRole = "alert";
-    } else if (AsyncResult.isSuccess(result)) {
+    } else if (model.status === "success") {
       body = "Your email is verified.";
-    } else if (AsyncResult.isFailure(result)) {
+    } else if (model.status === "failed") {
       body = "It has expired or was already used.";
       statusRole = "alert";
     }
@@ -66,15 +75,15 @@ export const VerifyEmailPageNoDeps = Html.component({
 
     let title = "Verifying your email";
 
-    if (tokenMissing || AsyncResult.isFailure(result)) {
+    if (tokenMissing || model.status === "failed") {
       title = "This link no longer works";
-    } else if (AsyncResult.isSuccess(result)) {
+    } else if (model.status === "success") {
       title = "Email verified";
     }
 
     return AuthLayout(h, {
       detail: null,
-      progress: AsyncResult.isSuccess(result) && !tokenMissing ? 6 : 0,
+      progress: model.status === "success" ? 6 : 0,
       title,
       children: [
         status,

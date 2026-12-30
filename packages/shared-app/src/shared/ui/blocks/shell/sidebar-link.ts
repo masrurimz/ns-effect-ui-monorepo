@@ -22,13 +22,19 @@ export const navLinkAttrs = <Msg, Page = string>(
     readonly href: string;
     readonly messages: ShellMessages<Msg, Page>;
     readonly page: Page;
+    readonly projectId?: string | undefined;
   }
 ) =>
-  element
-    .attr("href", options.href)
-    .on("click", primaryClick(options.messages.onNavigate, options.page), {
+  element.attr("href", options.href).on(
+    "click",
+    primaryClick(
+      (page) => options.messages.onNavigate(page, options.projectId),
+      options.page
+    ),
+    {
       preventDefault: true,
-    });
+    }
+  );
 
 export const selectedMark = <Msg>(h: Html.H<Msg>) =>
   h.span

@@ -35,21 +35,23 @@ import {
   Schema,
 } from "effect";
 import * as Arr from "effect/Array";
-import { SecureRandom } from "effect/crypto";
+import { Digest, Mac, SecureRandom } from "effect/crypto";
+import * as Hex from "effect/encoding/Hex";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 
 import { Mailer } from "./mailer.ts";
 import type { MailMessage, MailerService } from "./mailer.ts";
+import { sessionSecurityPlugin } from "./session-security.ts";
 
 const baseKinds = ["board", "committee", "team", "personal"] as const;
 
-export const seedPersonalOrg = (
-  db: DatabaseService,
-  userId: string,
-  name: string
-) =>
-  Effect.gen(function* seedPersonalOrgEffect() {
+export const seedPersonalOrg = Effect.fn("auth.seedPersonalOrg")(
+  function* seedPersonalOrgEffect(
+    db: DatabaseService,
+    userId: string,
+    name: string
+  ) {
     const random = yield* SecureRandom.SecureRandom;
     const orgId = `p${Str.replaceAll(yield* random.uuidV4(), "-", "")}`;
 
@@ -99,7 +101,8 @@ export const seedPersonalOrg = (
         })
       )
       .pipe(Effect.mapError((cause) => new AuthBackendError({ cause })));
-  });
+  }
+);
 
 export const makeAuth = (config: {
   readonly db: PgRemoteDatabase;
@@ -109,7 +112,13 @@ export const makeAuth = (config: {
   readonly baseURL: string;
   readonly trustedOrigins: readonly string[];
   readonly rateLimitEnabled?: boolean;
+  readonly runContext?: Context.Context<never> | undefined;
 }) => {
+  const runPromise = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
+    config.runContext === undefined
+      ? Effect.runPromise(effect)
+      : Effect.runPromiseWith(config.runContext)(effect);
+
   const schema = { account, session, user, verification };
   const { origin } = new URL(config.baseURL);
 
@@ -118,7 +127,7 @@ export const makeAuth = (config: {
   });
 
   const sendMail = (message: MailMessage, kind: string) =>
-    Effect.runPromise(
+    runPromise(
       Effect.gen(function* deliver() {
         const exit = yield* Effect.exit(config.mailer.send(message));
 
@@ -142,30 +151,25 @@ export const makeAuth = (config: {
       })
     );
 
+  const macLayer = Mac.layerWebCrypto.pipe(
+    Layer.provide(SecureRandom.layerWebCrypto)
+  );
+
   const hmacHex = (value: string): Promise<string> =>
-    globalThis.crypto.subtle
-      .importKey(
-        "raw",
-        new TextEncoder().encode(config.secret),
-        { hash: "SHA-256", name: "HMAC" },
-        false,
-        ["sign"]
-      )
-      .then((key) =>
-        globalThis.crypto.subtle.sign(
-          "HMAC",
-          key,
-          new TextEncoder().encode(value)
-        )
-      )
-      .then((signature) =>
-        Arr.join(
-          Arr.map([...new Uint8Array(signature)], (byte) =>
-            Str.padStart(byte.toString(16), 2, "0")
-          ),
-          ""
-        )
-      );
+    runPromise(
+      Effect.gen(function* signWithMac() {
+        const mac = yield* Mac.Mac;
+
+        const key = yield* Mac.key(
+          Mac.hmacSha256,
+          new TextEncoder().encode(config.secret)
+        );
+
+        const signature = yield* mac.sign(key, new TextEncoder().encode(value));
+
+        return Hex.encode(signature);
+      }).pipe(Effect.provide(macLayer))
+    );
 
   const unverifiedAtCodeSignIn = new WeakMap<Request, boolean>();
 
@@ -186,8 +190,8 @@ export const makeAuth = (config: {
 
   const SendCountRow = Schema.Struct({ sends: Schema.Finite });
 
-  const claimCodeSend = (emailHash: string) =>
-    Effect.gen(function* claimCodeSendEffect() {
+  const claimCodeSend = Effect.fn("auth.claimCodeSend")(
+    function* claimCodeSendEffect(emailHash: string) {
       const db = config.tenantDb;
 
       yield* db.execute(
@@ -214,13 +218,14 @@ export const makeAuth = (config: {
       const decoded = yield* Schema.decodeUnknownEffect(SendCountRow)(row);
 
       return decoded.sends;
-    });
+    }
+  );
 
   const sendMutexes = new Map<string, Deferred.Deferred<undefined>>();
   const sendReleases = new WeakMap<Request, Effect.Effect<void>>();
 
-  const releaseSendLock = (key: Request | undefined) =>
-    Effect.gen(function* releaseSendLockEffect() {
+  const releaseSendLock = Effect.fn("auth.releaseSendLock")(
+    function* releaseSendLockEffect(key: Request | undefined) {
       if (key === undefined) {
         return;
       }
@@ -231,10 +236,11 @@ export const makeAuth = (config: {
         sendReleases.delete(key);
         yield* release;
       }
-    });
+    }
+  );
 
-  const acquireSendLock = (hash: string, key: Request) =>
-    Effect.gen(function* acquireSendLockEffect() {
+  const acquireSendLock = Effect.fn("auth.acquireSendLock")(
+    function* acquireSendLockEffect(hash: string, key: Request) {
       const current = yield* Deferred.make<undefined>();
       const previous = sendMutexes.get(hash);
 
@@ -268,7 +274,8 @@ export const makeAuth = (config: {
         key,
         Fiber.interrupt(fiber).pipe(Effect.andThen(release), Effect.ignore)
       );
-    });
+    }
+  );
 
   const rateLimitOptions =
     config.rateLimitEnabled === true
@@ -297,7 +304,7 @@ export const makeAuth = (config: {
         create: {
           after: (created, context) =>
             context?.path === "/sign-in/email"
-              ? Effect.runPromise(
+              ? runPromise(
                   Effect.asVoid(
                     Effect.gen(function* guardPasswordSession() {
                       const credentials = yield* Effect.tryPromise({
@@ -351,7 +358,7 @@ export const makeAuth = (config: {
       user: {
         create: {
           after: (createdUser) =>
-            Effect.runPromise(
+            runPromise(
               seedPersonalOrg(
                 config.tenantDb,
                 createdUser.id,
@@ -369,11 +376,14 @@ export const makeAuth = (config: {
       "/email-otp/reset-password",
       "/email-otp/verify-email",
       "/forget-password/email-otp",
+      "/list-sessions",
+      "/revoke-session",
+      "/revoke-sessions",
     ],
     emailAndPassword: {
       enabled: true,
       onPasswordReset: ({ user: resetUser }) =>
-        Effect.runPromise(
+        runPromise(
           Effect.tryPromise({
             catch: (cause) => new AuthBackendError({ cause }),
             try: () =>
@@ -413,7 +423,7 @@ export const makeAuth = (config: {
     },
     hooks: {
       before: createAuthMiddleware((ctx) =>
-        Effect.runPromise(
+        runPromise(
           Effect.gen(function* beforeEndpoint() {
             const parsed = Option.getOrUndefined(
               yield* Schema.decodeUnknownEffect(HookBody)(ctx.body).pipe(
@@ -514,7 +524,7 @@ export const makeAuth = (config: {
         )
       ),
       after: createAuthMiddleware((ctx) =>
-        Effect.runPromise(
+        runPromise(
           Effect.gen(function* afterEndpoint() {
             yield* releaseSendLock(ctx.request);
 
@@ -551,7 +561,8 @@ export const makeAuth = (config: {
     },
     rateLimit: rateLimitOptions,
     plugins: [
-      bearer(),
+      bearer({ requireSignature: true }),
+      sessionSecurityPlugin(config.db, runPromise),
       emailOTP({
         allowedAttempts: 3,
         expiresIn: 300,
@@ -611,12 +622,15 @@ export class BetterAuth extends Context.Service<
           )
         );
 
+        const runContext = yield* Effect.context();
+
         return BetterAuth.of({
           auth: makeAuth({
             baseURL: baseURL.toString(),
             db,
             mailer,
             rateLimitEnabled,
+            runContext,
             secret: Redacted.value(secret),
             tenantDb,
             trustedOrigins,
@@ -635,6 +649,7 @@ export const CurrentUserProviderLive = Layer.effect(
   Effect.gen(function* makeCurrentUserProvider() {
     const { auth } = yield* BetterAuth;
     const db = yield* Database;
+    const digestService = yield* Digest.Digest;
 
     const get = Effect.fn("auth.getCurrentUser")(function* getCurrentUser(
       headers: Record<string, string>
@@ -651,21 +666,9 @@ export const CurrentUserProviderLive = Layer.effect(
           token !== undefined &&
           Str.startsWith("agt_")(token)
         ) {
-          const digest = yield* Effect.tryPromise({
-            catch: (cause) => new AuthBackendError({ cause }),
-            try: () =>
-              globalThis.crypto.subtle.digest(
-                "SHA-256",
-                new TextEncoder().encode(token)
-              ),
-          });
-
-          const tokenHash = Arr.join(
-            Arr.map([...new Uint8Array(digest)], (byte) =>
-              Str.padStart(byte.toString(16), 2, "0")
-            ),
-            ""
-          );
+          const tokenHash = yield* digestService
+            .digestHex(Digest.sha256, new TextEncoder().encode(token))
+            .pipe(Effect.mapError((cause) => new AuthBackendError({ cause })));
 
           const rows = yield* db
             .execute(
@@ -727,4 +730,4 @@ export const CurrentUserProviderLive = Layer.effect(
 
     return CurrentUserProvider.of({ get });
   })
-).pipe(Layer.provide(Database.layer));
+).pipe(Layer.provide(Database.layer), Layer.provide(Digest.layerWebCrypto));

@@ -2,25 +2,27 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
+import { Autocomplete, Dialog } from "effect/ui/kit";
 import { Search, X } from "lucide";
 
+import { cn } from "#lib/cn";
+import type { AutocompleteParts } from "#ui/autocomplete";
 import { Button } from "#ui/button";
 import { DialogBackdrop, DialogPopup, DialogViewport } from "#ui/dialog";
 import { Input, InputGroup, InputIcon } from "#ui/input";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog } from "../picker-surface.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
+import { NavBadgeView } from "./nav-badge.ts";
 import type {
   ShellMessages,
   ShellSearchGroup,
   ShellSearchItem,
 } from "./shell-types.ts";
-import { searchGroupsMatching } from "./shell-types.ts";
-import { WorkspaceTile } from "./workspace-switcher.ts";
+import { badgeName } from "./shell-types.ts";
 
 export interface SearchDialogOptions<Msg, Page = string> {
-  readonly activeIndex: number;
   readonly edgeToEdge?: boolean | undefined;
   readonly groups: readonly ShellSearchGroup<Page>[];
   readonly insetBottom?: number | undefined;
@@ -36,66 +38,58 @@ const ignorePointerEvent = (_payload: Html.PointerPayload): undefined =>
 
 const ignoreDialogEvent = (): undefined => undefined;
 
-const optionId = <Page>(item: ShellSearchItem<Page>): string =>
-  `search-option-${item.id}`;
+const ignoreAutocompleteEvent = (): undefined => undefined;
 
 const flatItems = <Page>(
   groups: readonly ShellSearchGroup<Page>[]
 ): readonly ShellSearchItem<Page>[] =>
   Arr.flatMap(groups, (group) => group.items);
 
-const searchKeydown =
-  <Msg, Page>(
-    messages: ShellMessages<Msg, Page>,
-    flat: readonly ShellSearchItem<Page>[],
-    activeIndex: number
-  ) =>
-  (payload: Html.KeyPayload): Msg | undefined => {
-    if (payload.key === "ArrowDown") {
-      return messages.onSearchMove(1);
-    }
+const rowClasses = {
+  desktop:
+    "shrink-0 data-[highlighted]:bg-brand-soft data-[highlighted]:text-brand-soft-foreground",
+  phone:
+    "min-h-11.5 shrink-0 data-[highlighted]:bg-brand-soft data-[highlighted]:text-brand-soft-foreground",
+} as const;
 
-    if (payload.key === "ArrowUp") {
-      return messages.onSearchMove(-1);
-    }
+const rowBase =
+  "inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-4 " +
+  "text-sm leading-none font-medium whitespace-nowrap no-underline select-none " +
+  "transition-[background-color,border-color,color,opacity,scale] duration-press ease-press " +
+  "active:scale-(--press-scale) data-[disabled]:active:scale-100 " +
+  "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&[data-loading][data-disabled]]:opacity-100 [&_svg]:size-3.75 [&_svg]:shrink-0";
 
-    if (payload.key === "Escape") {
-      return messages.onCloseSearch;
-    }
+const rowOption =
+  "w-full justify-start gap-3 rounded-sm text-start font-normal whitespace-normal hover:bg-accent active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground";
 
-    if (payload.key === "Enter" && !payload.composing) {
-      const item = Option.getOrUndefined(Arr.get(flat, activeIndex));
-
-      return item === undefined
-        ? undefined
-        : messages.onActivateSearchItem(item);
-    }
-
-    return undefined;
-  };
+const rowSize = "h-auto min-h-11 justify-start gap-3.25 px-3 py-1.5";
 
 const ResultRow = <Msg, Page>(
   h: Html.H<Msg>,
+  autocomplete: AutocompleteParts,
   options: {
     readonly item: ShellSearchItem<Page>;
-    readonly messages: ShellMessages<Msg, Page>;
     readonly phone: boolean;
-    readonly selected: boolean;
   }
 ) => {
   const { item } = options;
 
-  return Button(h, {
-    class: options.phone ? "min-h-11.5 shrink-0" : "shrink-0",
-    onPress: options.messages.onActivateSearchItem(item),
-    size: "row",
-    variant: "option",
-  })
-    .id(optionId(item))
-    .attr("role", "option")
-    .attr("aria-selected", options.selected ? "true" : "false")
-    .attr("aria-label", item.label)
-    .attr("tabindex", "-1")
+  return autocomplete
+    .item({
+      element: h.div.class(
+        cn(
+          rowBase,
+          rowOption,
+          rowSize,
+          rowClasses[options.phone ? "phone" : "desktop"]
+        )
+      ),
+      value: item.id,
+    })
+    .attr(
+      "aria-label",
+      item.badge === undefined ? item.label : badgeName(item.label, item.badge)
+    )
     .children(
       item.kind === "workspace"
         ? WorkspaceTile(h, {
@@ -105,8 +99,11 @@ const ResultRow = <Msg, Page>(
           })
         : LucideIcon(h, { class: "size-4.5 shrink-0", icon: item.icon }),
       h.span
-        .class("min-h-0 min-w-0 flex-1 truncate text-start font-semibold")
+        .class("min-h-0 min-w-0 flex-1 break-words text-start font-semibold")
         .children(item.label),
+      item.badge === undefined
+        ? null
+        : NavBadgeView(h, { badge: item.badge, place: "row" }),
       item.kind === "workspace"
         ? h.span
             .class("shrink-0 text-sm text-muted-foreground")
@@ -115,93 +112,17 @@ const ResultRow = <Msg, Page>(
     );
 };
 
-const ResultsList = <Msg, Page>(
+const SearchBody = <Msg, Page>(
   h: Html.H<Msg>,
-  options: {
-    readonly activeId: string | undefined;
-    readonly groups: readonly ShellSearchGroup<Page>[];
-    readonly messages: ShellMessages<Msg, Page>;
-    readonly phone: boolean;
-    readonly query: string;
-  }
+  options: SearchDialogOptions<Msg, Page>
 ) => {
   const flat = flatItems(options.groups);
 
-  const sections = Arr.map(options.groups, (group) =>
-    h.div
-      .key(group.label)
-      .attr("role", "group")
-      .attr("aria-label", group.label)
-      .class("flex flex-col")
-      .children(
-        h.p
-          .attr("aria-hidden", "true")
-          .class("m-0 px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground")
-          .children(group.label),
-        ...Arr.map(group.items, (item) =>
-          ResultRow(h, {
-            item,
-            messages: options.messages,
-            phone: options.phone,
-            selected:
-              options.activeId !== undefined && item.id === options.activeId,
-          })
-        )
-      )
-  );
+  const itemById = (id: string) =>
+    Option.getOrUndefined(Arr.findFirst(flat, (item) => item.id === id));
 
-  const pieces =
-    flat.length === 0
-      ? [
-          h.p
-            .attr("role", "status")
-            .class("px-4 py-6 text-center text-base text-muted-foreground")
-            .children(
-              Str.trim(options.query) === ""
-                ? "No results."
-                : `Nothing matches "${Str.trim(options.query)}".`
-            ),
-        ]
-      : sections;
-
-  return h.div
-    .id("shell-search-results")
-    .attr("role", "listbox")
-    .attr("aria-label", "Results")
-    .class("flex min-h-0 flex-col gap-1 overflow-y-auto")
-    .children(...pieces);
-};
-
-const SearchInputRow = <Msg, Page>(
-  h: Html.H<Msg>,
-  options: {
-    readonly activeId: string | undefined;
-    readonly flat: readonly ShellSearchItem<Page>[];
-    readonly activeIndex: number;
-    readonly messages: ShellMessages<Msg, Page>;
-    readonly phone: boolean;
-    readonly query: string;
-  }
-) => {
-  const input = Input(h, {
-    onUpdate: ({ value }) => options.messages.onSearchQuery(value),
-    props: { value: options.query },
-    size: "grouped",
-  })
-    .id("shell-search-input")
-    .attrs({
-      "aria-activedescendant": options.activeId,
-      "aria-controls": "shell-search-results",
-      "aria-expanded": "true",
-      "aria-label": "Search or jump to",
-      placeholder: "Search or jump to",
-      role: "combobox",
-    })
-    .on(
-      "keydown",
-      searchKeydown(options.messages, options.flat, options.activeIndex),
-      { preventDefault: true }
-    );
+  const itemByLabel = (label: string) =>
+    Option.getOrUndefined(Arr.findFirst(flat, (item) => item.label === label));
 
   let clear = null;
 
@@ -224,44 +145,123 @@ const SearchInputRow = <Msg, Page>(
       .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
   }
 
-  return InputGroup(h, { size: "search" }).children(
-    InputIcon(h).children(
-      LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
-    ),
-    input,
-    clear
-  );
-};
-
-const SearchBody = <Msg, Page>(
-  h: Html.H<Msg>,
-  options: SearchDialogOptions<Msg, Page>
-) => {
-  const groups = searchGroupsMatching(options.groups, options.query);
-  const flat = flatItems(groups);
-
-  const activeItem =
-    options.activeIndex >= 0
-      ? Option.getOrUndefined(Arr.get(flat, options.activeIndex))
+  const closeOnEscape = (payload: Html.KeyPayload) =>
+    payload.key === "Escape" && !payload.composing
+      ? options.messages.onCloseSearch
       : undefined;
 
-  return h.div.class("flex min-h-0 flex-col gap-2").children(
-    SearchInputRow(h, {
-      activeId: activeItem === undefined ? undefined : optionId(activeItem),
-      activeIndex: options.activeIndex,
-      flat,
-      messages: options.messages,
-      phone: options.phone,
-      query: options.query,
-    }),
-    ResultsList(h, {
-      activeId: activeItem === undefined ? undefined : activeItem.id,
-      groups,
-      messages: options.messages,
-      phone: options.phone,
-      query: options.query,
-    })
-  );
+  return Autocomplete(h, {
+    onEmit: {
+      Highlighted: ignoreAutocompleteEvent,
+      RequestedClose: ignoreAutocompleteEvent,
+      RequestedOpen: ignoreAutocompleteEvent,
+      Settled: ignoreAutocompleteEvent,
+      Updated: ({ reason, value }) => {
+        if (reason === "item-press") {
+          const item = itemByLabel(value);
+
+          return item === undefined
+            ? undefined
+            : options.messages.onActivateSearchItem(item);
+        }
+
+        return reason === "input-change" ||
+          reason === "input-clear" ||
+          reason === "clear-press"
+          ? options.messages.onSearchQuery(value)
+          : undefined;
+      },
+    },
+    props: {
+      autoHighlight: "always",
+      id: "shell-search-input",
+      inline: true,
+      items: Arr.flatMap(options.groups, (group) =>
+        Arr.map(group.items, (item) => ({
+          group: group.label,
+          label: item.label,
+          value: item.id,
+        }))
+      ),
+      loopFocus: false,
+      open: false,
+      value: options.query,
+    },
+    view: (autocomplete) =>
+      h.div.class("flex min-h-0 flex-col gap-2").children(
+        autocomplete.inputGroup(
+          InputGroup(h, { size: "search" }).children(
+            InputIcon(h).children(
+              LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
+            ),
+            autocomplete
+              .input(
+                Input(h, {
+                  props: { value: options.query },
+                  size: "grouped",
+                })
+              )
+              .attrs({
+                "aria-label": "Search or jump to",
+                placeholder: "Search or jump to",
+              })
+              .on("keydown", closeOnEscape),
+            clear
+          )
+        ),
+        autocomplete
+          .empty(
+            h.div.class(
+              "empty:hidden px-4 py-6 text-center text-base text-muted-foreground"
+            )
+          )
+          .children(
+            Str.trim(options.query) === ""
+              ? "No results."
+              : `Nothing matches "${Str.trim(options.query)}".`
+          ),
+        autocomplete
+          .list(
+            h.div.class(
+              cn(
+                "flex min-h-0 flex-col gap-1 overflow-y-auto",
+                options.phone ? null : "max-h-96"
+              )
+            )
+          )
+          .children(
+            ...Arr.map(autocomplete.groups, (group) => {
+              const key = group.key ?? "";
+
+              return autocomplete
+                .group({
+                  element: h.div.key(key).class("flex flex-col"),
+                  group: key,
+                })
+                .children(
+                  autocomplete
+                    .groupLabel({
+                      element: h.div.class(
+                        "px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground"
+                      ),
+                      group: key,
+                    })
+                    .children(key),
+                  ...Arr.map(group.items, (entry) => {
+                    const item = itemById(entry.value);
+
+                    return item === undefined
+                      ? h.div
+                      : ResultRow(h, autocomplete, {
+                          item,
+                          phone: options.phone,
+                        });
+                  })
+                );
+            })
+          )
+      ),
+  });
 };
 
 export const SearchDialog = <Msg, Page = string>(

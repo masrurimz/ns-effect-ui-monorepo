@@ -5,6 +5,10 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+export const SignedTokenHeaders = Schema.Struct({
+  "set-auth-token": Schema.RedactedFromValue(Schema.String),
+});
+
 const StoredTokenSchema = Schema.NonEmptyString;
 
 export const decodeStoredToken = (

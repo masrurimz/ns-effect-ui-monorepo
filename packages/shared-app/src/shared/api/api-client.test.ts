@@ -83,14 +83,16 @@ it.effect("sends the token obtained after the RPC client is built", () => {
       return Promise.resolve(
         Response.json(
           {
-            token: "test-token-user@example.com",
             user: {
               email: "user@example.com",
               id: "1",
               name: "user@example.com",
             },
           },
-          { status: 200 }
+          {
+            headers: { "set-auth-token": "test-token-user@example.com" },
+            status: 200,
+          }
         )
       );
     }
@@ -112,7 +114,7 @@ it.effect("sends the token obtained after the RPC client is built", () => {
       email: "user@example.com",
       password: Redacted.make("password-123"),
     });
-    yield* Effect.result(client["tasks.list"]());
+    yield* Effect.result(client["tasks.list"]({}));
     expect(authorization).toEqual([null, "Bearer test-token-user@example.com"]);
   }).pipe(Effect.provide(clients));
 });
@@ -124,9 +126,9 @@ it.effect(
       const client = yield* ApiClient;
       const tokenStore = yield* TokenStore;
       yield* tokenStore.set(Option.some(Redacted.make("stale-token")));
-      expect(yield* SessionQuery.get({ cycle: 0 })).toBe(true);
+      expect(yield* SessionQuery.get({})).toBe(true);
 
-      const result = yield* Effect.result(client["tasks.list"]());
+      const result = yield* Effect.result(client["tasks.list"]({}));
 
       expect(result._tag).toBe("Failure");
 
@@ -136,7 +138,7 @@ it.effect(
       ).toBe(true);
 
       expect(Option.isNone(yield* tokenStore.get)).toBe(true);
-      expect(yield* SessionQuery.get({ cycle: 0 })).toBe(false);
+      expect(yield* SessionQuery.get({})).toBe(false);
     }).pipe(Effect.provide(makeStaleSessionClients(unauthorizedFetch)))
 );
 
@@ -145,9 +147,9 @@ it.effect("keeps the token when the API fails for another reason", () =>
     const client = yield* ApiClient;
     const tokenStore = yield* TokenStore;
     yield* tokenStore.set(Option.some(Redacted.make("valid-token")));
-    expect(yield* SessionQuery.get({ cycle: 0 })).toBe(true);
+    expect(yield* SessionQuery.get({})).toBe(true);
 
-    const result = yield* Effect.result(client["tasks.list"]());
+    const result = yield* Effect.result(client["tasks.list"]({}));
 
     expect(result._tag).toBe("Failure");
 
@@ -157,6 +159,6 @@ it.effect("keeps the token when the API fails for another reason", () =>
     ).toBe(true);
 
     expect(Option.isSome(yield* tokenStore.get)).toBe(true);
-    expect(yield* SessionQuery.get({ cycle: 0 })).toBe(true);
+    expect(yield* SessionQuery.get({})).toBe(true);
   }).pipe(Effect.provide(makeStaleSessionClients(serverErrorFetch)))
 );

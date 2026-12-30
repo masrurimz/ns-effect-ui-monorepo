@@ -11,7 +11,8 @@ interface ClassOption {
 
 const orientations = {
   vertical: "grid gap-2.5",
-  horizontal: "flex flex-wrap items-center gap-x-5 gap-y-2"
+  horizontal: "flex flex-wrap items-center gap-x-5 gap-y-2",
+  tiles: "grid grid-cols-3 gap-1.5 sm:grid-cols-6"
 } as const
 
 /** The group. The arrow keys move and pick in both layouts. */
@@ -24,6 +25,14 @@ export const RadioGroupRoot = <Msg>(
     h.div.class(cn("group/radio-group min-w-0", orientations[options.orientation ?? "vertical"], options.class))
   )
 
+const radioVariants = {
+  dot: "inline-grid size-4 shrink-0 place-items-center rounded-full border border-input bg-background p-0 shadow-sm " +
+    "transition-colors duration-fast hover:border-muted-foreground data-[checked]:border-brand",
+  tile: "flex min-h-19 min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-2 " +
+    "border-transparent bg-transparent p-2 text-xs font-semibold text-foreground transition-colors duration-fast " +
+    "hover:bg-accent data-[checked]:border-brand"
+} as const
+
 /**
  * One radio, for the `value` of an entry in the group's `items` prop. Put its
  * indicator in it: `RadioGroupRadio(h, radioGroup, { value }).children(RadioGroupIndicator(h, radioGroup, { value }))`.
@@ -31,13 +40,12 @@ export const RadioGroupRoot = <Msg>(
 export const RadioGroupRadio = <Msg>(
   h: Html.H<Msg>,
   radioGroup: RadioGroupParts,
-  options: ClassOption & { readonly value: string }
+  options: ClassOption & { readonly value: string; readonly variant?: keyof typeof radioVariants | undefined }
 ) =>
   radioGroup.radio({
     element: h.button.class(cn(
-      "inline-grid size-4 shrink-0 place-items-center rounded-full border border-input bg-background p-0 shadow-sm " +
-        "transition-colors duration-fast hover:border-muted-foreground data-[checked]:border-brand " +
-        "data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
+      radioVariants[options.variant ?? "dot"],
+      "data-[readonly]:cursor-default data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
         "group-aria-[invalid=true]/radio-group:border-destructive",
       options.class
     )),

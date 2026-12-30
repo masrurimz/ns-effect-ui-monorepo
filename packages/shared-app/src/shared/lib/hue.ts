@@ -1,3 +1,4 @@
+import type { Hue } from "@ns-effect-ui/domain";
 import * as Hash from "effect/Hash";
 
 const elsewhereHues = [
@@ -14,10 +15,24 @@ export const hueClasses = [ownHue, ...elsewhereHues] as const;
 
 export type HueClass = (typeof hueClasses)[number];
 
+export const hueClassByHue: Readonly<Record<Hue, HueClass>> = {
+  blue: "hue-blue",
+  honey: "hue-honey",
+  indigo: "hue-indigo",
+  plum: "hue-plum",
+  slate: "hue-slate",
+  violet: "hue-violet",
+};
+
 export const hueClassFor = (workspace: {
+  readonly hue?: Hue | null | undefined;
   readonly roleKey: string | null;
   readonly tenantId: string | null;
 }): HueClass => {
+  if (workspace.hue !== null && workspace.hue !== undefined) {
+    return hueClassByHue[workspace.hue];
+  }
+
   if (
     workspace.tenantId === null ||
     workspace.roleKey === null ||
@@ -32,3 +47,9 @@ export const hueClassFor = (workspace: {
     ] ?? ownHue
   );
 };
+
+export const projectHue = (project: {
+  readonly hue: Hue | null;
+  readonly id: string;
+}): HueClass =>
+  hueClassFor({ hue: project.hue, roleKey: "member", tenantId: project.id });

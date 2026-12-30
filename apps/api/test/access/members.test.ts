@@ -148,6 +148,33 @@ layer(TestPostgres.layer, {
     )
   );
 
+  it.effect("a person with two seats is listed once, by the higher seat", () =>
+    inTree(
+      Effect.gen(function* twoSeats() {
+        yield* seedTree;
+        yield* inTenant((db) =>
+          db.insert(seats).values({
+            id: "seat-chair-east",
+            orgId: "east",
+            roleKey: "member",
+            tenantId,
+            userId: "chair",
+            validFrom: since,
+          })
+        );
+
+        const { members } = yield* view("chair");
+
+        expect(
+          Arr.map(
+            Arr.filter(members, (member) => member.userId === "chair"),
+            (member) => member.roleKey
+          )
+        ).toEqual(["chair"]);
+      })
+    )
+  );
+
   it.effect("sending and revoking an invite are recorded with the invite", () =>
     inTree(
       Effect.gen(function* recordedInvite() {

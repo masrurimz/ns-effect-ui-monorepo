@@ -7,11 +7,13 @@ import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Popover } from "effect/ui/kit";
 
+import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 import type { ButtonSize, ButtonVariant } from "#ui/button";
 import { PopoverPositioner } from "#ui/popover";
 
 import { ScrollEdge } from "../scroll-edge.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
 import { isShellBranch } from "./shell-types.ts";
 import type {
   ShellGroup,
@@ -19,11 +21,7 @@ import type {
   ShellNode,
   ShellUser,
 } from "./shell-types.ts";
-import {
-  SwitcherContent,
-  UserTile,
-  WorkspaceTile,
-} from "./workspace-switcher.ts";
+import { SwitcherContent, UserTile } from "./workspace-switcher.ts";
 import type { SwitcherContentOptions } from "./workspace-switcher.ts";
 
 interface ScrollRect {
@@ -126,13 +124,6 @@ export const scrollArea = <Msg>(
     })
   );
 
-const currentHue = (
-  workspaces: SwitcherContentOptions<unknown>["workspaces"]
-) =>
-  Option.getOrUndefined(
-    Arr.findFirst(workspaces ?? [], (workspace) => workspace.current)
-  )?.hue;
-
 const popupClasses = {
   "switcher-open":
     "relative flex w-61.5 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0",
@@ -146,6 +137,7 @@ export interface WorkspaceSwitcherOptions<Msg, Page = string> {
   readonly buttonClassName: string;
   readonly buttonSize?: ButtonSize | undefined;
   readonly buttonVariant: ButtonVariant;
+  readonly hue: HueClass;
   readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
   readonly open: boolean;
@@ -170,7 +162,7 @@ export const WorkspaceSwitcher = <Msg, Page = string>(
       ? UserTile(h, { user: options.user })
       : WorkspaceTile(h, {
           name: options.name,
-          hue: currentHue(options.switcher.workspaces),
+          hue: options.hue,
         });
 
   const triggerContent =

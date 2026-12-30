@@ -29,8 +29,16 @@ interface Row {
   readonly rule: string;
 }
 
-const exec = async (command: string, commandArgs: readonly string[]) => {
-  const result = await $`${command} ${commandArgs}`.cwd(root).nothrow().quiet();
+const exec = async (
+  command: string,
+  commandArgs: readonly string[],
+  env: Readonly<Record<string, string>> = {}
+) => {
+  const result = await $`${command} ${commandArgs}`
+    .cwd(root)
+    .env({ ...process.env, ...env })
+    .nothrow()
+    .quiet();
 
   const output = `${result.stdout.toString()}${result.stderr.toString()}`;
 
@@ -169,11 +177,17 @@ const runWebChecks = async (
     if (up.ok) {
       for (const entry of journeys) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- journeys share one stack and later journeys need the earlier ones seeded
-        const drive = await exec("bun", [
-          path.join(src, "drive.ts"),
-          path.join(root, "packages/verify/journeys", `${entry.id}.json`),
-          run,
-        ]);
+        const drive = await exec(
+          "bun",
+          [
+            path.join(src, "drive.ts"),
+            path.join(root, "packages/verify/journeys", `${entry.id}.json`),
+            run,
+          ],
+          entry.check.kind === "journey" && entry.check.width !== undefined
+            ? { VERIFY_WIDTH: String(entry.check.width) }
+            : {}
+        );
 
         rows.push({
           evidence: `artifacts/verify/${run}/${entry.id}/, ${lastMatch(drive.output, /^console errors/u)}`,

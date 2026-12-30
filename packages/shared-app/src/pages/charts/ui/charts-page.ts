@@ -1,12 +1,18 @@
 import * as Arr from "effect/Array";
+import * as Match from "effect/Match";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Chart, ChartSpec, Page } from "../../../shared/ui/blocks/index.ts";
 import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
 
-export const ChartsPagePropsSchema = Schema.Struct({});
+export const ChartsViewSchema = Schema.Literals(["bars", "lines", "shares"]);
+
+export const ChartsPagePropsSchema = Schema.Struct({
+  view: ChartsViewSchema,
+});
 
 export const ChartsPageModelSchema = Schema.Struct({});
 
@@ -169,19 +175,51 @@ export const ChartsPage = Html.component({
 }).make({
   init: () => ({}),
   update: {},
-  view: (h) =>
-    Page(h, { title: "Charts", wide: true }).children(
-      h.p
-        .class("m-0 -mt-4 text-sm leading-5 text-muted-foreground")
-        .children("Every chart in the kit, on sample data."),
+  view: (h) => {
+    const { view } = h.props;
+
+    const selected = Match.value(view).pipe(
+      Match.when("bars", () =>
+        Arr.filter(charts, (chart) => Str.includes(chart.id, "bar"))
+      ),
+      Match.when("lines", () =>
+        Arr.filter(
+          charts,
+          (chart) =>
+            chart.id === "line-chart" ||
+            chart.id === "stacked-area-chart" ||
+            chart.id === "radar-chart"
+        )
+      ),
+      Match.when("shares", () =>
+        Arr.filter(
+          charts,
+          (chart) =>
+            chart.id === "pie-chart" ||
+            chart.id === "donut-chart" ||
+            chart.id === "radial-chart"
+        )
+      ),
+      Match.exhaustive
+    );
+
+    const title = Match.value(view).pipe(
+      Match.when("bars", () => "Bars"),
+      Match.when("lines", () => "Lines"),
+      Match.when("shares", () => "Shares"),
+      Match.exhaustive
+    );
+
+    return Page(h, { subtitle: "Sample data", title, wide: true }).children(
       h.section
         .class(
           "grid grid-cols-1 gap-4 landscape:max-lg:grid-cols-2 md:grid-cols-2 items-start"
         )
         .children(
-          ...Arr.map(charts, (chart) =>
+          ...Arr.map(selected, (chart) =>
             Chart(h, { key: chart.id, props: chart })
           )
         )
-    ),
+    );
+  },
 });

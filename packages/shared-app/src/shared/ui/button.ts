@@ -1,3 +1,4 @@
+import type { Html } from "effect/ui/html"
 import { Button as KitButton, type ButtonElement, type ButtonProps } from "effect/ui/kit"
 import { cn } from "#lib/cn"
 
@@ -92,3 +93,14 @@ export const Button = <Msg, R = never>(
   })
     .class(buttonVariants(options))
     .attr("data-loading", options.loading === true ? "" : undefined)
+
+/** A link that looks like a button: `ButtonLink(h, { href }).children("Invite")`. */
+export const ButtonLink = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly class?: string | undefined
+    readonly href: string
+    readonly size?: ButtonSize | undefined
+    readonly variant?: ButtonVariant | undefined
+  }
+) => h.a.attr("href", options.href).class(buttonVariants(options))
