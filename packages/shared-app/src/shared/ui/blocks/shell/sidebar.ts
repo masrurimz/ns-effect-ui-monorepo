@@ -532,7 +532,7 @@ const RailStack = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: "shrink-0 justify-center",
+              class: "h-auto shrink-0 justify-center",
               variant: "bare",
             })
               .id(`shell-rail-stack-${branch.id}`)

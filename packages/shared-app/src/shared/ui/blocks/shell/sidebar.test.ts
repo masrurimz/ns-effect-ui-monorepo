@@ -137,7 +137,7 @@ const Fixture = Html.component({
   }),
   name: "SidebarFixture",
   props: Schema.Struct({
-    mode: Schema.Literals(["open", "rail", "rail-open"]),
+    mode: Schema.Literals(["open", "rail", "rail-open", "rail-wide"]),
   }),
 }).make({
   init: ($) => ({
@@ -191,7 +191,7 @@ const Fixture = Html.component({
         : SidebarRail(h, {
             accountHref: "/account",
             back: false,
-            compact: true,
+            compact: h.props.mode !== "rail-wide",
             groups,
             kind: "Workspace",
             messages,
@@ -224,6 +224,21 @@ describe("sidebar fixture", () => {
         .click("Leaf A")
         .expect(Locator.text("Last page:PageA"))
         .toExist();
+    })
+  );
+
+  it.effect("shows each ancestor band over the current tile in the rail", () =>
+    Effect.gen(function* run() {
+      const scene = yield* HtmlScene.make(Fixture, { mode: "rail-wide" });
+
+      scene
+        .expect(Locator.text("Root"))
+        .toExist()
+        .expect(Locator.text("Mid"))
+        .toExist()
+        .expect(Locator.text("Leaf A"))
+        .toExist()
+        .mounted(ScrollCurrentIntoView);
     })
   );
 
