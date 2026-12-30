@@ -241,7 +241,7 @@ export const LeafLink = <Msg>(
     leafTextLook,
     leaf.current
       ? "bg-nav-3 text-nav-foreground"
-      : "text-foreground hover:bg-accent",
+      : "text-foreground hover:bg-accent"
   );
 
   const link = navLinkAttrs(
@@ -277,7 +277,7 @@ export const BranchRow = <Msg>(
   const child = depth >= 1;
 
   const linkLook = cn(
-    `flex min-w-0 flex-1 items-center rounded-md pe-9.5 text-foreground no-underline ${pressLook}`,
+    `text-foreground flex min-w-0 flex-1 items-center rounded-md pe-9.5 no-underline ${pressLook}`,
     depth === 0 && "gap-2.75 ps-3",
     depth === 1 && "ps-10.5",
     depth > 1 && "ps-14",
@@ -419,9 +419,7 @@ export const ShellTree = <Msg>(
         ? items
         : h.div.children(
             h.p
-              .class(
-                "m-0 px-3 py-1.5 text-label text-muted-foreground"
-              )
+              .class("m-0 px-3 py-1.5 text-label text-muted-foreground")
               .children(group.label),
             items
           );
@@ -571,9 +569,7 @@ const RailStack = <Msg>(
               .style({ "--band-top": `${index * 25}px` })
               .children(
                 h.span
-                  .class(
-                    "min-h-0 max-w-full truncate px-1 text-caption"
-                  )
+                  .class("min-h-0 max-w-full truncate px-1 text-caption")
                   .children(band.label)
               )
           ),
@@ -584,9 +580,7 @@ const RailStack = <Msg>(
             .children(
               LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
               h.span
-                .class(
-                  "min-h-0 max-w-full truncate text-caption font-bold"
-                )
+                .class("min-h-0 max-w-full truncate text-caption font-bold")
                 .children(current.label)
             )
         );
@@ -715,9 +709,7 @@ export const SidebarOpen = <Msg>(
           "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
         )
         .children(options.kind),
-      h.span
-        .class("min-h-0 truncate text-name")
-        .children(options.name)
+      h.span.class("min-h-0 truncate text-name").children(options.name)
     );
 
   const switcherContent = SwitcherContent(h, {
@@ -849,9 +841,7 @@ export const SidebarOpen = <Msg>(
       .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
       .children(
         h.span
-          .class(
-            "min-h-0 truncate text-name text-foreground"
-          )
+          .class("min-h-0 truncate text-name text-foreground")
           .children(options.user.name),
         h.span
           .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
@@ -880,8 +870,8 @@ export const SidebarOpen = <Msg>(
                 size: "touch-icon",
                 variant: "muted",
               })
-              .id("shell-sidebar-toggle")
-              .attr("aria-label", "Close sidebar")
+                .id("shell-sidebar-toggle")
+                .attr("aria-label", "Close sidebar")
                 .children(
                   LucideIcon(h, {
                     class: "size-4.5 shrink-0",

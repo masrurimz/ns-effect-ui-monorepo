@@ -89,7 +89,13 @@ const user = {
 };
 
 const workspaces = [
-  { current: true, hue: "hue-indigo" as const, name: "Studio Ruang", role: "Owner", tenantId: "tenant-a" },
+  {
+    current: true,
+    hue: "hue-indigo" as const,
+    name: "Studio Ruang",
+    role: "Owner",
+    tenantId: "tenant-a",
+  },
   {
     current: false,
     name: "Rumah Lestari",

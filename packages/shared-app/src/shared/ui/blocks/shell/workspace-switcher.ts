@@ -55,7 +55,7 @@ export const UserTile = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "relative grid shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground",
+        "bg-secondary text-secondary-foreground relative grid shrink-0 place-items-center rounded-full font-bold",
         tileSizes[options.size ?? "md"]
       )
     )
@@ -82,7 +82,13 @@ const SwitcherRow = <Msg>(
     readonly detail: string;
     readonly name: string;
     readonly onPress: Msg | undefined;
-    readonly tile: Html.Element<Msg, never, Html.Events, HTMLSpanElement, "span">;
+    readonly tile: Html.Element<
+      Msg,
+      never,
+      Html.Events,
+      HTMLSpanElement,
+      "span"
+    >;
     readonly touch: boolean;
   }
 ) =>
@@ -106,9 +112,7 @@ const SwitcherRow = <Msg>(
             )
             .children(options.name),
           h.span
-            .class(
-              "min-h-0 truncate text-option-detail text-muted-foreground"
-            )
+            .class("min-h-0 truncate text-option-detail text-muted-foreground")
             .children(options.detail)
         ),
       options.current

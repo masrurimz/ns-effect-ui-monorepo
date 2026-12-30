@@ -148,9 +148,7 @@ const ResultsList = <Msg>(
       .children(
         h.p
           .attr("aria-hidden", "true")
-          .class(
-            "m-0 px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground"
-          )
+          .class("m-0 px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground")
           .children(group.label),
         ...Arr.map(group.items, (item) =>
           ResultRow(h, {

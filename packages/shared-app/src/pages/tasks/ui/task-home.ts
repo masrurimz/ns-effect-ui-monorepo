@@ -87,7 +87,8 @@ const TaskDue = (
 
 const rowLooks = {
   compact: "relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
-  regular: "relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
+  regular:
+    "relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
 } as const;
 
 const TaskRow = (
@@ -151,9 +152,7 @@ const TaskRow = (
               TaskMeta(h, task)
             )
         ),
-      due === null
-        ? null
-        : TaskDue(h, task, due, { overdue, swipe: compact }),
+      due === null ? null : TaskDue(h, task, due, { overdue, swipe: compact }),
       compact
         ? null
         : h.span

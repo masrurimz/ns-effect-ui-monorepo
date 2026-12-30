@@ -110,7 +110,7 @@ const TabLink = <Msg>(
           options.tabCount >= 5 && "w-16 shrink grow-0",
           current
             ? "bg-brand-soft text-tab-on text-brand-soft-foreground [view-transition-name:phonebar-selected]"
-            : "text-caption text-foreground opacity-86 hover:bg-accent"
+            : "text-caption text-foreground hover:bg-accent opacity-86"
         )
       )
       .attr("aria-current", current ? "page" : undefined),
@@ -161,12 +161,12 @@ export const PhoneBar = <Msg>(
       ? h.span.class("pointer-events-auto flex").children(
           Button(h, {
             onPress: messages.onNewTask,
-          size: "phone-action",
-        })
-          .id("new-task-btn")
-          .attr("aria-label", "New task details")
-          .children(
-            LucideIcon(h, { class: "size-5.25 shrink-0", icon: Plus }),
+            size: "phone-action",
+          })
+            .id("new-task-btn")
+            .attr("aria-label", "New task details")
+            .children(
+              LucideIcon(h, { class: "size-5.25 shrink-0", icon: Plus }),
               h.span.attr("aria-hidden", "true").children("New")
             )
         )
@@ -179,7 +179,10 @@ export const PhoneBar = <Msg>(
           .class(
             "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-3"
           )
-          .children(h.span.class("pointer-events-auto flex min-w-0").children(pill), newButton);
+          .children(
+            h.span.class("pointer-events-auto flex min-w-0").children(pill),
+            newButton
+          );
 
   const upButton =
     options.up === null
@@ -209,7 +212,9 @@ export const PhoneBar = <Msg>(
       ? null
       : h.span
           .attr("aria-hidden", "true")
-          .class("self-center shrink-0 text-sm leading-none text-muted-foreground")
+          .class(
+            "self-center shrink-0 text-sm leading-none text-muted-foreground"
+          )
           .children("/");
 
   const placeName = h.span
