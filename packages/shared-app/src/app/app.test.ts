@@ -245,6 +245,7 @@ const makeAppTestLayer = (options?: {
   readonly failFirstInvite?: boolean;
   readonly failFirstRevoke?: boolean;
   readonly failFirstTasksFetch?: boolean;
+  readonly burstLog?: string[];
   readonly failPasswordReset?: boolean;
   readonly initialUrl?: string;
   readonly members?: {
@@ -414,7 +415,18 @@ const makeAppTestLayer = (options?: {
     AcceptInvite.layer,
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
-    BurstDoneCommand.layer,
+    options?.burstLog !== undefined
+      ? BurstDoneCommand.toLayer(
+          Effect.gen(function* build() {
+            yield* Effect.void;
+
+            return ({ id }: { readonly id: string }) =>
+              Effect.sync(() => {
+                options.burstLog?.push(id);
+              });
+          })
+        )
+      : BurstDoneCommand.layer,
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
     RefreshTasksCommand.layer
@@ -1568,3 +1580,37 @@ layer(
     })
   );
 });
+
+const burstLog: string[] = [];
+
+layer(makeAppTestLayer({ burstLog }), { buildPerTest: true })(
+  "Shared sample app task finish burst",
+  (it) => {
+    it.effect("bursts only when a task becomes done, not on undo", () =>
+      Effect.gen(function* test() {
+        burstLog.length = 0;
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/tasks/all");
+        const circleT3 = (done: string) =>
+          Locator.attr("data-task-circle", "t-3").pipe(
+            Locator.and(Locator.attr("data-done", done))
+          );
+
+        yield* play.expect(circleT3("false")).toExist();
+        assert.deepStrictEqual(burstLog, []);
+
+        yield* play.click(circleT3("false"));
+        assert.deepStrictEqual(burstLog, ["t-3"]);
+        yield* play.expect(circleT3("false")).toBeAbsent();
+
+        yield* goTo("/tasks/done");
+        yield* play.expect(circleT3("true")).toExist();
+        yield* play.click(circleT3("true"));
+        assert.deepStrictEqual(burstLog, ["t-3"]);
+        yield* play.expect(circleT3("true")).toBeAbsent();
+      })
+    );
+  }
+);

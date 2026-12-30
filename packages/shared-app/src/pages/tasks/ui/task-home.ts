@@ -66,10 +66,12 @@ const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
     );
 };
 
+export const cssMs = (value: string): number => parseFloat(value) || 0;
+
 const tokenMs = (name: string): number =>
-  Number(
+  cssMs(
     Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name))
-  ) || 0;
+  );
 
 const tokenEase = (name: string): string =>
   Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -94,22 +96,41 @@ const burstDone = (node: Element): void => {
     circleOptions
   );
 
-  const tick = node.querySelector("svg");
+  const animateTick = (tick: Element): void => {
+    const tickOptions: KeyframeAnimationOptions = {
+      delay: tokenMs("--motion-tick-delay"),
+      duration: tokenMs("--motion-slide"),
+      fill: "backwards",
+    };
 
-  const tickOptions: KeyframeAnimationOptions = {
-    delay: tokenMs("--motion-tick-delay"),
-    duration: tokenMs("--motion-slide"),
-    fill: "backwards",
+    if (slideEase !== "") {
+      tickOptions.easing = slideEase;
+    }
+
+    tick.animate([{ transform: "scale(0)" }, { transform: "none" }], tickOptions);
   };
 
-  if (slideEase !== "") {
-    tickOptions.easing = slideEase;
-  }
+  const tickNow = node.querySelector("svg");
 
-  tick?.animate(
-    [{ transform: "scale(0)" }, { transform: "none" }],
-    tickOptions
-  );
+  if (tickNow !== null) {
+    animateTick(tickNow);
+  } else {
+    const observer = new MutationObserver(() => {
+      const tick = node.querySelector("svg");
+
+      if (tick !== null) {
+        observer.disconnect();
+        clearTimeout(deadline);
+        animateTick(tick);
+      }
+    });
+
+    const deadline = setTimeout(() => {
+      observer.disconnect();
+    }, 900);
+
+    observer.observe(node, { childList: true, subtree: true });
+  }
 
   const doc = node.ownerDocument;
   const burstEase = tokenEase("--ease-burst");
