@@ -53,11 +53,11 @@ const RingDrawing = <Msg>(
     .children(
       Arr.map(segmentPaths, (path, index) =>
         h.path
-          .attrs({ d: path })
+          .attrs({ d: path, stroke: "currentColor" })
           .class(
             index < progress
-              ? "stroke-lit transition duration-300 motion-reduce:transition-none"
-              : "stroke-brand-soft dark:stroke-brand-wash transition duration-300 motion-reduce:transition-none"
+              ? "text-lit transition duration-300 motion-reduce:transition-none"
+              : "text-brand-soft dark:text-brand-wash transition duration-300 motion-reduce:transition-none"
           )
       )
     );

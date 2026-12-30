@@ -276,7 +276,9 @@ export const Shell = <Msg, Page = string>(
       skipLink,
       frame,
       MenuSheet(h, {
+        edgeToEdge: menuSheet.edgeToEdge,
         groups: menuSheet.groups,
+        insetBottom: menuSheet.insetBottom,
         kind: menuSheet.kind,
         messages: menuSheet.messages,
         name: menuSheet.name,

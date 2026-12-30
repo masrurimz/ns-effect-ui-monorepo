@@ -18,7 +18,9 @@ import { ShellTree } from "./sidebar-rows.ts";
 import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
 
 export interface MenuSheetOptions<Msg, Page = string> {
+  readonly edgeToEdge?: boolean | undefined;
   readonly groups: readonly ShellGroup<Page>[];
+  readonly insetBottom?: number | undefined;
   readonly kind: string;
   readonly messages: ShellMessages<Msg, Page>;
   readonly name: string;
@@ -42,6 +44,8 @@ export const MenuSheet = <Msg, Page = string>(
   options: MenuSheetOptions<Msg, Page>
 ) =>
   SheetDialog(h, {
+    edgeToEdge: options.edgeToEdge,
+    insetBottom: options.insetBottom,
     label: "Menu",
     onCancel: options.messages.onCloseSheetMenu,
     onSwipeClose: options.messages.onCloseSheetMenu,
