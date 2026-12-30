@@ -35,6 +35,7 @@ import {
 } from "../../../shared/ui/blocks/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
+import { TaskViewSchema } from "./task-groups.ts";
 import {
   HomeMain,
   priorities,
@@ -46,15 +47,7 @@ import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
-export const TaskViewSchema = Schema.Literals([
-  "all",
-  "done",
-  "home",
-  "today",
-  "upcoming",
-]);
-
-export type TaskView = typeof TaskViewSchema.Type;
+export type { TaskView } from "./task-groups.ts";
 
 export const TasksPagePropsSchema = Schema.Struct({
   compactMode: Schema.Boolean,

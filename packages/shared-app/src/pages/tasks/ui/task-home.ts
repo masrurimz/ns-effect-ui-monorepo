@@ -1,8 +1,6 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Num from "effect/Number";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
@@ -18,12 +16,14 @@ import {
   dueLabeller,
   greetingFor,
   groupTasks,
+  homeProgress,
   tasksForView,
 } from "./task-groups.ts";
 import type {
   DueGroup,
   DueLabel,
-  TaskViewName,
+  HomeProgress,
+  TaskView,
   ViewTasks,
 } from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
@@ -334,7 +334,7 @@ export const NewTaskButton = (h: Html.H<TasksPageMessage>) =>
     );
 
 const emptyCopy: Record<
-  TaskViewName,
+  TaskView,
   { readonly sentence: string; readonly title: string }
 > = {
   all: { sentence: "Add one to get started.", title: "No open tasks" },
@@ -356,7 +356,7 @@ const emptyCopy: Record<
   },
 };
 
-const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskViewName) =>
+const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskView) =>
   h.section
     .id("tasks-empty")
     .class("flex flex-col items-center gap-2 px-4 py-24 text-center")
@@ -373,60 +373,61 @@ const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskViewName) =>
         .children(emptyCopy[view].sentence)
     );
 
-const ProgressCard = (
-  h: Html.H<TasksPageMessage>,
-  open: readonly Task[],
-  done: number
-) => {
-  const total = open.length + done;
+const ProgressCard = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
+  const { done, total } = progress;
 
-  const bar = (share: number) =>
-    h.div
-      .attr("aria-hidden", "true")
-      .class("h-2 w-full overflow-hidden rounded-full bg-secondary")
-      .children(
-        h.div
-          .class("h-full rounded-full bg-primary")
-          .style({ width: `${share * 100}%` })
-      );
+  const left = total - done;
+
+  const radius = 16;
+
+  const length = 2 * Math.PI * radius;
+
+  const share = total === 0 ? 0 : Math.min(done / total, 1);
+
+  const circle = { cx: "20", cy: "20", fill: "none", r: String(radius) };
+
+  const ring = h.svg
+    .attrs({
+      "aria-label": `${done} of ${total} done`,
+      role: "img",
+      viewBox: "0 0 40 40",
+    })
+    .class("size-12 shrink-0")
+    .children(
+      h.circle.attrs({
+        ...circle,
+        stroke: "var(--border)",
+        "stroke-width": "4",
+      }),
+      h.circle.attrs({
+        ...circle,
+        stroke: "var(--primary)",
+        "stroke-dasharray": `${length * share} ${length}`,
+        "stroke-linecap": "round",
+        "stroke-width": "4",
+        transform: "rotate(-90 20 20)",
+      })
+    );
 
   return Card(h, { size: "list" }).children(
-    h.div.class("px-5 py-5").children(
-      h.h2
-        .class("m-0 text-sm leading-5 font-normal text-muted-foreground")
-        .children("Progress"),
-      h.p
-        .id("task-progress")
-        .class("m-0 mt-0.5 text-2xl leading-8 font-semibold tabular-nums")
-        .children(`${done} of ${total} done`),
-      h.div.class("mt-3 mb-6").children(bar(done / total)),
-      h.h3
-        .class("m-0 mb-2 text-sm leading-5 font-semibold")
-        .children("Open by priority"),
-      ...Arr.map(priorities, (priority) => {
-        const count = Arr.filter(
-          open,
-          (task) => task.priority === priority
-        ).length;
-
-        return h.div
-          .key(priority)
-          .class("flex h-8 items-center gap-3 text-sm")
+    h.div
+      .class("flex min-w-0 flex-row items-center gap-4 px-4 py-3")
+      .children(
+        ring,
+        h.div
+          .class("flex min-w-0 flex-col")
           .children(
-            h.span.class("w-16 shrink-0").children(priorityLabel[priority]),
-            h.div
-              .class("min-w-0 flex-1")
+            h.p
+              .class("m-0 text-base leading-6 font-semibold text-foreground")
               .children(
-                bar(
-                  Num.divide(count, open.length).pipe(Option.getOrElse(() => 0))
-                )
+                left === 0 ? "All done for today" : `${left} left for today`
               ),
-            h.span
-              .class("w-6 shrink-0 text-end font-semibold tabular-nums")
-              .children(String(count))
-          );
-      })
-    )
+            h.p
+              .id("task-progress")
+              .class("m-0 text-sm leading-5 text-muted-foreground tabular-nums")
+              .children(`${done} of ${total} done`)
+          )
+      )
   );
 };
 
@@ -522,7 +523,7 @@ export const TaskStatus = (
     .children(message);
 };
 
-const viewTitles: Record<TaskViewName, string> = {
+const viewTitles: Record<TaskView, string> = {
   all: "All tasks",
   done: "Done",
   home: "",
@@ -557,7 +558,7 @@ export interface HomeOptions {
   readonly tasks: readonly Task[];
   readonly timeZone: string;
   readonly userName: string | null;
-  readonly view: TaskViewName;
+  readonly view: TaskView;
 }
 
 export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
@@ -585,18 +586,15 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
         : TaskList(h, viewRows(h, viewTasks, listOptions), listOptions)
     );
 
+  const todayProgress =
+    view === "home" ? homeProgress(grouped, now, timeZone) : null;
+
   const progress =
-    view === "home" && tasks.length > 0
-      ? h.aside
+    todayProgress === null
+      ? null
+      : h.aside
           .class("order-first w-full min-w-0 lg:order-2 lg:w-80 lg:shrink-0")
-          .children(
-            ProgressCard(
-              h,
-              Arr.filter(tasks, (task) => !task.done),
-              grouped.done.length
-            )
-          )
-      : null;
+          .children(ProgressCard(h, todayProgress));
 
   const content =
     view === "home"

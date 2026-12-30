@@ -458,7 +458,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Present <dialog> natively via showModal"))
           .toExist();
-        yield* play.expect(byId("task-progress")).toHaveText("2 of 5 done");
+        yield* play.expect(byId("task-progress")).toBeAbsent();
 
         yield* play
           .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
@@ -480,7 +480,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Verify on iPhone Simulator"))
           .toExist();
-        yield* play.expect(byId("task-progress")).toHaveText("2 of 6 done");
+        yield* play.expect(byId("task-progress")).toBeAbsent();
         assert.deepStrictEqual(hapticsLog, ["success", "tap", "success"]);
       })
     );
@@ -561,7 +561,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play.click(
           Locator.text("Trigger native Haptics through Effect Layers")
         );
-        yield* play.expect(byId("task-progress")).toHaveText("3 of 5 done");
+        yield* play.expect(byId("task-progress")).toBeAbsent();
         yield* play
           .expect(Locator.text("Trigger native Haptics through Effect Layers"))
           .toBeAbsent();
@@ -612,7 +612,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* signIn(play);
         yield* play.click(deleteDialogTask);
         yield* play.expect(dialogTask).toBeAbsent();
-        yield* play.expect(byId("task-progress")).toHaveText("2 of 4 done");
+        yield* play.expect(byId("task-progress")).toBeAbsent();
 
         yield* TestClock.adjust("5 seconds");
         yield* play.click(byId("undo-delete-btn"));
@@ -714,7 +714,7 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
         yield* play.click(byId("retry-tasks-btn"));
 
         yield* play.expect(dialogTask).toExist();
-        yield* play.expect(byId("task-progress")).toHaveText("2 of 5 done");
+        yield* play.expect(byId("task-progress")).toBeAbsent();
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );
