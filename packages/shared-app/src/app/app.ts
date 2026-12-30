@@ -1247,14 +1247,7 @@ export const App = Html.component({
         FocusById.make({ id: "shell-sidebar-toggle" })
       ),
 
-    ClosedRailStack: ($) => {
-      const branchId = $.model.railStackOpenId;
-      const step = $.evolve({ railStackOpenId: null });
-
-      return branchId === null
-        ? step
-        : step.run(FocusById.make({ id: `shell-rail-stack-${branchId}` }));
-    },
+    ClosedRailStack: ($) => $.evolve({ railStackOpenId: null }),
 
     ClosedSearch: ($) =>
       $.evolve({ searchOpen: false }).run(
@@ -1266,10 +1259,13 @@ export const App = Html.component({
         FocusById.make({ id: "phone-menu-trigger" })
       ),
 
-    ClosedWorkspaceSwitcher: ($) =>
-      $.evolve({ switcherOpen: false }).run(
-        FocusById.make({ id: "shell-workspace-trigger" })
-      ),
+    ClosedWorkspaceSwitcher: ($) => {
+      const step = $.evolve({ switcherOpen: false });
+
+      return shellModeFor(modeInputOf($.model)) === "bar"
+        ? step.run(FocusById.make({ id: "phone-menu-trigger" }))
+        : step;
+    },
 
     KeyboardVisibilityChanged: ($, { height, visible }) =>
       $.evolve({ keyboardHeight: height, keyboardVisible: visible }),
