@@ -424,7 +424,8 @@ export const PickerDateTime = <Msg>(
       },
       props: {
         anchor: fieldId,
-        collisionAvoidance: { fallbackAxisSide: "none", side: "shift" },
+        collisionAvoidance: { fallbackAxisSide: "none", side: "flip" },
+        collisionBoundary: { id: "task-composer-dialog" },
         locale: options.locale,
         month: options.draftMonth,
         open: options.open,
