@@ -3,7 +3,6 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { cn } from "#lib/cn";
-import { Button } from "#ui/button";
 
 import type { ShellMode } from "../../../device/shell-mode.ts";
 import type { HueClass } from "../../../lib/hue.ts";
@@ -108,6 +107,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   const panel = h.div
     .id("shell-panel")
+    .attr("inert", mode === "over" ? "" : undefined)
     .class(cn(panelKinds[panelKind], "[view-transition-name:shell-panel]"))
     .children(
       options.body,
@@ -165,37 +165,36 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
   } else if (mode === "over" && openSidebar !== null) {
     frame = h.div.class("relative flex h-full w-full flex-col").children(
       panel,
-      h.div.class("absolute inset-0 z-40").children(
-        h.div
-          .attr("aria-hidden", "true")
-          .class("absolute inset-0 bg-scrim scrim-in"),
-        Button(h, {
-          class: "h-full w-full",
-          onPress: messages.onCloseOver,
-          variant: "bare",
-        }).attr("aria-label", "Close sidebar"),
-        h.div
-          .class(
-            "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float [view-transition-name:shell-sidebar]"
-          )
-          .children(
-            SidebarOpen(h, {
-              accountHref: openSidebar.accountHref,
-              back: openSidebar.back,
-              groups: openSidebar.groups,
-              kind: openSidebar.kind,
-              messages: openSidebar.messages,
-              name: openSidebar.name,
-              showToggle: openSidebar.showToggle,
-              switcher: openSidebar.switcher,
-              tile: openSidebar.tile,
-              touchTargets: openSidebar.touchTargets,
-              user: openSidebar.user,
-              workspaceAsButton: openSidebar.workspaceAsButton,
-              workspaceOpen: openSidebar.workspaceOpen,
-            })
-          )
-      )
+      h.div
+        .attr("data-shell-float", "true")
+        .class("absolute inset-0 z-40")
+        .children(
+          h.div
+            .attr("aria-hidden", "true")
+            .class("absolute inset-0 bg-scrim scrim-in")
+            .on("click", () => messages.onCloseOver),
+          h.div
+            .class(
+              "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float [view-transition-name:shell-sidebar]"
+            )
+            .children(
+              SidebarOpen(h, {
+                accountHref: openSidebar.accountHref,
+                back: openSidebar.back,
+                groups: openSidebar.groups,
+                kind: openSidebar.kind,
+                messages: openSidebar.messages,
+                name: openSidebar.name,
+                showToggle: openSidebar.showToggle,
+                switcher: openSidebar.switcher,
+                tile: openSidebar.tile,
+                touchTargets: openSidebar.touchTargets,
+                user: openSidebar.user,
+                workspaceAsButton: openSidebar.workspaceAsButton,
+                workspaceOpen: openSidebar.workspaceOpen,
+              })
+            )
+        )
     );
   } else {
     frame = h.div.class("flex h-full w-full flex-col").children(

@@ -42,6 +42,7 @@ interface RectInfo {
   readonly height: number;
   readonly inBar: boolean;
   readonly inDialog: boolean;
+  readonly inFloat: boolean;
   readonly inGrid: boolean;
   readonly inPopover: boolean;
   readonly inset: number;
@@ -222,6 +223,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
           rect.height === 0,
           !element.checkVisibility(),
           style.opacity === "0",
+          style.clip === "rect(0px, 0px, 0px, 0px)",
         ].some(Boolean)
       ) {
         continue;
@@ -260,6 +262,14 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
             right: Math.max(...rects.map((glyphRect) => glyphRect.right)),
             top: Math.min(...rects.map((glyphRect) => glyphRect.top)),
           };
+
+          if (style.overflowX === "hidden") {
+            glyphs = {
+              ...glyphs,
+              left: Math.max(glyphs.left, rect.left),
+              right: Math.min(glyphs.right, rect.right),
+            };
+          }
         }
       }
 
@@ -290,6 +300,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         height: rect.height,
         inBar,
         inDialog: element.closest("dialog") !== null,
+        inFloat: element.closest("[data-shell-float]") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
         inPopover: element.closest("[popover]") !== null,
         inset: [element.id === "shell-panel", inBar, fillsPanel].some(Boolean)
@@ -398,7 +409,9 @@ const unreachableControls = async (page: Page): Promise<readonly string[]> =>
     return [
       ...document.querySelectorAll("a, button, input, select, textarea"),
     ].flatMap((element) =>
-      element.checkVisibility() && !reachable(element)
+      element.closest("[inert]") === null &&
+      element.checkVisibility() &&
+      !reachable(element)
         ? [
             element.getAttribute("aria-label") ??
               (element.id || (element.textContent ?? "")),
@@ -409,13 +422,17 @@ const unreachableControls = async (page: Page): Promise<readonly string[]> =>
 
 const cutText = async (page: Page): Promise<readonly string[]> =>
   await page.evaluate(() =>
-    [...document.querySelectorAll("*")].flatMap((element) =>
-      element.checkVisibility() &&
-      getComputedStyle(element).textOverflow === "ellipsis" &&
-      element.scrollWidth > element.clientWidth
-        ? [(element.textContent ?? "").slice(0, 48)]
-        : []
-    )
+    [...document.querySelectorAll("*")].flatMap((element) => {
+      const text = (element.textContent ?? "").trim();
+      const named = element.closest("a, button")?.getAttribute("aria-label");
+
+      return element.checkVisibility() &&
+        getComputedStyle(element).textOverflow === "ellipsis" &&
+        element.scrollWidth > element.clientWidth &&
+        !(named !== null && named !== undefined && named.includes(text))
+        ? [text.slice(0, 48)]
+        : [];
+    })
   );
 
 const splitWords = async (page: Page): Promise<readonly string[]> =>
@@ -497,6 +514,7 @@ const skipPair = (a: RectInfo, b: RectInfo): boolean =>
   floatsOverList(a) ||
   floatsOverList(b) ||
   a.inDialog !== b.inDialog ||
+  a.inFloat !== b.inFloat ||
   a.inPopover ||
   b.inPopover ||
   a.inBar !== b.inBar;
@@ -523,7 +541,7 @@ const assertState = (
     );
   }
 
-  if (width < 768) {
+  if (width < 768 || state.startsWith("coarse")) {
     for (const rect of metrics.smallTargets.filter(isTooSmall)) {
       sink.push(`${width} ${state}: target under 44px ${describeRect(rect)}`);
     }
@@ -976,6 +994,7 @@ const cancelComposer = async (page: Page): Promise<void> => {
     page
       .getByRole("button", { exact: true, name: "Close" })
       .filter({ visible: true }),
+    menuLink(page, "Home"),
   ]);
 
   await page.getByRole("heading", { exact: true, name: "New task" }).waitFor({
@@ -1043,6 +1062,48 @@ const clickFirstVisible = async (
   return await clickFirstVisible(rest);
 };
 
+const clickFirstVisibleHref = async (
+  candidates: readonly Locator[]
+): Promise<string | null | undefined> => {
+  const [first, ...rest] = candidates;
+
+  if (first === undefined) {
+    return undefined;
+  }
+
+  if ((await first.count()) > 0) {
+    const href = await first.first().getAttribute("href");
+
+    await first.first().click();
+
+    return href;
+  }
+
+  return await clickFirstVisibleHref(rest);
+};
+
+const waitArrived = async (page: Page, href: string | null): Promise<void> => {
+  if (href !== null) {
+    await page
+      .waitForFunction((target) => location.pathname === target, href, {
+        timeout: 8000,
+      })
+      .catch(() => null);
+  }
+
+  await page
+    .waitForFunction(
+      () =>
+        document.querySelector(":popover-open") === null &&
+        document.querySelector("[data-shell-float]") === null,
+      undefined,
+      { timeout: 8000 }
+    )
+    .catch(() => null);
+
+  await settleAnimations(page);
+};
+
 const openMenuSheet = async (
   page: Page,
   sink: string[],
@@ -1070,7 +1131,10 @@ const clickMenuItem = async (
   const link = menuLink(page, name);
 
   if ((await link.count()) > 0) {
+    const href = await link.first().getAttribute("href");
+
     await link.first().click();
+    await waitArrived(page, href);
 
     return;
   }
@@ -1089,6 +1153,8 @@ const clickMenuItem = async (
         .filter({ visible: true }),
     ]);
 
+    await settleAnimations(page);
+
     const arrived = await link
       .first()
       .waitFor({ state: "visible", timeout: 5000 })
@@ -1104,10 +1170,14 @@ const clickMenuItem = async (
           .getByRole("button", { exact: true, name: `Expand ${parent}` })
           .filter({ visible: true }),
       ]);
+      await settleAnimations(page);
     }
 
     await requireSurface(link.first(), `${width} menu ${name}`, sink);
+    const href = await link.first().getAttribute("href");
+
     await link.first().click();
+    await waitArrived(page, href);
 
     return;
   }
@@ -1119,19 +1189,32 @@ const clickMenuItem = async (
     page.getByRole("button", { name: /^Up to /u }).filter({ visible: true }),
   ];
 
-  if (!(await clickFirstVisible(backCandidates()))) {
+  let backHref = await clickFirstVisibleHref(backCandidates());
+
+  if (backHref === undefined) {
     const toggle = page
       .getByRole("button", { exact: true, name: "Open sidebar" })
       .filter({ visible: true });
 
     if ((await toggle.count()) > 0) {
       await toggle.first().click();
-      await clickFirstVisible(backCandidates());
+      await settleAnimations(page);
+      backHref = await clickFirstVisibleHref(backCandidates());
     }
   }
 
+  if (backHref !== undefined) {
+    await waitArrived(page, backHref);
+  }
+
+  const href = await link
+    .first()
+    .getAttribute("href")
+    .catch(() => null);
+
   await requireSurface(link.first(), `${width} menu ${name}`, sink);
   await link.first().click();
+  await waitArrived(page, href);
 };
 
 const waitNoDialogOpen = async (page: Page): Promise<void> => {
@@ -1303,9 +1386,15 @@ const assertAriaCurrent = async (
       name = (text ?? "").trim().split("\n")[0] ?? "";
     }
 
+    const stackText = name.endsWith(" pages")
+      ? ((await currents.first().textContent()) ?? "")
+      : "";
+
     check(
       sink,
-      name === expected || name.startsWith(`${expected} `),
+      name === expected ||
+        name.startsWith(`${expected} `) ||
+        stackText.includes(expected),
       `${width}: aria-current="page" is "${name}", want "${expected}"`
     );
   }
@@ -1422,33 +1511,22 @@ const assertUndoClearOfBar = async (
   );
 
   const info = await page.evaluate(() => {
-    const undo = [...document.querySelectorAll("button, a")].find(
-      (el) => (el.textContent ?? "").trim() === "Undo" && el.checkVisibility()
-    );
+    const toast = document.querySelector("#undo-toast");
 
-    if (undo === undefined) {
+    if (toast === null || !toast.checkVisibility()) {
       return null;
     }
 
-    let toast: Element = undo;
+    const toastRect = toast.getBoundingClientRect();
 
-    for (
-      let node: Element | null = undo;
-      node !== null && node !== document.body;
-      node = node.parentElement
-    ) {
-      toast = node;
-
-      if (getComputedStyle(node).position === "fixed") {
-        break;
-      }
+    if (toastRect.height === 0) {
+      return null;
     }
 
-    const toastRect = toast.getBoundingClientRect();
     let top: number | null = null;
 
     for (const el of document.querySelectorAll("*")) {
-      if (el === toast || el.contains(undo)) {
+      if (el === toast || toast.contains(el)) {
         continue;
       }
 

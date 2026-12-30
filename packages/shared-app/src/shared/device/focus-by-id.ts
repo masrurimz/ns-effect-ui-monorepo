@@ -12,7 +12,15 @@ export class FocusById extends Command.Service<FocusById>()("app/FocusById", {
 
       return ({ id }: { readonly id: string }) =>
         Effect.sync(() => {
-          globalThis.document?.getElementById(id)?.focus();
+          const focus = () => {
+            globalThis.document?.getElementById(id)?.focus();
+          };
+
+          if (globalThis.requestAnimationFrame) {
+            globalThis.requestAnimationFrame(focus);
+          } else {
+            focus();
+          }
         });
     })
   );

@@ -246,7 +246,7 @@ export const PhoneBar = <Msg>(
         .class("flex min-h-11 min-w-0 items-center px-2")
         .children(placeName)
     : Button(h, {
-        class: "shrink",
+        class: "min-w-0 shrink",
         onPress: messages.onToggleSheetMenu,
         size: "place",
         variant: "ghost",

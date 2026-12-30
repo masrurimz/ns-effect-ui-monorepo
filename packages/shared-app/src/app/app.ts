@@ -116,6 +116,7 @@ export const AppModelSchema = Schema.Struct({
   undoTask: Schema.NullOr(
     Schema.Struct({ id: Schema.String, title: Schema.String })
   ),
+  viewportCoarse: Schema.Boolean,
   viewportHeight: Schema.Finite,
   viewportNative: Schema.Boolean,
   viewportWidth: Schema.Finite,
@@ -170,6 +171,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   ViewportChanged: {
     height: Schema.Finite,
     isNative: Schema.Boolean,
+    pointerCoarse: Schema.Boolean,
     width: Schema.Finite,
   },
   WorkspaceSwitchFailed: {},
@@ -537,7 +539,8 @@ const shellFor = (
   const isYouSpace = resolved.space.id === "you";
   const headerName = isYouSpace ? user.name : workspaceName;
   const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
-  const touchTargets = model.viewportNative || model.viewportWidth < 1024;
+  const touchTargets =
+    model.viewportNative || model.viewportCoarse || model.viewportWidth < 1024;
 
   const switcher = {
     failed: model.workspaceFailed,
@@ -885,6 +888,7 @@ export const App = Html.component({
     tagOpen: false,
     taskError: "",
     undoTask: null,
+    viewportCoarse: nativeViewportState.pointerCoarse,
     viewportHeight: nativeViewportState.height,
     viewportNative: nativeViewportState.isNative,
     viewportWidth: nativeViewportState.width,
@@ -901,6 +905,7 @@ export const App = Html.component({
       AppMessageSchema.ViewportChanged({
         height: state.height,
         isNative: state.isNative,
+        pointerCoarse: state.pointerCoarse,
         width: state.width,
       })
     ),
@@ -1342,8 +1347,9 @@ export const App = Html.component({
       return $.model;
     },
 
-    ViewportChanged: ($, { height, isNative, width }) =>
+    ViewportChanged: ($, { height, isNative, pointerCoarse, width }) =>
       $.evolve({
+        viewportCoarse: pointerCoarse,
         viewportHeight: height,
         viewportNative: isNative,
         viewportWidth: width,

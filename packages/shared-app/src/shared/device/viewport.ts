@@ -10,6 +10,7 @@ import { Subscription } from "effect/ui";
 export const ViewportStateSchema = Schema.Struct({
   height: Schema.Finite,
   isNative: Schema.Boolean,
+  pointerCoarse: Schema.Boolean,
   width: Schema.Finite,
 });
 
@@ -18,6 +19,7 @@ export type ViewportState = typeof ViewportStateSchema.Type;
 export const nativeViewportState: ViewportState = {
   height: 0,
   isNative: true,
+  pointerCoarse: true,
   width: 0,
 };
 
@@ -26,11 +28,17 @@ export interface ViewportService {
   readonly current: Effect.Effect<ViewportState>;
 }
 
-const sampleWebViewport = (): ViewportState => ({
-  height: globalThis.innerHeight || 0,
-  isNative: false,
-  width: globalThis.innerWidth || 0,
-});
+const sampleWebViewport = (): ViewportState => {
+  const width = globalThis.innerWidth || 0;
+
+  return {
+    height: globalThis.innerHeight || 0,
+    isNative: false,
+    pointerCoarse:
+      width > 0 && globalThis.matchMedia("(pointer: coarse)").matches,
+    width,
+  };
+};
 
 const queueListener =
   (queue: Queue.Queue<ViewportState, Cause.Done>) =>
@@ -63,7 +71,11 @@ export class Viewport extends Context.Service<Viewport, ViewportService>()(
     const push = (): void => {
       const next = sampleWebViewport();
 
-      if (next.width === latest.width && next.height === latest.height) {
+      if (
+        next.width === latest.width &&
+        next.height === latest.height &&
+        next.pointerCoarse === latest.pointerCoarse
+      ) {
         return;
       }
 

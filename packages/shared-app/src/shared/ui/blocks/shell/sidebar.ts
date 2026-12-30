@@ -319,7 +319,13 @@ export const BranchRow = <Msg>(
   );
 
   const link = navLinkAttrs(
-    h.a.class(linkLook).attr("aria-label", branch.label),
+    h.a
+      .class(linkLook)
+      .attr(
+        "aria-current",
+        branch.current && !branch.expanded ? "page" : undefined
+      )
+      .attr("aria-label", branch.label),
     {
       href: branch.href,
       messages: options.messages,
@@ -674,7 +680,7 @@ const RailStack = <Msg>(
               variant: "bare",
             })
               .id(`shell-rail-stack-${branch.id}`)
-              .attr("aria-current", "true")
+              .attr("aria-current", "page")
               .attr("aria-label", `${branch.label} pages`),
             openOnHover: true,
           })
@@ -1021,7 +1027,7 @@ export const SidebarRail = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: `shrink-0 justify-center ${compact ? "min-h-11" : "min-h-12"}`,
+              class: `shrink-0 justify-center ${compact ? "min-h-11 w-11" : "min-h-12"}`,
               variant: "bare",
             })
               .id("shell-workspace-trigger")
@@ -1047,7 +1053,9 @@ export const SidebarRail = <Msg>(
 
   const footerLink = navLinkAttrs(
     h.a
-      .class("relative mt-auto grid shrink-0 place-items-center no-underline")
+      .class(
+        "relative mt-auto grid min-h-11 min-w-11 shrink-0 place-items-center no-underline"
+      )
       .attr("aria-label", "Account"),
     { href: options.accountHref, messages, page: "Account" }
   ).children(UserTile(h, { user: options.user }));

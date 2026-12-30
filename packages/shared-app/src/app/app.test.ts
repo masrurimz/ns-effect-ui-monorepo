@@ -1095,7 +1095,12 @@ layer(
 )("Shared sample app stale tenant", (it) => {
   it.effect("recovers from a stale stored tenant on first load", () =>
     Effect.gen(function* test() {
-      viewport.emit({ height: 900, isNative: false, width: 1440 });
+      viewport.emit({
+        height: 900,
+        isNative: false,
+        pointerCoarse: false,
+        width: 1440,
+      });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
@@ -1145,7 +1150,12 @@ layer(
 )("Shared sample app missing tenant", (it) => {
   it.effect("loads tasks on first load without a stored tenant", () =>
     Effect.gen(function* test() {
-      viewport.emit({ height: 900, isNative: false, width: 1440 });
+      viewport.emit({
+        height: 900,
+        isNative: false,
+        pointerCoarse: false,
+        width: 1440,
+      });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
@@ -1250,7 +1260,12 @@ layer(
 )("Shared sample app workspaces after sign-in", (it) => {
   it.effect("names the chair workspace once signed in", () =>
     Effect.gen(function* test() {
-      viewport.emit({ height: 900, isNative: false, width: 1440 });
+      viewport.emit({
+        height: 900,
+        isNative: false,
+        pointerCoarse: false,
+        width: 1440,
+      });
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
@@ -1376,9 +1391,24 @@ layer(
   );
 });
 
-const desktopViewport = { height: 900, isNative: false, width: 1440 };
-const tabletViewport = { height: 1180, isNative: false, width: 820 };
-const phoneViewport = { height: 844, isNative: false, width: 390 };
+const desktopViewport = {
+  height: 900,
+  isNative: false,
+  pointerCoarse: false,
+  width: 1440,
+};
+const tabletViewport = {
+  height: 1180,
+  isNative: false,
+  pointerCoarse: false,
+  width: 820,
+};
+const phoneViewport = {
+  height: 844,
+  isNative: false,
+  pointerCoarse: false,
+  width: 390,
+};
 
 const twoWorkspaces = [
   { name: "Studio Ruang", roleKey: "chair", tenantId: "tenant-1" },
@@ -1441,8 +1471,8 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toExist();
         yield* play.click(Locator.attr("aria-label", "Open sidebar"));
         yield* play
-          .expect(Locator.attr("aria-label", "Close sidebar"))
-          .toExist();
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toBeAbsent();
         yield* play.expect(byId("new-task-btn")).toHaveCount(1);
         yield* play.click(
           Locator.text("Charts").pipe(
@@ -1451,8 +1481,8 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         );
         yield* play.expect(Locator.text("Stacked Bar")).toExist();
         yield* play
-          .expect(Locator.attr("aria-label", "Close sidebar"))
-          .toBeAbsent();
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
       })
     );
 
