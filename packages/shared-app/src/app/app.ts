@@ -1,5 +1,3 @@
-import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -25,7 +23,7 @@ import {
 } from "../pages/tasks/index.ts";
 import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import type { AccessApiFailure, WorkspacesView } from "../shared/api/index.ts";
+import type { WorkspacesView } from "../shared/api/index.ts";
 import { WorkspacesQuery } from "../shared/api/index.ts";
 import type { AuthFailure, SessionUser } from "../shared/auth/index.ts";
 import {
@@ -35,47 +33,13 @@ import {
 } from "../shared/auth/index.ts";
 import {
   Device,
-  FocusById,
   ScrollShellTop,
-  SetSidebarClosed,
   TriggerHaptic,
-  isCompactRail,
-  shellModeFor,
-  watchKeyboardShortcuts,
-  watchSidebarPreference,
 } from "../shared/device/index.ts";
-import type {
-  DeviceModel,
-  ShellMode,
-  ShellModeInput,
-} from "../shared/device/index.ts";
+import type { DeviceModel } from "../shared/device/index.ts";
+import { APP_TITLE, ScrollEdge } from "../shared/ui/blocks/index.ts";
 import {
-  APP_TITLE,
-  ScrollEdge,
-  ScrollView,
-  Shell,
-} from "../shared/ui/blocks/index.ts";
-import type {
-  MenuSheetOptions,
-  PhoneBarOptions,
-  SearchDialogOptions,
-  ShellMessages,
-  ShellOptions,
-  ShellUser,
-} from "../shared/ui/blocks/index.ts";
-import { openPage, resolveNav, spaceHome } from "./navigation/nav-model.ts";
-import type { ResolvedNav } from "./navigation/nav-model.ts";
-import type { ShellBranchState } from "./navigation/shell-view.ts";
-import {
-  hrefForPage,
-  initialSearchIndex,
-  isBranchExpanded,
   labelForPage,
-  moveSearchIndex,
-  searchGroupsFor,
-  searchItemsMatching,
-  shellGroupsFor,
-  shellSiblingsFor,
   shellUserFor,
   workspaceOptionsFor,
 } from "./navigation/shell-view.ts";
@@ -83,24 +47,14 @@ import { AppPageSchema, pageOf, spaces } from "./navigation/spaces.ts";
 import type { AppPage } from "./navigation/spaces.ts";
 import { travelType, travelTypeTo } from "./navigation/transition-direction.ts";
 import { AppRoute } from "./routes.ts";
+import { AppShell } from "./shell/app-shell.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
 
 export const AppModelSchema = Schema.Struct({
-  branchClosedIds: Schema.Array(Schema.String),
-  branchOpenIds: Schema.Array(Schema.String),
   compactMode: Schema.Boolean,
   hapticsEnabled: Schema.Boolean,
-  menuSheetOpen: Schema.Boolean,
-  railStackOpenId: Schema.NullOr(Schema.String),
   route: AppRoute,
-  searchActiveIndex: Schema.Finite,
-  searchOpen: Schema.Boolean,
-  searchQuery: Schema.String,
-  searchTriggerId: Schema.String,
-  sidebarClosed: Schema.Boolean,
-  sidebarOverOpen: Schema.Boolean,
-  switcherOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
   taskError: Schema.String,
   workspaceCycle: Schema.Finite,
@@ -111,38 +65,15 @@ export type AppModel = typeof AppModelSchema.Type;
 
 export const AppMessageSchema = UiSchema.TaggedEnum({
   Authenticated: {},
-  BranchToggled: { branchId: Schema.String },
   ChangedRoute: { route: AppRoute },
-  ClosedOverSidebar: {},
-  ClosedRailStack: {},
-  ClosedSearch: {},
-  ClosedSheetMenu: {},
-  ClosedWorkspaceSwitcher: {},
   ClickedOpenMembers: {},
-  ClickedOpenComposer: {},
   ClickedSyncFeed: {},
   ClickedUndo: {},
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
-  Navigated: { page: AppPageSchema },
+  Navigated: { page: AppPageSchema, travel: Schema.Boolean },
   NewTaskRequested: {},
-  OpenedRailStack: { branchId: Schema.String },
-  OpenedSearch: { triggerId: Schema.String },
-  OpenedWorkspaceSwitcher: {},
-  SearchActivated: {
-    href: Schema.NullOr(Schema.String),
-    id: Schema.String,
-    kind: Schema.Literals(["new-task", "page", "sign-out", "workspace"]),
-    label: Schema.String,
-    page: Schema.NullOr(AppPageSchema),
-    tenantId: Schema.NullOr(Schema.String),
-  },
-  SearchMoved: { delta: Schema.Finite },
-  SearchQueryUpdated: { value: Schema.String },
-  SheetMenuToggled: {},
-  SidebarClosedChanged: { closed: Schema.Boolean },
-  SidebarToggled: {},
   WorkspaceSwitchFailed: {},
   WorkspaceSwitchRequested: { tenantId: Schema.String },
   WorkspaceSwitched: {},
@@ -216,17 +147,6 @@ const flushThenSignOut = (pendingDeleteId: string | null) =>
     Command.afterRefetch("5 seconds")
   );
 
-const without = (id: string) => (ids: readonly string[]) =>
-  Arr.filter(ids, (hidden) => hidden !== id);
-
-const modeInputOf = (model: AppModel, device: DeviceModel): ShellModeInput => ({
-  height: device.viewportHeight,
-  isNative: device.viewportNative,
-  sidebarClosed: model.sidebarClosed,
-  sidebarOverOpen: model.sidebarOverOpen,
-  width: device.viewportWidth,
-});
-
 const navTravel = (
   reducedMotion: boolean,
   from: AppPage,
@@ -268,360 +188,17 @@ const titleForTag = (tag: RouteTag): string => {
   return label === null ? APP_TITLE : `${label} · ${APP_TITLE}`;
 };
 
-const searchGroupsFromView = (view: WorkspacesView | null) => {
-  const options = workspaceOptionsFor(view) ?? [];
-
-  const current = Option.getOrUndefined(
-    Arr.findFirst(options, (option) => option.current)
-  );
-
-  const name = current?.name ?? "Workspace";
-
-  return searchGroupsFor(name, options);
-};
-
-const shellMessages: ShellMessages<AppMessage, AppPage> = {
-  onActivateSearchItem: (item) =>
-    AppMessageSchema.SearchActivated({
-      href: item.href,
-      id: item.id,
-      kind: item.kind,
-      label: item.label,
-      page: item.page,
-      tenantId: item.tenantId,
-    }),
-  onCloseOver: AppMessageSchema.ClosedOverSidebar(),
-  onCloseRailStack: AppMessageSchema.ClosedRailStack(),
-  onCloseSearch: AppMessageSchema.ClosedSearch(),
-  onCloseSheetMenu: AppMessageSchema.ClosedSheetMenu(),
-  onCloseWorkspaceSwitcher: AppMessageSchema.ClosedWorkspaceSwitcher(),
-  onNavigate: (page) => AppMessageSchema.Navigated({ page }),
-  onNewTask: AppMessageSchema.NewTaskRequested(),
-  onOpenRailStack: (branchId) => AppMessageSchema.OpenedRailStack({ branchId }),
-  onOpenSearch: (triggerId) => AppMessageSchema.OpenedSearch({ triggerId }),
-  onOpenWorkspaceSwitcher: AppMessageSchema.OpenedWorkspaceSwitcher(),
-  onSearchMove: (delta) => AppMessageSchema.SearchMoved({ delta }),
-  onSearchQuery: (value) => AppMessageSchema.SearchQueryUpdated({ value }),
-  onSwitchWorkspace: (tenantId) =>
-    AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
-  onToggleBranch: (branchId) => AppMessageSchema.BranchToggled({ branchId }),
-  onToggleSheetMenu: AppMessageSchema.SheetMenuToggled(),
-  onToggleSidebar: AppMessageSchema.SidebarToggled(),
-};
-
-const isShellBody = (
-  value: unknown
-): value is ShellOptions<AppMessage, AppPage>["body"] =>
-  typeof value === "object" && value !== null;
-
-const hueClassNames = {
-  "hue-blue": "hue-blue",
-  "hue-honey": "hue-honey",
-  "hue-indigo": "hue-indigo",
-  "hue-plum": "hue-plum",
-  "hue-slate": "hue-slate",
-  "hue-violet": "hue-violet",
-} as const;
-
-const closedOverlays = {
-  menuSheetOpen: false,
-  railStackOpenId: null,
-  searchOpen: false,
-  sidebarOverOpen: false,
-  switcherOpen: false,
-};
-
-const escapeMessageFor = (
-  model: AppModel,
-  shellMode: ShellMode
-): AppMessage | null => {
-  let escapeMessage: AppMessage | null = null;
-
-  if (model.searchOpen) {
-    escapeMessage = AppMessageSchema.ClosedSearch();
-  } else if (model.switcherOpen) {
-    escapeMessage = AppMessageSchema.ClosedWorkspaceSwitcher();
-  } else if (model.railStackOpenId !== null) {
-    escapeMessage = AppMessageSchema.ClosedRailStack();
-  } else if (model.menuSheetOpen) {
-    escapeMessage = AppMessageSchema.ClosedSheetMenu();
-  } else if (shellMode === "over") {
-    escapeMessage = AppMessageSchema.ClosedOverSidebar();
-  }
-
-  return escapeMessage;
-};
-
-const phoneBarFor = (
-  model: AppModel,
-  resolved: ResolvedNav<AppPage>,
-  page: AppPage,
-  user: ShellUser,
-  branchState: ShellBranchState,
-  workspaceName: string
-): PhoneBarOptions<AppMessage, AppPage> => {
-  const isNewTaskRoute = Predicate.isTagged("NewTask")(model.route);
-  const { parents } = resolved;
-  const outer = Option.getOrUndefined(Arr.get(parents, 0));
-  const inner = Option.getOrUndefined(Arr.get(parents, 1));
-  const isYouSpace = resolved.space.id === "you";
-
-  const spaceUp = Option.match(resolved.up, {
-    onNone: () => null,
-    onSome: (up) => ({
-      href: hrefForPage(up.page),
-      label: Option.getOrElse(up.label, () => workspaceName),
-      page: up.page,
-    }),
-  });
-
-  let place: PhoneBarOptions<AppMessage, AppPage>["place"];
-  let up: PhoneBarOptions<AppMessage, AppPage>["up"] = spaceUp;
-
-  if (isNewTaskRoute) {
-    place = { current: "New task", tile: null };
-    up = { href: "/tasks/today", label: "Tasks", page: "TasksToday" };
-  } else if (outer !== undefined && inner !== undefined) {
-    place = { current: inner.label, tile: null };
-    up = {
-      href: hrefForPage(openPage(outer)),
-      label: outer.label,
-      page: openPage(outer),
-    };
-  } else if (outer !== undefined) {
-    place = { current: outer.label, tile: null };
-    up = {
-      href: hrefForPage(spaceHome(resolved.space)),
-      label: workspaceName,
-      page: spaceHome(resolved.space),
-    };
-  } else if (isYouSpace) {
-    const workspacePage = spaceHome(Option.getOrThrow(Arr.get(spaces, 0)));
-
-    place = { current: user.name, tile: "user" };
-    up = {
-      href: hrefForPage(workspacePage),
-      label: workspaceName,
-      page: workspacePage,
-    };
-  } else {
-    place = { current: workspaceName, tile: "workspace" };
-    up = null;
-  }
-
-  return {
-    accountHref: "/account",
-    accountPage: "Account",
-    formOnly: isNewTaskRoute,
-    messages: shellMessages,
-    place,
-    showNewTask:
-      (page === "Home" ||
-        page === "TasksAll" ||
-        page === "TasksDone" ||
-        page === "TasksToday" ||
-        page === "TasksUpcoming") &&
-      !isNewTaskRoute,
-    tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
-    tabsLabel: `${resolved.space.kind} pages`,
-    up,
-    user,
-  };
-};
-
-const shellShownFor = (
-  model: AppModel,
-  session: AsyncResult.AsyncResult<boolean>,
-  currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>
-): boolean => {
-  if (isBareAuthRoute(model.route)) {
-    return false;
-  }
-
-  const signedIn = AsyncResult.match(session, {
-    onFailure: () => false,
-    onInitial: () => null,
-    onSuccess: ({ value }) => value,
-  });
-
-  if (signedIn !== true) {
-    return false;
-  }
-
-  return !needsNameStep(true, currentUser);
-};
-
 const isBareAuthRoute = (route: typeof AppRoute.Type): boolean =>
   Predicate.isTagged("ResetPassword")(route) ||
   Predicate.isTagged("ForgotPassword")(route) ||
   Predicate.isTagged("VerifyEmail")(route) ||
   Predicate.isTagged("Invite")(route);
 
-const shellFor = (
-  h: Html.H<AppMessage>,
-  model: AppModel,
-  device: DeviceModel,
-  body: ShellOptions<AppMessage, AppPage>["body"],
-  user: ShellUser,
-  workspacesView: WorkspacesView | null
-) => {
-  const shellMode = shellModeFor(modeInputOf(model, device));
-
-  const workspaceOptions = workspaceOptionsFor(workspacesView);
-
-  const currentWorkspace = Option.getOrUndefined(
-    Arr.findFirst(workspaceOptions ?? [], (option) => option.current)
-  );
-
-  const workspaceName = currentWorkspace?.name ?? "Workspace";
-  const page = pageOf(model.route._tag);
-
-  const resolved = Option.getOrElse(resolveNav(spaces, page), () =>
-    Option.getOrThrow(resolveNav(spaces, "Home"))
-  );
-
-  const branchState: ShellBranchState = {
-    closedIds: model.branchClosedIds,
-    openIds: model.branchOpenIds,
-  };
-
-  const groups = shellGroupsFor(resolved, hrefForPage, branchState);
-  const isYouSpace = resolved.space.id === "you";
-  const headerName = isYouSpace ? user.name : workspaceName;
-  const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
-
-  const touchTargets =
-    device.viewportNative ||
-    device.viewportCoarse ||
-    device.viewportWidth < 1024;
-
-  const switcher = {
-    failed: model.workspaceFailed,
-    onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
-    onSwitch: (tenantId: string) =>
-      AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
-    user,
-    workspaces: workspaceOptions,
-  };
-
-  const openSidebar =
-    shellMode === "open" || shellMode === "over"
-      ? {
-          accountHref: "/account",
-          accountPage: "Account" as const,
-          back: isYouSpace
-            ? {
-                href: hrefForPage(
-                  spaceHome(Option.getOrThrow(Arr.get(spaces, 0)))
-                ),
-                label: `Back to ${workspaceName}`,
-                page: spaceHome(Option.getOrThrow(Arr.get(spaces, 0))),
-              }
-            : null,
-          groups,
-          kind: resolved.space.kind,
-          messages: shellMessages,
-          name: headerName,
-          switcher,
-          tile,
-          touchTargets,
-          user,
-          workspaceOpen: model.switcherOpen,
-        }
-      : null;
-
-  const railSidebar =
-    shellMode === "rail"
-      ? {
-          accountHref: "/account",
-          accountPage: "Account" as const,
-          back: isYouSpace,
-          compact: isCompactRail(modeInputOf(model, device)),
-          groups,
-          kind: resolved.space.kind,
-          messages: shellMessages,
-          name: headerName,
-          railStackOpenId: model.railStackOpenId,
-          switcher,
-          tile,
-          touchTargets,
-          user,
-          workspaceOpen: model.switcherOpen,
-        }
-      : null;
-
-  const phoneBar = phoneBarFor(
-    model,
-    resolved,
-    page,
-    user,
-    branchState,
-    workspaceName
-  );
-
-  const menuSheet: MenuSheetOptions<AppMessage, AppPage> = {
-    groups,
-    kind: resolved.space.kind,
-    messages: shellMessages,
-    name: headerName,
-    open: model.menuSheetOpen,
-    hue: currentWorkspace?.hue ?? "hue-indigo",
-    tile,
-    user,
-  };
-
-  const searchDialog: SearchDialogOptions<AppMessage, AppPage> = {
-    activeIndex: model.searchActiveIndex,
-    groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
-    messages: shellMessages,
-    open: model.searchOpen,
-    phone: shellMode === "bar",
-    query: model.searchQuery,
-    triggerId: model.searchTriggerId,
-  };
-
-  const escapeMessage = escapeMessageFor(model, shellMode);
-
-  const shellOptions = {
-    body,
-    escapeMessage,
-    className: hueClassNames[currentWorkspace?.hue ?? "hue-indigo"],
-    keyboardOpen: device.keyboardVisible,
-    menuSheet,
-    messages: shellMessages,
-    mode: shellMode,
-    openSidebar,
-    phoneBar,
-    railSidebar,
-    searchDialog,
-    workspaceSheet: {
-      failed: model.workspaceFailed,
-      onCancel: AppMessageSchema.ClosedWorkspaceSwitcher(),
-      onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
-      onSwitch: (tenantId: string) =>
-        AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
-      open: model.switcherOpen,
-      user,
-      workspaces: workspaceOptions,
-    },
-  };
-
-  return Shell(h, {
-    ...shellOptions,
-    menuSheet,
-    openSidebar,
-    phoneBar,
-    railSidebar,
-    searchDialog,
-  });
-};
-
 const pageBodyFor = (
   h: Html.H<AppMessage>,
   model: AppModel,
   device: DeviceModel,
   signedIn: boolean | null,
-  shellMode: ShellMode,
   needsName: boolean
 ) => {
   let body;
@@ -726,7 +303,7 @@ const pageBodyFor = (
     body = TasksPageNoDeps(h, {
       key: "tasks",
       onEmit: {
-        ClickedOpenComposer: () => AppMessageSchema.ClickedOpenComposer(),
+        ClickedOpenComposer: () => AppMessageSchema.NewTaskRequested(),
         ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
         CreatedTask: () => AppMessageSchema.CreatedTask(),
         ClickedUndo: () => AppMessageSchema.ClickedUndo(),
@@ -742,7 +319,7 @@ const pageBodyFor = (
         hapticsEnabled: model.hapticsEnabled,
         insetBottom: device.insetBottom,
         insetTop: device.insetTop,
-        newInHeader: shellMode !== "bar",
+        newInHeader: !(device.viewportNative || device.viewportWidth < 600),
         syncCycle: model.syncCycle,
         taskError: model.taskError,
         view: taskViews[model.route._tag] ?? "home",
@@ -754,27 +331,8 @@ const pageBodyFor = (
   return { body, inShell };
 };
 
-const maybeShell = (
-  h: Html.H<AppMessage>,
-  model: AppModel,
-  device: DeviceModel,
-  body: ShellOptions<AppMessage, AppPage>["body"],
-  inShell: boolean,
-  currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>,
-  workspaces: AsyncResult.AsyncResult<WorkspacesView, AccessApiFailure>
-) =>
-  inShell
-    ? shellFor(
-        h,
-        model,
-        device,
-        body,
-        shellUserFor(
-          AsyncResult.isSuccess(currentUser) ? currentUser.value : null
-        ),
-        AsyncResult.isSuccess(workspaces) ? workspaces.value : null
-      )
-    : null;
+const isShellBody = (value: unknown): value is Html.Element<AppMessage> =>
+  typeof value === "object" && value !== null;
 
 const AppRoot = Html.component({
   message: AppMessageSchema,
@@ -799,20 +357,9 @@ const AppRoot = Html.component({
 }).make({
   head: ({ props }) => [Head.title(titleForTag(props.route._tag))],
   init: ($) => ({
-    branchClosedIds: [],
-    branchOpenIds: [],
     compactMode: false,
     hapticsEnabled: true,
-    menuSheetOpen: false,
-    railStackOpenId: null,
     route: $.props.route,
-    searchActiveIndex: -1,
-    searchOpen: false,
-    searchQuery: "",
-    searchTriggerId: "",
-    sidebarClosed: false,
-    sidebarOverOpen: false,
-    switcherOpen: false,
     syncCycle: 1,
     taskError: "",
     workspaceCycle: 1,
@@ -821,14 +368,6 @@ const AppRoot = Html.component({
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
       AppMessageSchema.ChangedRoute({ route })
-    ),
-    watchSidebarPreference((closed) =>
-      AppMessageSchema.SidebarClosedChanged({ closed })
-    ),
-    watchKeyboardShortcuts((key) =>
-      key === "k"
-        ? AppMessageSchema.OpenedSearch({ triggerId: "" })
-        : AppMessageSchema.SidebarToggled()
     ),
   ],
 
@@ -844,7 +383,7 @@ const AppRoot = Html.component({
     ChangedRoute: ($, { route }) => {
       const pending = $.reads.pendingDelete.undoTask;
 
-      const base = { ...closedOverlays, route };
+      const base = { route };
 
       const step =
         pending === null || isTaskRoute(route)
@@ -864,12 +403,6 @@ const AppRoot = Html.component({
 
     ClickedOpenMembers: ($) =>
       $.run(AppNavigation.Members.push().pipe(Command.asNoop)),
-
-    ClickedOpenComposer: ($) =>
-      $.run(
-        AppNavigation.NewTask.push().pipe(Command.asNoop),
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tap" })
-      ),
 
     ClickedSyncFeed: ($) =>
       $.evolve({ syncCycle: (c) => c + 1 }).run(
@@ -962,243 +495,28 @@ const AppRoot = Html.component({
         .send(PendingDelete, PendingDeleteMessageSchema.Cleared())
         .run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
-    BranchToggled: ($, { branchId }) => {
-      const resolved = Option.getOrUndefined(
-        resolveNav(spaces, pageOf($.model.route._tag))
-      );
+    Navigated: ($, { page, travel }) => {
+      const step = $.evolve({}).run(pushPage(page));
 
-      if (resolved === undefined) {
-        return $.model;
+      if (!travel || $.reads.device.reducedMotion) {
+        return step;
       }
 
-      const state: ShellBranchState = {
-        closedIds: $.model.branchClosedIds,
-        openIds: $.model.branchOpenIds,
-      };
+      const kind = travelTypeTo(spaces, pageOf($.model.route._tag), page);
 
-      return isBranchExpanded(resolved, branchId, state)
-        ? $.evolve({
-            branchClosedIds: [...state.closedIds, branchId],
-            branchOpenIds: without(branchId)(state.openIds),
-          })
-        : $.evolve({
-            branchClosedIds: without(branchId)(state.closedIds),
-            branchOpenIds: [...state.openIds, branchId],
-          });
+      return kind === null ? step : step.viewTransition([kind]);
     },
 
-    ClosedOverSidebar: ($) =>
-      $.evolve({ sidebarOverOpen: false }).run(
-        FocusById.make({ id: "shell-sidebar-toggle" })
-      ),
-
-    ClosedRailStack: ($) => $.evolve({ railStackOpenId: null }),
-
-    ClosedSearch: ($) =>
-      $.evolve({ searchOpen: false }).run(
-        FocusById.make({ id: $.model.searchTriggerId })
-      ),
-
-    ClosedSheetMenu: ($) =>
-      $.evolve({ menuSheetOpen: false }).run(
-        FocusById.make({ id: "phone-menu-trigger" })
-      ),
-
-    ClosedWorkspaceSwitcher: ($) => {
-      const step = $.evolve({ switcherOpen: false });
-
-      return shellModeFor(modeInputOf($.model, $.reads.device)) === "bar"
-        ? step.run(FocusById.make({ id: "phone-menu-trigger" }))
-        : step;
-    },
-
-    Navigated: ($, { page }) => {
-      const step = $.evolve(closedOverlays).run(pushPage(page));
-
-      const travel = $.reads.device.reducedMotion
-        ? null
-        : travelTypeTo(spaces, pageOf($.model.route._tag), page);
-
-      return travel === null ? step : step.viewTransition([travel]);
-    },
-
-    NewTaskRequested: ($) => {
-      const step = $.evolve({ searchOpen: false });
-
-      return Predicate.isTagged("NewTask")($.model.route)
-        ? step
-        : step.run(
+    NewTaskRequested: ($) =>
+      Predicate.isTagged("NewTask")($.model.route)
+        ? $.model
+        : $.run(
             AppNavigation.NewTask.push().pipe(Command.asNoop),
             TriggerHaptic.make({
               enabled: $.model.hapticsEnabled,
               style: "tap",
             })
-          );
-    },
-
-    OpenedRailStack: ($, { branchId }) =>
-      $.evolve({
-        railStackOpenId: branchId,
-        switcherOpen: false,
-      }),
-
-    OpenedSearch: ($) => {
-      if (!shellShownFor($.model, $.queries.session, $.queries.currentUser)) {
-        return $.model;
-      }
-
-      const triggerId =
-        shellModeFor(modeInputOf($.model, $.reads.device)) === "bar"
-          ? "phone-search-trigger"
-          : "shell-search-trigger";
-
-      const view = AsyncResult.isSuccess($.queries.workspaces)
-        ? $.queries.workspaces.value
-        : null;
-
-      const groups = searchGroupsFromView(view);
-      const count = searchItemsMatching(groups, "").length;
-
-      return $.evolve({
-        searchActiveIndex: initialSearchIndex(count),
-        searchOpen: true,
-        searchQuery: "",
-        searchTriggerId: triggerId,
-      });
-    },
-
-    OpenedWorkspaceSwitcher: ($) =>
-      $.evolve({ menuSheetOpen: false, switcherOpen: true }),
-
-    SearchActivated: ($, item) => {
-      if (item.kind === "new-task") {
-        const step = $.evolve(closedOverlays);
-
-        return Predicate.isTagged("NewTask")($.model.route)
-          ? step
-          : step.run(
-              AppNavigation.NewTask.push().pipe(Command.asNoop),
-              TriggerHaptic.make({
-                enabled: $.model.hapticsEnabled,
-                style: "tap",
-              })
-            );
-      }
-
-      if (item.kind === "sign-out") {
-        const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
-
-        return $.evolve(closedOverlays)
-          .send(
-            PendingDelete,
-            PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
-          )
-          .run(flushThenSignOut(pendingDeleteId));
-      }
-
-      if (item.kind === "workspace" && item.tenantId !== null) {
-        const pendingDeleteId = $.reads.pendingDelete.undoTask?.id ?? null;
-
-        const step = $.evolve({
-          ...closedOverlays,
-          workspaceFailed: false,
-        });
-
-        return step
-          .send(
-            PendingDelete,
-            PendingDeleteMessageSchema.FlushStarted({ id: pendingDeleteId })
-          )
-          .run(flushThenSwitch(pendingDeleteId, item.tenantId));
-      }
-
-      const navigation = item.page === null ? null : pushPage(item.page);
-      const step = $.evolve(closedOverlays);
-
-      return navigation === null ? step : step.run(navigation);
-    },
-
-    SearchMoved: ($, { delta }) => {
-      const view = AsyncResult.isSuccess($.queries.workspaces)
-        ? $.queries.workspaces.value
-        : null;
-
-      const groups = searchGroupsFromView(view);
-      const count = searchItemsMatching(groups, $.model.searchQuery).length;
-
-      return $.evolve({
-        searchActiveIndex: moveSearchIndex(
-          $.model.searchActiveIndex,
-          count,
-          delta
-        ),
-      });
-    },
-
-    SearchQueryUpdated: ($, { value }) => {
-      const view = AsyncResult.isSuccess($.queries.workspaces)
-        ? $.queries.workspaces.value
-        : null;
-
-      const groups = searchGroupsFromView(view);
-      const count = searchItemsMatching(groups, value).length;
-
-      return $.evolve({
-        searchActiveIndex: initialSearchIndex(count),
-        searchQuery: value,
-      });
-    },
-
-    SheetMenuToggled: ($) =>
-      $.evolve({ menuSheetOpen: !$.model.menuSheetOpen }),
-
-    SidebarClosedChanged: ($, { closed }) => {
-      const input = modeInputOf($.model, $.reads.device);
-      const before = shellModeFor(input);
-      const after = shellModeFor({ ...input, sidebarClosed: closed });
-      const step = $.evolve({ sidebarClosed: closed });
-
-      return before === after || $.reads.device.reducedMotion
-        ? step
-        : step.viewTransition(["sidebar-toggle"]);
-    },
-
-    SidebarToggled: ($) => {
-      if (!shellShownFor($.model, $.queries.session, $.queries.currentUser)) {
-        return $.model;
-      }
-
-      const mode = shellModeFor(modeInputOf($.model, $.reads.device));
-
-      if (mode === "open") {
-        return $.run(SetSidebarClosed.make({ closed: true }));
-      }
-
-      if (mode === "rail") {
-        if (
-          $.reads.device.viewportWidth >= 1024 &&
-          $.reads.device.viewportHeight >= 480
-        ) {
-          return $.run(SetSidebarClosed.make({ closed: false }));
-        }
-
-        const opened = $.evolve({ sidebarOverOpen: true });
-
-        return $.reads.device.reducedMotion
-          ? opened
-          : opened.viewTransition(["sidebar-over"]);
-      }
-
-      if (mode === "over") {
-        return $.reads.device.reducedMotion
-          ? $.evolve({ sidebarOverOpen: false })
-          : $.evolve({ sidebarOverOpen: false }).viewTransition([
-              "sidebar-over",
-            ]);
-      }
-
-      return $.model;
-    },
+          ),
 
     WorkspaceSwitchFailed: ($) =>
       $.evolve({ workspaceFailed: true }).run(
@@ -1223,7 +541,6 @@ const AppRoot = Html.component({
 
     WorkspaceSwitched: ($) => {
       const step = $.evolve({
-        ...closedOverlays,
         workspaceCycle: (c) => c + 1,
         workspaceFailed: false,
       })
@@ -1257,11 +574,10 @@ const AppRoot = Html.component({
 
     const sessionLoading = AsyncResult.isInitial(h.queries.session);
     const { device } = h.reads;
-    const shellMode = shellModeFor(modeInputOf(model, device));
 
     const needsName = needsNameStep(signedIn === true, h.queries.currentUser);
 
-    const page = pageBodyFor(h, model, device, signedIn, shellMode, needsName);
+    const page = pageBodyFor(h, model, device, signedIn, needsName);
 
     const { body } = page;
 
@@ -1280,14 +596,22 @@ const AppRoot = Html.component({
 
     const shellBody = isShellBody(frameBody) ? frameBody : h.text("");
 
-    const shellElement = maybeShell(
-      h,
-      model,
-      device,
-      shellBody,
-      inShell,
+    const currentUser: SessionUser | null = AsyncResult.match(
       h.queries.currentUser,
-      h.queries.workspaces
+      {
+        onFailure: () => null,
+        onInitial: () => null,
+        onSuccess: ({ value }) => value,
+      }
+    );
+
+    const workspaces: WorkspacesView | null = AsyncResult.match(
+      h.queries.workspaces,
+      {
+        onFailure: () => null,
+        onInitial: () => null,
+        onSuccess: ({ value }) => value,
+      }
     );
 
     const protectionHeight = device.insetTop * 1.2;
@@ -1295,11 +619,27 @@ const AppRoot = Html.component({
     return h.div
       .class("relative h-dvh w-full overflow-hidden bg-background")
       .children(
-        shellElement ??
-          ScrollView(h, {
-            insetBottom: device.insetBottom,
-            insetTop: device.insetTop,
-          }).children(frameBody),
+        AppShell(h, {
+          key: "shell",
+          onEmit: {
+            Navigated: ({ page: targetPage, travel }) =>
+              AppMessageSchema.Navigated({ page: targetPage, travel }),
+            RequestedNewTask: () => AppMessageSchema.NewTaskRequested(),
+            RequestedSignOut: () => AppMessageSchema.RequestedSignOut(),
+            RequestedSwitchWorkspace: ({ tenantId }) =>
+              AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+          },
+          props: {
+            hapticsEnabled: model.hapticsEnabled,
+            route: model.route,
+            shown: inShell,
+            user: shellUserFor(currentUser),
+            workspaceCycle: model.workspaceCycle,
+            workspaceFailed: model.workspaceFailed,
+            workspaces: workspaceOptionsFor(workspaces),
+          },
+          slots: { page: shellBody },
+        }),
         device.insetTop > 0
           ? h.div
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")

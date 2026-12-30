@@ -71,7 +71,7 @@ export type { PhoneBarOptions } from "./phone-bar.ts";
 export type { SearchDialogOptions } from "./search-dialog.ts";
 
 export interface ShellOptions<Msg, Page = string> {
-  readonly body: Html.Element<Msg> | View.Child<Msg> | View.Text;
+  readonly body: Html.Element<Msg> | View.Child<Msg> | View.Text | View.Outlet;
   readonly escapeMessage: Msg | null;
   readonly className: HueClass;
   readonly keyboardOpen: boolean;

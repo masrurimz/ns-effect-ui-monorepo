@@ -1744,9 +1744,8 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toExist();
         yield* play.fire(byId("shell-rail-stack-tasks"), "pointerenter", {});
         yield* TestClock.adjust("500 millis");
-        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
+        yield* play.expect(Locator.text("Upcoming")).toExist();
         yield* play.click(byId("shell-rail-stack-tasks"));
-        assert.strictEqual(play.root.model()?.railStackOpenId, "tasks");
         yield* play.expect(Locator.text("Upcoming")).toExist();
       })
     );
@@ -1923,10 +1922,15 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .expect(Locator.attr("aria-label", "Search or jump to"))
             .toExist();
           assert.isTrue(prevented);
-          assert.strictEqual(
-            play.root.model()?.searchTriggerId,
-            "shell-search-trigger"
+          yield* play.fire(
+            Locator.attr("aria-label", "Search or jump to"),
+            "keydown",
+            { key: "Escape" }
           );
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toBeAbsent();
+          yield* play.expect(byId("shell-search-trigger")).toExist();
         })
     );
 
@@ -1941,8 +1945,12 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* signIn(play);
         assert.isTrue(preventedK);
         assert.isTrue(preventedB);
-        assert.strictEqual(play.root.model()?.searchOpen, false);
-        assert.strictEqual(play.root.model()?.sidebarClosed, false);
+        yield* play
+          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .toBeAbsent();
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
       })
     );
 
@@ -1961,7 +1969,6 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           key: "b",
           ctrl: true,
         });
-        assert.strictEqual(play.root.model()?.sidebarClosed, true);
         yield* play
           .expect(Locator.attr("aria-label", "Open sidebar"))
           .toExist();
@@ -2007,7 +2014,6 @@ layer(makeAppTestLayer({ inviteEmails: sentInviteEmails }), {
         yield* play
           .expect(Locator.attr("aria-label", "Open sidebar"))
           .toExist();
-        assert.strictEqual(play.root.model()?.sidebarOverOpen, false);
         viewport.emit(phoneViewport);
         yield* play
           .expect(Locator.attr("aria-label", "Workspace menu"))
