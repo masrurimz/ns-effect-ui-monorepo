@@ -2,19 +2,23 @@ const $ = (s) => document.querySelector(s);
 const i = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const q = new URLSearchParams(location.search), SHOT = q.has("shot");
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches || SHOT;
-const APP = "Acme";
+const LOOK = q.get("look") !== "bold";
+const APPS = { acme: ["Acme", 0, "petals"], clinic: ["Klinik Sehat", 2, "ring"], shop: ["Toko Kita", 6, "bars"], plain: ["Ledger", 7, "none"] };
+const [APP, HUE, ART] = APPS[q.get("app")] || APPS.acme;
 
 // ---- colour and shape: one curated list, so every pick passes contrast and none looks like the red of Delete
 const COLOURS = [["Green", 155, .11], ["Teal", 195, .08], ["Blue", 245, .13], ["Indigo", 275, .15], ["Violet", 300, .15], ["Plum", 335, .14], ["Honey", 75, .095], ["Slate", 255, .025]];
 const SHAPES = [[6, .1], [4, .13], [8, .065], [3, .07], [12, .04], [5, .1]];
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
-const outline = (k, R = 48) => { const [n, a] = SHAPES[k % SHAPES.length]; return "M" + Array.from({ length: 180 }, (_, t) => { const w = (t / 180) * 2 * Math.PI, r = R * (1 + a * Math.cos(n * w)) / (1 + a); return `${(50 + r * Math.sin(w)).toFixed(1)} ${(50 - r * Math.cos(w)).toFixed(1)}`; }).join("L") + "Z"; };
+const outline = (k, R = 48) => { if (k === "o") return "M50 2A48 48 0 1 1 49.9 2Z"; if (k === "sq") return "M32 2H68A30 30 0 0 1 98 32V68A30 30 0 0 1 68 98H32A30 30 0 0 1 2 68V32A30 30 0 0 1 32 2Z"; const [n, a] = SHAPES[k % SHAPES.length]; return "M" + Array.from({ length: 180 }, (_, t) => { const w = (t / 180) * 2 * Math.PI, r = R * (1 + a * Math.cos(n * w)) / (1 + a); return `${(50 + r * Math.sin(w)).toFixed(1)} ${(50 - r * Math.cos(w)).toFixed(1)}`; }).join("L") + "Z"; };
 const tint = (k) => `--h:${COLOURS[k][1]};--c:${COLOURS[k][2]}`;
-const shape = (o, cls = "", vt = "") => `<span class="sh tint ${cls}" style="${tint(o.colour)}${vt ? `;view-transition-name:${vt}` : ""}" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="${outline(o.shape)}"/></svg><span>${o.ini}</span></span>`;
+const shape = (o, cls = "", vt = "") => `<span class="sh tint ${cls}" style="${tint(o.colour)}${vt ? `;view-transition-name:${vt}` : ""}" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="${outline(LOOK ? (/\bme\b/.test(cls) ? "o" : "sq") : o.shape)}"/></svg><span>${o.ini}</span></span>`;
 const ini = (n) => n.split(/[ .@]/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 const who = (name, key = name) => ({ ini: ini(name), colour: hash(key) % COLOURS.length, shape: hash(key + "s") % SHAPES.length });
 const petals = (n, full, size = 1) => Array.from({ length: n }, (_, k) => { const sp = 360 / n, rx = Math.min(24, 118 / n) * size; return `<g style="transform:rotate(${k * sp}deg)"><ellipse class="${k < full ? "p1 full" : "p0"}" cx="0" cy="-30" rx="${rx}" ry="21"/></g>`; }).join("");
 
+// six parts that fill as the code is typed. The app picks the drawing, the behaviour is shared.
+const art = (full) => ART === "petals" ? petals(6, full) : Array.from({ length: 6 }, (_, k) => { const c = k < full ? "p1 full" : "p0"; if (ART === "bars") return `<rect class="${c}" x="${-47 + k * 16}" y="${26 - [22, 34, 28, 46, 40, 58][k]}" width="13" height="${[22, 34, 28, 46, 40, 58][k]}" rx="3.5"/>`; if (ART === "none") return ""; const a = (d) => { const t = (d * Math.PI) / 180; return `${(40 * Math.sin(t)).toFixed(2)} ${(-40 * Math.cos(t)).toFixed(2)}`; }; return `<path class="${c}" d="M${a(k * 60 + 11)}A40 40 0 0 1 ${a(k * 60 + 49)}"/>`; }).join("");
 const S = {
   in: q.get("in") !== "0", email: q.get("email") || "", code: q.get("code") || "", err: q.get("err") || "", open: q.get("open") || "", undo: null, dense: false, sent: "", ws: 0, want: "", flip: q.has("flip"), bar: q.get("bar") || "row", find: "", at: 0, bloom: false,
   spaces: [{ name: "Studio Ruang", role: "Chair", ini: "SR", colour: +(q.get("colour") ?? 0), shape: 0 }, { name: "Rumah Lestari", role: "Member", ini: "RL", colour: 5, shape: 1 }],
@@ -40,7 +44,7 @@ const desk = () => innerWidth >= 1024;
 // ---- pages
 const ws = () => S.spaces[S.ws];
 const head = (title, sub, right = "") => `<header class="top"><div class="grow"><h1>${title}</h1>${sub ? `<p class="lead">${sub}</p>` : ""}</div>${right}</header>`;
-const taskRow = (t) => `<div class="row tk ${t.done ? "done" : ""}"><button class="ck" role="checkbox" aria-checked="${t.done}" aria-label="${t.t}" data-a="done:${t.id}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${outline(ws().shape)}"/></svg>${t.done ? i("Check") : ""}</button><div class="grow"><b>${t.t}</b><small>${t.m}</small></div><span class="due num ${t.g === "Overdue" && !t.done ? "late" : ""}">${t.d}</span></div>`;
+const taskRow = (t) => `<div class="row tk ${t.done ? "done" : ""}"><button class="ck" role="checkbox" aria-checked="${t.done}" aria-label="${t.t}" data-a="done:${t.id}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${outline(LOOK ? "o" : ws().shape)}"/></svg>${t.done ? i("Check") : ""}</button><div class="grow"><b>${t.t}</b><small>${t.m}</small></div><span class="due num ${t.g === "Overdue" && !t.done ? "late" : ""}">${t.d}</span></div>`;
 const group = (g, l) => l.length ? `<section class="sec"><h2 class="${g === "Overdue" ? "late" : ""}">${g}<span class="num">${l.length}</span></h2><div class="card">${l.map(taskRow).join("")}</div></section>` : "";
 const empty = (t, s) => `<div class="card" style="padding:36px 24px;text-align:center"><b style="font-size:16px">${t}</b><p class="muted" style="margin-top:4px">${s}</p></div>`;
 const day = () => { const l = S.tasks.filter((t) => t.g === "Today" || t.g === "Overdue"), d = l.filter((t) => t.done).length; return [d, l.length]; };
@@ -149,10 +153,10 @@ const auth = (r) => {
     invite: () => `<div><h1>Join Studio Ruang</h1><p class="sub">Sari Wulandari invited you as a Member.</p></div><div class="to"><span class="grow trunc" style="font-weight:620;padding-right:10px">raka@example.com</span></div><button class="btn pri full" data-a="invite">Continue</button><p class="muted" style="margin-top:-6px">We send a 6-digit code to this address.</p>`,
   }[r]();
   const face = p || { ini: "", colour: null, shape: 0 };
-  const medal = (c) => p ? shape(face, `medal ${c}`) : "";
-  return `<div class="auth"><svg class="bloom ${S.err && r === "code" ? "shake" : ""}" viewBox="-55 -55 110 110" aria-hidden="true"><g class="${S.bloom ? "all" : p ? "open" : "bud"}"><g style="transform:rotate(30deg)">${petals(6, full)}</g></g></svg><p class="brandline">${APP}</p>${medal("out")}<main class="isle" style="view-transition-name:isle">${medal("in-card")}${f}</main></div>`;
+  const medal = (c) => p && (!LOOK || r === "invite") ? shape(face, `medal ${c}`) : "";
+  return `<div class="auth"><svg class="bloom ${ART} ${S.err && r === "code" ? "shake" : ""}" viewBox="-55 -55 110 110" aria-hidden="true"><g class="${S.bloom ? "all" : p ? "open" : "bud"}"><g style="transform:rotate(30deg)">${art(full)}</g></g></svg><p class="brandline">${APP}</p>${medal("out")}<main class="isle" style="view-transition-name:isle">${medal("in-card")}${f}</main></div>`;
 };
-const themeFor = (r) => (AUTH.includes(r) ? person(r)?.colour ?? 0 : ws().colour);
+const themeFor = (r) => (AUTH.includes(r) ? (LOOK ? HUE : person(r)?.colour ?? 0) : ws().colour);
 const lab = () => SHOT ? "" : `<div class="lab"><button data-a="lab" aria-expanded="${!!S.lab}">Prototype</button>${S.lab ? `<div>${[["Bar A: row", "bar:row", S.bar === "row"], ["Bar B: island", "bar:island", S.bar === "island"], ["Light or dark", "dark", 0], ["Loading", "go:loading", 0], ["Sign out", "out", 0], ["Invite link", "seeinvite", 0]].map(([l, a, y]) => `<button data-a="${a}" class="${y ? "y" : ""}">${l}</button>`).join("")}</div>` : ""}</div>`;
 function paint() {
   let r = raw(); if (r === "loading") { $("#app").innerHTML = skeleton() + lab(); was = {}; return; }
@@ -221,6 +225,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (S.open) { S.focus = `[data-a="open:${S.open}"]`; S.open = ""; render(); } else if (S.flip) { S.flip = false; render(); } else if (raw() === "new") go("tasks"); }
 });
 addEventListener("hashchange", render); let wd = desk(); addEventListener("resize", () => { if (desk() !== wd) { wd = desk(); was = {}; paint(); } else { was = {}; settle(); } });
+document.documentElement.classList.toggle("calm", LOOK);
 if (q.get("theme") === "dark" || (!q.get("theme") && matchMedia("(prefers-color-scheme:dark)").matches)) document.documentElement.classList.add("dark");
 document.fonts.ready.then(() => { was = {}; if ($(".shell")) settle(); });
 render();
