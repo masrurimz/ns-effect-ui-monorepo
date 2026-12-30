@@ -396,8 +396,8 @@
 }
 
 @utility scroll-edge-fill {
-  --edge-mid: 55%;
-  --edge-solid: 30%;
+  --edge-mid: 100%;
+  --edge-solid: 60%;
   height: 100%;
 }
 
