@@ -1626,6 +1626,52 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
       })
     );
 
+    it.effect(
+      "clears the due date when leaving the phone composer and reopening it",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(byId("new-task-btn"));
+          yield* play.click(byId("draft-due-date-picker"));
+          yield* play.click(Locator.text("Tomorrow"));
+          yield* play.click(Locator.attr("aria-label", "Due date Done"));
+          yield* play.expect(byId("draft-due-date-picker")).toHaveText(/9:00/u);
+          yield* play.click(Locator.attr("aria-label", "Up to Tasks"));
+          yield* play.expect(byId("new-task-btn")).toExist();
+          yield* play.click(byId("new-task-btn"));
+          yield* play
+            .expect(byId("draft-due-date-picker"))
+            .toHaveText("No due date");
+        })
+    );
+
+    it.effect(
+      "keeps the typed draft when New task is chosen from search on the composer",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(desktopViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(byId("new-task-btn"));
+          yield* fireInput(play, "draft-title-input", "Keep me");
+          yield* play.fire(byId("draft-title-input"), "keydown", {
+            code: "KeyK",
+            key: "k",
+            ctrl: true,
+          });
+          yield* play
+            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .toExist();
+          yield* play.click(Locator.attr("aria-label", "New task"));
+          yield* play.expect(byId("draft-title-input")).toExist();
+          assert.strictEqual(play.root.model()?.draftTitle, "Keep me");
+        })
+    );
+
     it.effect("toggles the sidebar by keyboard", () =>
       Effect.gen(function* test() {
         viewport.emit(desktopViewport);

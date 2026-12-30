@@ -52,6 +52,7 @@ export type { TaskView } from "./task-groups.ts";
 export const TasksPagePropsSchema = Schema.Struct({
   compactMode: Schema.Boolean,
   composerOpen: Schema.Boolean,
+  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
   draftTitle: Schema.String,
@@ -68,7 +69,6 @@ export const TasksPagePropsSchema = Schema.Struct({
 });
 
 export const TasksPageModelSchema = Schema.Struct({
-  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftDueDate: Schema.NullOr(Schema.DateTimeUtc),
   draftDueMonth: Schema.DateTimeUtc,
   draftDueTime: Schema.NullOr(TimeOfDay),
@@ -85,6 +85,7 @@ export const TasksPageEventsSchema = UiSchema.TaggedEnum({
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
+  PickedDraftDueAt: { value: Schema.NullOr(Schema.DateTimeUtc) },
   PickedDraftTag: { value: Schema.String },
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
@@ -190,7 +191,6 @@ export const TasksPageNoDeps = Html.component({
     return [Head.title(APP_TITLE)];
   },
   init: () => ({
-    draftDueAt: null,
     draftDueDate: null,
     draftDueMonth: epochMonth,
     draftDueTime: null,
@@ -218,8 +218,7 @@ export const TasksPageNoDeps = Html.component({
     CommittedDraftDueDate: ($, { now, timeZone, value }) => {
       const draft = dueDraftForValue(value, timeZone, now);
 
-      return $.evolve({
-        draftDueAt: value,
+      return $.emit(TasksPageEventsSchema.PickedDraftDueAt({ value })).evolve({
         draftDueDate: draft.date,
         draftDueMonth: draft.month,
         draftDueTime: draft.time,
@@ -228,7 +227,6 @@ export const TasksPageNoDeps = Html.component({
     },
     CreatedTask: ($) =>
       $.emit(TasksPageEventsSchema.CreatedTask()).evolve({
-        draftDueAt: null,
         draftDueDate: null,
         draftDueMonth: epochMonth,
         draftDueTime: null,
@@ -247,7 +245,6 @@ export const TasksPageNoDeps = Html.component({
     PickedDueDraftDay: ($) => $.model,
     RequestedCloseComposer: ($) =>
       $.emit(TasksPageEventsSchema.RequestedCloseComposer()).evolve({
-        draftDueAt: null,
         draftDueDate: null,
         draftDueMonth: epochMonth,
         draftDueTime: null,
@@ -255,7 +252,7 @@ export const TasksPageNoDeps = Html.component({
         tagQuery: "",
       }),
     RequestedCloseDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+      const draft = dueDraftForValue($.props.draftDueAt, timeZone, now);
 
       return $.evolve({
         draftDueDate: draft.date,
@@ -271,7 +268,7 @@ export const TasksPageNoDeps = Html.component({
         tagQuery: "",
       }),
     RequestedOpenDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+      const draft = dueDraftForValue($.props.draftDueAt, timeZone, now);
 
       return $.evolve({
         draftDueDate: draft.date,
@@ -296,7 +293,7 @@ export const TasksPageNoDeps = Html.component({
 
       return $.run(
         CreateTaskCommand.make({
-          dueAt: $.model.draftDueAt,
+          dueAt: $.props.draftDueAt,
           priority: $.props.draftPriority,
           tag,
           title,
@@ -551,7 +548,7 @@ export const TasksPageNoDeps = Html.component({
               open: model.dueOpen,
               surface,
               timeZone,
-              value: model.draftDueAt,
+              value: h.props.draftDueAt,
             })
           ),
         ...(phoneComposer
