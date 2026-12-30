@@ -94,7 +94,7 @@ const findApiError = (error: AuthBackendError) => {
     );
 
     if (decoded === undefined) {
-      return undefined;
+      return null;
     }
 
     if (decoded.name === "APIError" && decoded.statusCode !== undefined) {
@@ -104,27 +104,32 @@ const findApiError = (error: AuthBackendError) => {
     level = decoded.cause;
   }
 
-  return undefined;
+  return null;
 };
 
 const logAuthBackendError = (error: AuthBackendError) =>
-  findApiError(error) === undefined
+  findApiError(error) === null
     ? Effect.logError("Auth backend failed", { cause: error.cause })
     : Effect.void;
 
-const authBackendResponse = (error: AuthBackendError) => {
+const toApiResponse = (error: AuthBackendError) => {
   const apiError = findApiError(error);
 
-  return Effect.succeed(
-    apiError === undefined
-      ? HttpServerResponse.empty({ status: 500 })
-      : apiError.body === undefined
-        ? HttpServerResponse.empty({ status: apiError.statusCode })
-        : HttpServerResponse.jsonUnsafe(apiError.body, {
-            status: apiError.statusCode,
-          })
-  );
+  if (apiError === null) {
+    return HttpServerResponse.empty({ status: 500 });
+  }
+
+  if (apiError.body === undefined) {
+    return HttpServerResponse.empty({ status: apiError.statusCode });
+  }
+
+  return HttpServerResponse.jsonUnsafe(apiError.body, {
+    status: apiError.statusCode,
+  });
 };
+
+const authBackendResponse = (error: AuthBackendError) =>
+  Effect.succeed(toApiResponse(error));
 
 const toAuthBackendError = <E>(error: E) =>
   Predicate.isTagged(error, "AuthBackendError")

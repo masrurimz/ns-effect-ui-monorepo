@@ -132,6 +132,7 @@ export const makeAuth = (config: {
           );
 
           const rawCode = decoded?.cause.code ?? "unknown";
+
           const code = /^[A-Za-z0-9_-]{1,64}$/u.test(rawCode)
             ? rawCode
             : "unknown";
@@ -171,7 +172,7 @@ export const makeAuth = (config: {
   const passwordHashAtPasswordSignIn = new WeakMap<Request, string | null>();
 
   const emailPattern =
-    /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/u;
+    /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/u;
 
   const HookBody = Schema.Struct({
     email: Schema.optional(Schema.String),
@@ -376,9 +377,7 @@ export const makeAuth = (config: {
           Effect.tryPromise({
             catch: (cause) => new AuthBackendError({ cause }),
             try: () =>
-              config.db
-                .delete(session)
-                .where(eq(session.userId, resetUser.id)),
+              config.db.delete(session).where(eq(session.userId, resetUser.id)),
           }).pipe(Effect.asVoid)
         ),
       revokeSessionsOnPasswordReset: true,
