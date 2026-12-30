@@ -729,6 +729,42 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         })
     );
 
+    it.effect(
+      "does not let spaced addresses use up the real mailbox cap",
+      () =>
+        Effect.gen(function* spacedCap() {
+          clearTestMails();
+          const email = "code-spaced@example.com";
+
+          const spaced = yield* requestCode(` ${email}`);
+
+          expect(spaced.status).toBe(400);
+          expect(testMails).toHaveLength(0);
+
+          for (let send = 0; send < 9; send += 1) {
+            const reply = yield* requestCode(email);
+
+            expect(reply.status).toBe(200);
+          }
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(9);
+
+          const tenth = yield* requestCode(email);
+
+          expect(tenth.status).toBe(200);
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(10);
+
+          const accepted = yield* signInWithCode(email, codeFromMail(email));
+
+          expect(accepted.status).toBe(200);
+        })
+    );
+
     it.effect("caps concurrent code sends per mailbox", () =>
       Effect.gen(function* concurrentCap() {
         clearTestMails();

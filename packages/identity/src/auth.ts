@@ -150,6 +150,9 @@ export const makeAuth = (config: {
 
   const unverifiedAtCodeSignIn = new WeakMap<Request, boolean>();
 
+  const emailPattern =
+    /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/u;
+
   const HookBody = Schema.Struct({
     email: Schema.optional(Schema.String),
     type: Schema.optional(Schema.String),
@@ -391,9 +394,9 @@ export const makeAuth = (config: {
               ctx.path === "/email-otp/send-verification-otp" &&
               parsed?.type === "sign-in" &&
               parsed.email !== undefined &&
-              Str.trim(parsed.email).length > 0
+              emailPattern.test(parsed.email)
             ) {
-              const normalized = Str.toLowerCase(Str.trim(parsed.email));
+              const normalized = Str.toLowerCase(parsed.email);
 
               const emailHash = yield* Effect.promise(() =>
                 hmacHex(normalized)
