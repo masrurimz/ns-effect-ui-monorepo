@@ -10,7 +10,6 @@ export const lineCaps = {
   "packages/shared-app/src/shared/auth/auth-client.ts": 540,
   "packages/shared-app/src/shared/ui/blocks/chart/chart-layout.ts": 1228,
   "packages/verify/src/drivers/android.ts": 657,
-  "packages/verify/src/websweep.ts": 1966,
   "scripts/oxlint-plugin-patterns.ts": 534,
 } as const;
 
