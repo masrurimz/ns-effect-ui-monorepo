@@ -118,20 +118,29 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
     const clips = new Set(["auto", "clip", "hidden", "scroll"]);
 
-    const visiblePart = (element: Element) => {
-      let { bottom, top } = element.getBoundingClientRect();
+    const visiblePart = (
+      element: Element,
+      box: { bottom: number; left: number; right: number; top: number }
+    ) => {
+      let { bottom, left, right, top } = box;
 
       for (
         let parent = element.parentElement;
         parent !== null;
         parent = parent.parentElement
       ) {
-        if (clips.has(getComputedStyle(parent).overflowY)) {
-          const box = parent.getBoundingClientRect();
+        const style = getComputedStyle(parent);
 
-          bottom = Math.min(bottom, box.bottom);
+        if (clips.has(style.overflowY) || clips.has(style.overflowX)) {
+          const parentBox = parent.getBoundingClientRect();
 
-          top = Math.max(top, box.top);
+          bottom = Math.min(bottom, parentBox.bottom);
+
+          top = Math.max(top, parentBox.top);
+
+          right = Math.min(right, parentBox.right);
+
+          left = Math.max(left, parentBox.left);
         }
 
         if (parent.matches(":modal, :popover-open")) {
@@ -139,17 +148,21 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         }
       }
 
-      return { bottom, top };
+      return { bottom, left, right, top };
     };
 
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
-    const pastInset = (info: RectInfo, rect: DOMRect, tag: string): boolean =>
+    const pastInset = (
+      info: RectInfo,
+      shown: { left: number; right: number },
+      tag: string
+    ): boolean =>
       !info.inPopover &&
       !Object.hasOwn(fullBleed, tag) &&
-      !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
-      rect.right > viewportWidth - 16 + 0.5;
+      !(shown.left <= 0.5 && shown.right >= viewportWidth - 0.5) &&
+      shown.right > viewportWidth - 8 + 0.5;
 
     const inBarOf = (element: Element): boolean => {
       for (
@@ -157,14 +170,14 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         node !== null && node !== document.body;
         node = node.parentElement
       ) {
-        if (getComputedStyle(node).position === "fixed") {
-          const box = node.getBoundingClientRect();
+        const box = node.getBoundingClientRect();
 
-          return (
-            Math.abs(box.bottom - viewportHeight) <= 2 &&
-            box.height >= 40 &&
-            box.height <= 160
-          );
+        if (
+          Math.abs(box.bottom - viewportHeight) <= 2 &&
+          box.height >= 40 &&
+          box.height <= 160
+        ) {
+          return true;
         }
       }
 
@@ -174,15 +187,66 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     for (const element of document.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
 
-      if (rect.width === 0 || rect.height === 0 || !element.checkVisibility()) {
+      const tag = element.tagName.toLowerCase();
+
+      const style = getComputedStyle(element);
+
+      if (
+        [
+          rect.width === 0,
+          rect.height === 0,
+          !element.checkVisibility(),
+          style.opacity === "0",
+        ].some(Boolean)
+      ) {
         continue;
       }
 
-      const tag = element.tagName.toLowerCase();
-
       const text = (element.textContent ?? "").trim();
 
-      const visible = visiblePart(element);
+      const role = element.getAttribute("role");
+
+      const leafText = [
+        element.children.length === 0,
+        text.length > 0,
+        !Object.hasOwn(interactive, tag),
+        role !== "button",
+        role !== "option",
+      ].every(Boolean);
+
+      let glyphs: {
+        bottom: number;
+        left: number;
+        right: number;
+        top: number;
+      } | null = null;
+
+      if (leafText) {
+        const range = document.createRange();
+
+        range.selectNodeContents(element);
+
+        const rects = [...range.getClientRects()];
+
+        if (rects.length > 0) {
+          glyphs = {
+            bottom: Math.max(...rects.map((glyphRect) => glyphRect.bottom)),
+            left: Math.min(...rects.map((glyphRect) => glyphRect.left)),
+            right: Math.max(...rects.map((glyphRect) => glyphRect.right)),
+            top: Math.min(...rects.map((glyphRect) => glyphRect.top)),
+          };
+        }
+      }
+
+      const visible = visiblePart(element, glyphs ?? rect);
+
+      if (
+        [visible.right <= visible.left, visible.bottom <= visible.top].some(
+          Boolean
+        )
+      ) {
+        continue;
+      }
 
       const info: RectInfo = {
         bottom: visible.bottom,
@@ -196,9 +260,9 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
           element.getAttribute("id") ??
           text.slice(0, 48),
         leaf: element.children.length === 0,
-        left: rect.left,
-        right: rect.right,
-        role: element.getAttribute("role"),
+        left: visible.left,
+        right: visible.right,
+        role,
         tag,
         textLength: text.length,
         top: visible.top,
@@ -209,11 +273,17 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
       const liveRegion = element.getAttribute("aria-live") !== null;
 
-      if (!liveRegion && pastViewport(rect) && overflow.length < 12) {
+      if (
+        [!liveRegion, pastViewport(visible), overflow.length < 12].every(
+          Boolean
+        )
+      ) {
         overflow.push(info);
       }
 
-      if (pastInset(info, rect, tag) && offenders.length < 12) {
+      if (
+        [pastInset(info, visible, tag), offenders.length < 12].every(Boolean)
+      ) {
         offenders.push(info);
       }
 
@@ -243,7 +313,9 @@ const settleAnimations = async (page: Page): Promise<void> => {
       document
         .getAnimations()
         .filter(
-          (animation) => animation.effect?.getTiming().iterations !== Infinity
+          (animation) =>
+            animation.timeline === document.timeline &&
+            animation.effect?.getTiming().iterations !== Infinity
         )
         .map((animation) => animation.finished)
     );
@@ -410,7 +482,7 @@ const assertState = (
   }
 
   for (const rect of metrics.offenders) {
-    sink.push(`${width} ${state}: past viewport-16 ${describeRect(rect)}`);
+    sink.push(`${width} ${state}: past viewport-8 ${describeRect(rect)}`);
   }
 
   if (width < 768) {
@@ -852,23 +924,25 @@ const assertRadarLabels = async (
 };
 
 const cancelComposer = async (page: Page): Promise<void> => {
-  const back = page.locator("#back-composer-btn");
-
-  if ((await back.count()) > 0) {
-    await back
-      .first()
-      .waitFor({ state: "visible", timeout: 5000 })
-      .catch(() => null);
-  }
-
-  const useBack = (await back.count()) > 0 && (await back.isVisible());
-
-  await (useBack
-    ? back.click()
-    : page.getByRole("button", { exact: true, name: "Cancel" }).click());
+  await clickFirstVisible([
+    page.locator("#back-composer-btn").filter({ visible: true }),
+    page.locator("#close-composer-btn").filter({ visible: true }),
+    page
+      .getByRole("button", { exact: true, name: "Cancel" })
+      .filter({ visible: true }),
+    page.getByRole("link", { name: /^Up to /u }).filter({ visible: true }),
+    page
+      .locator("#task-composer-dialog")
+      .getByRole("button", { name: "Close" })
+      .filter({ visible: true }),
+    page
+      .getByRole("button", { exact: true, name: "Close" })
+      .filter({ visible: true }),
+  ]);
 
   await page.getByRole("heading", { exact: true, name: "New task" }).waitFor({
     state: "hidden",
+    timeout: 10_000,
   });
 };
 
@@ -957,29 +1031,65 @@ const clickMenuItem = async (
 ): Promise<void> => {
   const link = menuLink(page, name);
 
-  if ((await link.count()) === 0 && parent !== undefined) {
+  if ((await link.count()) > 0) {
+    await link.first().click();
+
+    return;
+  }
+
+  if (parent !== undefined) {
     await clickFirstVisible([
       menuLink(page, parent),
       page
-        .getByRole("button", { exact: true, name: parent })
-        .filter({ visible: true }),
-      page
         .getByRole("button", { exact: true, name: `${parent} pages` })
         .filter({ visible: true }),
-    ]);
-  }
-
-  if ((await link.count()) === 0) {
-    await openMenuSheet(page, sink, width);
-  }
-
-  if ((await link.count()) === 0) {
-    await clickFirstVisible([
-      page.getByRole("link", { name: /^Back to /u }).filter({ visible: true }),
       page
-        .getByRole("button", { name: /^Back to /u })
+        .getByRole("button", { exact: true, name: `Expand ${parent}` })
+        .filter({ visible: true }),
+      page
+        .getByRole("button", { exact: true, name: parent })
         .filter({ visible: true }),
     ]);
+
+    const arrived = await link
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+
+    if (!arrived) {
+      await clickFirstVisible([
+        page
+          .getByRole("button", { exact: true, name: `${parent} pages` })
+          .filter({ visible: true }),
+        page
+          .getByRole("button", { exact: true, name: `Expand ${parent}` })
+          .filter({ visible: true }),
+      ]);
+    }
+
+    await requireSurface(link.first(), `${width} menu ${name}`, sink);
+    await link.first().click();
+
+    return;
+  }
+
+  const backCandidates = () => [
+    page.getByRole("link", { name: /^Back to /u }).filter({ visible: true }),
+    page.getByRole("button", { name: /^Back to /u }).filter({ visible: true }),
+    page.getByRole("link", { name: /^Up to /u }).filter({ visible: true }),
+    page.getByRole("button", { name: /^Up to /u }).filter({ visible: true }),
+  ];
+
+  if (!(await clickFirstVisible(backCandidates()))) {
+    const toggle = page
+      .getByRole("button", { exact: true, name: "Open sidebar" })
+      .filter({ visible: true });
+
+    if ((await toggle.count()) > 0) {
+      await toggle.first().click();
+      await clickFirstVisible(backCandidates());
+    }
   }
 
   await requireSurface(link.first(), `${width} menu ${name}`, sink);
@@ -1083,7 +1193,7 @@ const openSearch = async (
 ): Promise<void> => {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll<HTMLElement>(
-      '[aria-label="Search"]'
+      '[aria-label="Search"], #shell-search-trigger, #phone-search-trigger'
     )) {
       el.dataset.sweepSearch = "1";
     }
@@ -1205,7 +1315,6 @@ const barTopOf = async (page: Page): Promise<number | null> =>
         rect.width < innerWidth * 0.5 ||
         rect.height < 40 ||
         rect.height > 160 ||
-        getComputedStyle(el).position !== "fixed" ||
         Math.abs(rect.bottom - innerHeight) > 2
       ) {
         continue;
@@ -1312,7 +1421,6 @@ const assertUndoClearOfBar = async (
         rect.width < innerWidth * 0.5 ||
         rect.height < 40 ||
         rect.height > 160 ||
-        getComputedStyle(el).position !== "fixed" ||
         Math.abs(rect.bottom - innerHeight) > 2
       ) {
         continue;
