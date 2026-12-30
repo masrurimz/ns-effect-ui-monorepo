@@ -680,7 +680,7 @@ const RailStack = <Msg>(
               variant: "bare",
             })
               .id(`shell-rail-stack-${branch.id}`)
-              .attr("aria-current", "page")
+              .attr("aria-current", open ? undefined : "page")
               .attr("aria-label", `${branch.label} pages`),
             openOnHover: true,
           })

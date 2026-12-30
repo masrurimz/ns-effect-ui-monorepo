@@ -244,6 +244,8 @@ describe("sidebar fixture", () => {
         .toExist()
         .expect(Locator.text("Leaf A"))
         .toExist()
+        .expect(Locator.attr("aria-current", "page"))
+        .toHaveCount(1)
         .mounted(ScrollCurrentIntoView);
     })
   );
@@ -259,6 +261,8 @@ describe("sidebar fixture", () => {
         .toExist()
         .expect(Locator.text("Leaf C"))
         .toExist()
+        .expect(Locator.attr("aria-current", "page"))
+        .toHaveCount(1)
         .mounted(ScrollCurrentIntoView)
         .click(Locator.attr("aria-label", "Search"))
         .expect(Locator.text("Last search"))
