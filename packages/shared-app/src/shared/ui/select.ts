@@ -13,10 +13,10 @@ interface ClassOption {
 }
 
 const triggerSizes = {
-  sm: "h-7 min-w-36 gap-1.5 rounded-sm pr-2 pl-2.5 text-xs",
-  default: "h-8.5 min-w-48 pr-2.5 pl-3 text-[13px]",
-  lg: "h-10 min-w-56 pr-3 pl-3.5 text-sm",
-  touch: "h-12 w-full min-w-0 rounded-xl border-input bg-card px-4 text-base shadow-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+  sm: "h-8 min-w-36 gap-1.5 pr-2 pl-2.5 text-xs",
+  default: "h-9.5 min-w-48 pr-2.5 pl-3 text-sm",
+  lg: "h-11 min-w-56 pr-3 pl-3.5 text-sm",
+  touch: "h-13 w-full min-w-0 border-input bg-card px-4 text-base"
 } as const
 
 const popupSizes = {
@@ -40,8 +40,9 @@ export const SelectTrigger = <Msg>(
     // The press opens the popup and the kit moves focus into it. Left alone, the browser would then focus the
     // pressed button, and the kit closes a popup that covers its trigger when the trigger takes focus.
     h.button.on("mousedown", () => undefined, { preventDefault: "always" }).class(cn(
-      "inline-flex items-center justify-between gap-2 rounded-md border border-input bg-background text-start",
-      "leading-none whitespace-nowrap text-foreground shadow-sm select-none",
+      "inline-flex items-center justify-between gap-2 rounded-md border border-input bg-card text-start",
+      "leading-none whitespace-nowrap text-foreground select-none",
+      "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[invalid]:border-destructive",
       "transition-colors duration-fast hover:bg-accent data-[popup-open]:bg-accent",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:bg-background",
       "data-[readonly]:cursor-default data-[readonly]:bg-muted",

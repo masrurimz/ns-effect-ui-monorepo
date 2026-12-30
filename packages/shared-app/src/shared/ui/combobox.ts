@@ -20,9 +20,9 @@ const iconButton =
 export const ComboboxLabel = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.class)))
 
-const touchGroup = "h-12 min-h-12 w-full rounded-xl border-input bg-card px-0 pe-2 shadow-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
+const touchGroup = "h-13 min-h-13 w-full rounded-md border-input bg-card px-0 pe-2 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
 
-const touchInput = "h-full px-3 text-sm"
+const touchInput = "h-full px-3 text-base"
 
 const touchItem = "h-9 min-h-9 rounded-md px-2 py-0 text-sm data-[selected]:font-semibold"
 
@@ -30,9 +30,10 @@ const touchItem = "h-9 min-h-9 rounded-md px-2 py-0 text-sm data-[selected]:font
 export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
   combobox.inputGroup(
     h.div.class(cn(
-      "flex min-h-8.5 w-60 items-center rounded-md border border-input bg-background pr-1 shadow-sm",
+      "flex min-h-9.5 w-60 items-center rounded-md border border-input bg-card pr-1",
       "transition-[border-color,box-shadow] duration-fast",
-      "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/15",
+      "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+      "has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:focus-within:ring-destructive/20",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
       options.size === "touch" ? touchGroup : undefined,
       options.class
@@ -43,7 +44,7 @@ export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts,
 export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
   combobox.input(
     h.input.class(cn(
-      "h-8 min-w-0 flex-1 bg-transparent px-3 text-[13px] text-foreground outline-none",
+      "h-9 min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none",
       "placeholder:text-muted-foreground disabled:cursor-not-allowed",
       "group-data-[slot=combobox-chips]/chips:h-6 group-data-[slot=combobox-chips]/chips:min-w-16",
       "group-data-[slot=combobox-chips]/chips:px-1",
@@ -68,8 +69,9 @@ export const ComboboxTrigger = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, op
 export const ComboboxButton = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
   combobox.trigger(
     h.button.class(cn(
-      "inline-flex h-8.5 w-56 items-center justify-between gap-2 rounded-md border border-input bg-background",
-      "pr-2 pl-3 text-start text-[13px] whitespace-nowrap text-foreground shadow-sm select-none",
+      "inline-flex h-9.5 w-56 items-center justify-between gap-2 rounded-md border border-input bg-card",
+      "pr-2 pl-3 text-start text-sm whitespace-nowrap text-foreground select-none",
+      "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive data-[invalid]:border-destructive",
       "transition-colors duration-fast hover:bg-accent data-[popup-open]:bg-accent",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&_svg]:size-3.5",
       options.class
