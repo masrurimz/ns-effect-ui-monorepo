@@ -214,6 +214,47 @@
   }
 }
 
+@utility scroll-edge {
+  height: var(--edge-reach);
+}
+
+@utility scroll-edge-fade {
+  background-image: linear-gradient(
+    var(--edge-dir, to top),
+    var(--frame),
+    transparent
+  );
+  height: var(--edge-fade);
+}
+
+@utility scroll-edge-far {
+  -webkit-backdrop-filter: blur(var(--edge-blur));
+  -webkit-mask-image: linear-gradient(
+    var(--edge-dir, to top),
+    #000 45%,
+    transparent
+  );
+  backdrop-filter: blur(var(--edge-blur));
+  mask-image: linear-gradient(var(--edge-dir, to top), #000 45%, transparent);
+}
+
+@utility scroll-edge-near {
+  -webkit-backdrop-filter: blur(var(--edge-blur-near));
+  -webkit-mask-image: linear-gradient(
+    var(--edge-dir, to top),
+    #000 60%,
+    transparent
+  );
+  background-image: linear-gradient(
+    var(--edge-dir, to top),
+    var(--background) 30%,
+    color-mix(in oklab, var(--background) 55%, transparent) 65%,
+    transparent
+  );
+  backdrop-filter: blur(var(--edge-blur-near));
+  mask-image: linear-gradient(var(--edge-dir, to top), #000 60%, transparent);
+}
+
 @utility squircle {
   @supports (corner-shape: squircle) {
     corner-shape: squircle;

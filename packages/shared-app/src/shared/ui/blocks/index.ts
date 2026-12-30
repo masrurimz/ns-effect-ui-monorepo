@@ -21,6 +21,10 @@ export {
 
 export { roleLabel } from "./role-label.ts";
 
+export { ScrollEdge } from "./scroll-edge.ts";
+
+export type { ScrollEdgeAt, ScrollEdgeOptions, ScrollEdgeVariant } from "./scroll-edge.ts";
+
 export { GroupedSeparator } from "./grouped-row.ts";
 
 export { PickerCombobox } from "./picker-combobox.ts";
