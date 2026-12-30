@@ -224,6 +224,7 @@ export const greetingFor = (
     DateTime.setZoneNamedUnsafe(now, timeZone),
     "hour"
   );
+
   let part = "evening";
 
   if (hour < 12) {
