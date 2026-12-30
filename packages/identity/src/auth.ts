@@ -17,6 +17,7 @@ import type { CurrentUser } from "@ns-effect-ui/domain";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 import {
   Config,
@@ -121,6 +122,31 @@ export const makeAuth = (config: {
       })
     );
 
+  const hashSignInCode = (otp: string): Promise<string> =>
+    globalThis.crypto.subtle
+      .importKey(
+        "raw",
+        new TextEncoder().encode(config.secret),
+        { hash: "SHA-256", name: "HMAC" },
+        false,
+        ["sign"]
+      )
+      .then((key) =>
+        globalThis.crypto.subtle.sign(
+          "HMAC",
+          key,
+          new TextEncoder().encode(otp)
+        )
+      )
+      .then((signature) =>
+        Arr.join(
+          Arr.map([...new Uint8Array(signature)], (byte) =>
+            Str.padStart(byte.toString(16), 2, "0")
+          ),
+          ""
+        )
+      );
+
   return betterAuth({
     advanced: {
       backgroundTasks: {
@@ -149,6 +175,15 @@ export const makeAuth = (config: {
         },
       },
     },
+    disabledPaths: [
+      "/email-otp/change-email",
+      "/email-otp/check-verification-otp",
+      "/email-otp/request-email-change",
+      "/email-otp/request-password-reset",
+      "/email-otp/reset-password",
+      "/email-otp/verify-email",
+      "/forget-password/email-otp",
+    ],
     emailAndPassword: {
       enabled: true,
       revokeSessionsOnPasswordReset: true,
@@ -176,7 +211,28 @@ export const makeAuth = (config: {
         });
       },
     },
-    plugins: [bearer()],
+    plugins: [
+      bearer(),
+      emailOTP({
+        allowedAttempts: 3,
+        expiresIn: 300,
+        otpLength: 6,
+        rateLimit: { max: 3, window: 60 },
+        sendVerificationOTP: ({ email, otp, type }) => {
+          if (type !== "sign-in") {
+            return Promise.resolve();
+          }
+
+          return sendMail({
+            html: `<p>Enter this code to sign in:</p><p style="font-size:32px;font-weight:bold;letter-spacing:4px">${otp}</p><p>This code expires in 5 minutes.</p><p>If you did not ask for this, ignore this email.</p>`,
+            subject: `${otp} is your App sign-in code`,
+            text: `Enter this code to sign in:\n\n${otp}\n\nThis code expires in 5 minutes.\n\nIf you did not ask for this, ignore this email.`,
+            to: email,
+          });
+        },
+        storeOTP: { hash: hashSignInCode },
+      }),
+    ],
     secret: config.secret,
     trustedOrigins: [...config.trustedOrigins],
   });
