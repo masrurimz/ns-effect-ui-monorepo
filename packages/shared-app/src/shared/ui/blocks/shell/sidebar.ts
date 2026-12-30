@@ -21,6 +21,7 @@ import { Kbd } from "#ui/kbd";
 import { PopoverPositioner } from "#ui/popover";
 
 import { LucideIcon } from "../lucide-icon.ts";
+import { ScrollEdge } from "../scroll-edge.ts";
 import type {
   ShellBranch,
   ShellGroup,
@@ -246,9 +247,7 @@ export const LeafLink = <Msg>(
     depth > 1 && "ps-14 pe-3",
     rowKinds[rowKind],
     leafTextLook,
-    leaf.current
-      ? "text-nav-foreground"
-      : "text-foreground hover:bg-accent"
+    leaf.current ? "text-nav-foreground" : "text-foreground hover:bg-accent"
   );
 
   const link = navLinkAttrs(
@@ -523,9 +522,7 @@ const RailLeafLink = <Msg>(
           )
       : null,
     LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
-    h.span
-      .class("relative min-h-0 max-w-full truncate")
-      .children(leaf.label)
+    h.span.class("relative min-h-0 max-w-full truncate").children(leaf.label)
   );
 };
 
@@ -588,7 +585,10 @@ const RailStack = <Msg>(
             .class(
               "absolute inset-0 rounded-md bg-nav-3 [view-transition-name:sidebar-selected]"
             ),
-          LucideIcon(h, { class: "relative size-5 shrink-0", icon: current.icon })
+          LucideIcon(h, {
+            class: "relative size-5 shrink-0",
+            icon: current.icon,
+          })
         )
     : h.span
         .class("relative block w-16 shrink-0")
@@ -922,15 +922,32 @@ export const SidebarOpen = <Msg>(
       searchRow,
       backRow,
       h.div
-        .class("flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto")
-        .onMount(
-          ScrollCurrentIntoView({ current: currentLeafIdOf(options.groups) })
-        )
+        .class("edge-scroll-scope relative flex min-h-0 flex-1 flex-col")
         .children(
-          ShellTree(h, {
-            groups: options.groups,
-            messages,
-            touchTargets: options.touchTargets,
+          h.div
+            .class(
+              "edge-timeline flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
+            )
+            .onMount(
+              ScrollCurrentIntoView({
+                current: currentLeafIdOf(options.groups),
+              })
+            )
+            .children(
+              ShellTree(h, {
+                groups: options.groups,
+                messages,
+                touchTargets: options.touchTargets,
+              })
+            ),
+          ScrollEdge(h, {
+            at: "top",
+            className: "scroll-edge-fade-run-top z-10",
+            variant: "fade",
+          }),
+          ScrollEdge(h, {
+            className: "scroll-edge-fade-run z-10",
+            variant: "fade",
           })
         ),
       footerLink
@@ -1056,35 +1073,50 @@ export const SidebarRail = <Msg>(
           })
         ),
       h.div
-        .class(
-          `flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto ${compact ? "gap-0" : "gap-3"}`
-        )
-        .onMount(
-          ScrollCurrentIntoView({ current: currentLeafIdOf(options.groups) })
-        )
+        .class("edge-scroll-scope relative flex min-h-0 w-full flex-1 flex-col")
         .children(
-          ...Arr.map(options.groups, (group) =>
-            h.div
-              .key(group.label ?? "pages")
-              .class(
-                `flex flex-col items-center ${compact ? "gap-0" : "gap-1"}`
-              )
-              .children(
-                ...Arr.map(group.items, (node) =>
-                  h.div
-                    .key(node.id)
-                    .class("flex flex-col items-center")
-                    .children(
-                      RailNode(h, node, {
-                        compact,
-                        messages,
-                        railStackOpenId: options.railStackOpenId,
-                        touchTargets: options.touchTargets,
-                      })
+          h.div
+            .class(
+              `edge-timeline flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto ${compact ? "gap-0" : "gap-3"}`
+            )
+            .onMount(
+              ScrollCurrentIntoView({
+                current: currentLeafIdOf(options.groups),
+              })
+            )
+            .children(
+              ...Arr.map(options.groups, (group) =>
+                h.div
+                  .key(group.label ?? "pages")
+                  .class(
+                    `flex flex-col items-center ${compact ? "gap-0" : "gap-1"}`
+                  )
+                  .children(
+                    ...Arr.map(group.items, (node) =>
+                      h.div
+                        .key(node.id)
+                        .class("flex flex-col items-center")
+                        .children(
+                          RailNode(h, node, {
+                            compact,
+                            messages,
+                            railStackOpenId: options.railStackOpenId,
+                            touchTargets: options.touchTargets,
+                          })
+                        )
                     )
-                )
+                  )
               )
-          )
+            ),
+          ScrollEdge(h, {
+            at: "top",
+            className: "scroll-edge-fade-run-top z-10",
+            variant: "fade",
+          }),
+          ScrollEdge(h, {
+            className: "scroll-edge-fade-run z-10",
+            variant: "fade",
+          })
         ),
       footerLink
     );

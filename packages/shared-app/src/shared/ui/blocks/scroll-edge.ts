@@ -15,10 +15,7 @@ export interface ScrollEdgeOptions {
 const toward = (at: ScrollEdgeAt): string =>
   at === "bottom" ? "to top" : "to bottom";
 
-export const ScrollEdge = <Msg>(
-  h: Html.H<Msg>,
-  options: ScrollEdgeOptions
-) => {
+export const ScrollEdge = <Msg>(h: Html.H<Msg>, options: ScrollEdgeOptions) => {
   const at: ScrollEdgeAt =
     options.at ?? (options.variant === "status" ? "top" : "bottom");
 
@@ -29,7 +26,7 @@ export const ScrollEdge = <Msg>(
       .attr("aria-hidden", "true")
       .class(
         cn(
-          "pointer-events-none absolute inset-x-0 scroll-edge-fade",
+          "scroll-edge-fade pointer-events-none absolute inset-x-0",
           place,
           options.className
         )
@@ -41,7 +38,8 @@ export const ScrollEdge = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "pointer-events-none absolute inset-x-0 scroll-edge",
+        "pointer-events-none absolute inset-x-0",
+        options.variant === "status" ? "scroll-edge-fill" : "scroll-edge",
         place,
         options.className
       )

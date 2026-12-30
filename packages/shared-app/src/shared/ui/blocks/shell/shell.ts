@@ -120,23 +120,25 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   if (mode === "open" && openSidebar !== null) {
     frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
-      h.div.class("w-66 shrink-0 [view-transition-name:shell-sidebar]").children(
-        SidebarOpen(h, {
-          accountHref: openSidebar.accountHref,
-          back: openSidebar.back,
-          groups: openSidebar.groups,
-          kind: openSidebar.kind,
-          messages: openSidebar.messages,
-          name: openSidebar.name,
-          showToggle: openSidebar.showToggle,
-          switcher: openSidebar.switcher,
-          tile: openSidebar.tile,
-          touchTargets: openSidebar.touchTargets,
-          user: openSidebar.user,
-          workspaceAsButton: openSidebar.workspaceAsButton,
-          workspaceOpen: openSidebar.workspaceOpen,
-        })
-      ),
+      h.div
+        .class("w-66 shrink-0 [view-transition-name:shell-sidebar]")
+        .children(
+          SidebarOpen(h, {
+            accountHref: openSidebar.accountHref,
+            back: openSidebar.back,
+            groups: openSidebar.groups,
+            kind: openSidebar.kind,
+            messages: openSidebar.messages,
+            name: openSidebar.name,
+            showToggle: openSidebar.showToggle,
+            switcher: openSidebar.switcher,
+            tile: openSidebar.tile,
+            touchTargets: openSidebar.touchTargets,
+            user: openSidebar.user,
+            workspaceAsButton: openSidebar.workspaceAsButton,
+            workspaceOpen: openSidebar.workspaceOpen,
+          })
+        ),
       panel
     );
   } else if (mode === "rail" && railSidebar !== null) {
@@ -164,6 +166,9 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     frame = h.div.class("relative flex h-full w-full flex-col").children(
       panel,
       h.div.class("absolute inset-0 z-40").children(
+        h.div
+          .attr("aria-hidden", "true")
+          .class("absolute inset-0 bg-scrim scrim-in"),
         Button(h, {
           class: "h-full w-full",
           onPress: messages.onCloseOver,

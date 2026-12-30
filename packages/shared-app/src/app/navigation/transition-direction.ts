@@ -58,12 +58,19 @@ export const travelKind = (
   const aPath = [...Arr.map(a.parents, (node) => node.id), a.current.id];
   const bPath = [...Arr.map(b.parents, (node) => node.id), b.current.id];
 
-  if (a.parents.length === b.parents.length && samePath(aPath.slice(0, -1), bPath.slice(0, -1))) {
+  if (
+    a.parents.length === b.parents.length &&
+    samePath(aPath.slice(0, -1), bPath.slice(0, -1))
+  ) {
     const siblings = siblingList(a);
     const fromIndex = indexOfId(siblings, a.current.id);
     const toIndex = indexOfId(siblings, b.current.id);
 
-    if (fromIndex !== undefined && toIndex !== undefined && fromIndex !== toIndex) {
+    if (
+      fromIndex !== undefined &&
+      toIndex !== undefined &&
+      fromIndex !== toIndex
+    ) {
       return toIndex > fromIndex ? "next" : "prev";
     }
 
@@ -94,8 +101,13 @@ export const travelType = (
 const samePath = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && Arr.every(a, (id, index) => id === b[index]);
 
-const indexOfId = (nodes: readonly { readonly id: string }[], id: string): number | undefined =>
-  Arr.findFirstIndex(nodes, (node) => node.id === id).pipe(Option.getOrUndefined);
+const indexOfId = (
+  nodes: readonly { readonly id: string }[],
+  id: string
+): number | undefined =>
+  Arr.findFirstIndex(nodes, (node) => node.id === id).pipe(
+    Option.getOrUndefined
+  );
 
 const siblingList = (
   resolved: ResolvedNav<AppPage, SpaceId>

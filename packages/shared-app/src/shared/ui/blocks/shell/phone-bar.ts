@@ -11,6 +11,7 @@ import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
+import { ScrollEdge } from "../scroll-edge.ts";
 import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
 import { isShellBranch } from "./shell-types.ts";
 import { navLinkAttrs } from "./sidebar.ts";
@@ -126,9 +127,7 @@ const TabLink = <Msg>(
           )
       : null,
     LucideIcon(h, { class: "relative size-5 shrink-0", icon }),
-    h.span
-      .class("relative min-h-0 w-full min-w-0 truncate")
-      .children(label)
+    h.span.class("relative min-h-0 w-full min-w-0 truncate").children(label)
   );
 };
 
@@ -289,5 +288,11 @@ export const PhoneBar = <Msg>(
             .children(searchButton, accountLink)
     );
 
-  return h.div.class("relative flex w-full flex-col").children(barRow, crumb);
+  return h.div
+    .class("relative flex w-full flex-col")
+    .children(
+      barRow,
+      ScrollEdge(h, { className: "bottom-full", variant: "dock" }),
+      crumb
+    );
 };

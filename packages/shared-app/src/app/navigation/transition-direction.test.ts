@@ -21,6 +21,9 @@ describe("travelKind", () => {
     assert.strictEqual(travelKind(spaces, "Home", "Account"), "cross");
     assert.strictEqual(travelKind(spaces, "TasksAll", "TasksAll"), "none");
     assert.strictEqual(travelType(spaces, "TasksAll", "TasksAll"), null);
-    assert.strictEqual(travelType(spaces, "TasksAll", "TasksDone"), "page-next");
+    assert.strictEqual(
+      travelType(spaces, "TasksAll", "TasksDone"),
+      "page-next"
+    );
   });
 });

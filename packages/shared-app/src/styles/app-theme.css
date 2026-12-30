@@ -152,50 +152,42 @@ html:active-view-transition-type(sidebar-over)
     var(--ease-slide, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-next)
-  ::view-transition-old(shell-panel) {
+html:active-view-transition-type(page-next) ::view-transition-old(shell-panel) {
   animation: page-next-out var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-next)
-  ::view-transition-new(shell-panel) {
+html:active-view-transition-type(page-next) ::view-transition-new(shell-panel) {
   animation: page-next-in var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-prev)
-  ::view-transition-old(shell-panel) {
+html:active-view-transition-type(page-prev) ::view-transition-old(shell-panel) {
   animation: page-prev-out var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-prev)
-  ::view-transition-new(shell-panel) {
+html:active-view-transition-type(page-prev) ::view-transition-new(shell-panel) {
   animation: page-prev-in var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-rise)
-  ::view-transition-old(shell-panel) {
+html:active-view-transition-type(page-rise) ::view-transition-old(shell-panel) {
   animation: page-rise-out var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-rise)
-  ::view-transition-new(shell-panel) {
+html:active-view-transition-type(page-rise) ::view-transition-new(shell-panel) {
   animation: page-rise-in var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-fall)
-  ::view-transition-old(shell-panel) {
+html:active-view-transition-type(page-fall) ::view-transition-old(shell-panel) {
   animation: page-fall-out var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-html:active-view-transition-type(page-fall)
-  ::view-transition-new(shell-panel) {
+html:active-view-transition-type(page-fall) ::view-transition-new(shell-panel) {
   animation: page-fall-in var(--motion-page)
     var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
@@ -687,6 +679,71 @@ html:active-view-transition-type(page-cross)
   );
   backdrop-filter: blur(var(--edge-blur-near));
   mask-image: linear-gradient(var(--edge-dir, to top), #000 60%, transparent);
+}
+
+@utility scroll-edge-fill {
+  height: 100%;
+}
+
+@utility edge-scroll-scope {
+  timeline-scope: --edge-scroll;
+}
+
+@utility edge-timeline {
+  scroll-timeline-axis: block;
+  scroll-timeline-name: --edge-scroll;
+}
+
+@utility scroll-edge-fade-run {
+  @supports (animation-timeline: --edge-scroll) {
+    animation: edge-fade-to-end linear both;
+    animation-timeline: --edge-scroll;
+  }
+}
+
+@utility scroll-edge-fade-run-top {
+  @supports (animation-timeline: --edge-scroll) {
+    animation: edge-fade-from-start linear both;
+    animation-timeline: --edge-scroll;
+  }
+}
+
+@utility scrim-in {
+  animation: scrim-in var(--motion-scrim) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes edge-fade-to-end {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes edge-fade-from-start {
+  0% {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-edge-fade-run,
+  .scroll-edge-fade-run-top,
+  .scrim-in {
+    animation: none !important;
+  }
 }
 
 @utility squircle {

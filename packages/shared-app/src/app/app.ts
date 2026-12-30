@@ -46,7 +46,12 @@ import {
   watchViewport,
 } from "../shared/device/index.ts";
 import type { ShellMode, ShellModeInput } from "../shared/device/index.ts";
-import { APP_TITLE, ScrollView, Shell } from "../shared/ui/blocks/index.ts";
+import {
+  APP_TITLE,
+  ScrollEdge,
+  ScrollView,
+  Shell,
+} from "../shared/ui/blocks/index.ts";
 import type {
   MenuSheetOptions,
   PhoneBarOptions,
@@ -72,8 +77,8 @@ import {
   workspaceOptionsFor,
 } from "./navigation/shell-view.ts";
 import { pageOf, spaces } from "./navigation/spaces.ts";
-import { travelType, travelTypeTo } from "./navigation/transition-direction.ts";
 import type { AppPage } from "./navigation/spaces.ts";
+import { travelType, travelTypeTo } from "./navigation/transition-direction.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
@@ -921,7 +926,11 @@ export const App = Html.component({
               ScrollShellTop.make({})
             );
 
-      const travel = travelType(spaces, pageOf($.model.route._tag), pageOf(route._tag));
+      const travel = travelType(
+        spaces,
+        pageOf($.model.route._tag),
+        pageOf(route._tag)
+      );
 
       return travel === null ? step : step.viewTransition([travel]);
     },
@@ -1395,17 +1404,7 @@ export const App = Html.component({
           ? h.div
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")
               .style({ height: `${protectionHeight}px` })
-              .children(
-                h.div.class("w-full bg-background opacity-100").style({
-                  height: `${protectionHeight * 0.45}px`,
-                }),
-                h.div.class("w-full bg-background opacity-80").style({
-                  height: `${protectionHeight * 0.35}px`,
-                }),
-                h.div.class("w-full bg-background opacity-35").style({
-                  height: `${protectionHeight * 0.2}px`,
-                })
-              )
+              .children(ScrollEdge(h, { variant: "status" }))
           : h.div.class("hidden")
       );
   },
