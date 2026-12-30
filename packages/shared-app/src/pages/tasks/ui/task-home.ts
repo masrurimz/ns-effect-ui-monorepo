@@ -200,14 +200,15 @@ export const TaskStatus = (
   }
 
   if (failed) {
-    return h.p
+    return h.div
       .id("task-error")
       .attr("role", "alert")
-      .class("px-5 py-6 text-center text-sm text-destructive")
+      .class(
+        "flex flex-col items-center gap-1 px-5 py-6 text-center text-sm text-destructive"
+      )
       .children(
-        message,
+        h.p.class("m-0").children(message),
         Button(h, {
-          class: "ms-3",
           onPress: TasksPageMessageSchema.ClickedSyncFeed(),
           size: "touch-link",
           variant: "link",
