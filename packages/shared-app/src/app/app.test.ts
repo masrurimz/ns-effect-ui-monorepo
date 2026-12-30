@@ -1475,7 +1475,15 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.attr("aria-label", "Open sidebar"))
           .toBeAbsent();
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
         yield* play.expect(byId("new-task-btn")).toHaveCount(1);
+        yield* play.click(Locator.attr("aria-label", "Close sidebar"));
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.click(Locator.attr("aria-label", "Open sidebar"));
         yield* play.click(
           Locator.text("Charts").pipe(
             Locator.inside(Locator.attr("aria-label", "Workspace"))

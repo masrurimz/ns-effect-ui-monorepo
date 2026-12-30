@@ -187,7 +187,6 @@ const Fixture = Html.component({
             kind: "Workspace",
             messages,
             name: "Studio Ruang",
-            showToggle: true,
             switcher,
             tile: "workspace",
             touchTargets: true,

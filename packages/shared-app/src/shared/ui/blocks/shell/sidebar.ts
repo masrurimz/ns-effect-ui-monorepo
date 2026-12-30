@@ -732,7 +732,6 @@ export interface SidebarOpenOptions<Msg> {
   readonly messages: ShellMessages<Msg>;
   readonly name: string;
   readonly searchHint?: string | undefined;
-  readonly showToggle: boolean;
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile: "user" | "workspace";
   readonly touchTargets: boolean;
@@ -774,26 +773,17 @@ export const SidebarOpen = <Msg>(
     workspaces: options.switcher.workspaces,
   });
 
-  const triggerSize = options.showToggle ? "header-toggle" : "header";
-
-  const triggerChevrons = options.showToggle
-    ? null
-    : LucideIcon(h, {
-        class: "size-4 shrink-0 text-muted-foreground",
-        icon: ChevronsUpDown,
-      });
-
   const workspaceControl = options.workspaceAsButton
     ? h.div.class("flex min-w-0 flex-1").children(
         Button(h, {
           class: "flex-1",
           onPress: messages.onOpenWorkspaceSwitcher,
-          size: triggerSize,
+          size: "header-toggle",
           variant: "ghost",
         })
           .id("shell-workspace-trigger")
           .attr("aria-label", options.name)
-          .children(workspaceTile, workspaceText, triggerChevrons)
+          .children(workspaceTile, workspaceText)
       )
     : Popover(h, {
         key: "shell-workspace-switcher",
@@ -815,13 +805,13 @@ export const SidebarOpen = <Msg>(
               .trigger({
                 element: Button(h, {
                   class: "w-full flex-1",
-                  size: triggerSize,
+                  size: "header-toggle",
                   variant: "ghost",
                 })
                   .id("shell-workspace-trigger")
                   .attr("aria-label", options.name),
               })
-              .children(workspaceTile, workspaceText, triggerChevrons),
+              .children(workspaceTile, workspaceText),
             popover
               .portal(h.div)
               ?.children(
@@ -917,23 +907,21 @@ export const SidebarOpen = <Msg>(
     .children(
       h.div.class("relative flex shrink-0 items-center").children(
         workspaceControl,
-        options.showToggle
-          ? h.div.class("absolute end-0 top-1.5 flex").children(
-              Button(h, {
-                onPress: messages.onToggleSidebar,
-                size: "touch-icon",
-                variant: "muted",
+        h.div.class("absolute end-0 top-1.5 flex").children(
+          Button(h, {
+            onPress: messages.onToggleSidebar,
+            size: "touch-icon",
+            variant: "muted",
+          })
+            .id("shell-sidebar-toggle")
+            .attr("aria-label", "Close sidebar")
+            .children(
+              LucideIcon(h, {
+                class: "size-4.5 shrink-0",
+                icon: PanelLeftClose,
               })
-                .id("shell-sidebar-toggle")
-                .attr("aria-label", "Close sidebar")
-                .children(
-                  LucideIcon(h, {
-                    class: "size-4.5 shrink-0",
-                    icon: PanelLeftClose,
-                  })
-                )
             )
-          : null
+        )
       ),
       searchRow,
       backRow,
