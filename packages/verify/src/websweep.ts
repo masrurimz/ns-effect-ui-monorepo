@@ -31,6 +31,7 @@ interface RectInfo {
   readonly inDialog: boolean;
   readonly inGrid: boolean;
   readonly inPopover: boolean;
+  readonly inset: number;
   readonly label: string;
   readonly leaf: boolean;
   readonly left: number;
@@ -131,12 +132,19 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       ) {
         const style = getComputedStyle(parent);
 
-        if (clips.has(style.overflowY) || clips.has(style.overflowX)) {
+        if (clips.has(style.overflowY)) {
           const parentBox = parent.getBoundingClientRect();
 
           bottom = Math.min(bottom, parentBox.bottom);
 
           top = Math.max(top, parentBox.top);
+        }
+
+        if (
+          parent.matches("[data-phonebar-tabs]") ||
+          parent.classList.contains("snap-x")
+        ) {
+          const parentBox = parent.getBoundingClientRect();
 
           right = Math.min(right, parentBox.right);
 
@@ -154,6 +162,10 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
+    const panelBox = document
+      .querySelector("#shell-panel")
+      ?.getBoundingClientRect();
+
     const pastInset = (
       info: RectInfo,
       shown: { left: number; right: number },
@@ -162,7 +174,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       !info.inPopover &&
       !Object.hasOwn(fullBleed, tag) &&
       !(shown.left <= 0.5 && shown.right >= viewportWidth - 0.5) &&
-      shown.right > viewportWidth - 8 + 0.5;
+      shown.right > viewportWidth - info.inset + 0.5;
 
     const inBarOf = (element: Element): boolean => {
       for (
@@ -240,21 +252,36 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
 
       const visible = visiblePart(element, glyphs ?? rect);
 
+      const wide = visiblePart(element, rect);
+
       if (
-        [visible.right <= visible.left, visible.bottom <= visible.top].some(
-          Boolean
-        )
+        [
+          visible.right <= visible.left,
+          visible.bottom <= visible.top,
+          wide.right <= 0,
+          wide.left >= viewportWidth,
+        ].some(Boolean)
       ) {
         continue;
       }
 
+      const inBar = inBarOf(element);
+
+      const fillsPanel =
+        panelBox !== undefined &&
+        Math.abs(visible.left - panelBox.left) <= 0.5 &&
+        Math.abs(visible.right - panelBox.right) <= 0.5;
+
       const info: RectInfo = {
         bottom: visible.bottom,
         height: rect.height,
-        inBar: inBarOf(element),
+        inBar,
         inDialog: element.closest("dialog") !== null,
         inGrid: element.closest('[role="grid"]') !== null,
         inPopover: element.closest("[popover]") !== null,
+        inset: [element.id === "shell-panel", inBar, fillsPanel].some(Boolean)
+          ? 8
+          : 16,
         label:
           element.getAttribute("aria-label") ??
           element.getAttribute("id") ??
@@ -274,16 +301,12 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       const liveRegion = element.getAttribute("aria-live") !== null;
 
       if (
-        [!liveRegion, pastViewport(visible), overflow.length < 12].every(
-          Boolean
-        )
+        [!liveRegion, pastViewport(wide), overflow.length < 12].every(Boolean)
       ) {
         overflow.push(info);
       }
 
-      if (
-        [pastInset(info, visible, tag), offenders.length < 12].every(Boolean)
-      ) {
+      if ([pastInset(info, wide, tag), offenders.length < 12].every(Boolean)) {
         offenders.push(info);
       }
 
@@ -482,7 +505,9 @@ const assertState = (
   }
 
   for (const rect of metrics.offenders) {
-    sink.push(`${width} ${state}: past viewport-8 ${describeRect(rect)}`);
+    sink.push(
+      `${width} ${state}: past viewport-${rect.inset} ${describeRect(rect)}`
+    );
   }
 
   if (width < 768) {
