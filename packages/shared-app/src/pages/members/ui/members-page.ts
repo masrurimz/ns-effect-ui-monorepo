@@ -6,6 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { MailWarning } from "lucide";
 
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
@@ -24,10 +25,9 @@ import {
   watchKeyboard,
 } from "../../../shared/device/index.ts";
 import {
-  BackButton,
   GroupedSeparator,
+  LucideIcon,
   Page,
-  PageTitle,
   PickerSelect,
   pickerSurface,
   roleLabel,
@@ -53,12 +53,9 @@ export const MembersPageModelSchema = Schema.Struct({
 
 export type MembersPageModel = typeof MembersPageModelSchema.Type;
 
-export const MembersEventsSchema = UiSchema.TaggedEnum({
-  RequestedClose: {},
-});
+export const MembersEventsSchema = UiSchema.TaggedEnum({});
 
 export const MembersMessageSchema = UiSchema.TaggedEnum({
-  ClickedBack: {},
   ClickedInvite: {},
   ClickedResend: {},
   ClickedRevoke: { id: Schema.String },
@@ -246,16 +243,27 @@ const InviteFormCard = (
 
 const ConfirmEmailCard = (h: Html.H<MembersPageMessage>) =>
   Card(h, { size: "list" }).children(
-    h.div.class("flex flex-col gap-4 p-4").children(
-      h.p.class("m-0 text-sm").children("Confirm your email to invite people."),
-      Button(h, {
-        onPress: MembersMessageSchema.ClickedResend(),
-        size: "touch-lg",
-        variant: "secondary",
-      })
-        .id("resend-confirmation-btn")
-        .children("Resend")
-    )
+    h.div
+      .class(
+        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
+      )
+      .children(
+        LucideIcon(h, {
+          class: "size-5 shrink-0 text-destructive",
+          icon: MailWarning,
+        }),
+        RowText(h, {
+          detail: "We sent a link to your inbox",
+          title: "Confirm your email to invite people.",
+        }),
+        Button(h, {
+          onPress: MembersMessageSchema.ClickedResend(),
+          size: "touch",
+          variant: "secondary",
+        })
+          .id("resend-confirmation-btn")
+          .children("Resend")
+      )
   );
 
 export const MembersPageNoDeps = Html.component({
@@ -309,7 +317,6 @@ export const MembersPageNoDeps = Html.component({
     ),
   ],
   update: {
-    ClickedBack: ($) => $.emit(MembersEventsSchema.RequestedClose()),
     ClickedInvite: ($) => {
       if ($.model.busy) {
         return $.model;
@@ -413,14 +420,7 @@ export const MembersPageNoDeps = Html.component({
 
     const { showConfirm, showForm, showPending } = sections;
 
-    return Page(h).children(
-      h.header.class("flex flex-col items-start gap-3").children(
-        BackButton(h, {
-          label: "Back to account",
-          onClick: MembersMessageSchema.ClickedBack(),
-        }),
-        PageTitle(h, "Members")
-      ),
+    return Page(h, { title: "Members" }).children(
       failed
         ? h.p
             .attr("role", "alert")

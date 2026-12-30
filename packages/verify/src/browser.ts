@@ -48,6 +48,10 @@ export const waitForSettledAnimations = async (page: Page): Promise<void> => {
         return true;
       }
 
+      if (animation.timeline !== document.timeline) {
+        return true;
+      }
+
       return animation.effect?.getComputedTiming().iterations === Infinity;
     })
   );

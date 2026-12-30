@@ -20,6 +20,20 @@ export const pickWorkspace = (
     Arr.findFirst(workspaces, (workspace) => workspace.roleKey === "chair")
   ) ?? workspaces[0];
 
+export const currentTenantIdFor = (
+  workspaces: readonly WorkspaceSummary[],
+  storedTenantId: string | undefined
+): string | null => {
+  if (
+    storedTenantId !== undefined &&
+    Arr.some(workspaces, (workspace) => workspace.tenantId === storedTenantId)
+  ) {
+    return storedTenantId;
+  }
+
+  return pickWorkspace(workspaces)?.tenantId ?? null;
+};
+
 export const storePickedWorkspace = (
   tokenStore: TokenStoreService,
   workspaces: readonly WorkspaceSummary[]

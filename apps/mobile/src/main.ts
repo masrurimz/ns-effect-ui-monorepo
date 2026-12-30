@@ -34,7 +34,9 @@ import {
   App,
   AppRoute,
   SharedDomainLayer,
+  SidebarPreference,
   TokenStore,
+  Viewport,
 } from "@ns-effect-ui/shared";
 import type {
   KeyboardState as SharedKeyboardState,
@@ -336,7 +338,7 @@ const handleActivityBackPressed = (
 
   const location = router.location();
 
-  if (location.index === 0 || Predicate.isTagged("Tasks")(location.route)) {
+  if (location.index === 0 || Predicate.isTagged("Home")(location.route)) {
     return;
   }
 
@@ -487,6 +489,9 @@ const AppLayer = Layer.mergeAll(
     Layer.provideMerge(routerLayer),
     Layer.provideMerge(platformLayer)
   )
+).pipe(
+  Layer.provideMerge(Viewport.layerNative),
+  Layer.provideMerge(SidebarPreference.layer)
 );
 
 MasonHost.run(App, Router.props(AppRoute), {

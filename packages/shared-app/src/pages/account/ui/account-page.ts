@@ -3,7 +3,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Check } from "lucide";
+import { Check, LogOut, MailWarning } from "lucide";
 
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
@@ -12,18 +12,16 @@ import { Switch } from "#ui/switch";
 import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import { SwitchWorkspace, WorkspacesQuery } from "../../../shared/api/index.ts";
 import type { WorkspacesView } from "../../../shared/api/index.ts";
-import { CurrentUserQuery, SignOut } from "../../../shared/auth/index.ts";
+import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import type { SessionUser } from "../../../shared/auth/index.ts";
 import { FetchSnapshot } from "../../../shared/device/index.ts";
 import {
-  BackButton,
   GroupedSeparator,
+  initialsFor,
   LucideIcon,
   Page,
-  PageTitle,
   roleLabel,
   RowText,
-  SectionTitle,
 } from "../../../shared/ui/blocks/index.ts";
 
 export const AccountPageModelSchema = Schema.Struct({
@@ -31,10 +29,17 @@ export const AccountPageModelSchema = Schema.Struct({
   notice: Schema.String,
 });
 
+export const AccountSectionSchema = Schema.Literals([
+  "profile",
+  "settings",
+  "workspaces",
+]);
+
+export type AccountSection = typeof AccountSectionSchema.Type;
+
 export const AccountEventsSchema = UiSchema.TaggedEnum({
   RequestedMembers: {},
-  RequestedTasks: {},
-  SignedOut: {},
+  RequestedSignOut: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
 });
@@ -43,11 +48,9 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
   ClickedMembers: {},
   ClickedResend: {},
   ClickedSignOut: {},
-  ClickedTasks: {},
   ClickedWorkspace: { tenantId: Schema.String },
   ResendFailed: {},
   ResendSucceeded: {},
-  SignOutSucceeded: {},
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
   WorkspaceSwitched: {},
@@ -97,7 +100,18 @@ const ProfileCard = (
       .children(
         user === null
           ? RowText(h, { detail: null, title: pending })
-          : RowText(h, { detail: user.email, title: user.name })
+          : h.div
+              .class(
+                "flex min-w-0 flex-1 flex-row flex-wrap items-center gap-3"
+              )
+              .children(
+                h.div
+                  .class(
+                    "flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-foreground"
+                  )
+                  .children(initialsFor(user.name)),
+                RowText(h, { detail: user.email, title: user.name })
+              )
       ),
     user === null || user.emailVerified ? null : GroupedSeparator(h),
     user === null || user.emailVerified
@@ -107,9 +121,13 @@ const ProfileCard = (
             "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
           )
           .children(
+            LucideIcon(h, {
+              class: "size-5 shrink-0 text-destructive",
+              icon: MailWarning,
+            }),
             RowText(h, {
-              detail: "Check your inbox for the link",
-              title: "Email not verified",
+              detail: "We sent a link to your inbox",
+              title: "Confirm your email",
             }),
             Button(h, {
               onPress: AccountMessageSchema.ClickedResend(),
@@ -171,6 +189,7 @@ export const AccountPageNoDeps = Html.component({
   props: Schema.Struct({
     compactMode: Schema.Boolean,
     hapticsEnabled: Schema.Boolean,
+    section: AccountSectionSchema,
   }),
   queries: {
     currentUser: {
@@ -205,17 +224,8 @@ export const AccountPageNoDeps = Html.component({
             )
           );
     },
-    ClickedSignOut: ($) =>
-      $.run(
-        SignOut.make({}).pipe(
-          Command.match({
-            onFailure: () => AccountMessageSchema.SignOutSucceeded(),
-            onSuccess: () => AccountMessageSchema.SignOutSucceeded(),
-          })
-        )
-      ),
+    ClickedSignOut: ($) => $.emit(AccountEventsSchema.RequestedSignOut()),
     ClickedMembers: ($) => $.emit(AccountEventsSchema.RequestedMembers()),
-    ClickedTasks: ($) => $.emit(AccountEventsSchema.RequestedTasks()),
     ClickedWorkspace: ($, { tenantId }) => {
       const current = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value.currentTenantId
@@ -237,7 +247,7 @@ export const AccountPageNoDeps = Html.component({
     ResendFailed: ($) =>
       $.evolve({ notice: "Could not send the email. Try again." }),
     ResendSucceeded: ($) => $.evolve({ notice: "Verification email sent." }),
-    SignOutSucceeded: ($) => $.emit(AccountEventsSchema.SignedOut()),
+
     ToggledCompactMode: ($, { checked }) =>
       $.emit(AccountEventsSchema.ToggledCompactMode({ checked })),
     ToggledHaptics: ($, { checked }) =>
@@ -252,42 +262,21 @@ export const AccountPageNoDeps = Html.component({
       AsyncResult.isSuccess(h.queries.snapshot) &&
       h.queries.snapshot.value.isNative;
 
-    return Page(h).children(
-      h.header.class("flex flex-col items-start gap-3").children(
-        BackButton(h, {
-          id: "back-to-tasks-btn",
-          label: "Back to tasks",
-          onClick: AccountMessageSchema.ClickedTasks(),
-        }),
-        PageTitle(h, "Account")
-      ),
-      h.section.class("flex flex-col gap-3").children(
-        SectionTitle(h, "Profile"),
-        AsyncResult.match(h.queries.currentUser, {
-          onFailure: () => ProfileCard(h, null, true),
-          onInitial: () => ProfileCard(h, null, false),
-          onSuccess: ({ value }) => ProfileCard(h, value, false),
-        }),
-        h.p
-          .attr("role", "status")
-          .class("m-0 text-sm text-muted-foreground")
-          .children(model.notice === "" ? null : model.notice)
-      ),
-      h.section.class("flex flex-col gap-3").children(
-        h.div
-          .class(
-            "flex min-h-11 flex-row flex-wrap items-center justify-between gap-x-3"
-          )
-          .children(
-            SectionTitle(h, "Workspaces"),
-            Button(h, {
-              onPress: AccountMessageSchema.ClickedMembers(),
-              size: "touch-link",
-              variant: "link",
-            })
-              .id("members-btn")
-              .children("Members")
-          ),
+    const { section } = h.props;
+
+    if (section === "workspaces") {
+      return Page(h, {
+        action: h.div.class("flex shrink-0").children(
+          Button(h, {
+            onPress: AccountMessageSchema.ClickedMembers(),
+            size: "touch",
+            variant: "secondary",
+          })
+            .id("members-btn")
+            .children("Members")
+        ),
+        title: "Workspaces",
+      }).children(
         AsyncResult.match(h.queries.workspaces, {
           onFailure: () =>
             WorkspacesNotice(h, "Could not load workspaces. Reload the page."),
@@ -297,10 +286,16 @@ export const AccountPageNoDeps = Html.component({
         h.p
           .attr("role", "alert")
           .class("m-0 text-sm text-destructive")
-          .children(model.error === "" ? null : model.error)
-      ),
-      h.section.class("flex flex-col gap-3").children(
-        SectionTitle(h, "Settings"),
+          .children(model.error === "" ? null : model.error),
+        h.p
+          .attr("role", "status")
+          .class("m-0 text-sm text-muted-foreground")
+          .children(model.notice === "" ? null : model.notice)
+      );
+    }
+
+    if (section === "settings") {
+      return Page(h, { title: "Settings" }).children(
         Card(h, { size: "list" }).children(
           vibrates
             ? SettingRow(h, {
@@ -322,7 +317,19 @@ export const AccountPageNoDeps = Html.component({
             title: "Compact list",
           })
         )
-      ),
+      );
+    }
+
+    return Page(h, { title: "Profile" }).children(
+      AsyncResult.match(h.queries.currentUser, {
+        onFailure: () => ProfileCard(h, null, true),
+        onInitial: () => ProfileCard(h, null, false),
+        onSuccess: ({ value }) => ProfileCard(h, value, false),
+      }),
+      h.p
+        .attr("role", "status")
+        .class("m-0 text-sm text-muted-foreground")
+        .children(model.notice === "" ? null : model.notice),
       Card(h, { size: "list" }).children(
         Button(h, {
           onPress: AccountMessageSchema.ClickedSignOut(),
@@ -331,6 +338,10 @@ export const AccountPageNoDeps = Html.component({
         })
           .id("sign-out-btn")
           .children(
+            LucideIcon(h, {
+              class: "size-5 shrink-0 text-destructive",
+              icon: LogOut,
+            }),
             h.span.class("font-semibold text-destructive").children("Sign out")
           )
       )

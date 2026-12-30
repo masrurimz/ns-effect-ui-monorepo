@@ -1,8 +1,20 @@
 import type { Task } from "@ns-effect-ui/domain";
 import { Array as Arr, DateTime, Order } from "effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
-export type DueGroupKey = "none" | "overdue" | "today" | "upcoming";
+export const TaskViewSchema = Schema.Literals([
+  "all",
+  "done",
+  "home",
+  "today",
+  "upcoming",
+]);
+
+export type TaskView = typeof TaskViewSchema.Type;
+
+export type DueGroupKey = "done" | "none" | "overdue" | "today" | "upcoming";
 
 export interface DueGroup {
   readonly key: DueGroupKey;
@@ -96,26 +108,20 @@ export const dueLabeller = (input: {
   const { locale, now, timeZone } = input;
   const today = wallDay(now, timeZone);
 
-  const year = DateTime.getPart(
-    DateTime.setZoneNamedUnsafe(now, timeZone),
-    "year"
-  );
-
   const time = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     timeZone,
   });
 
-  const nearDay = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
+  const weekday = new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: "short",
   });
 
-  const farDay = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
+  const monthDay = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
     timeZone,
   });
 
@@ -133,16 +139,149 @@ export const dueLabeller = (input: {
     }
 
     if (distance === 1) {
-      return { ...label, day: "Tomorrow" };
+      return { day: "Tomorrow", time: "" };
     }
 
-    const sameYear =
-      DateTime.getPart(DateTime.setZoneNamedUnsafe(dueAt, timeZone), "year") ===
-      year;
+    if (distance > 1) {
+      return { day: monthDay.format(date), time: "" };
+    }
 
-    return { ...label, day: (sameYear ? nearDay : farDay).format(date) };
+    return { ...label, day: weekday.format(date) };
   };
 };
+
+export interface ViewTasks {
+  readonly done: readonly Task[];
+  readonly groups: readonly DueGroup[];
+}
+
+export const tasksForView = (
+  grouped: GroupedTasks,
+  view: TaskView,
+  now: DateTime.Utc,
+  timeZone: string
+): ViewTasks => {
+  const groupOf = (key: DueGroupKey): DueGroup | undefined =>
+    Option.getOrUndefined(
+      Arr.findFirst(grouped.groups, (group) => group.key === key)
+    );
+
+  const present = (keys: readonly DueGroupKey[]): readonly DueGroup[] =>
+    Arr.flatMap(keys, (key) => {
+      const group = groupOf(key);
+
+      return group === undefined ? [] : [group];
+    });
+
+  if (view === "all") {
+    return { done: [], groups: grouped.groups };
+  }
+
+  if (view === "done") {
+    return { done: grouped.done, groups: [] };
+  }
+
+  if (view === "today") {
+    return { done: [], groups: present(["overdue", "today"]) };
+  }
+
+  if (view === "upcoming") {
+    return { done: [], groups: present(["upcoming"]) };
+  }
+
+  const todayDay = wallDay(now, timeZone);
+
+  const doneToday = Arr.filter(
+    grouped.done,
+    (task) =>
+      task.dueAt !== null &&
+      task.dueAt !== undefined &&
+      wallDay(task.dueAt, timeZone) === todayDay
+  );
+
+  const openToday = groupOf("today")?.tasks ?? [];
+
+  const merged = [
+    ...openToday,
+    ...Arr.sortWith(
+      doneToday,
+      (task) => task.dueAt?.epochMilliseconds ?? 0,
+      Order.Number
+    ),
+  ];
+
+  const todayGroup: readonly DueGroup[] =
+    merged.length === 0
+      ? []
+      : [{ key: "today", tasks: merged, title: "Today" }];
+
+  return {
+    done: [],
+    groups: [...present(["overdue"]), ...todayGroup, ...present(["none"])],
+  };
+};
+
+export interface HomeProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+export const homeProgress = (
+  grouped: GroupedTasks,
+  now: DateTime.Utc,
+  timeZone: string
+): HomeProgress | null => {
+  const due = Arr.flatMap(
+    tasksForView(grouped, "home", now, timeZone).groups,
+    (group) =>
+      group.key === "overdue" || group.key === "today" ? group.tasks : []
+  );
+
+  return due.length === 0
+    ? null
+    : {
+        done: Arr.filter(due, (task) => task.done).length,
+        total: due.length,
+      };
+};
+
+export const greetingFor = (
+  now: DateTime.Utc,
+  timeZone: string,
+  name: string | null
+): string => {
+  const hour = DateTime.getPart(
+    DateTime.setZoneNamedUnsafe(now, timeZone),
+    "hour"
+  );
+
+  let part = "evening";
+
+  if (hour < 12) {
+    part = "morning";
+  } else if (hour < 18) {
+    part = "afternoon";
+  }
+
+  const first = Option.getOrElse(
+    Arr.head(Str.split(Str.trim(name ?? ""), /\s+/u)),
+    () => ""
+  );
+
+  return first === "" ? `Good ${part}` : `Good ${part}, ${first}`;
+};
+
+export const dateLabelFor = (
+  now: DateTime.Utc,
+  timeZone: string,
+  locale: string | undefined
+): string =>
+  new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    timeZone,
+    weekday: "long",
+  }).format(DateTime.toDateUtc(now));
 
 export const taskSummary = (grouped: GroupedTasks): string => {
   const open = Arr.reduce(

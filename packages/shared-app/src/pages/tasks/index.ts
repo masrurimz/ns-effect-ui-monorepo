@@ -9,3 +9,5 @@ export { ToggleTaskCommand } from "./ui/toggle-task.ts";
 export { UndoWindow } from "./ui/undo-window.ts";
 
 export { TasksPageNoDeps } from "./ui/tasks-page.ts";
+
+export type { TaskView } from "./ui/tasks-page.ts";

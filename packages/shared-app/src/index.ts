@@ -30,7 +30,13 @@ import {
   SignInWithCode,
   SignOut,
 } from "./shared/auth/index.ts";
-import { FetchSnapshot, TriggerHaptic } from "./shared/device/index.ts";
+import {
+  FetchSnapshot,
+  FocusById,
+  ScrollShellTop,
+  SetSidebarClosed,
+  TriggerHaptic,
+} from "./shared/device/index.ts";
 
 export { APP_TITLE } from "./shared/ui/blocks/index.ts";
 
@@ -42,6 +48,12 @@ export {
 export { FetchSnapshot } from "./shared/device/snapshot.ts";
 
 export { TriggerHaptic } from "./shared/device/haptic.ts";
+
+export { SidebarPreference } from "./shared/device/sidebar-preference.ts";
+
+export { Viewport } from "./shared/device/viewport.ts";
+
+export type { ViewportState } from "./shared/device/viewport.ts";
 
 export { Insets } from "./shared/device/insets.ts";
 
@@ -128,6 +140,9 @@ export type { AppMessage, AppModel } from "./app/app.ts";
 export const SharedDomainLayer = Layer.mergeAll(
   FetchSnapshot.layer,
   TriggerHaptic.layer,
+  FocusById.layer,
+  ScrollShellTop.layer,
+  SetSidebarClosed.layer,
   SessionQuery.layer,
   TasksQuery.layer,
   WorkspacesQuery.layer,
@@ -142,13 +157,13 @@ export const SharedDomainLayer = Layer.mergeAll(
   ResetPassword.layer,
   ResendVerification.layer,
   SignOut.layer,
+  RefreshCurrentUser.layer,
   VerifyEmailQuery.layer,
   InvitePreviewQuery.layer,
   InviteMember.layer,
   RevokeInvite.layer,
   AcceptInvite.layer,
   CurrentUserQuery.layer,
-  RefreshCurrentUser.layer,
   CreateTaskCommand.layer,
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,

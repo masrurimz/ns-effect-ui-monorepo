@@ -23,7 +23,11 @@ const loadError = "Could not load workspaces. Reload the page.";
 
 const loading = "Loading workspaces…";
 
-const props = { compactMode: false, hapticsEnabled: false };
+const props = {
+  compactMode: false,
+  hapticsEnabled: false,
+  section: "workspaces" as const,
+};
 
 const services = Layer.mergeAll(
   CurrentUserQuery.layer,

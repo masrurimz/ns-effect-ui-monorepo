@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 
+import { hueClasses } from "../packages/shared-app/src/shared/lib/hue.ts";
 import {
   appHue,
   chartDefaultsPath,
@@ -107,6 +108,12 @@ const textOn: readonly (readonly [PaletteRole, readonly PaletteRole[]])[] = [
 
 it("matches the generated stylesheet", () => {
   expect(readFileSync(palettePath, "utf-8")).toBe(renderPalettes());
+});
+
+it("offers a workspace exactly the hues the stylesheet defines", () => {
+  expect(hueClasses.toSorted()).toEqual(
+    hueNames.map((name) => `hue-${name}`).toSorted()
+  );
 });
 
 it("matches the generated chart defaults", () => {

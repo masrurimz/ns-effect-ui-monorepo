@@ -10,7 +10,9 @@ import {
   App,
   AppRoute,
   SharedDomainLayer,
+  SidebarPreference,
   TokenStore,
+  Viewport,
 } from "@ns-effect-ui/shared";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
@@ -73,12 +75,39 @@ const authClientLayer = AuthClient.layer.pipe(
   Layer.provideMerge(clientSupport)
 );
 
+const readSidebarClosed = (): boolean => {
+  try {
+    return globalThis.localStorage.getItem("app-sidebar-closed") === "true";
+  } catch {
+    return false;
+  }
+};
+
+const writeSidebarClosed = (closed: boolean): void => {
+  Effect.runSync(
+    Effect.sync(() => {
+      if (closed) {
+        globalThis.localStorage.setItem("app-sidebar-closed", "true");
+      } else {
+        globalThis.localStorage.removeItem("app-sidebar-closed");
+      }
+    }).pipe(Effect.ignore)
+  );
+};
+
+const sidebarPreferenceLayer = SidebarPreference.layerWith(
+  readSidebarClosed(),
+  writeSidebarClosed
+);
+
 const AppLayer = SharedDomainLayer.pipe(
   Layer.provideMerge(apiClientLayer),
   Layer.provideMerge(authClientLayer),
   Layer.provideMerge(layerWeb),
   Layer.provideMerge(keyboardLayerWeb),
   Layer.provideMerge(Insets.layerWeb),
+  Layer.provideMerge(Viewport.layerWeb),
+  Layer.provideMerge(sidebarPreferenceLayer),
   Layer.provideMerge(BrowserRouter.layer({ routes: AppRoute }))
 );
 

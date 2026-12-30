@@ -12,7 +12,8 @@ import { X } from "lucide";
 
 import { Button } from "#ui/button";
 
-import { TasksQuery, WorkspacesQuery } from "../../../shared/api/index.ts";
+import { TasksQuery } from "../../../shared/api/index.ts";
+import { CurrentUserQuery } from "../../../shared/auth/index.ts";
 import {
   browserViewport,
   FetchSnapshot,
@@ -21,7 +22,6 @@ import {
 import type { Snapshot } from "../../../shared/device/index.ts";
 import {
   APP_TITLE,
-  BackButton,
   dueDraftForValue,
   isCompact,
   LucideIcon,
@@ -35,9 +35,9 @@ import {
 } from "../../../shared/ui/blocks/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
+import { TaskViewSchema } from "./task-groups.ts";
 import {
   HomeMain,
-  NewTaskFab,
   priorities,
   priorityLabel,
   TaskStatus,
@@ -47,43 +47,45 @@ import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 import { ToggleTaskCommand } from "./toggle-task.ts";
 
+export type { TaskView } from "./task-groups.ts";
+
 export const TasksPagePropsSchema = Schema.Struct({
   compactMode: Schema.Boolean,
   composerOpen: Schema.Boolean,
+  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
   draftTitle: Schema.String,
   hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
+  newInHeader: Schema.Boolean,
   priorityOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
   undoTitle: Schema.NullOr(Schema.String),
+  view: TaskViewSchema,
 });
 
 export const TasksPageModelSchema = Schema.Struct({
-  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
   draftDueDate: Schema.NullOr(Schema.DateTimeUtc),
   draftDueMonth: Schema.DateTimeUtc,
   draftDueTime: Schema.NullOr(TimeOfDay),
-  doneOpen: Schema.Boolean,
   dueOpen: Schema.Boolean,
+  justFinishedTaskId: Schema.NullOr(Schema.String),
   keyboardHeight: Schema.Finite,
-  quickTitle: Schema.String,
   tagQuery: Schema.String,
 });
 
 export const TasksPageEventsSchema = UiSchema.TaggedEnum({
-  ClickedOpenAccount: {},
-  ClickedOpenCharts: {},
   ClickedOpenComposer: { title: Schema.String },
   ClickedSyncFeed: {},
   ClickedUndo: {},
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
   FailedTask: { reason: Schema.String },
+  PickedDraftDueAt: { value: Schema.NullOr(Schema.DateTimeUtc) },
   PickedDraftTag: { value: Schema.String },
   RequestedCloseComposer: {},
   RequestedClosePriority: {},
@@ -119,31 +121,6 @@ const composerCancelMessage = (input: {
   }
 
   return TasksPageMessageSchema.RequestedCloseComposer();
-};
-
-const currentWorkspaceHeader = (
-  view: {
-    readonly currentTenantId: string | null;
-    readonly workspaces: readonly {
-      readonly name: string;
-      readonly tenantId: string;
-    }[];
-  } | null
-) => {
-  const current =
-    view === null
-      ? undefined
-      : Option.getOrUndefined(
-          Arr.findFirst(
-            view.workspaces,
-            (workspace) => workspace.tenantId === view.currentTenantId
-          )
-        );
-
-  return {
-    name: current?.name ?? "",
-    show: view !== null && view.workspaces.length >= 2 && current !== undefined,
-  };
 };
 
 const presentationForSnapshot = (snapshot: Snapshot | null) => {
@@ -188,6 +165,10 @@ export const TasksPageNoDeps = Html.component({
   name: "TasksPage",
   props: TasksPagePropsSchema,
   queries: {
+    currentUser: {
+      args: () => ({ cycle: 0 }),
+      query: CurrentUserQuery,
+    },
     snapshot: {
       args: ({ props }) => ({ cycle: props.syncCycle }),
       query: FetchSnapshot,
@@ -195,10 +176,6 @@ export const TasksPageNoDeps = Html.component({
     tasks: {
       args: () => ({}),
       query: TasksQuery,
-    },
-    workspaces: {
-      args: () => ({ cycle: 0 }),
-      query: WorkspacesQuery,
     },
   },
 }).make({
@@ -214,14 +191,12 @@ export const TasksPageNoDeps = Html.component({
     return [Head.title(APP_TITLE)];
   },
   init: () => ({
-    draftDueAt: null,
     draftDueDate: null,
     draftDueMonth: epochMonth,
     draftDueTime: null,
-    doneOpen: false,
     dueOpen: false,
+    justFinishedTaskId: null,
     keyboardHeight: 0,
-    quickTitle: "",
     tagQuery: "",
   }),
   subscriptions: () => [
@@ -233,16 +208,8 @@ export const TasksPageNoDeps = Html.component({
     ),
   ],
   update: {
-    ClickedOpenAccount: ($) =>
-      $.emit(TasksPageEventsSchema.ClickedOpenAccount()),
-    ClickedOpenCharts: ($) => $.emit(TasksPageEventsSchema.ClickedOpenCharts()),
     ClickedOpenComposer: ($) =>
-      $.emit(
-        TasksPageEventsSchema.ClickedOpenComposer({
-          title: Str.trim($.model.quickTitle),
-        })
-      ).evolve({ quickTitle: "" }),
-    ClickedToggleDone: ($) => $.evolve({ doneOpen: (open) => !open }),
+      $.emit(TasksPageEventsSchema.ClickedOpenComposer({ title: "" })),
     ClickedUndo: ($) => $.emit(TasksPageEventsSchema.ClickedUndo()),
     ClickedSyncFeed: ($) =>
       $.run(RefreshTasksCommand.make()).emit(
@@ -251,8 +218,7 @@ export const TasksPageNoDeps = Html.component({
     CommittedDraftDueDate: ($, { now, timeZone, value }) => {
       const draft = dueDraftForValue(value, timeZone, now);
 
-      return $.evolve({
-        draftDueAt: value,
+      return $.emit(TasksPageEventsSchema.PickedDraftDueAt({ value })).evolve({
         draftDueDate: draft.date,
         draftDueMonth: draft.month,
         draftDueTime: draft.time,
@@ -261,7 +227,6 @@ export const TasksPageNoDeps = Html.component({
     },
     CreatedTask: ($) =>
       $.emit(TasksPageEventsSchema.CreatedTask()).evolve({
-        draftDueAt: null,
         draftDueDate: null,
         draftDueMonth: epochMonth,
         draftDueTime: null,
@@ -269,14 +234,6 @@ export const TasksPageNoDeps = Html.component({
       }),
     DeletedTask: ($, { id, title }) =>
       $.emit(TasksPageEventsSchema.DeletedTask({ id, title })),
-    FailedQuickAdd: ($, { title }) =>
-      $.emit(
-        TasksPageEventsSchema.FailedTask({
-          reason: "The task could not be created.",
-        })
-      ).evolve({
-        quickTitle: (current) => (current === "" ? title : current),
-      }),
     FailedTask: ($, { reason }) =>
       $.emit(TasksPageEventsSchema.FailedTask({ reason })),
     KeyboardChanged: ($, { height, visible }) =>
@@ -288,7 +245,6 @@ export const TasksPageNoDeps = Html.component({
     PickedDueDraftDay: ($) => $.model,
     RequestedCloseComposer: ($) =>
       $.emit(TasksPageEventsSchema.RequestedCloseComposer()).evolve({
-        draftDueAt: null,
         draftDueDate: null,
         draftDueMonth: epochMonth,
         draftDueTime: null,
@@ -296,7 +252,7 @@ export const TasksPageNoDeps = Html.component({
         tagQuery: "",
       }),
     RequestedCloseDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+      const draft = dueDraftForValue($.props.draftDueAt, timeZone, now);
 
       return $.evolve({
         draftDueDate: draft.date,
@@ -312,7 +268,7 @@ export const TasksPageNoDeps = Html.component({
         tagQuery: "",
       }),
     RequestedOpenDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+      const draft = dueDraftForValue($.props.draftDueAt, timeZone, now);
 
       return $.evolve({
         draftDueDate: draft.date,
@@ -337,7 +293,7 @@ export const TasksPageNoDeps = Html.component({
 
       return $.run(
         CreateTaskCommand.make({
-          dueAt: $.model.draftDueAt,
+          dueAt: $.props.draftDueAt,
           priority: $.props.draftPriority,
           tag,
           title,
@@ -352,38 +308,27 @@ export const TasksPageNoDeps = Html.component({
         )
       );
     },
-    SubmittedQuickAdd: ($) => {
-      const title = Str.trim($.model.quickTitle);
+    ToggledTask: ($, { id }) => {
+      const toggle = ToggleTaskCommand.make({ id }).pipe(
+        Command.match({
+          onFailure: () =>
+            TasksPageMessageSchema.FailedTask({
+              reason: "The task could not be updated.",
+            }),
+          onSuccess: () => TasksPageMessageSchema.UpdatedTask(),
+        })
+      );
 
-      return title === ""
-        ? $.model
-        : $.evolve({ quickTitle: "" }).run(
-            CreateTaskCommand.make({
-              dueAt: null,
-              priority: "normal",
-              tag: defaultTag,
-              title,
-            }).pipe(
-              Command.match({
-                onFailure: () =>
-                  TasksPageMessageSchema.FailedQuickAdd({ title }),
-                onSuccess: () => TasksPageMessageSchema.CreatedTask(),
-              })
-            )
-          );
+      const current = AsyncResult.isSuccess($.queries.tasks)
+        ? Arr.findFirst($.queries.tasks.value, (task) => task.id === id)
+        : Option.none();
+
+      const finishing = Option.isSome(current) && !current.value.done;
+
+      return $.run(toggle).evolve({
+        justFinishedTaskId: finishing ? id : null,
+      });
     },
-    ToggledTask: ($, { id }) =>
-      $.run(
-        ToggleTaskCommand.make({ id }).pipe(
-          Command.match({
-            onFailure: () =>
-              TasksPageMessageSchema.FailedTask({
-                reason: "The task could not be updated.",
-              }),
-            onSuccess: () => TasksPageMessageSchema.UpdatedTask(),
-          })
-        )
-      ),
     UpdatedDraftTag: ($, { value }) =>
       $.emit(TasksPageEventsSchema.UpdatedDraftTag({ value })),
     UpdatedDraftTitle: ($, { value }) =>
@@ -395,7 +340,6 @@ export const TasksPageNoDeps = Html.component({
       }),
     UpdatedDueDraftMonth: ($, { month }) => $.evolve({ draftDueMonth: month }),
     UpdatedDueDraftTime: ($, { time }) => $.evolve({ draftDueTime: time }),
-    UpdatedQuickTitle: ($, { value }) => $.evolve({ quickTitle: value }),
     UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),
     UpdatedTask: ($) => $.emit(TasksPageEventsSchema.UpdatedTask()),
   },
@@ -413,12 +357,20 @@ export const TasksPageNoDeps = Html.component({
         items: [],
         loaded: false,
       }),
-      onSuccess: ({ value }) => ({
-        error: h.props.taskError,
-        failed: false,
-        items: value,
-        loaded: true,
-      }),
+      onSuccess: ({ value, waiting }) =>
+        waiting
+          ? {
+              error: h.props.taskError,
+              failed: false,
+              items: [],
+              loaded: false,
+            }
+          : {
+              error: h.props.taskError,
+              failed: false,
+              items: value,
+              loaded: true,
+            },
     });
 
     const hidden = new Set(h.props.hiddenTaskIds);
@@ -444,13 +396,11 @@ export const TasksPageNoDeps = Html.component({
     const tasksLoading =
       !taskList.loaded && AsyncResult.isWaiting(h.queries.tasks);
 
-    const workspacesView = AsyncResult.match(h.queries.workspaces, {
+    const userName = AsyncResult.match(h.queries.currentUser, {
       onFailure: () => null,
       onInitial: () => null,
-      onSuccess: ({ value }) => value,
+      onSuccess: ({ value }) => value?.name ?? null,
     });
-
-    const workspaceHeader = currentWorkspaceHeader(workspacesView);
 
     const taskStatus = TaskStatus(h, {
       failed: taskList.failed,
@@ -478,28 +428,20 @@ export const TasksPageNoDeps = Html.component({
               ? h.div
                   .class("flex min-h-14 flex-wrap items-center gap-2 py-1.5")
                   .children(
-                    h.div.class("flex flex-1").children(
-                      BackButton(h, {
-                        id: "back-composer-btn",
-                        label: "Back",
-                        onClick:
-                          TasksPageMessageSchema.RequestedCloseComposer(),
-                      })
-                    ),
                     h.h1
-                      .class("m-0 text-base font-semibold text-foreground")
+                      .class(
+                        "m-0 flex-1 text-bar-title font-semibold text-foreground"
+                      )
                       .children("New task"),
-                    h.div.class("flex flex-1 justify-end").children(
-                      Button(h, {
-                        props: {
-                          disabled: Str.trim(h.props.draftTitle).length === 0,
-                          type: "submit",
-                        },
-                        size: "touch",
-                      })
-                        .id("submit-task-btn")
-                        .children("Create task")
-                    )
+                    Button(h, {
+                      props: {
+                        disabled: Str.trim(h.props.draftTitle).length === 0,
+                        type: "submit",
+                      },
+                      size: "touch",
+                    })
+                      .id("submit-task-btn")
+                      .children("Create task")
                   )
               : h.div
                   .class("flex flex-row items-center justify-between")
@@ -614,7 +556,7 @@ export const TasksPageNoDeps = Html.component({
               open: model.dueOpen,
               surface,
               timeZone,
-              value: model.draftDueAt,
+              value: h.props.draftDueAt,
             })
           ),
         ...(phoneComposer
@@ -678,7 +620,9 @@ export const TasksPageNoDeps = Html.component({
     if (phoneComposer && h.props.composerOpen) {
       return scrollView().children(
         h.main
-          .class("mx-auto w-full max-w-2xl bg-background px-4 text-foreground")
+          .class(
+            "mx-auto w-full max-w-2xl bg-background px-4 pt-5 pb-28 text-foreground"
+          )
           .children(composerNode)
       );
     }
@@ -688,26 +632,23 @@ export const TasksPageNoDeps = Html.component({
         HomeMain(h, {
           compact: phoneComposer,
           compactRows: h.props.compactMode,
-          doneOpen: model.doneOpen,
+          justFinishedTaskId: model.justFinishedTaskId,
           loaded: taskList.loaded,
           locale,
+          newInHeader: h.props.newInHeader,
           now,
-          quickTitle: model.quickTitle,
           renderAll: renderAllRows,
           status: taskStatus,
           tasks,
           timeZone,
-          workspace: workspaceHeader.show ? workspaceHeader.name : "",
+          userName,
+          view: h.props.view,
         })
       ),
       UndoToast(h, {
-        bottom: h.props.insetBottom + 26,
-        compact: phoneComposer,
+        bottom: h.props.insetBottom + (h.props.newInHeader ? 26 : 130),
         title: h.props.undoTitle,
       }),
-      phoneComposer && tasks.length > 0
-        ? NewTaskFab(h, { bottom: h.props.insetBottom + 24 })
-        : null,
       composerNode
     );
   },

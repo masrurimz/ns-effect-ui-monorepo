@@ -1,33 +1,32 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Num from "effect/Number";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
-import {
-  ChartColumn,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  ListChecks,
-  Plus,
-  SlidersHorizontal,
-  UserRound,
-  X,
-} from "lucide";
-import type { IconNode } from "lucide";
+import { Check, ListChecks, Plus, X } from "lucide";
 
+import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
-import { Input, InputGroup, InputIcon } from "#ui/input";
-import { Kbd } from "#ui/kbd";
 import { Separator } from "#ui/separator";
 
-import { LucideIcon, PageTitle } from "../../../shared/ui/blocks/index.ts";
-import { dueLabeller, groupTasks, taskSummary } from "./task-groups.ts";
-import type { DueGroup, DueLabel, GroupedTasks } from "./task-groups.ts";
+import { LucideIcon, Page } from "../../../shared/ui/blocks/index.ts";
+import {
+  dateLabelFor,
+  dueLabeller,
+  greetingFor,
+  groupTasks,
+  homeProgress,
+  tasksForView,
+} from "./task-groups.ts";
+import type {
+  DueGroup,
+  DueLabel,
+  HomeProgress,
+  TaskView,
+  ViewTasks,
+} from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 
@@ -44,87 +43,73 @@ interface TaskListOptions {
   readonly compactRows: boolean;
   readonly dueLabel: (dueAt: DateTime.Utc) => DueLabel;
   readonly itemSize: number;
+  readonly justFinishedTaskId: string | null;
   readonly renderAll: boolean;
 }
 
-const TaskMeta = (
-  h: Html.H<TasksPageMessage>,
-  task: Task,
-  due: DueLabel | null,
-  overdue: boolean
-) => {
+const doneDotIndexes = [0, 1, 2, 3, 4, 5] as const;
+
+const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
   const tag = Str.trim(task.tag);
   const showPriority = task.priority !== "normal";
 
-  if (due === null && !showPriority && tag === "") {
+  if (!showPriority && tag === "") {
     return null;
   }
 
-  const priorityLooks = {
-    high: "font-semibold text-foreground",
-    normal: "",
-  } as const;
-
   return h.p
-    .class("m-0 text-sm leading-5 wrap-anywhere text-muted-foreground")
+    .class("m-0 text-detail wrap-anywhere text-muted-foreground")
     .children(
-      due === null
-        ? null
-        : h.span
-            .attr("data-overdue", String(overdue && !task.done))
-            .class("tabular-nums data-[overdue=true]:text-destructive")
-            .children(
-              h.span.class("sr-only").children("Due "),
-              due.day === null ? due.time : `${due.day}, ${due.time}`
-            ),
-      due !== null && (showPriority || tag !== "") ? " · " : null,
-      showPriority
-        ? h.span
-            .class(priorityLooks[task.priority === "high" ? "high" : "normal"])
-            .children(priorityLabel[task.priority])
-        : null,
+      showPriority ? h.span.children(priorityLabel[task.priority]) : null,
       showPriority && tag !== "" ? " · " : null,
       tag
     );
 };
 
+const dueLooks = {
+  hover:
+    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive",
+  swipe:
+    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive",
+} as const;
+
 const TaskDue = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   label: DueLabel,
-  overdue: boolean
+  options: { readonly overdue: boolean; readonly swipe: boolean }
 ) =>
   h.p
-    .attr("data-overdue", String(overdue && !task.done))
-    .class(
-      "m-0 flex shrink-0 flex-col text-end text-sm leading-5 whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive"
-    )
+    .attr("data-overdue", String(options.overdue && !task.done))
+    .class(dueLooks[options.swipe ? "swipe" : "hover"])
     .children(
       h.span.class("sr-only").children("Due "),
-      label.day === null ? null : h.span.children(`${label.day} `),
-      h.span.children(label.time)
+      label.day === null
+        ? null
+        : h.span.children(label.time === "" ? label.day : `${label.day}, `),
+      label.time === "" ? null : h.span.children(label.time)
     );
 
 const rowLooks = {
-  compact:
-    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-1",
+  compact: "relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
   regular:
-    "group/row flex min-w-0 flex-row flex-wrap items-center justify-end gap-x-3 px-4 py-2",
+    "relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
 } as const;
 
 const TaskRow = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   overdue: boolean,
-  { compact, compactRows, dueLabel }: TaskListOptions
+  { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
 ) => {
+  const justFinished = task.done && justFinishedTaskId === task.id;
+
   const due =
     task.dueAt === null || task.dueAt === undefined
       ? null
       : dueLabel(task.dueAt);
 
   const deleteButton = Button(h, {
-    class: compact ? "-me-3.5" : "-me-1.5",
     onPress: TasksPageMessageSchema.DeletedTask({
       id: task.id,
       title: task.title,
@@ -135,12 +120,17 @@ const TaskRow = (
     .attr("aria-label", `Delete ${task.title}`)
     .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
-  return h.div
+  const row = h.div
     .attr("data-task-row", "")
-    .class(rowLooks[compactRows ? "compact" : "regular"])
+    .class(
+      cn(
+        rowLooks[compactRows ? "compact" : "regular"],
+        compact ? "w-full shrink-0 snap-start" : "group/row"
+      )
+    )
     .children(
       Button(h, {
-        class: "min-w-0 shrink grow basis-40",
+        class: "min-w-0 shrink grow",
         onPress: TasksPageMessageSchema.ToggledTask({ id: task.id }),
         size: "touch-inline",
         variant: "bare",
@@ -148,13 +138,31 @@ const TaskRow = (
         .attr("aria-pressed", task.done ? "true" : "false")
         .children(
           h.span
-            .attr("data-done", String(task.done))
             .class(
-              "flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-input bg-transparent data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "relative flex size-6.5 shrink-0 items-center justify-center"
             )
             .children(
-              task.done
-                ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
+              h.span
+                .attr("data-done", String(task.done))
+                .attr("data-just-finished", String(justFinished))
+                .attr("data-task-circle", task.id)
+                .class(
+                  "relative flex size-full items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+                )
+                .children(
+                  task.done
+                    ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
+                    : null
+                ),
+              justFinished
+                ? Arr.map(doneDotIndexes, (index) =>
+                    h.span
+                      .key(`done-dot-${index}`)
+                      .attr("data-task-done-dot", "")
+                      .class(
+                        "pointer-events-none absolute top-1/2 start-1/2 size-1.75 rounded-full bg-primary"
+                      )
+                  )
                 : null
             ),
           h.div
@@ -163,26 +171,40 @@ const TaskRow = (
               h.p
                 .attr("data-done", String(task.done))
                 .class(
-                  "m-0 text-base leading-snug font-semibold break-words text-foreground data-[done=true]:font-normal data-[done=true]:text-muted-foreground data-[done=true]:line-through"
+                  "m-0 break-words text-row-title text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
                 )
                 .children(task.title),
-              TaskMeta(h, task, compact ? due : null, overdue)
+              TaskMeta(h, task)
             )
         ),
-      compact || due === null ? null : TaskDue(h, task, due, overdue),
+      due === null ? null : TaskDue(h, task, due, { overdue, swipe: compact }),
       compact
-        ? deleteButton
+        ? null
         : h.span
             .class(
-              "flex shrink-0 items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+              "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
             )
             .children(deleteButton)
+    );
+
+  if (!compact) {
+    return row;
+  }
+
+  return h.div
+    .class(
+      "flex min-w-0 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+    )
+    .children(
+      row,
+      h.div
+        .class("flex w-16 shrink-0 snap-end items-center justify-center")
+        .children(deleteButton)
     );
 };
 
 const separatorLooks = {
-  task: "ms-13",
-  underHeader: "ms-4",
+  task: "ms-13.5",
 } as const;
 
 const RowSeparator = (
@@ -223,57 +245,29 @@ const cardRowLook = (first: boolean, last: boolean): CardRowLook => {
 };
 
 const headerLooks = {
-  normal: "m-0 text-base leading-6 font-semibold text-foreground",
-  overdue: "m-0 text-base leading-6 font-semibold text-destructive",
+  normal: "m-0 text-section text-foreground",
+  overdue: "m-0 text-section text-destructive",
 } as const;
 
 const countLooks = {
-  normal: "text-sm tabular-nums text-muted-foreground",
-  overdue: "text-sm tabular-nums text-destructive",
+  normal: "text-count tabular-nums text-muted-foreground",
+  overdue: "text-count tabular-nums text-muted-foreground",
 } as const;
 
 const groupHeader = (h: Html.H<TasksPageMessage>, group: DueGroup) => {
   const tone = group.key === "overdue" ? "overdue" : "normal";
 
   return h.div
-    .class("flex flex-row items-baseline gap-2 pb-2.5")
+    .class("flex flex-row items-baseline gap-1.25 px-1 pb-2")
     .children(
       h.h2.class(headerLooks[tone]).children(group.title),
       h.span.class(countLooks[tone]).children(String(group.tasks.length))
     );
 };
 
-const doneToggle = (
-  h: Html.H<TasksPageMessage>,
-  count: number,
-  open: boolean
-) =>
-  h.div.class(cardRowLooks[cardRowLook(true, !open)]).children(
-    Button(h, {
-      onPress: TasksPageMessageSchema.ClickedToggleDone(),
-      size: "touch-row",
-      variant: "option",
-    })
-      .id("toggle-done-btn")
-      .attr("aria-expanded", open ? "true" : "false")
-      .attr("aria-label", `Done, ${count}`)
-      .children(
-        h.span
-          .class("min-w-0 flex-1 font-semibold text-foreground")
-          .children("Done"),
-        h.span
-          .class("text-sm text-muted-foreground tabular-nums")
-          .children(String(count)),
-        LucideIcon(h, {
-          class: "size-4 shrink-0 text-muted-foreground",
-          icon: open ? ChevronUp : ChevronDown,
-        })
-      )
-  );
-
 const spacedLooks = {
   first: "min-w-0",
-  spaced: "min-w-0 pt-6",
+  spaced: "min-w-0 pt-5.5",
 } as const;
 
 const spaced = (
@@ -282,62 +276,43 @@ const spaced = (
   row: ReturnType<typeof groupHeader>
 ) => h.div.class(spacedLooks[first ? "first" : "spaced"]).children(row);
 
-const homeRows = (
+const viewRows = (
   h: Html.H<TasksPageMessage>,
-  grouped: GroupedTasks,
-  doneOpen: boolean,
+  viewTasks: ViewTasks,
   options: TaskListOptions
 ): readonly HomeRow[] => {
   const taskRows = (
     tasks: readonly Task[],
-    overdue: boolean,
-    underHeader: boolean
+    overdue: boolean
   ): readonly HomeRow[] =>
     Arr.map(tasks, (task, index) => ({
       key: task.id,
-      view: () => {
-        const separator =
-          index === 0 && underHeader ? RowSeparator(h, "underHeader") : null;
-
-        return h.div
+      view: () =>
+        h.div
           .class(
-            cardRowLooks[
-              cardRowLook(
-                index === 0 && !underHeader,
-                index === tasks.length - 1
-              )
-            ]
+            cardRowLooks[cardRowLook(index === 0, index === tasks.length - 1)]
           )
           .children(
-            index === 0 ? separator : RowSeparator(h, "task"),
+            index === 0 ? null : RowSeparator(h, "task"),
             TaskRow(h, task, overdue, options)
-          );
-      },
+          ),
     }));
 
-  const open = Arr.flatMap(grouped.groups, (group, position) => [
+  const groups: readonly DueGroup[] =
+    viewTasks.done.length === 0
+      ? viewTasks.groups
+      : [
+          ...viewTasks.groups,
+          { key: "done", tasks: viewTasks.done, title: "Done" },
+        ];
+
+  return Arr.flatMap(groups, (group, position) => [
     {
       key: `group-${group.key}`,
       view: () => spaced(h, position === 0, groupHeader(h, group)),
     },
-    ...taskRows(group.tasks, group.key === "overdue", false),
+    ...taskRows(group.tasks, group.key === "overdue"),
   ]);
-
-  return grouped.done.length === 0
-    ? open
-    : [
-        ...open,
-        {
-          key: "group-done",
-          view: () =>
-            spaced(
-              h,
-              grouped.groups.length === 0,
-              doneToggle(h, grouped.done.length, doneOpen)
-            ),
-        },
-        ...(doneOpen ? taskRows(grouped.done, false, true) : []),
-      ];
 };
 
 const TaskList = (
@@ -371,53 +346,42 @@ const TaskList = (
       ),
   });
 
-const QuickAdd = (h: Html.H<TasksPageMessage>, title: string) =>
-  h.form
-    .id("quick-add")
-    .on("submit", TasksPageMessageSchema.SubmittedQuickAdd())
+export const NewTaskButton = (h: Html.H<TasksPageMessage>) =>
+  Button(h, {
+    onPress: TasksPageMessageSchema.ClickedOpenComposer(),
+    size: "touch",
+  })
+    .id("new-task-btn")
+    .attr("aria-label", "New task details")
     .children(
-      InputGroup(h, { size: "touch-lg" }).children(
-        InputIcon(h).children(
-          LucideIcon(h, {
-            class: "size-5 shrink-0 text-muted-foreground",
-            icon: Plus,
-          })
-        ),
-        Input(h, {
-          onUpdate: ({ value }) =>
-            TasksPageMessageSchema.UpdatedQuickTitle({ value }),
-          props: { value: title },
-          size: "grouped",
-        })
-          .id("quick-add-input")
-          .attrs({
-            "aria-label": "Add a task",
-            autocomplete: "off",
-            name: "quick-title",
-            placeholder: "Add a task",
-          }),
-        Kbd(h, { variant: "soft" })
-          .attr("aria-hidden", "true")
-          .children("Enter"),
-        Button(h, {
-          class: "me-2 ms-3 shrink-0",
-          onPress: TasksPageMessageSchema.ClickedOpenComposer(),
-          size: "touch",
-          variant: "ghost",
-        })
-          .id("new-task-btn")
-          .attr("aria-label", "New task details")
-          .children(
-            LucideIcon(h, {
-              class: "size-4 shrink-0",
-              icon: SlidersHorizontal,
-            }),
-            "Details"
-          )
-      )
+      LucideIcon(h, { class: "size-5 shrink-0", icon: Plus }),
+      "New task"
     );
 
-const EmptyHome = (h: Html.H<TasksPageMessage>, compact: boolean) =>
+const emptyCopy: Record<
+  TaskView,
+  { readonly sentence: string; readonly title: string }
+> = {
+  all: { sentence: "Add one to get started.", title: "No open tasks" },
+  done: {
+    sentence: "Finished tasks land here.",
+    title: "Nothing done yet",
+  },
+  home: {
+    sentence: "Add your first task and it shows up here.",
+    title: "Nothing to do yet",
+  },
+  today: {
+    sentence: "Upcoming has what is next.",
+    title: "Nothing due today",
+  },
+  upcoming: {
+    sentence: "Give a task a date and it shows here.",
+    title: "Nothing planned",
+  },
+};
+
+const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskView) =>
   h.section
     .id("tasks-empty")
     .class("flex flex-col items-center gap-2 px-4 py-24 text-center")
@@ -428,130 +392,83 @@ const EmptyHome = (h: Html.H<TasksPageMessage>, compact: boolean) =>
       }),
       h.h2
         .class("m-0 mt-2 text-lg leading-6 font-semibold")
-        .children("Nothing to do yet"),
+        .children(emptyCopy[view].title),
       h.p
         .class("m-0 text-base text-muted-foreground")
-        .children("Add your first task and it shows up here."),
-      compact
-        ? Button(h, {
-            class: "mt-4",
-            onPress: TasksPageMessageSchema.ClickedOpenComposer(),
-            size: "touch-lg",
-          })
-            .id("new-task-btn")
-            .attr("aria-label", "New task details")
-            .children(
-              LucideIcon(h, { class: "size-5 shrink-0", icon: Plus }),
-              "New task"
-            )
-        : null
+        .children(emptyCopy[view].sentence)
     );
 
-const ProgressCard = (
-  h: Html.H<TasksPageMessage>,
-  open: readonly Task[],
-  done: number
-) => {
-  const total = open.length + done;
+const ProgressCard = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
+  const { done, total } = progress;
 
-  const bar = (share: number) =>
-    h.div
-      .attr("aria-hidden", "true")
-      .class("h-2 w-full overflow-hidden rounded-full bg-secondary")
-      .children(
-        h.div
-          .class("h-full rounded-full bg-primary")
-          .style({ width: `${share * 100}%` })
-      );
+  const left = total - done;
+
+  const radius = 16;
+
+  const length = 2 * Math.PI * radius;
+
+  const share = total === 0 ? 0 : Math.min(done / total, 1);
+
+  const circle = { cx: "20", cy: "20", fill: "none", r: String(radius) };
+
+  const ring = h.svg
+    .attrs({
+      "aria-label": `${done} of ${total} done`,
+      role: "img",
+      viewBox: "0 0 40 40",
+    })
+    .class("size-12 shrink-0")
+    .children(
+      h.circle.attrs({
+        ...circle,
+        stroke: "var(--border)",
+        "stroke-width": "4",
+      }),
+      h.circle.attrs({
+        ...circle,
+        stroke: "var(--primary)",
+        "stroke-dasharray": `${length * share} ${length}`,
+        "stroke-linecap": "round",
+        "stroke-width": "4",
+        transform: "rotate(-90 20 20)",
+      })
+    );
 
   return Card(h, { size: "list" }).children(
-    h.div.class("px-5 py-5").children(
-      h.h2
-        .class("m-0 text-sm leading-5 font-normal text-muted-foreground")
-        .children("Progress"),
-      h.p
-        .id("task-progress")
-        .class("m-0 mt-0.5 text-2xl leading-8 font-semibold tabular-nums")
-        .children(`${done} of ${total} done`),
-      h.div.class("mt-3 mb-6").children(bar(done / total)),
-      h.h3
-        .class("m-0 mb-2 text-sm leading-5 font-semibold")
-        .children("Open by priority"),
-      ...Arr.map(priorities, (priority) => {
-        const count = Arr.filter(
-          open,
-          (task) => task.priority === priority
-        ).length;
-
-        return h.div
-          .key(priority)
-          .class("flex h-8 items-center gap-3 text-sm")
+    h.div
+      .class("flex min-w-0 flex-row items-center gap-4 px-4 py-3")
+      .children(
+        ring,
+        h.div
+          .class("flex min-w-0 flex-col")
           .children(
-            h.span.class("w-16 shrink-0").children(priorityLabel[priority]),
-            h.div
-              .class("min-w-0 flex-1")
+            h.p
+              .class("m-0 text-base leading-6 font-semibold text-foreground")
               .children(
-                bar(
-                  Num.divide(count, open.length).pipe(Option.getOrElse(() => 0))
-                )
+                left === 0 ? "All done for today" : `${left} left for today`
               ),
-            h.span
-              .class("w-6 shrink-0 text-end font-semibold tabular-nums")
-              .children(String(count))
-          );
-      })
-    )
+            h.p
+              .id("task-progress")
+              .class("m-0 text-sm leading-5 text-muted-foreground tabular-nums")
+              .children(`${done} of ${total} done`)
+          )
+      )
   );
 };
-
-const HeaderAction = (
-  h: Html.H<TasksPageMessage>,
-  options: {
-    readonly compact: boolean;
-    readonly icon: IconNode;
-    readonly id: string;
-    readonly label: string;
-    readonly onClick: TasksPageMessage;
-  }
-) =>
-  options.compact
-    ? Button(h, {
-        onPress: options.onClick,
-        size: "touch-icon",
-        variant: "surface",
-      })
-        .id(options.id)
-        .attr("aria-label", options.label)
-        .children(
-          LucideIcon(h, { class: "size-5 shrink-0", icon: options.icon })
-        )
-    : Button(h, {
-        onPress: options.onClick,
-        size: "touch",
-        variant: "secondary",
-      })
-        .id(options.id)
-        .attr("aria-label", options.label)
-        .children(options.label);
-
-const undoLooks = {
-  compact: "absolute start-4 end-23",
-  regular:
-    "pointer-events-none absolute inset-x-0 flex flex-row justify-center",
-} as const;
 
 export const UndoToast = (
   h: Html.H<TasksPageMessage>,
   options: {
     readonly bottom: number;
-    readonly compact: boolean;
     readonly title: string | null;
   }
 ) =>
   h.div
     .id("undo-toast")
     .attr("role", "status")
-    .class(undoLooks[options.compact ? "compact" : "regular"])
+    .class(
+      "pointer-events-none absolute inset-x-0 flex flex-row justify-center px-4"
+    )
     .style({ bottom: `${options.bottom}px` })
     .children(
       options.title === null
@@ -631,139 +548,107 @@ export const TaskStatus = (
     .children(message);
 };
 
-export const NewTaskFab = (
-  h: Html.H<TasksPageMessage>,
-  options: { readonly bottom: number }
-) =>
-  h.div
-    .class("absolute end-4 flex")
-    .style({ bottom: `${options.bottom}px` })
-    .children(
-      Button(h, {
-        onPress: TasksPageMessageSchema.ClickedOpenComposer(),
-        size: "phone-action",
-      })
-        .id("new-task-btn")
-        .attr("aria-label", "New task details")
-        .children(LucideIcon(h, { class: "size-6 shrink-0", icon: Plus }))
-    );
+const viewTitles: Record<TaskView, string> = {
+  all: "All tasks",
+  done: "Done",
+  home: "",
+  today: "Today",
+  upcoming: "Upcoming",
+};
 
-const HomeHeader = (
+const homeDate = (
   h: Html.H<TasksPageMessage>,
-  compact: boolean,
-  summary: string
+  options: {
+    readonly locale: string | undefined;
+    readonly now: DateTime.Utc;
+    readonly timeZone: string;
+  }
 ) =>
-  h.header
-    .class("flex flex-row flex-wrap items-start justify-between gap-3")
-    .children(
-      h.div
-        .class("flex min-w-0 grow basis-32 flex-col")
-        .children(
-          PageTitle(h, "Tasks"),
-          summary === ""
-            ? null
-            : h.p
-                .id("task-summary")
-                .class(
-                  "m-0 min-h-0 min-w-0 wrap-anywhere text-sm leading-5 text-muted-foreground"
-                )
-                .children(summary)
-        ),
-      h.div.class("flex shrink-0 flex-row items-center gap-2").children(
-        HeaderAction(h, {
-          compact,
-          icon: ChartColumn,
-          id: "open-charts-btn",
-          label: "Charts",
-          onClick: TasksPageMessageSchema.ClickedOpenCharts(),
-        }),
-        HeaderAction(h, {
-          compact,
-          icon: UserRound,
-          id: "open-account-btn",
-          label: "Account",
-          onClick: TasksPageMessageSchema.ClickedOpenAccount(),
-        })
-      )
-    );
+  h.p
+    .id("home-date")
+    .class("m-0 mt-0.5 min-w-0 wrap-anywhere text-body text-muted-foreground")
+    .children(dateLabelFor(options.now, options.timeZone, options.locale));
 
 export interface HomeOptions {
   readonly compact: boolean;
   readonly compactRows: boolean;
-  readonly doneOpen: boolean;
+  readonly justFinishedTaskId: string | null;
   readonly loaded: boolean;
   readonly locale: string | undefined;
+  readonly newInHeader: boolean;
   readonly now: DateTime.Utc;
-  readonly quickTitle: string;
   readonly renderAll: boolean;
   readonly status: ReturnType<typeof TaskStatus>;
   readonly tasks: readonly Task[];
   readonly timeZone: string;
-  readonly workspace: string;
+  readonly userName: string | null;
+  readonly view: TaskView;
 }
 
 export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
-  const { compact, locale, now, status, tasks, timeZone } = options;
+  const { compact, locale, now, status, tasks, timeZone, view } = options;
   const grouped = groupTasks(tasks, now, timeZone);
-
-  const summary = Arr.join(
-    Arr.filter(
-      [options.workspace, taskSummary(grouped)],
-      (part) => part !== ""
-    ),
-    " · "
-  );
+  const viewTasks = tasksForView(grouped, view, now, timeZone);
 
   const listOptions: TaskListOptions = {
     compact,
     compactRows: options.compactRows,
     dueLabel: dueLabeller({ locale, now, timeZone }),
-    itemSize: options.compactRows ? 53 : 65,
+    itemSize: options.compactRows ? 53 : 62,
+    justFinishedTaskId: options.justFinishedTaskId,
     renderAll: options.renderAll,
   };
 
+  const isEmpty = viewTasks.groups.length === 0 && viewTasks.done.length === 0;
+
   const list = h.div
-    .class("flex min-w-0 flex-col gap-6")
+    .class("flex min-w-0 flex-1 flex-col gap-6")
     .children(
-      compact ? null : QuickAdd(h, options.quickTitle),
       status === null ? null : Card(h, { size: "list" }).children(status),
-      options.loaded && status === null && tasks.length === 0
-        ? EmptyHome(h, compact)
-        : null,
-      tasks.length === 0
+      options.loaded && status === null && isEmpty ? EmptyView(h, view) : null,
+      isEmpty
         ? null
-        : TaskList(
-            h,
-            homeRows(h, grouped, options.doneOpen, listOptions),
-            listOptions
-          )
+        : TaskList(h, viewRows(h, viewTasks, listOptions), listOptions)
     );
 
-  const content = compact
-    ? list
-    : h.div
-        .class("flex min-w-0 flex-col items-start gap-8 lg:flex-row")
-        .children(
-          h.div.class("w-full min-w-0 flex-1 lg:w-auto").children(list),
-          tasks.length === 0
-            ? null
-            : h.aside.class("hidden w-80 shrink-0 lg:block").children(
-                ProgressCard(
-                  h,
-                  Arr.filter(tasks, (task) => !task.done),
-                  grouped.done.length
-                )
-              )
-        );
+  const todayProgress =
+    view === "home" ? homeProgress(grouped, now, timeZone) : null;
 
-  const mainLooks = {
-    compact:
-      "mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-5 bg-background px-4 pt-5 pb-28 text-foreground",
-    regular:
-      "mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-6 bg-background px-6 pt-7 pb-28 text-foreground lg:max-w-6xl lg:px-8",
-  } as const;
+  const progress =
+    todayProgress === null
+      ? null
+      : h.aside
+          .class("order-first w-full min-w-0 lg:order-2 lg:w-80 lg:shrink-0")
+          .children(ProgressCard(h, todayProgress));
 
-  return h.main
-    .class(mainLooks[compact ? "compact" : "regular"])
-    .children(HomeHeader(h, compact, summary), content);
+  const content =
+    view === "home"
+      ? h.div
+          .class("flex min-w-0 flex-col items-start gap-6 lg:flex-row lg:gap-8")
+          .children(
+            h.div
+              .class("order-2 w-full min-w-0 flex-1 lg:order-1")
+              .children(list),
+            progress
+          )
+      : list;
+
+  const action = options.newInHeader
+    ? h.div.class("flex shrink-0").children(NewTaskButton(h))
+    : undefined;
+
+  if (view === "home") {
+    return Page(h, {
+      action,
+      subtitle: homeDate(h, { locale, now, timeZone }),
+      title: greetingFor(now, timeZone, options.userName),
+      wide: true,
+    }).children(content);
+  }
+
+  return Page(h, {
+    action,
+    eyebrow: "Tasks",
+    title: viewTitles[view],
+  }).children(content);
 };

@@ -28,7 +28,7 @@ export const coverage: readonly Entry[] = [
     id: "web-adaptive-sweep",
     rule: "Home, account, the composer and pickers stay readable and reachable across widths, short windows, 400% zoom and 200% text.",
     sawFail:
-      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix. The sweep failed at 320 to 767px and the 1024 coarse cell with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split, and passed at dialog widths on the same stack. The UI audit also failed 81 named checks on inline picker panels inside the composer dialog before expansive pickers became contained, hit-testable popovers. The short window and 200% text cells failed 99 checks before the composer dialog scrolled and rows wrapped.",
+      "The Priority sheet measured 132px wide on a 390px viewport before the sheet width fix. The sweep failed at 320 to 767px and the 1024 coarse cell with 'saved tag SweepTag row not visible when the tag picker opens' before the sheet query split, and passed at dialog widths on the same stack. The UI audit also failed 81 named checks on inline picker panels inside the composer dialog before expansive pickers became contained, hit-testable popovers. The short window and 200% text cells failed 99 checks before the composer dialog scrolled and rows wrapped. Plants on Home (a 1200px nowrap line and a -me-10 card, uncommitted) were missed at 390 and 820 when overflow checks used boxes clipped by every scroll ancestor, and were reported as past viewport and past viewport-16 at both widths once horizontal clipping was scoped to the phone tab strip and the swipe task row. The 8px inset applies only to the shell panel edge and the phone bar dock; content inside the panel keeps 16px. With a private FONTCONFIG_FILE mapping Adwaita Sans and Inter to DejaVu Sans, the zoom400 cell failed at 320 with 'text cut Members' on the dashboard and 'text cut Workspaces' on the account page, both on the fixed-width phone tabs; after the tabs were sized to their labels the same cell passed with that font and at 200% text. A planted off-screen div (start-full in the phone bar, uncommitted) failed the 390 sweep in 13 states as 'past viewport div PlantedOverflow [390,501]' once overflow was recorded before off-screen elements were skipped; the plant was removed. A 9999 selector exits 1 naming the known selectors instead of passing with no cells, and a run with no cells fails the report. Removing the retry click in clickMenuItem made the 768 rail cell fail with 'missing surface: 768 menu All' on the base build, exposing the rail stack toggle that closed the menu on the pin click (finding 3); the handler setting the open id instead of toggling is the fix. The same failure also showed the opener's first click at rail width lands on the branch link, which navigates to the branch landing page where the pages trigger then exists, so the opener now prefers the pages trigger, clicks the branch link only when no trigger or expand button is present, then hovers the rendered pages trigger (the popover opens on hover; a press pins it within the kit 500ms patience and dismisses it after, so the sweep does not press the trigger at all) and requires the item visible with no retry.",
   },
   {
     check: {
@@ -186,7 +186,7 @@ export const coverage: readonly Entry[] = [
       "packages/verify/src/drivers/**",
     ],
     id: "create-task",
-    rule: "A new user signs up, creates a task that survives a reload and is stored, and Back from the composer and from charts returns to the task list without leaving the app.",
+    rule: "A new user signs up, creates a task that survives a reload and is stored, and Back from the composer and from charts (opened by clicking the Charts menu item by text) returns to the task list without leaving the app.",
     sawFail:
       "With Total tasks expected at 2 after the create, the journey failed at that step.",
   },
@@ -243,7 +243,7 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/tasks/**",
     ],
     id: "toggle-delete-task",
-    rule: "A returning user marks a task done, finds it in the folded Done list, brings it back with Undo after a delete, and deletes it from the list and the database.",
+    rule: "A returning user marks a task done, no longer sees the undated finished task on Home, finds it listed plainly in the Done view, brings it back with Undo after a delete, and deletes it from the list and the database.",
     sawFail:
       "With the row count expected at 1 after the delete, the journey failed at that step.",
   },
@@ -273,9 +273,34 @@ export const coverage: readonly Entry[] = [
       "packages/verify/src/drivers/**",
     ],
     id: "routing",
-    rule: "Typed routes drive the composer and charts: deep links and reloads restore the screen at /tasks/new and /charts, browser Back returns to /, and creating a task replaces the composer entry so Back does not reopen it.",
+    rule: "Typed routes drive the composer and charts: deep links and reloads restore the screen at /tasks/new and /charts, browser Back returns to /, and creating a task replaces the composer entry so Back does not reopen it. Menu clicks open /tasks/today from Tasks and /tasks/upcoming from Upcoming by name, a reload keeps /tasks/upcoming, Back returns to /tasks/today, and a closed sidebar stays closed (Open sidebar) after reload.",
     sawFail:
-      "Before routing the composer shared the / URL, so browser Back from the composer left the app to about:blank (measured on main), and the url steps expecting /tasks/new and / could not pass. The expectComposerDialog step failed at 1440px wide after opening from the task list: the composer rendered as a full page with no open dialog and no task list behind it while the snapshot query was pending, because presentation read width 0 before the snapshot arrived. A timed probe measured the same page presentation for about 150ms after reload at /tasks/new before the snapshot landed and flipped it to the dialog.",
+      "Before routing the composer shared the / URL, so browser Back from the composer left the app to about:blank (measured on main), and the url steps expecting /tasks/new and / could not pass. The expectComposerDialog step failed at 1440px wide after opening from the task list: the composer rendered as a full page with no open dialog and no task list behind it while the snapshot query was pending, because presentation read width 0 before the snapshot arrived. A timed probe measured the same page presentation for about 150ms after reload at /tasks/new before the snapshot landed and flipped it to the dialog. The rewritten journey failed on the pre-shell build at step 10 (click text Home, waiting for getByText('Home')), while the rewritten create-task journey passed on the same stack.",
+  },
+  {
+    check: { kind: "websweep" },
+    covers: [
+      "packages/shared-app/src/shared/ui/blocks/shell/**",
+      "packages/shared-app/src/shared/device/**",
+      "packages/shared-app/src/app/navigation/**",
+      "packages/shared-app/src/app/app.ts",
+    ],
+    id: "shell-menu",
+    rule: 'Every menu page (Home, Tasks All, Charts, Members, Account settings) is reachable by clicking its menu item at every width; the sidebar and the phone bar are never both visible; the current page is the only aria-current="page" among visible menu items. The sweep captures Home, Tasks All, Members, Account settings, the open menu sheet, the workspace switcher and search.',
+    sawFail:
+      "On the pre-shell build the rewritten sweep failed at every width with 'missing surface: <width> menu All' (38 failures; fit cells failed with 'missing surface: <width> menu Account'), while the coarse cell that never used the old header buttons still passed. Observed on run shellproof1 before the shell landed. The floating sidebar at tablet width had no Close sidebar button: the app Play test expecting it failed there before the fix and passes after, closing the floating sidebar and returning Open sidebar; a live browser check at 820px passed open, close visible, close, open again. The sweep now captures a floating state at 600 to 1023px that opens with Open sidebar and closes with Close sidebar. While the rail menu was open, both its trigger and the current row carried aria-current page (2 visible); the sidebar Play test counts exactly 1 in the open and closed rail and failed before the trigger stopped carrying it while open.",
+  },
+  {
+    check: { kind: "websweep" },
+    covers: [
+      "packages/shared-app/src/shared/ui/blocks/shell/**",
+      "packages/shared-app/src/shared/device/**",
+      "packages/shared-app/src/styles/**",
+    ],
+    id: "phone-bar-clearance",
+    rule: "At phone widths the last row of a long page can scroll clear of the bottom bar, the Undo toast does not cover the bar, and opening search with the keyboard (Control+K) and pressing Escape returns focus to the search trigger. Bar elements may float over content by design, but text inside the bar is still checked against other text in it.",
+    sawFail:
+      "On the pre-shell build the sweep failed at shell navigation ('missing surface: 320 menu All') before any phone-bar check ran, because the old app had no bottom bar and no menu to measure against. Observed on run shellproof1 before the shell landed.",
   },
   {
     check: { kind: "compiled", journeys: ["create-task", "routing"] },

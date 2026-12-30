@@ -1,8 +1,6 @@
 import * as Hash from "effect/Hash";
 
-const ownHue = "hue-violet";
-
-const otherHues = [
+const elsewhereHues = [
   "hue-blue",
   "hue-honey",
   "hue-indigo",
@@ -10,10 +8,27 @@ const otherHues = [
   "hue-slate",
 ] as const;
 
-export type HueClass = typeof ownHue | (typeof otherHues)[number];
+const ownHue = "hue-violet";
 
-/** The app's own workspace wears the app colour. Others hash over the remaining hues. */
-export const hueClassFor = (id: string): HueClass =>
-  id === ""
-    ? ownHue
-    : (otherHues[Math.abs(Hash.string(id)) % otherHues.length] ?? ownHue);
+export const hueClasses = [ownHue, ...elsewhereHues] as const;
+
+export type HueClass = (typeof hueClasses)[number];
+
+export const hueClassFor = (workspace: {
+  readonly roleKey: string | null;
+  readonly tenantId: string | null;
+}): HueClass => {
+  if (
+    workspace.tenantId === null ||
+    workspace.roleKey === null ||
+    workspace.roleKey === "chair"
+  ) {
+    return ownHue;
+  }
+
+  return (
+    elsewhereHues[
+      Math.abs(Hash.string(workspace.tenantId)) % elsewhereHues.length
+    ] ?? ownHue
+  );
+};
