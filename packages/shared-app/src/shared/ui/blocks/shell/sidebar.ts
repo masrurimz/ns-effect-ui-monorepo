@@ -627,7 +627,7 @@ const RailStack = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: "shrink-0 rounded-none",
+              class: "shrink-0",
               size: "bare-tile",
               variant: "bare",
             })
@@ -806,7 +806,9 @@ export const SidebarOpen = <Msg>(
         icon: Search,
       }),
       h.span
-        .class("min-h-0 flex-1 truncate text-start text-muted-foreground")
+        .class(
+          "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
+        )
         .children("Search or jump to"),
       Kbd(h, { variant: "soft" })
         .attr("aria-hidden", "true")
@@ -1027,26 +1029,33 @@ export const SidebarRail = <Msg>(
         ),
       h.div
         .class(
-          `flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto ${compact ? "gap-0" : "gap-1"}`
+          `flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto ${compact ? "gap-0" : "gap-3"}`
         )
         .onMount(
           ScrollCurrentIntoView({ current: currentLeafIdOf(options.groups) })
         )
         .children(
-          ...Arr.flatMap(options.groups, (group) =>
-            Arr.map(group.items, (node) =>
-              h.div
-                .key(node.id)
-                .class("flex flex-col items-center")
-                .children(
-                  RailNode(h, node, {
-                    compact,
-                    messages,
-                    railStackOpenId: options.railStackOpenId,
-                    touchTargets: options.touchTargets,
-                  })
+          ...Arr.map(options.groups, (group) =>
+            h.div
+              .key(group.label ?? "pages")
+              .class(
+                `flex flex-col items-center ${compact ? "gap-0" : "gap-1"}`
+              )
+              .children(
+                ...Arr.map(group.items, (node) =>
+                  h.div
+                    .key(node.id)
+                    .class("flex flex-col items-center")
+                    .children(
+                      RailNode(h, node, {
+                        compact,
+                        messages,
+                        railStackOpenId: options.railStackOpenId,
+                        touchTargets: options.touchTargets,
+                      })
+                    )
                 )
-            )
+              )
           )
         ),
       footerLink
