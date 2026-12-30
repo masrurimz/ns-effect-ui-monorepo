@@ -71,9 +71,11 @@ Check: `bun run test apps/api/test`
 ## 5. Shared app
 
 - `packages/shared-app/src/app/routes.ts`: the routes for your entity. Delete the charts route.
+- `packages/shared-app/src/app/navigation/spaces.ts`: the one menu tree every bar, sidebar, sheet and search list reads. Delete the charts entry with its route.
+- `scripts/palette.ts`: the brand colour is `appHue`. It writes `packages/shared-app/src/styles/palettes.css`.
 - `packages/shared-app/src/app/app.ts`: the model draft fields and messages for your entity. Delete the sample-only messages and handlers.
 - `packages/shared-app/src/pages/tasks/ui/tasks-page.ts`: the list page for your entity, with its composer and row actions.
-- `packages/shared-app/src/pages/tasks/ui/task-home.ts`: the home view with the rows, the quick add field and the progress card. Delete the progress card and the charts button.
+- `packages/shared-app/src/pages/tasks/ui/task-home.ts`: the home view with the rows, the quick add field and the progress card. Delete the progress card.
 - `packages/shared-app/src/pages/tasks/ui/tasks-page-message.ts`: the page messages.
 - `packages/shared-app/src/pages/tasks/ui/task-groups.ts`: the due date groups. Delete this file and its test when your entity has no due date.
 - `packages/shared-app/src/pages/tasks/ui/undo-window.ts`: the wait before a delete is final. Keep it for any entity.

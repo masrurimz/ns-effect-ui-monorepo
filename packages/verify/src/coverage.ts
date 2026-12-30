@@ -186,7 +186,7 @@ export const coverage: readonly Entry[] = [
       "packages/verify/src/drivers/**",
     ],
     id: "create-task",
-    rule: "A new user signs up, creates a task that survives a reload and is stored, and Back from the composer and from charts returns to the task list without leaving the app.",
+    rule: "A new user signs up, creates a task that survives a reload and is stored, and Back from the composer and from charts (opened by clicking the Charts menu item by text) returns to the task list without leaving the app.",
     sawFail:
       "With Total tasks expected at 2 after the create, the journey failed at that step.",
   },
@@ -243,7 +243,7 @@ export const coverage: readonly Entry[] = [
       "packages/db/src/tasks/**",
     ],
     id: "toggle-delete-task",
-    rule: "A returning user marks a task done, finds it in the folded Done list, brings it back with Undo after a delete, and deletes it from the list and the database.",
+    rule: "A returning user marks a task done, no longer sees the undated finished task on Home, finds it listed plainly in the Done view, brings it back with Undo after a delete, and deletes it from the list and the database.",
     sawFail:
       "With the row count expected at 1 after the delete, the journey failed at that step.",
   },
@@ -273,9 +273,34 @@ export const coverage: readonly Entry[] = [
       "packages/verify/src/drivers/**",
     ],
     id: "routing",
-    rule: "Typed routes drive the composer and charts: deep links and reloads restore the screen at /tasks/new and /charts, browser Back returns to /, and creating a task replaces the composer entry so Back does not reopen it.",
+    rule: "Typed routes drive the composer and charts: deep links and reloads restore the screen at /tasks/new and /charts, browser Back returns to /, and creating a task replaces the composer entry so Back does not reopen it. Menu clicks open /tasks/today from Tasks and /tasks/upcoming from Upcoming by name, a reload keeps /tasks/upcoming, Back returns to /tasks/today, and a closed sidebar stays closed (Open sidebar) after reload.",
     sawFail:
-      "Before routing the composer shared the / URL, so browser Back from the composer left the app to about:blank (measured on main), and the url steps expecting /tasks/new and / could not pass. The expectComposerDialog step failed at 1440px wide after opening from the task list: the composer rendered as a full page with no open dialog and no task list behind it while the snapshot query was pending, because presentation read width 0 before the snapshot arrived. A timed probe measured the same page presentation for about 150ms after reload at /tasks/new before the snapshot landed and flipped it to the dialog.",
+      "Before routing the composer shared the / URL, so browser Back from the composer left the app to about:blank (measured on main), and the url steps expecting /tasks/new and / could not pass. The expectComposerDialog step failed at 1440px wide after opening from the task list: the composer rendered as a full page with no open dialog and no task list behind it while the snapshot query was pending, because presentation read width 0 before the snapshot arrived. A timed probe measured the same page presentation for about 150ms after reload at /tasks/new before the snapshot landed and flipped it to the dialog. The rewritten journey failed on the pre-shell build at step 10 (click text Home, waiting for getByText('Home')), while the rewritten create-task journey passed on the same stack.",
+  },
+  {
+    check: { kind: "websweep" },
+    covers: [
+      "packages/shared-app/src/shared/ui/blocks/shell/**",
+      "packages/shared-app/src/shared/device/**",
+      "packages/shared-app/src/app/navigation/**",
+      "packages/shared-app/src/app/app.ts",
+    ],
+    id: "shell-menu",
+    rule: 'Every menu page (Home, Tasks All, Charts, Members, Account settings) is reachable by clicking its menu item at every width; the sidebar and the phone bar are never both visible; the current page is the only aria-current="page" among visible menu items. The sweep captures Home, Tasks All, Members, Account settings, the open menu sheet, the workspace switcher and search.',
+    sawFail:
+      "On the pre-shell build the rewritten sweep failed at every width with 'missing surface: <width> menu All' (38 failures; fit cells failed with 'missing surface: <width> menu Account'), while the coarse cell that never used the old header buttons still passed. Observed on run shellproof1 before the shell landed.",
+  },
+  {
+    check: { kind: "websweep" },
+    covers: [
+      "packages/shared-app/src/shared/ui/blocks/shell/**",
+      "packages/shared-app/src/shared/device/**",
+      "packages/shared-app/src/styles/**",
+    ],
+    id: "phone-bar-clearance",
+    rule: "At phone widths the last row of a long page can scroll clear of the bottom bar, the Undo toast does not cover the bar, and opening search with the keyboard (Control+K) and pressing Escape returns focus to the search trigger. Bar elements may float over content by design, but text inside the bar is still checked against other text in it.",
+    sawFail:
+      "On the pre-shell build the sweep failed at shell navigation ('missing surface: 320 menu All') before any phone-bar check ran, because the old app had no bottom bar and no menu to measure against. Observed on run shellproof1 before the shell landed.",
   },
   {
     check: { kind: "compiled", journeys: ["create-task", "routing"] },
