@@ -2,6 +2,7 @@ import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
 import { Check } from "lucide";
 
+import { hueClassFor } from "#lib/hue";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
@@ -11,12 +12,16 @@ import { initialsFor } from "./shell-types.ts";
 
 export const WorkspaceTile = <Msg>(
   h: Html.H<Msg>,
-  options: { readonly name: string; readonly small?: boolean | undefined }
+  options: {
+    readonly name: string;
+    readonly small?: boolean | undefined;
+    readonly tenantId?: string | undefined;
+  }
 ) =>
   h.span
     .attr("aria-hidden", "true")
     .class(
-      `grid shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground ${options.small === true ? "size-8 text-xs" : "size-9"}`
+      `grid shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground ${options.tenantId === undefined ? "" : hueClassFor(options.tenantId)} ${options.small === true ? "size-8 text-xs" : "size-9"}`
     )
     .children(initialsFor(options.name));
 
@@ -72,7 +77,11 @@ export const SwitcherContent = <Msg>(
           })
             .attr("aria-current", workspace.current ? "true" : undefined)
             .children(
-              WorkspaceTile(h, { name: workspace.name, small: true }),
+              WorkspaceTile(h, {
+                name: workspace.name,
+                small: true,
+                tenantId: workspace.tenantId,
+              }),
               h.span
                 .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
                 .children(

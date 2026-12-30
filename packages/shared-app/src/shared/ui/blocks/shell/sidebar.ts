@@ -63,13 +63,16 @@ const navLinkAttrs = <Msg>(
       preventDefault: true,
     });
 
-interface LeafLinkOptions<Msg> {
+export interface LeafLinkOptions<Msg> {
   readonly leaf: ShellLeaf;
   readonly messages: ShellMessages<Msg>;
   readonly touchTargets: boolean;
 }
 
-const LeafLink = <Msg>(h: Html.H<Msg>, options: LeafLinkOptions<Msg>) => {
+export const LeafLink = <Msg>(
+  h: Html.H<Msg>,
+  options: LeafLinkOptions<Msg>
+) => {
   const { leaf } = options;
 
   const classes = cn(
@@ -94,13 +97,16 @@ const LeafLink = <Msg>(h: Html.H<Msg>, options: LeafLinkOptions<Msg>) => {
   );
 };
 
-interface BranchRowOptions<Msg> {
+export interface BranchRowOptions<Msg> {
   readonly branch: ShellBranch;
   readonly messages: ShellMessages<Msg>;
   readonly touchTargets: boolean;
 }
 
-const BranchRow = <Msg>(h: Html.H<Msg>, options: BranchRowOptions<Msg>) => {
+export const BranchRow = <Msg>(
+  h: Html.H<Msg>,
+  options: BranchRowOptions<Msg>
+) => {
   const { branch } = options;
 
   const linkLook = `flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-2 pe-10 ps-2.5 text-sm no-underline ${options.touchTargets ? "min-h-11" : "min-h-10"} ${branch.current ? "font-semibold" : "text-foreground hover:bg-accent"}`;
@@ -143,10 +149,15 @@ const BranchRow = <Msg>(h: Html.H<Msg>, options: BranchRowOptions<Msg>) => {
     );
 };
 
-const OpenNode = <Msg>(
+export interface TreeNodeOptions<Msg> {
+  readonly messages: ShellMessages<Msg>;
+  readonly touchTargets: boolean;
+}
+
+export const OpenNode = <Msg>(
   h: Html.H<Msg>,
   node: ShellNode,
-  options: BranchRowOptions<Msg>
+  options: TreeNodeOptions<Msg>
 ):
   | Html.Element<Msg, never, Html.Events, HTMLAnchorElement, "a">
   | Html.Element<Msg, never, Html.Events, HTMLDivElement, "div"> => {
@@ -176,8 +187,63 @@ const OpenNode = <Msg>(
         node.tone !== null && "p-0.5"
       )
     )
-    .children(BranchRow(h, { ...options, branch: node }), ...children);
+    .children(
+      BranchRow(h, {
+        branch: node,
+        messages: options.messages,
+        touchTargets: options.touchTargets,
+      }),
+      ...children
+    );
 };
+
+export interface ShellTreeOptions<Msg> {
+  readonly groups: readonly ShellGroup[];
+  readonly messages: ShellMessages<Msg>;
+  readonly touchTargets: boolean;
+}
+
+export const ShellTree = <Msg>(
+  h: Html.H<Msg>,
+  options: ShellTreeOptions<Msg>
+) =>
+  h.div.class("flex min-h-0 flex-col gap-2").children(
+    ...Arr.map(options.groups, (group) => {
+      const items = h.ul
+        .class("m-0 flex list-none flex-col gap-0.5 p-0")
+        .children(
+          ...Arr.map(group.items, (node) =>
+            h.li
+              .key(node.id)
+              .class("list-none")
+              .children(
+                OpenNode(h, node, {
+                  messages: options.messages,
+                  touchTargets: options.touchTargets,
+                })
+              )
+          )
+        );
+
+      return group.label === null
+        ? items
+        : h.div.children(
+            h.p
+              .class(
+                "m-0 px-3 pt-2 pb-1 text-xs leading-4 font-semibold text-muted-foreground"
+              )
+              .children(group.label),
+            items
+          );
+    })
+  );
+
+const currentTenantId = (
+  workspaces: SwitcherContentOptions<unknown>["workspaces"]
+): string | undefined =>
+  Option.getOrUndefined(
+    Arr.findFirst(workspaces ?? [], (workspace) => workspace.current)
+  )?.tenantId;
 
 const collectLeaves = (node: ShellNode): readonly ShellLeaf[] =>
   isShellBranch(node)
@@ -436,7 +502,10 @@ export const SidebarOpen = <Msg>(
     .children(
       options.tile === "user"
         ? UserTile(h, { user: options.user })
-        : WorkspaceTile(h, { name: options.name }),
+        : WorkspaceTile(h, {
+            name: options.name,
+            tenantId: currentTenantId(options.switcher.workspaces),
+          }),
       h.span
         .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
         .children(
@@ -571,45 +640,10 @@ export const SidebarOpen = <Msg>(
       h.div
         .class("flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto")
         .children(
-          ...Arr.map(options.groups, (group) => {
-            const items = h.ul
-              .class("m-0 flex list-none flex-col gap-0.5 p-0")
-              .children(
-                ...Arr.map(group.items, (node) =>
-                  h.li
-                    .key(node.id)
-                    .class("list-none")
-                    .children(
-                      OpenNode(h, node, {
-                        branch: {
-                          behind: [],
-                          children: [],
-                          current: false,
-                          expanded: false,
-                          href: "",
-                          icon: node.icon,
-                          id: node.id,
-                          label: node.label,
-                          openPage: "",
-                          tone: null,
-                        },
-                        messages,
-                        touchTargets: options.touchTargets,
-                      })
-                    )
-                )
-              );
-
-            return group.label === null
-              ? items
-              : h.div.children(
-                  h.p
-                    .class(
-                      "m-0 px-3 pt-2 pb-1 text-xs leading-4 font-semibold text-muted-foreground"
-                    )
-                    .children(group.label),
-                  items
-                );
+          ShellTree(h, {
+            groups: options.groups,
+            messages,
+            touchTargets: options.touchTargets,
           })
         ),
       footerLink
@@ -683,7 +717,13 @@ export const SidebarRail = <Msg>(
         })
           .attr("aria-expanded", options.workspaceOpen ? "true" : "false")
           .attr("aria-label", options.name)
-          .children(WorkspaceTile(h, { name: options.name, small: compact })),
+          .children(
+            WorkspaceTile(h, {
+              name: options.name,
+              small: compact,
+              tenantId: currentTenantId(options.switcher.workspaces),
+            })
+          ),
         ...switcherPanel
       ),
       Button(h, {
@@ -695,21 +735,19 @@ export const SidebarRail = <Msg>(
         .children(
           LucideIcon(h, { class: "size-5 shrink-0", icon: PanelLeftOpen })
         ),
-      compact
-        ? null
-        : Button(h, {
-            onPress: messages.onOpenSearch("shell-search-trigger"),
-            size: options.touchTargets ? "touch-icon" : "icon",
-            variant: "ghost",
+      Button(h, {
+        onPress: messages.onOpenSearch("shell-search-trigger"),
+        size: options.touchTargets ? "touch-icon" : "icon",
+        variant: "ghost",
+      })
+        .id("shell-search-trigger")
+        .attr("aria-label", "Search")
+        .children(
+          LucideIcon(h, {
+            class: "size-5 shrink-0",
+            icon: Search,
           })
-            .id("shell-search-trigger")
-            .attr("aria-label", "Search")
-            .children(
-              LucideIcon(h, {
-                class: "size-5 shrink-0",
-                icon: Search,
-              })
-            ),
+        ),
       h.div
         .class(
           "flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
