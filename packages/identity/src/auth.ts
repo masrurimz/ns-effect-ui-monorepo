@@ -16,16 +16,20 @@ import { AuthBackendError, Unauthorized } from "@ns-effect-ui/domain";
 import type { CurrentUser } from "@ns-effect-ui/domain";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer } from "better-auth/plugins/bearer";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { and, eq } from "drizzle-orm";
 import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 import {
   Config,
   Context,
+  Deferred,
   Effect,
-  Cause,
   Exit,
+  Fiber,
   Layer,
+  Option,
   Redacted,
   Schema,
 } from "effect";
@@ -103,26 +107,23 @@ export const makeAuth = (config: {
   readonly secret: string;
   readonly baseURL: string;
   readonly trustedOrigins: readonly string[];
+  readonly rateLimitEnabled?: boolean;
 }) => {
   const schema = { account, session, user, verification };
   const { origin } = new URL(config.baseURL);
 
-  const sendMail = (message: MailMessage) =>
+  const sendMail = (message: MailMessage, kind: string) =>
     Effect.runPromise(
       Effect.gen(function* deliver() {
         const exit = yield* Effect.exit(config.mailer.send(message));
 
         if (Exit.isFailure(exit)) {
-          yield* Effect.logError("Mail delivery failed", {
-            cause: Cause.pretty(exit.cause),
-            subject: message.subject,
-            to: message.to,
-          });
+          yield* Effect.logError("Mail delivery failed", { kind });
         }
       })
     );
 
-  const hashSignInCode = (otp: string): Promise<string> =>
+  const hmacHex = (value: string): Promise<string> =>
     globalThis.crypto.subtle
       .importKey(
         "raw",
@@ -135,7 +136,7 @@ export const makeAuth = (config: {
         globalThis.crypto.subtle.sign(
           "HMAC",
           key,
-          new TextEncoder().encode(otp)
+          new TextEncoder().encode(value)
         )
       )
       .then((signature) =>
@@ -146,6 +147,112 @@ export const makeAuth = (config: {
           ""
         )
       );
+
+  const unverifiedAtCodeSignIn = new WeakMap<Request, boolean>();
+
+  const HookBody = Schema.Struct({
+    email: Schema.optional(Schema.String),
+    type: Schema.optional(Schema.String),
+  });
+
+  const ReturnedBody = Schema.Struct({
+    token: Schema.String,
+    user: Schema.Unknown,
+  });
+
+  const SendCountRow = Schema.Struct({ sends: Schema.Finite });
+
+  const claimCodeSend = (emailHash: string) =>
+    Effect.gen(function* claimCodeSendEffect() {
+      const db = config.tenantDb;
+
+      yield* db.execute(
+        sql`DELETE FROM sign_in_code_sends WHERE expires_at < now() - interval '1 hour' AND email_hash <> ${emailHash}`
+      );
+
+      const result = yield* db.execute(
+        sql`INSERT INTO sign_in_code_sends (email_hash, expires_at, sends)
+          VALUES (${emailHash}, date_trunc('hour', now()) + interval '1 hour', 1)
+          ON CONFLICT (email_hash) DO UPDATE SET
+            sends = CASE
+              WHEN sign_in_code_sends.expires_at <= now() THEN 1
+              ELSE sign_in_code_sends.sends + 1
+            END,
+            expires_at = CASE
+              WHEN sign_in_code_sends.expires_at <= now()
+                THEN date_trunc('hour', now()) + interval '1 hour'
+              ELSE sign_in_code_sends.expires_at
+            END
+          RETURNING sends AS sends`
+      );
+
+      const [row] = result.rows;
+      const decoded = yield* Schema.decodeUnknownEffect(SendCountRow)(row);
+
+      return decoded.sends;
+    });
+
+  const sendMutexes = new Map<string, Deferred.Deferred<undefined>>();
+  const sendReleases = new WeakMap<Request, Effect.Effect<void>>();
+
+  const releaseSendLock = (key: Request | undefined) =>
+    Effect.gen(function* releaseSendLockEffect() {
+      if (key === undefined) {
+        return;
+      }
+
+      const release = sendReleases.get(key);
+
+      if (release !== undefined) {
+        sendReleases.delete(key);
+        yield* release;
+      }
+    });
+
+  const acquireSendLock = (hash: string, key: Request) =>
+    Effect.gen(function* acquireSendLockEffect() {
+      const current = yield* Deferred.make<undefined>();
+      const previous = sendMutexes.get(hash);
+
+      sendMutexes.set(hash, current);
+
+      if (previous !== undefined) {
+        yield* Deferred.await(previous);
+      }
+
+      let released = false;
+
+      const release = Effect.gen(function* releaseOnce() {
+        if (released) {
+          return;
+        }
+
+        released = true;
+
+        if (sendMutexes.get(hash) === current) {
+          sendMutexes.delete(hash);
+        }
+
+        yield* Deferred.succeed(current, undefined);
+      }).pipe(Effect.ignore);
+
+      const fiber = yield* Effect.forkDetach(
+        Effect.sleep("15 seconds").pipe(Effect.andThen(release))
+      );
+
+      sendReleases.set(
+        key,
+        Fiber.interrupt(fiber).pipe(Effect.andThen(release), Effect.ignore)
+      );
+    });
+
+  const rateLimitOptions =
+    config.rateLimitEnabled === true
+      ? {
+          customRules: { "/sign-in/email-otp": { max: 10, window: 60 } },
+          enabled: true,
+        }
+      : { customRules: { "/sign-in/email-otp": { max: 10, window: 60 } } };
 
   return betterAuth({
     advanced: {
@@ -162,6 +269,57 @@ export const makeAuth = (config: {
       transaction: true,
     }),
     databaseHooks: {
+      session: {
+        create: {
+          after: (created, context) =>
+            context?.path === "/sign-in/email"
+              ? Effect.runPromise(
+                  Effect.asVoid(
+                    Effect.gen(function* guardPasswordSession() {
+                      const credentials = yield* Effect.tryPromise({
+                        catch: (cause) => new AuthBackendError({ cause }),
+                        try: () =>
+                          config.db
+                            .select()
+                            .from(account)
+                            .where(
+                              and(
+                                eq(account.userId, created.userId),
+                                eq(account.providerId, "credential")
+                              )
+                            ),
+                      });
+
+                      const [credential] = credentials;
+
+                      const replaced =
+                        credential !== undefined &&
+                        credential.updatedAt.getTime() >
+                          created.createdAt.getTime();
+
+                      if (credential === undefined || replaced) {
+                        yield* Effect.tryPromise({
+                          catch: (cause) => new AuthBackendError({ cause }),
+                          try: () =>
+                            config.db
+                              .delete(session)
+                              .where(eq(session.id, created.id)),
+                        });
+
+                        return yield* Effect.fail(
+                          new APIError("UNAUTHORIZED", {
+                            message: "Session revoked",
+                          })
+                        );
+                      }
+
+                      return true;
+                    })
+                  )
+                )
+              : Promise.resolve(),
+        },
+      },
       user: {
         create: {
           after: (createdUser) =>
@@ -190,12 +348,15 @@ export const makeAuth = (config: {
       sendResetPassword: ({ token, user: resetUser }) => {
         const link = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
 
-        return sendMail({
-          html: `<p>Reset your password: <a href="${link}">${link}</a></p>`,
-          subject: "Reset your password",
-          text: `Reset your password: ${link}`,
-          to: resetUser.email,
-        });
+        return sendMail(
+          {
+            html: `<p>Reset your password: <a href="${link}">${link}</a></p>`,
+            subject: "Reset your password",
+            text: `Reset your password: ${link}`,
+            to: resetUser.email,
+          },
+          "password-reset"
+        );
       },
     },
     emailVerification: {
@@ -203,14 +364,117 @@ export const makeAuth = (config: {
       sendVerificationEmail: ({ token, user: verifyUser }) => {
         const link = `${origin}/verify-email?token=${encodeURIComponent(token)}`;
 
-        return sendMail({
-          html: `<p>Verify your email: <a href="${link}">${link}</a></p>`,
-          subject: "Verify your email",
-          text: `Verify your email: ${link}`,
-          to: verifyUser.email,
-        });
+        return sendMail(
+          {
+            html: `<p>Verify your email: <a href="${link}">${link}</a></p>`,
+            subject: "Verify your email",
+            text: `Verify your email: ${link}`,
+            to: verifyUser.email,
+          },
+          "email-verification"
+        );
       },
     },
+    hooks: {
+      before: createAuthMiddleware((ctx) =>
+        Effect.runPromise(
+          Effect.gen(function* beforeEndpoint() {
+            const parsed = Option.getOrUndefined(
+              yield* Schema.decodeUnknownEffect(HookBody)(ctx.body).pipe(
+                Effect.option
+              )
+            );
+
+            let blocked: Response | undefined;
+
+            if (
+              ctx.path === "/email-otp/send-verification-otp" &&
+              parsed?.type === "sign-in" &&
+              parsed.email !== undefined &&
+              Str.trim(parsed.email).length > 0
+            ) {
+              const normalized = Str.toLowerCase(Str.trim(parsed.email));
+
+              const emailHash = yield* Effect.promise(() =>
+                hmacHex(normalized)
+              );
+
+              if (ctx.request !== undefined) {
+                yield* acquireSendLock(emailHash, ctx.request);
+              }
+
+              const sent = yield* claimCodeSend(emailHash);
+
+              if (sent > 10) {
+                yield* releaseSendLock(ctx.request);
+                blocked = Response.json({ success: true });
+              }
+            } else if (
+              ctx.path === "/sign-in/email-otp" &&
+              ctx.request !== undefined &&
+              parsed?.email !== undefined
+            ) {
+              const normalized = Str.toLowerCase(Str.trim(parsed.email));
+
+              const found = yield* Effect.tryPromise({
+                catch: (cause) => new AuthBackendError({ cause }),
+                try: () =>
+                  config.db
+                    .select({ emailVerified: user.emailVerified })
+                    .from(user)
+                    .where(eq(user.email, normalized))
+                    .limit(1),
+              }).pipe(Effect.option);
+
+              const [row] = Option.getOrElse(found, () => []);
+
+              unverifiedAtCodeSignIn.set(
+                ctx.request,
+                row?.emailVerified === false
+              );
+            }
+
+            return blocked;
+          })
+        )
+      ),
+      after: createAuthMiddleware((ctx) =>
+        Effect.runPromise(
+          Effect.gen(function* afterEndpoint() {
+            yield* releaseSendLock(ctx.request);
+
+            const contextBody = yield* Schema.decodeEffect(
+              Schema.Struct({
+                returned: Schema.optional(Schema.Unknown),
+              })
+            )(ctx.context).pipe(Effect.option);
+
+            const returned = Option.getOrUndefined(contextBody)?.returned;
+
+            const parsed =
+              returned === undefined
+                ? undefined
+                : Option.getOrUndefined(
+                    yield* Schema.decodeUnknownEffect(ReturnedBody)(
+                      returned
+                    ).pipe(Effect.option)
+                  );
+
+            const removed =
+              ctx.request !== undefined &&
+              unverifiedAtCodeSignIn.get(ctx.request) === true;
+
+            const modified =
+              ctx.path === "/sign-in/email-otp" && parsed !== undefined
+                ? { ...parsed, passwordRemoved: removed }
+                : undefined;
+
+            return modified;
+          })
+        )
+      ),
+    },
+    rateLimit: rateLimitOptions,
     plugins: [
       bearer(),
       emailOTP({
@@ -223,14 +487,17 @@ export const makeAuth = (config: {
             return Promise.resolve();
           }
 
-          return sendMail({
-            html: `<p>Enter this code to sign in:</p><p style="font-size:32px;font-weight:bold;letter-spacing:4px">${otp}</p><p>This code expires in 5 minutes.</p><p>If you did not ask for this, ignore this email.</p>`,
-            subject: `${otp} is your App sign-in code`,
-            text: `Enter this code to sign in:\n\n${otp}\n\nThis code expires in 5 minutes.\n\nIf you did not ask for this, ignore this email.`,
-            to: email,
-          });
+          return sendMail(
+            {
+              html: `<p>Enter this code to sign in:</p><p style="font-size:32px;font-weight:bold;letter-spacing:4px">${otp}</p><p>This code expires in 5 minutes.</p><p>If you did not ask for this, ignore this email.</p>`,
+              subject: `${otp} is your App sign-in code`,
+              text: `Enter this code to sign in:\n\n${otp}\n\nThis code expires in 5 minutes.\n\nIf you did not ask for this, ignore this email.`,
+              to: email,
+            },
+            "sign-in-code"
+          );
         },
-        storeOTP: { hash: hashSignInCode },
+        storeOTP: { hash: hmacHex },
       }),
     ],
     secret: config.secret,
@@ -253,6 +520,10 @@ export class BetterAuth extends Context.Service<
         const secret = yield* Config.Redacted("BETTER_AUTH_SECRET");
         const baseURL = yield* Config.URL("BETTER_AUTH_URL");
 
+        const rateLimitEnabled = yield* Config.Boolean(
+          "BETTER_AUTH_RATE_LIMIT_ENABLED"
+        ).pipe(Config.withDefault(false));
+
         const trustedOrigins = yield* Config.String(
           "BETTER_AUTH_TRUSTED_ORIGINS"
         ).pipe(
@@ -270,6 +541,7 @@ export class BetterAuth extends Context.Service<
             baseURL: baseURL.toString(),
             db,
             mailer,
+            rateLimitEnabled,
             secret: Redacted.value(secret),
             tenantDb,
             trustedOrigins,

@@ -1,5 +1,12 @@
+import { format } from "node:util";
+
 import { expect, layer } from "@effect/vitest";
-import { Database, verification } from "@ns-effect-ui/db";
+import {
+  Database,
+  session as sessionTable,
+  sql,
+  verification,
+} from "@ns-effect-ui/db";
 import { eq } from "drizzle-orm";
 import { ConfigProvider, DateTime, Effect, Schema } from "effect";
 import * as Arr from "effect/Array";
@@ -13,6 +20,7 @@ import {
   baseUrl,
   clearTestMails,
   membersForUser,
+  setMailOutage,
   signUp,
   testMails,
 } from "../support/test-api.ts";
@@ -84,6 +92,44 @@ const requestCode = (email: string) =>
 
 const signInWithCode = (email: string, code: string) =>
   postAuth("/sign-in/email-otp", { email, otp: code });
+
+const sessionsForUser = Effect.fn("sessionsForUser")(function* sessionsForUser(
+  databaseUrl: string,
+  userId: string
+) {
+  return yield* Effect.gen(function* readSessions() {
+    const db = yield* Database;
+
+    return yield* db
+      .select()
+      .from(sessionTable)
+      .where(eq(sessionTable.userId, userId));
+  }).pipe(
+    Effect.provide(Database.layer),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv({ env: { DATABASE_URL: databaseUrl } })
+    )
+  );
+});
+
+const expireSendLimits = Effect.fn("expireSendLimits")(
+  function* expireSendLimits(databaseUrl: string) {
+    return yield* Effect.gen(function* expireLimits() {
+      const db = yield* Database;
+
+      yield* db.execute(
+        sql`UPDATE sign_in_code_sends SET expires_at = now() - interval '1 second'`
+      );
+    }).pipe(
+      Effect.provide(Database.layer),
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnv({ env: { DATABASE_URL: databaseUrl } })
+      )
+    );
+  }
+);
 
 const OtpSignInResponse = Schema.Struct({
   token: Schema.String,
@@ -494,6 +540,209 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "120 seconds" })(
         const accepted = yield* signInWithCode(email, code);
 
         expect(accepted.status).toBe(200);
+      })
+    );
+
+    it.effect(
+      "leaves no attacker password session after concurrent takeovers",
+      () =>
+        Effect.gen(function* race() {
+          clearTestMails();
+          const api = yield* TestApi;
+          let surviving = 0;
+          let passwordOk = 0;
+
+          for (let round = 0; round < 12; round += 1) {
+            const email = `race-code-${round}@example.com`;
+            const { userId } = yield* signUp(email);
+            clearTestMails();
+
+            yield* requestCode(email);
+
+            const code = codeFromMail(email);
+
+            const passwordAttempts = Arr.makeBy(8, () =>
+              postAuth("/sign-in/email", {
+                email,
+                password: "password-123",
+              })
+            );
+
+            const results = yield* Effect.all(
+              [signInWithCode(email, code), ...passwordAttempts],
+              { concurrency: "unbounded" }
+            );
+
+            const [codeReply] = results;
+
+            expect(codeReply?.status).toBe(200);
+            passwordOk += Arr.filter(
+              results,
+              (reply) => reply.status === 200
+            ).length;
+
+            const codeBody = yield* Schema.decodeUnknownEffect(
+              OtpSignInResponse
+            )(
+              yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+                codeReply?.text ?? ""
+              )
+            );
+
+            const rows = yield* sessionsForUser(api.databaseUrl, userId);
+
+            const others = Arr.filter(
+              rows,
+              (row) => row.token !== codeBody.token
+            );
+
+            surviving += others.length;
+          }
+
+          expect(passwordOk).toBeGreaterThan(0);
+          expect(surviving).toBe(0);
+        })
+    );
+
+    it.effect("logs no code or address when mail fails", () =>
+      Effect.gen(function* mailLog() {
+        clearTestMails();
+        const email = "code-maillog@example.com";
+        const lines: string[] = [];
+        const originalError = console.error;
+        const originalLog = console.log;
+
+        const restore = () => {
+          console.error = originalError;
+          console.log = originalLog;
+        };
+
+        const capture = (...args: readonly unknown[]) => {
+          lines.push(format(...args));
+        };
+
+        const sent = yield* Effect.gen(function* sendWhileDown() {
+          console.error = capture;
+          console.log = capture;
+          setMailOutage(true);
+
+          return yield* requestCode(email);
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              setMailOutage(false);
+              restore();
+            })
+          )
+        );
+
+        yield* Effect.sleep("300 millis");
+
+        const output = Arr.join(lines, "\n");
+
+        expect(sent.status).toBe(200);
+        expect(output).toContain("Mail delivery failed");
+        expect(output).toContain("sign-in-code");
+        expect(output).not.toContain(email);
+        expect(output).not.toMatch(/\d{6} is your App sign-in code/u);
+        expect(testMails).toHaveLength(0);
+      })
+    );
+
+    it.effect("says when the first code sign-in removed the old password", () =>
+      Effect.gen(function* passwordRemoved() {
+        clearTestMails();
+        const taken = "code-removed@example.com";
+        yield* signUp(taken);
+        clearTestMails();
+
+        yield* requestCode(taken);
+
+        const takeover = yield* signInWithCode(taken, codeFromMail(taken));
+
+        expect(takeover.status).toBe(200);
+        expect(takeover.text).toContain('"passwordRemoved":true');
+
+        const kept = "code-kept@example.com";
+        yield* signUp(kept);
+        clearTestMails();
+
+        yield* requestCode(kept);
+
+        const second = yield* signInWithCode(kept, codeFromMail(kept));
+
+        expect(second.status).toBe(200);
+        expect(second.text).toContain('"passwordRemoved":true');
+
+        yield* requestCode(kept);
+
+        const verifiedAgain = yield* signInWithCode(kept, codeFromMail(kept));
+
+        expect(verifiedAgain.status).toBe(200);
+        expect(verifiedAgain.text).toContain('"passwordRemoved":false');
+      })
+    );
+
+    it.effect(
+      "caps code sends per mailbox at ten an hour and keeps the current code",
+      () =>
+        Effect.gen(function* sendCap() {
+          clearTestMails();
+          const api = yield* TestApi;
+          const email = "code-cap@example.com";
+
+          const first = yield* requestCode(email);
+          let tenthCode = "";
+
+          for (let send = 0; send < 9; send += 1) {
+            const reply = yield* requestCode(
+              send % 2 === 0 ? Str.toUpperCase(email) : email
+            );
+
+            expect(reply.status).toBe(200);
+
+            tenthCode = codeFromMail(email);
+          }
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(10);
+
+          const overCap = yield* requestCode(email);
+
+          expect(overCap.status).toBe(first.status);
+          expect(overCap.text).toBe(first.text);
+
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(10);
+
+          const accepted = yield* signInWithCode(email, tenthCode);
+
+          expect(accepted.status).toBe(200);
+
+          yield* expireSendLimits(api.databaseUrl);
+          yield* requestCode(email);
+          yield* Effect.sleep("200 millis");
+
+          expect(testMails).toHaveLength(11);
+        })
+    );
+
+    it.effect("caps concurrent code sends per mailbox", () =>
+      Effect.gen(function* concurrentCap() {
+        clearTestMails();
+        const email = "code-cap-race@example.com";
+
+        const replies = yield* Effect.all(
+          Arr.makeBy(20, () => requestCode(email)),
+          { concurrency: "unbounded" }
+        );
+
+        yield* Effect.sleep("300 millis");
+
+        expect(Arr.every(replies, (reply) => reply.status === 200)).toBe(true);
+        expect(testMails).toHaveLength(10);
       })
     );
   }

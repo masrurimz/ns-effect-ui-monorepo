@@ -93,7 +93,10 @@ export class TestApi extends Context.Service<
   { readonly databaseUrl: string }
 >()("test/TestApi") {}
 
-const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) => {
+const makeTestApiLive = (
+  mailerLayer: Layer.Layer<Mailer>,
+  rateLimited = false
+) => {
   const live = Layer.unwrap(
     Effect.gen(function* startApi() {
       const databaseUrl = yield* (yield* TestPostgres).database;
@@ -102,6 +105,7 @@ const makeTestApiLive = (mailerLayer: Layer.Layer<Mailer>) => {
         AppLive,
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
+            BETTER_AUTH_RATE_LIMIT_ENABLED: String(rateLimited),
             BETTER_AUTH_SECRET: "test-secret-for-api-tests-only-32",
             BETTER_AUTH_URL: baseUrl,
             DATABASE_URL: databaseUrl,
@@ -143,6 +147,8 @@ export const TestApiLive = makeTestApiLive(testMailer);
 export const TestApiLiveFailingMail = makeTestApiLive(
   Mailer.layerFailing(new Error("smtp down"))
 );
+
+export const TestApiLiveRateLimited = makeTestApiLive(testMailer, true);
 
 const SignUpResponse = Schema.Struct({
   user: Schema.Struct({ id: Schema.String }),

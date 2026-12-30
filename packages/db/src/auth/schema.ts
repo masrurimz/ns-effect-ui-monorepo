@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 export const user = pgTable(
   "user",
@@ -50,6 +57,12 @@ export const account = pgTable("account", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id),
+});
+
+export const signInCodeSends = pgTable("sign_in_code_sends", {
+  emailHash: text("email_hash").primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
+  sends: integer("sends").notNull().default(0),
 });
 
 export const verification = pgTable("verification", {

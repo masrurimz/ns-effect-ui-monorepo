@@ -40,6 +40,7 @@ export interface CodeSignInInput {
 
 export interface CodeSignInResult {
   readonly needsName: boolean;
+  readonly passwordRemoved: boolean;
 }
 
 export interface SessionUser {
@@ -82,6 +83,7 @@ export interface AuthClientService {
 }
 
 const AuthBodySchema = Schema.Struct({
+  passwordRemoved: Schema.optional(Schema.Boolean),
   token: Schema.String,
   user: Schema.Struct({
     email: Schema.String,
@@ -166,16 +168,24 @@ const toCodeFailureReason = (
   code: string | undefined,
   kind: "request" | "sign-in"
 ): AuthFailureReason => {
+  if (status >= 500) {
+    return NetworkReasonSchema.make({ cause: status });
+  }
+
   if (code === "OTP_EXPIRED") {
     return ExpiredCodeReasonSchema.make({
       message: "That code has expired. Ask for a new code.",
     });
   }
 
-  if (code === "TOO_MANY_ATTEMPTS" || (code === undefined && status === 403)) {
+  if (code === "TOO_MANY_ATTEMPTS") {
     return TooManyAttemptsReasonSchema.make({
       message: "Too many wrong tries. Ask for a new code.",
     });
+  }
+
+  if (status === 403) {
+    return NetworkReasonSchema.make({ cause: status });
   }
 
   if (code === "INVALID_OTP" || (kind === "sign-in" && status === 400)) {
@@ -347,8 +357,8 @@ export class AuthClient extends Context.Service<
               `${baseUrl}/api/auth/sign-in/email-otp`
             ).pipe(
               HttpClientRequest.bodyJsonUnsafe({
-                email: input.email,
-                otp: input.code,
+                email: Str.trim(input.email),
+                otp: Str.trim(input.code),
               })
             ),
             "sign-in"
@@ -368,7 +378,10 @@ export class AuthClient extends Context.Service<
 
           yield* tokenStore.set(Option.some(Redacted.make(body.token)));
 
-          return { needsName: Str.trim(body.user.name).length === 0 };
+          return {
+            needsName: Str.trim(body.user.name).length === 0,
+            passwordRemoved: body.passwordRemoved ?? false,
+          };
         }
       );
 
@@ -382,6 +395,15 @@ export class AuthClient extends Context.Service<
 
       const setName = Effect.fn("shared/AuthClient.setName")(
         function* setNameEffect(input: { readonly name: string }) {
+          if (Str.trim(input.name).length === 0) {
+            return yield* new AuthFailure({
+              cause: "blank name",
+              reason: RejectedReasonSchema.make({
+                message: "Enter your name and try again.",
+              }),
+            });
+          }
+
           const bearer = yield* bearerToken();
 
           if (bearer === undefined) {
@@ -467,7 +489,7 @@ export class AuthClient extends Context.Service<
               `${baseUrl}/api/auth/email-otp/send-verification-otp`
             ).pipe(
               HttpClientRequest.bodyJsonUnsafe({
-                email: input.email,
+                email: Str.trim(input.email),
                 type: "sign-in",
               })
             ),
@@ -565,7 +587,7 @@ export class AuthClient extends Context.Service<
           signInWithCode: (input) =>
             tokenStore
               .set(Option.some(Redacted.make(`test-token-${input.email}`)))
-              .pipe(Effect.as({ needsName: false })),
+              .pipe(Effect.as({ needsName: false, passwordRemoved: false })),
           signOut: Effect.gen(function* clearTestStored() {
             yield* tokenStore.set(Option.none());
             yield* tokenStore.setTenant(Option.none());

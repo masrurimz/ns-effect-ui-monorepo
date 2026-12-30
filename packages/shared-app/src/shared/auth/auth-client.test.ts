@@ -153,7 +153,10 @@ it.effect(
           email: "dewi@example.com",
         });
 
-        expect(withoutName).toEqual({ needsName: true });
+        expect(withoutName).toEqual({
+          needsName: true,
+          passwordRemoved: false,
+        });
         expect(Redacted.value(Option.getOrThrow(yield* tokenStore.get))).toBe(
           "code-token"
         );
@@ -163,7 +166,7 @@ it.effect(
           email: "dewi@example.com",
         });
 
-        expect(withName).toEqual({ needsName: false });
+        expect(withName).toEqual({ needsName: false, passwordRemoved: false });
       }).pipe(Effect.provide(layer));
 
       expect(Arr.map(recorded, (entry) => entry.path)).toEqual([
@@ -299,6 +302,205 @@ it.effect("sets the name with the stored bearer token", () =>
     expect(recorded[0]?.path).toBe("/api/auth/update-user");
     expect(recorded[0]?.authorization).toBe("Bearer code-token");
     expect(recorded[0]?.body).toBe('{"name":"Dewi Lestari"}');
+  })
+);
+
+it.effect("maps server failures to the network reason", () =>
+  Effect.gen(function* test() {
+    const layer = layerWithFetch((request) => {
+      if (Str.includes("server500@example.com")(request.body)) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
+
+      if (Str.includes('"otp":"111111"')(request.body)) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
+
+      if (Str.includes('"otp":"222222"')(request.body)) {
+        return Promise.resolve(
+          Response.json({ message: "Invalid origin" }, { status: 403 })
+        );
+      }
+
+      if (Str.includes('"otp":"333333"')(request.body)) {
+        return Promise.resolve(
+          Response.json(
+            { code: "TOO_MANY_ATTEMPTS", message: "Too many attempts" },
+            { status: 403 }
+          )
+        );
+      }
+
+      return Promise.resolve(
+        Response.json(
+          { code: "INVALID_OTP", message: "Invalid OTP" },
+          { status: 500 }
+        )
+      );
+    }, []);
+
+    yield* Effect.gen(function* run() {
+      const authClient = yield* AuthClient;
+
+      const reasonOf = Effect.fn("reasonOf")(function* reasonOf(code: string) {
+        const exit = yield* Effect.exit(
+          authClient.signInWithCode({ code, email: "dewi@example.com" })
+        );
+
+        return Exit.isFailure(exit)
+          ? Option.getOrThrow(Cause.findErrorOption(exit.cause)).reason
+          : null;
+      });
+
+      const serverDown = yield* reasonOf("111111");
+      const originBlocked = yield* reasonOf("222222");
+      const serverWithCode = yield* reasonOf("444444");
+      const locked = yield* reasonOf("333333");
+
+      expect(serverDown?._tag).toBe("Network");
+      expect(originBlocked?._tag).toBe("Network");
+      expect(serverWithCode?._tag).toBe("Network");
+      expect(locked).toEqual(
+        TooManyAttemptsReasonSchema.make({
+          message: "Too many wrong tries. Ask for a new code.",
+        })
+      );
+
+      const requestExit = yield* Effect.exit(
+        authClient.requestCode({ email: "server500@example.com" })
+      );
+
+      const requestDown = Exit.isFailure(requestExit)
+        ? Option.getOrThrow(Cause.findErrorOption(requestExit.cause)).reason
+        : null;
+
+      expect(requestDown?._tag).toBe("Network");
+    }).pipe(Effect.provide(layer));
+  })
+);
+
+it.effect("trims the address and code before sending", () =>
+  Effect.gen(function* test() {
+    const recorded: RecordedRequest[] = [];
+
+    const layer = layerWithFetch((request) => {
+      if (Str.endsWith("/email-otp/send-verification-otp")(request.path)) {
+        return Promise.resolve(
+          Response.json({ success: true }, { status: 200 })
+        );
+      }
+
+      return Promise.resolve(
+        Response.json(
+          {
+            token: "code-token",
+            user: {
+              email: "dewi@example.com",
+              id: "user-1",
+              name: "Dewi Lestari",
+            },
+          },
+          { status: 200 }
+        )
+      );
+    }, recorded);
+
+    yield* Effect.gen(function* run() {
+      const authClient = yield* AuthClient;
+
+      yield* authClient.requestCode({ email: "  dewi@example.com  " });
+      yield* authClient.signInWithCode({
+        code: " 123456 ",
+        email: " dewi@example.com ",
+      });
+    }).pipe(Effect.provide(layer));
+
+    expect(Arr.map(recorded, (entry) => entry.body)).toEqual([
+      '{"email":"dewi@example.com","type":"sign-in"}',
+      '{"email":"dewi@example.com","otp":"123456"}',
+    ]);
+  })
+);
+
+it.effect("reports when code sign-in removed the old password", () =>
+  Effect.gen(function* test() {
+    const layer = layerWithFetch((request) => {
+      if (Str.includes('"otp":"123456"')(request.body)) {
+        return Promise.resolve(
+          Response.json(
+            {
+              passwordRemoved: true,
+              token: "code-token",
+              user: {
+                email: "dewi@example.com",
+                id: "user-1",
+                name: "Dewi Lestari",
+              },
+            },
+            { status: 200 }
+          )
+        );
+      }
+
+      return Promise.resolve(
+        Response.json(
+          {
+            token: "code-token",
+            user: {
+              email: "dewi@example.com",
+              id: "user-1",
+              name: "Dewi Lestari",
+            },
+          },
+          { status: 200 }
+        )
+      );
+    }, []);
+
+    yield* Effect.gen(function* run() {
+      const authClient = yield* AuthClient;
+
+      const removed = yield* authClient.signInWithCode({
+        code: "123456",
+        email: "dewi@example.com",
+      });
+
+      const kept = yield* authClient.signInWithCode({
+        code: "654321",
+        email: "dewi@example.com",
+      });
+
+      expect(removed).toEqual({ needsName: false, passwordRemoved: true });
+      expect(kept).toEqual({ needsName: false, passwordRemoved: false });
+    }).pipe(Effect.provide(layer));
+  })
+);
+
+it.effect("refuses a blank name without calling the server", () =>
+  Effect.gen(function* test() {
+    const recorded: RecordedRequest[] = [];
+
+    const layer = layerWithFetch(
+      () => Promise.resolve(new Response("", { status: 200 })),
+      recorded
+    );
+
+    yield* Effect.gen(function* run() {
+      const authClient = yield* AuthClient;
+      const tokenStore = yield* TokenStore;
+
+      yield* tokenStore.set(Option.some(Redacted.make("code-token")));
+
+      const blankExit = yield* Effect.exit(authClient.setName({ name: "   " }));
+
+      const blank = Exit.isFailure(blankExit)
+        ? Option.getOrThrow(Cause.findErrorOption(blankExit.cause)).reason
+        : null;
+
+      expect(blank?._tag).toBe("Rejected");
+    }).pipe(Effect.provide(layer));
+
+    expect(recorded).toHaveLength(0);
   })
 );
 

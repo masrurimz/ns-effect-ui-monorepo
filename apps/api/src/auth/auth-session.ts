@@ -5,7 +5,7 @@ import { PgRemoteSession } from "drizzle-orm/pg-proxy";
 import { Effect } from "effect";
 import * as Arr from "effect/Array";
 
-import { AuthTransaction } from "./auth-transaction.ts";
+import { AuthTransaction, runSquashed } from "./auth-transaction.ts";
 import type { CreateTx, Run, RunInTransaction } from "./auth-transaction.ts";
 
 const runInTransaction: RunInTransaction = (
@@ -19,7 +19,7 @@ const runInTransaction: RunInTransaction = (
     client.withTransaction(
       Effect.gen(function* runTransaction() {
         const context = yield* Effect.context();
-        const tx = createTx(Effect.runPromiseWith(context), 0);
+        const tx = createTx(runSquashed(context), 0);
 
         return yield* Effect.promise(() =>
           config === undefined
