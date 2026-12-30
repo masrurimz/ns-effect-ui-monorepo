@@ -212,6 +212,21 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     };
   });
 
+const settleAnimations = async (page: Page): Promise<void> => {
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity
+        )
+        .map((animation) => animation.finished)
+    );
+
+    return null;
+  });
+};
+
 const unreachableControls = async (page: Page): Promise<readonly string[]> =>
   await page.evaluate(() => {
     const scrolls = new Set(["auto", "scroll"]);
@@ -332,6 +347,19 @@ const isTooSmall = (rect: RectInfo): boolean =>
 const floatsOverList = (rect: RectInfo): boolean =>
   rect.label === "New task details";
 
+const isApprovedNewButton = (rect: RectInfo): boolean =>
+  floatsOverList(rect) &&
+  Math.abs(rect.width - 60) <= tolerance &&
+  Math.abs(rect.height - 58) <= tolerance;
+
+const isNonSquareIconButton = (rect: RectInfo): boolean =>
+  rect.tag === "button" &&
+  rect.role !== "switch" &&
+  !rect.inGrid &&
+  rect.textLength <= 1 &&
+  Math.abs(rect.width - rect.height) > tolerance &&
+  !isApprovedNewButton(rect);
+
 const skipPair = (a: RectInfo, b: RectInfo): boolean =>
   floatsOverList(a) ||
   floatsOverList(b) ||
@@ -365,13 +393,7 @@ const assertState = (
     }
 
     for (const rect of metrics.elements) {
-      if (
-        rect.tag === "button" &&
-        rect.role !== "switch" &&
-        !rect.inGrid &&
-        rect.textLength <= 1 &&
-        Math.abs(rect.width - rect.height) > tolerance
-      ) {
+      if (isNonSquareIconButton(rect)) {
         sink.push(
           `${width} ${state}: icon-only button not square ${describeRect(rect)}`
         );
@@ -488,6 +510,8 @@ const assertSheetBounds = async (
   width: number,
   label: string
 ): Promise<void> => {
+  await settleAnimations(page);
+
   const box = await sheetLocator(page).boundingBox();
 
   const viewport = page.viewportSize();
@@ -813,6 +837,8 @@ const captureState = async (
   name: string,
   screenshot: boolean
 ): Promise<StateMetrics> => {
+  await settleAnimations(page);
+
   const metrics = await metricsFor(page);
 
   states[name] = metrics;

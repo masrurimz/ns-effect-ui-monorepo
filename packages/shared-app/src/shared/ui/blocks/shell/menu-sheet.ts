@@ -51,8 +51,9 @@ export const MenuSheet = <Msg>(
     .children(
       h.div.class("mx-auto flex w-full max-w-160 flex-col gap-2").children(
         Button(h, {
-          class: "h-auto min-h-14 w-full shrink-0 justify-start gap-2.75 px-2.5",
+          class: "min-h-14 w-full shrink-0",
           onPress: options.messages.onOpenWorkspaceSwitcher,
+          size: "header",
           variant: "ghost",
         })
           .attr("aria-label", options.name)
@@ -72,7 +73,7 @@ export const MenuSheet = <Msg>(
                   )
                   .children(options.kind),
                 h.span
-                  .class("min-h-0 truncate text-[14.5px] leading-4.5 font-[650]")
+                  .class("min-h-0 truncate text-name")
                   .children(options.name)
               ),
             LucideIcon(h, {

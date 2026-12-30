@@ -108,26 +108,20 @@ export const dueLabeller = (input: {
   const { locale, now, timeZone } = input;
   const today = wallDay(now, timeZone);
 
-  const year = DateTime.getPart(
-    DateTime.setZoneNamedUnsafe(now, timeZone),
-    "year"
-  );
-
   const time = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     timeZone,
   });
 
-  const nearDay = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
+  const weekday = new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: "short",
   });
 
-  const farDay = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
+  const monthDay = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
     timeZone,
   });
 
@@ -145,14 +139,14 @@ export const dueLabeller = (input: {
     }
 
     if (distance === 1) {
-      return { ...label, day: "Tomorrow" };
+      return { day: "Tomorrow", time: "" };
     }
 
-    const sameYear =
-      DateTime.getPart(DateTime.setZoneNamedUnsafe(dueAt, timeZone), "year") ===
-      year;
+    if (distance > 1) {
+      return { day: monthDay.format(date), time: "" };
+    }
 
-    return { ...label, day: (sameYear ? nearDay : farDay).format(date) };
+    return { ...label, day: weekday.format(date) };
   };
 };
 

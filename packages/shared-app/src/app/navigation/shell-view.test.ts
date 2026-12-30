@@ -3,11 +3,11 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { House } from "lucide";
 
+import { hueClassFor } from "../../shared/lib/hue.ts";
 import type { ShellBranch, ShellNode } from "../../shared/ui/blocks/index.ts";
 import { isShellBranch } from "../../shared/ui/blocks/index.ts";
 import { resolveNav } from "./nav-model.ts";
 import type { NavNode, NavSpace } from "./nav-model.ts";
-import { hueClassFor } from "../../shared/lib/hue.ts";
 import {
   hrefForPage,
   initialSearchIndex,

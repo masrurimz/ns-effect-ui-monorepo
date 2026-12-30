@@ -13,6 +13,15 @@ import { initialsFor } from "./shell-types.ts";
 
 export type TileSize = "xs" | "sm";
 
+const hueKinds: Record<HueClass, string> = {
+  "hue-blue": "hue-blue",
+  "hue-honey": "hue-honey",
+  "hue-indigo": "hue-indigo",
+  "hue-plum": "hue-plum",
+  "hue-slate": "hue-slate",
+  "hue-violet": "hue-violet",
+};
+
 const tileSizes = {
   md: "size-9 text-[12.5px]",
   sm: "size-7.5 text-[10.5px]",
@@ -31,9 +40,9 @@ export const WorkspaceTile = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-md font-[650]",
+        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-md font-bold",
         tileSizes[options.size ?? "md"],
-        options.hue
+        options.hue === undefined ? null : hueKinds[options.hue]
       )
     )
     .children(initialsFor(options.name));
@@ -46,7 +55,7 @@ export const UserTile = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "relative grid shrink-0 place-items-center rounded-full bg-secondary font-[650] text-secondary-foreground",
+        "bg-secondary text-secondary-foreground relative grid shrink-0 place-items-center rounded-full font-bold",
         tileSizes[options.size ?? "md"]
       )
     )
@@ -56,7 +65,7 @@ export const UserTile = <Msg>(
         ? h.span
             .class(
               options.size === "xs"
-                ? "absolute -top-[3px] -end-[3px] size-2 rounded-full bg-attention ring-[1.5px] ring-background"
+                ? "absolute -top-0.75 -end-0.75 size-2 rounded-full bg-attention ring-2 ring-background"
                 : "absolute -top-px -end-px size-2.5 rounded-full bg-attention ring-2 ring-background"
             )
             .attr("aria-hidden", "true")
@@ -64,7 +73,7 @@ export const UserTile = <Msg>(
     );
 
 const sectionLabel =
-  "m-0 px-2.5 pt-2.5 pb-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground";
+  "m-0 px-2.5 pt-2.5 pb-1.5 text-label text-muted-foreground";
 
 const SwitcherRow = <Msg>(
   h: Html.H<Msg>,
@@ -73,15 +82,20 @@ const SwitcherRow = <Msg>(
     readonly detail: string;
     readonly name: string;
     readonly onPress: Msg | undefined;
-    readonly tile: Html.Element<Msg, never, Html.Events, HTMLSpanElement, "span">;
+    readonly tile: Html.Element<
+      Msg,
+      never,
+      Html.Events,
+      HTMLSpanElement,
+      "span"
+    >;
     readonly touch: boolean;
   }
 ) =>
   Button(h, {
-    class: options.touch
-      ? "h-auto min-h-13 shrink-0 gap-3.25 px-3 py-1.5"
-      : "h-auto min-h-11 shrink-0 gap-3.25 px-3 py-1.5",
+    class: options.touch ? "min-h-13 shrink-0" : "shrink-0",
     onPress: options.onPress,
+    size: "row",
     variant: "option",
   })
     .attr("aria-current", options.current ? "true" : undefined)
@@ -93,14 +107,12 @@ const SwitcherRow = <Msg>(
           h.span
             .class(
               options.current
-                ? "min-h-0 truncate text-sm leading-5 font-[640]"
+                ? "min-h-0 truncate text-option-on"
                 : "min-h-0 truncate text-sm leading-5 font-semibold"
             )
             .children(options.name),
           h.span
-            .class(
-              "min-h-0 truncate text-[12.5px] leading-4.5 text-muted-foreground"
-            )
+            .class("min-h-0 truncate text-option-detail text-muted-foreground")
             .children(options.detail)
         ),
       options.current

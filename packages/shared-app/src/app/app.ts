@@ -369,6 +369,15 @@ const isShellBody = (
 ): value is ShellOptions<AppMessage>["body"] =>
   typeof value === "object" && value !== null;
 
+const hueClassNames = {
+  "hue-blue": "hue-blue",
+  "hue-honey": "hue-honey",
+  "hue-indigo": "hue-indigo",
+  "hue-plum": "hue-plum",
+  "hue-slate": "hue-slate",
+  "hue-violet": "hue-violet",
+} as const;
+
 const closedOverlays = {
   menuSheetOpen: false,
   railStackOpenId: null,
@@ -603,7 +612,7 @@ const shellFor = (
   const shellOptions = {
     body,
     escapeMessage,
-    className: currentWorkspace?.hue ?? "hue-indigo",
+    className: hueClassNames[currentWorkspace?.hue ?? "hue-indigo"],
     keyboardOpen: model.keyboardVisible,
     menuSheet,
     messages: shellMessages,

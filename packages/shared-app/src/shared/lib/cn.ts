@@ -22,7 +22,32 @@ const twMerge = extendTailwindMerge({
         }
       ],
       "font-size": [
-        { text: ["title", "bar-title", "section", "row-title", "body", "detail", "caption"] }
+        {
+          text: [
+            "title",
+            "bar-title",
+            "section",
+            "row-title",
+            "body",
+            "detail",
+            "caption",
+            "nav",
+            "nav-on",
+            "nav-child",
+            "nav-child-on",
+            "menu",
+            "menu-on",
+            "label",
+            "eyebrow",
+            "name",
+            "option-on",
+            "option-detail",
+            "tab-on",
+            "place",
+            "up",
+            "count"
+          ]
+        }
       ]
     },
     theme: {

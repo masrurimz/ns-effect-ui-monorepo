@@ -41,6 +41,14 @@ const sizes = {
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
   "phone-action": "h-[58px] w-[60px] flex-col gap-0.5 rounded-action px-0 text-caption font-[650] shadow-float squircle " +
     "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-[21px]",
+  header: "h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
+  "header-toggle": "pe-11.5 h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
+  "search-row": "h-9.5 w-full justify-start gap-2.5 pe-2 ps-3 rounded-md",
+  place: "h-11 min-w-16 justify-start gap-2 px-2 rounded-lg",
+  row: "h-auto min-h-11 justify-start gap-3.25 px-3 py-1.5",
+  "bare-tile": "h-auto justify-center px-0",
+  "tree-toggle": "h-9.5 w-8.5 rounded-md px-0 [&_svg]:size-3.75",
+  "tree-toggle-touch": "size-11 rounded-md px-0 [&_svg]:size-5",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
   "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"
