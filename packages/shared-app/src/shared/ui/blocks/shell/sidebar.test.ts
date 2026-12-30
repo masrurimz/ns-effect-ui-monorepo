@@ -18,7 +18,6 @@ const FixtureMessage = UiSchema.TaggedEnum({
   OpenedRailStack: { id: Schema.String },
   OpenedSearch: { id: Schema.String },
   OpenedWorkspace: {},
-  Scrolled: { top: Schema.Finite },
   Switched: { tenantId: Schema.String },
   ToggledBranch: { id: Schema.String },
   ToggledSidebar: {},
@@ -117,8 +116,7 @@ const messages: ShellMessages<FixtureMsg> = {
   onOpenRailStack: (id) => FixtureMessage.OpenedRailStack({ id }),
   onOpenSearch: (id) => FixtureMessage.OpenedSearch({ id }),
   onOpenWorkspaceSwitcher: FixtureMessage.OpenedWorkspace(),
-  onScrolled: (top) => FixtureMessage.Scrolled({ top }),
-  onSearchMove: (delta) => FixtureMessage.Scrolled({ top: delta }),
+  onSearchMove: (delta) => FixtureMessage.Navigated({ page: `move:${delta}` }),
   onSearchQuery: () => FixtureMessage.Navigated({ page: "Search" }),
   onSwitchWorkspace: (tenantId) => FixtureMessage.Switched({ tenantId }),
   onToggleBranch: (id) => FixtureMessage.ToggledBranch({ id }),
@@ -164,7 +162,6 @@ const Fixture = Html.component({
     OpenedSearch: ($) => $.evolve({ last: "search" }),
     OpenedWorkspace: ($) =>
       $.evolve({ last: "workspace", workspaceOpen: true }),
-    Scrolled: ($, { top }) => $.evolve({ last: `scroll:${top}` }),
     Switched: ($, { tenantId }) => $.evolve({ last: `switch:${tenantId}` }),
     ToggledBranch: ($, { id }) =>
       $.evolve({

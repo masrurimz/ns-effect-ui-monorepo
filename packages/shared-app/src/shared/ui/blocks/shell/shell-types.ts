@@ -89,7 +89,6 @@ export interface ShellMessages<Msg> {
   readonly onOpenRailStack: (branchId: string) => Msg;
   readonly onOpenSearch: (triggerId: string) => Msg;
   readonly onOpenWorkspaceSwitcher: Msg;
-  readonly onScrolled: (top: number) => Msg;
   readonly onSearchMove: (delta: number) => Msg;
   readonly onSearchQuery: (value: string) => Msg;
   readonly onSwitchWorkspace: (tenantId: string) => Msg;

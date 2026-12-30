@@ -171,7 +171,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   SearchMoved: { delta: Schema.Finite },
   SearchQueryUpdated: { value: Schema.String },
   SheetMenuToggled: {},
-  ShellScrolled: { top: Schema.Finite },
   SidebarClosedChanged: { closed: Schema.Boolean },
   SidebarToggled: {},
   ViewportChanged: {
@@ -405,7 +404,6 @@ const shellMessages: ShellMessages<AppMessage> = {
   onOpenRailStack: (branchId) => AppMessageSchema.OpenedRailStack({ branchId }),
   onOpenSearch: (triggerId) => AppMessageSchema.OpenedSearch({ triggerId }),
   onOpenWorkspaceSwitcher: AppMessageSchema.OpenedWorkspaceSwitcher(),
-  onScrolled: (top) => AppMessageSchema.ShellScrolled({ top }),
   onSearchMove: (delta) => AppMessageSchema.SearchMoved({ delta }),
   onSearchQuery: (value) => AppMessageSchema.SearchQueryUpdated({ value }),
   onSwitchWorkspace: (tenantId) =>
@@ -1435,8 +1433,6 @@ export const App = Html.component({
 
     SheetMenuToggled: ($) =>
       $.evolve({ menuSheetOpen: !$.model.menuSheetOpen }),
-
-    ShellScrolled: ($) => $.model,
 
     SidebarClosedChanged: ($, { closed }) => {
       const input = modeInputOf($.model);

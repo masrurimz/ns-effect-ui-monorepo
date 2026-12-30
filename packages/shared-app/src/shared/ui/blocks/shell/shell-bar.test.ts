@@ -220,7 +220,6 @@ const MessageSchema = UiSchema.TaggedEnum({
   OpenedSearch: { triggerId: Schema.String },
   OpenedWorkspaceSwitcher: {},
   PressedNewTask: {},
-  Scrolled: { top: Schema.Finite },
   SearchItemActivated: { itemId: Schema.String },
   SearchMoved: { delta: Schema.Finite },
   SearchQueryChanged: { value: Schema.String },
@@ -255,7 +254,6 @@ const messages: ShellMessages<HarnessMessage> = {
   onOpenRailStack: (branchId) => MessageSchema.OpenedRailStack({ branchId }),
   onOpenSearch: (triggerId) => MessageSchema.OpenedSearch({ triggerId }),
   onOpenWorkspaceSwitcher: MessageSchema.OpenedWorkspaceSwitcher(),
-  onScrolled: (top) => MessageSchema.Scrolled({ top }),
   onSearchMove: (delta) => MessageSchema.SearchMoved({ delta }),
   onSearchQuery: (value) => MessageSchema.SearchQueryChanged({ value }),
   onSwitchWorkspace: (tenantId) =>
@@ -304,7 +302,6 @@ const Harness = Html.component({
     OpenedWorkspaceSwitcher: ($) =>
       $.evolve({ log: "open-workspace-switcher", menuOpen: false }),
     PressedNewTask: ($) => $.evolve({ log: "new-task" }),
-    Scrolled: ($, { top }) => $.evolve({ log: `scrolled:${top}` }),
     SearchItemActivated: ($, { itemId }) =>
       $.evolve({ log: `activate:${itemId}`, searchOpen: false }),
     SearchMoved: ($, { delta }) =>
