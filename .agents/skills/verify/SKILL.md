@@ -214,7 +214,7 @@ bun run proof web-adaptive-sweep --run <run>
 
 ## AEL contracts
 
-`.ael/` records the access intent, component boundaries, invariants and decisions, and binds each invariant to the tests that guard it. CI job `ael` runs `ael check` offline. It is not part of `bun run check`.
+`.ael/` records the access intent, component boundaries, invariants and decisions, and binds each invariant to the tests that guard it. The CI job `check` runs `ael check` offline. It is not part of `bun run check`.
 
 ```sh
 mise exec -- ael contract apps/api/src/access/access-live.ts
@@ -255,7 +255,7 @@ A full proof is only for sign-in, permission or data changes. For everything els
 
 Every run writes `artifacts/verify/<run>/report.md`. It holds one row per check, with its rule, result and evidence. Under the table it lists changed source files that no entry covers. An uncovered file is not a failure. It tells the reviewer that nothing named guards that change. Paste the report into the PR's Proof section.
 
-CI matches this split. On a pull request, the `journeys` and `sweep` jobs run in Chromium only. On a push to `main`, `journeys` also runs in Firefox and WebKit, and `sweep` stays in Chromium. A manual run (`workflow_dispatch`) runs the full set in all three engines. The `gate` job fails unless every job passed.
+CI runs the journeys in Chromium on every push and pull request. The `Weekly` workflow runs the sweep in Chromium, the journeys in Firefox and WebKit, and the compiled server check. Start it by hand with `gh workflow run weekly.yml` when a change needs them.
 
 ## Limits
 

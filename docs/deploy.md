@@ -1,6 +1,6 @@
 # Deploy
 
-This guide puts the app on one server with Docker. It suits a host you control behind a reverse proxy. CI runs the commands below on every change through `scripts/image-check.ts`.
+This guide puts the app on one server with Docker. It suits a host you control behind a reverse proxy. The weekly workflow runs the commands below through `scripts/image-check.ts`.
 
 The `Dockerfile` builds one image with two binaries. `/app/ns-server` serves the API and the web app on port 3000. `/app/ns-migrate` applies database migrations and exits.
 

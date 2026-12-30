@@ -4,19 +4,28 @@ This guide covers the GitHub Actions builds and the Android benchmark. Use it wh
 
 ## CI jobs
 
-`ci.yml` runs on pushes and pull requests that target `main`. It holds the fast checks and the web journeys.
+`ci.yml` runs on pushes and pull requests that target `main`. A newer push to a pull request cancels its older run.
 
-| Job | What it does | Artifact |
-| --- | --- | --- |
-| `lint` | Installs with `bun install --frozen-lockfile`, then runs `bun run lint` (oxlint and Steiger) and `bun run fmt`. | None |
-| `types` | Installs with `bun install --frozen-lockfile`, which runs the `effect-tsgo patch` postinstall, then runs every workspace `check` script in parallel and type-checks `scripts/`. | None |
-| `ael` | Installs only the `ael` CLI that `mise.toml` pins, then runs `ael check --strict` against `.ael/` and writes `ael diff` into the job summary. It needs no Bun install and no network after the download. | None |
-| `formal` | Installs with `bun install --frozen-lockfile`, then runs `bun run check:formal`. | None |
-| `test` | Installs with `bun install --frozen-lockfile`, then runs `bun run test`. | None |
-| `journeys` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof --journeys --run ci` with Docker. A pull request runs it in Chromium only. A push to `main` and a manual run also run it in Firefox and WebKit, the engine Safari uses. It starts an isolated web, API and Postgres stack and drives every browser journey. | `journeys-<engine>`, the `artifacts/verify/ci/` folder with `report.md`, screenshots and step logs |
-| `sweep` | Installs with `bun install --frozen-lockfile`, then runs `bun run proof web-adaptive-sweep --run sweep`. It runs in Chromium only, except on a manual run, when it runs in all three engines. It visits each signed-in page at 390, 820 and 1440px in light mode and fails on sideways scroll, cut-off text or a covered button or link. | `sweep-<engine>`, the screenshots and `report.md` |
-| `web` | Installs with `bun install --frozen-lockfile`, then runs `bun run build:web`. | None |
-| `gate` | Fails unless every other job passed. It gives one result for the whole run. Add each new job to its `needs` list. | None |
+| Job | What it does |
+| --- | --- |
+| `check` | Lint, format, types, formal models, the production web build, and `ael check --strict` against `.ael/`. |
+| `test` | `bun run test`. |
+| `journeys` | Every browser journey in Chromium, on an isolated web, API and Postgres stack. Uploads `journeys-chromium` with screenshots and step logs. |
+
+`weekly.yml` runs every Monday at 03:00 UTC. Start it by hand before a release, or after a change to deploy files, the template script or the build:
+
+```sh
+gh workflow run weekly.yml --ref main
+```
+
+| Job | What it does |
+| --- | --- |
+| `journeys` | The same journeys in Firefox and WebKit, the engine Safari uses. |
+| `sweep` | Visits each signed-in page at 390, 820 and 1440px and fails on sideways scroll, cut-off text or a covered button or link. |
+| `quickstart` | Runs the README setup commands. |
+| `image` | Builds and starts the Docker image as `docs/deploy.md` describes. |
+| `compiled` | Runs the compiled migrator and the compiled server. |
+| `template` | Creates a new app with `bun run init`, then checks and tests it. |
 
 ## Protect main
 

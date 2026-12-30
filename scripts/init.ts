@@ -318,15 +318,15 @@ const withoutOwnFootprint = (
     return lines.filter((line) => !line.includes('"init":'));
   }
 
-  if (path === ".github/workflows/ci.yml") {
+  if (path === "docs/ci.md") {
+    return lines.filter((line) => !line.startsWith("| `template` |"));
+  }
+
+  if (path === ".github/workflows/weekly.yml") {
     const kept: string[] = [];
     let skipping = false;
 
     for (const line of lines) {
-      if (line === "      - template") {
-        continue;
-      }
-
       if (/^ {2}template:$/u.test(line)) {
         skipping = true;
         continue;

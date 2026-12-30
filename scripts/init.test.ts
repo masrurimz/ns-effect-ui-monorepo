@@ -47,8 +47,8 @@ describe("planInit", () => {
     expect(files.get("README.md")).not.toContain("Start a new app");
     expect(files.get("README.md")).toContain("(docs/replace-sample.md)");
     expect(files.get("README.md")).toContain("## Get started");
-    expect(files.get(".github/workflows/ci.yml")).not.toContain("template");
-    expect(files.get(".github/workflows/ci.yml")).toContain("test:");
+    expect(files.get(".github/workflows/weekly.yml")).not.toContain("template");
+    expect(files.get(".github/workflows/weekly.yml")).toContain("compiled:");
   });
 
   it("drops desktop apps and every leftover reference", () => {
