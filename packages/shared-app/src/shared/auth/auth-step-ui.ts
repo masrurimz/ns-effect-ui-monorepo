@@ -1,7 +1,9 @@
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import type * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
+import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Field, OTPField } from "effect/ui/kit";
 import { CircleAlert, Eye, EyeOff } from "lucide";
@@ -104,6 +106,23 @@ export const codeVerifyErrorText = (
     })),
     Match.exhaustive
   );
+
+const FocusFirstFieldMountFactory = Mount.make(
+  "AuthStepFocusFirstField",
+  { args: {} },
+  (node: Element) =>
+    Effect.sync(() => {
+      const input = node.querySelector("input");
+
+      if (input instanceof HTMLElement) {
+        input.focus();
+      }
+    })
+);
+
+export const FocusFirstFieldMount = FocusFirstFieldMountFactory({}).pipe(
+  Mount.map(() => Component.noop)
+);
 
 export const formatWait = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${Str.padStart(String(seconds % 60), 2, "0")}`;
@@ -280,6 +299,7 @@ export const AuthAddressPill = <Msg>(
 
 export interface AuthCodeFieldOptions<Msg> {
   readonly disabled: boolean;
+  readonly epoch: number;
   readonly id: string;
   readonly invalid: boolean;
   readonly onCompleted: Msg;
@@ -291,39 +311,44 @@ export const AuthCodeField = <Msg>(
   h: Html.H<Msg>,
   options: AuthCodeFieldOptions<Msg>
 ) =>
-  OTPField(h, {
-    props: {
-      autoComplete: "one-time-code",
-      autoSubmit: true,
-      disabled: options.disabled,
-      id: options.id,
-      inputMode: "numeric",
-      length: 6,
-      name: "code",
-      required: true,
-      validationType: "numeric",
-      value: options.value,
-    },
-    onEmit: {
-      Updated: ({ value }) => options.onUpdate(value),
-      Completed: () => options.onCompleted,
-      Rejected: () => undefined,
-    },
-    view: (otpField) =>
-      OTPFieldRoot(h, otpField, { class: "w-full justify-between" })
-        .attr("aria-label", "Code")
-        .attr("aria-invalid", options.invalid ? "true" : undefined)
-        .children(
-          Arr.map([0, 1, 2, 3, 4, 5], (index) =>
-            OTPFieldInput(h, otpField, {
-              class:
-                "w-9 min-[420px]:w-11 data-[filled]:border-transparent data-[filled]:bg-brand-soft data-[filled]:text-brand-soft-foreground",
-              ...(index === 0
-                ? { element: h.input.attr("autofocus", "") }
-                : {}),
-              index,
-              size: "lg",
-            })
-          )
-        ),
-  });
+  h.div
+    .key(`code-${options.epoch}`)
+    .onMount(FocusFirstFieldMount)
+    .children(
+      OTPField(h, {
+        props: {
+          autoComplete: "one-time-code",
+          autoSubmit: true,
+          disabled: options.disabled,
+          id: options.id,
+          inputMode: "numeric",
+          length: 6,
+          name: "code",
+          required: true,
+          validationType: "numeric",
+          value: options.value,
+        },
+        onEmit: {
+          Updated: ({ value }) => options.onUpdate(value),
+          Completed: () => options.onCompleted,
+          Rejected: () => undefined,
+        },
+        view: (otpField) =>
+          OTPFieldRoot(h, otpField)
+            .attr("aria-label", "Code")
+            .attr("aria-invalid", options.invalid ? "true" : undefined)
+            .children(
+              Arr.map([0, 1, 2, 3, 4, 5], (index) =>
+                OTPFieldInput(h, otpField, {
+                  class:
+                    "w-9 min-[420px]:w-11 data-[filled]:border-transparent data-[filled]:bg-brand-soft data-[filled]:text-brand-soft-foreground",
+                  element: h.input
+                    .attr("aria-label", `Code ${index + 1} of 6`)
+                    .attr("autofocus", index === 0 ? "" : undefined),
+                  index,
+                  size: "lg",
+                })
+              )
+            ),
+      })
+    );

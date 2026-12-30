@@ -1,6 +1,7 @@
 [
   { "do": "goto", "path": "/" },
   { "do": "shot", "name": "01-sign-in" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Create an account" },
   { "do": "fill", "label": "Name", "value": "Account A" },
   { "do": "fill", "label": "Email", "value": "account-a@example.com" },
@@ -33,6 +34,7 @@
   { "do": "shot", "name": "04-account-verified" },
   { "do": "click", "text": "Sign out" },
   { "do": "expect", "label": "Email" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Forgot password?" },
   { "do": "expect", "text": "Send link" },
   { "do": "shot", "name": "05-forgot-password" },
@@ -53,6 +55,7 @@
   { "do": "click", "text": "Save password" },
   { "do": "expect", "label": "Email" },
   { "do": "fill", "label": "Email", "value": "account-a@example.com" },
+  { "do": "click", "text": "Use a password" },
   { "do": "fill", "label": "Password", "value": "account-password-123" },
   { "do": "click", "label": "Sign in" },
   {
@@ -65,6 +68,7 @@
   { "do": "click", "label": "Account" },
   { "do": "click", "text": "Sign out" },
   { "do": "expect", "label": "Email" },
+  { "do": "click", "text": "Use a password" },
   { "do": "click", "text": "Create an account" },
   { "do": "fill", "label": "Name", "value": "Account A" },
   { "do": "fill", "label": "Email", "value": "account-a@example.com" },

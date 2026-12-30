@@ -13,6 +13,7 @@ import { Button } from "#ui/button";
 import {
   AuthAddressPill,
   AuthCodeField,
+  FocusFirstFieldMount,
   AuthFailureReasonSchema,
   AuthFieldError,
   AuthLayout,
@@ -38,6 +39,7 @@ export const SignInPagePropsSchema = Schema.Struct({});
 export const SignInPageModelSchema = Schema.Struct({
   busy: Schema.Boolean,
   code: Schema.Redacted(Schema.String),
+  codeEpoch: Schema.Finite,
   codeError: Schema.String,
   email: Schema.String,
   emailError: Schema.String,
@@ -109,6 +111,7 @@ export const SignInPageNoDeps = Html.component({
   init: () => ({
     busy: false,
     code: Redacted.make(""),
+    codeEpoch: 0,
     codeError: "",
     email: "",
     emailError: "",
@@ -319,6 +322,7 @@ export const SignInPageNoDeps = Html.component({
         ? $.evolve({
             busy: false,
             code: Redacted.make(""),
+            codeEpoch: (epoch) => epoch + 1,
             codeError: failure.text,
           })
         : $.evolve({ busy: false, codeError: failure.text });
@@ -390,6 +394,7 @@ export const SignInPageNoDeps = Html.component({
           announce,
           h.form
             .class("flex flex-col gap-5")
+            .onMount(FocusFirstFieldMount)
             .on("submit", SignInPageMessageSchema.ClickedContinue())
             .children(
               AuthStepTextField(h, {
@@ -448,10 +453,12 @@ export const SignInPageNoDeps = Html.component({
           }),
           h.form
             .class("flex flex-col gap-5")
+            .onMount(FocusFirstFieldMount)
             .on("submit", SignInPageMessageSchema.ClickedSubmitCode())
             .children(
               AuthCodeField(h, {
                 disabled: model.busy,
+                epoch: model.codeEpoch,
                 id: "code-input",
                 invalid: model.codeError !== "",
                 onCompleted: SignInPageMessageSchema.ClickedSubmitCode(),
@@ -499,6 +506,7 @@ export const SignInPageNoDeps = Html.component({
           announce,
           h.form
             .class("flex flex-col gap-5")
+            .onMount(FocusFirstFieldMount)
             .on("submit", SignInPageMessageSchema.ClickedSubmitName())
             .children(
               AuthStepTextField(h, {
@@ -539,6 +547,7 @@ export const SignInPageNoDeps = Html.component({
         announce,
         h.form
           .class("flex flex-col gap-5")
+          .onMount(FocusFirstFieldMount)
           .on("submit", SignInPageMessageSchema.ClickedAuthenticate())
           .children(
             AuthStepTextField(h, {

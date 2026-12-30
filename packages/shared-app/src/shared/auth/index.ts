@@ -34,6 +34,7 @@ export { SignInWithCode } from "./sign-in-with-code.ts";
 export {
   AuthAddressPill,
   AuthCodeField,
+  FocusFirstFieldMount,
   AuthStepPasswordField,
   AuthStepTextField,
   codeRequestErrorText,

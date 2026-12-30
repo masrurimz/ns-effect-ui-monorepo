@@ -810,6 +810,15 @@ export const createAndroidDriver = async ({
       await delay(250);
       await client.interactions.type({ text });
     },
+    mailCode: async (code) => {
+      const { ref } = await resolve({ label: "Code 1 of 6" }, "fill");
+
+      await client.interactions.press({ ref, settle: true });
+      await delay(250);
+      await client.interactions.type({ text: code });
+
+      return "code typed into the code slots";
+    },
     foreground: () => {
       const line = foregroundActivity();
 

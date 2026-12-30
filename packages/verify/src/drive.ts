@@ -108,12 +108,16 @@ const MailpitListSchema = Schema.Struct({
 });
 
 const MailpitMessageSchema = Schema.Struct({
+  Created: Schema.optional(Schema.String),
   HTML: Schema.String,
   ID: Schema.String,
+  Subject: Schema.optional(Schema.String),
   Text: Schema.String,
 });
 
-const findMailLink = async (needle: string): Promise<string | undefined> => {
+type MailpitMessage = typeof MailpitMessageSchema.Type;
+
+const mailDetails = async (): Promise<readonly MailpitMessage[]> => {
   const listResponse = await fetch(
     `http://127.0.0.1:${state.mailPort}/api/v1/messages`
   );
@@ -123,7 +127,7 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
   );
 
   if (Exit.isFailure(listExit)) {
-    return undefined;
+    return [];
   }
 
   const details = await Promise.all(
@@ -140,14 +144,18 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
     })
   );
 
+  return details.filter(
+    (message): message is MailpitMessage => message !== undefined
+  );
+};
+
+const findMailLink = async (needle: string): Promise<string | undefined> => {
+  const details = await mailDetails();
+
   const escaped = needle.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const pattern = new RegExp(`https?://[^\\s"'<]+${escaped}[^\\s"'<]*`, "u");
 
   for (const message of details) {
-    if (message === undefined) {
-      continue;
-    }
-
     const haystack = `${message.Text}\n${message.HTML}`;
     const match = pattern.exec(haystack);
 
@@ -159,6 +167,67 @@ const findMailLink = async (needle: string): Promise<string | undefined> => {
   }
 
   return undefined;
+};
+
+const codeInMail = (message: MailpitMessage): string | undefined => {
+  const subjectCode = /^(\d{6}) /u.exec(message.Subject ?? "");
+
+  if (subjectCode !== null) {
+    return subjectCode[1];
+  }
+
+  const textCode = /\b(\d{6})\b/u.exec(message.Text);
+
+  return textCode?.[1];
+};
+
+const newestCodeMail = (
+  messages: readonly MailpitMessage[],
+  needle: string,
+  notBefore: number
+): string | undefined => {
+  const matching = messages.filter((message) => {
+    const created = Date.parse(message.Created ?? "");
+
+    return (
+      (Number.isNaN(created) || created >= notBefore) &&
+      `${message.Subject ?? ""}\n${message.Text}\n${message.HTML}`.includes(
+        needle
+      )
+    );
+  });
+
+  const newest = [...matching].sort((a, b) =>
+    (b.Created ?? "").localeCompare(a.Created ?? "")
+  )[0];
+
+  return newest === undefined ? undefined : codeInMail(newest);
+};
+
+const findMailCode = async (
+  needle: string,
+  notBefore: number
+): Promise<string | undefined> =>
+  newestCodeMail(await mailDetails(), needle, notBefore);
+
+const mailCodeTarget = async (
+  needle: string,
+  attempts: number,
+  notBefore: number
+): Promise<string> => {
+  const found = await findMailCode(needle, notBefore).catch(() => undefined);
+
+  if (found !== undefined) {
+    return found;
+  }
+
+  if (attempts >= 60) {
+    throw new Error(`no mail code containing ${needle} within 30s`);
+  }
+
+  await Bun.sleep(500);
+
+  return await mailCodeTarget(needle, attempts + 1, notBefore);
 };
 
 const mailTarget = async (
@@ -270,6 +339,12 @@ const perform = async (step: StepValue): Promise<string> => {
       await driver.goto(target);
 
       return `mail link ${target.split("?")[0]}`;
+    }
+
+    case "mailcode": {
+      const code = await mailCodeTarget(step.path, 0, Date.now() - 2000);
+
+      return await driver.mailCode(code);
     }
 
     case "shot": {

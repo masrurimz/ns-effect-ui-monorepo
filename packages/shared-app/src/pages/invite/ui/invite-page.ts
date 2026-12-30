@@ -14,6 +14,7 @@ import type { AccessApiFailure } from "../../../shared/api/index.ts";
 import {
   AuthAddressPill,
   AuthCodeField,
+  FocusFirstFieldMount,
   AuthFailureReasonSchema,
   AuthFieldError,
   AuthLayout,
@@ -46,6 +47,7 @@ export const InvitePageModelSchema = Schema.Struct({
   acceptError: Schema.String,
   busy: Schema.Boolean,
   code: Schema.Redacted(Schema.String),
+  codeEpoch: Schema.Finite,
   codeError: Schema.String,
   email: Schema.String,
   emailError: Schema.String,
@@ -394,10 +396,12 @@ const InviteCodeCard = (
     AuthAddressPill(h, { email }),
     h.form
       .class("flex flex-col gap-5")
+      .onMount(FocusFirstFieldMount)
       .on("submit", InviteMessageSchema.SubmittedCode())
       .children(
         AuthCodeField(h, {
           disabled: model.busy,
+          epoch: model.codeEpoch,
           id: "invite-code-input",
           invalid: model.codeError !== "",
           onCompleted: InviteMessageSchema.SubmittedCode(),
@@ -495,6 +499,7 @@ export const InvitePageNoDeps = Html.component({
     acceptError: "",
     busy: false,
     code: Redacted.make(""),
+    codeEpoch: 0,
     codeError: "",
     email: "",
     emailError: "",
@@ -651,6 +656,7 @@ export const InvitePageNoDeps = Html.component({
         ? $.evolve({
             busy: false,
             code: Redacted.make(""),
+            codeEpoch: (epoch) => epoch + 1,
             codeError: failure.text,
           })
         : $.evolve({ busy: false, codeError: failure.text });
