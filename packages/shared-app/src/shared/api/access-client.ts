@@ -338,6 +338,10 @@ export class AccessClient extends Context.Service<
           listWorkspaces: Effect.gen(function* loadWorkspaces() {
             workspacesCalls += 1;
 
+            if (initial.workspacesDelayMs !== undefined) {
+              yield* Effect.sleep(`${initial.workspacesDelayMs} millis`);
+            }
+
             if (
               workspacesCalls <= (initial.workspacesFailTimes ?? 0) ||
               Option.isNone(yield* tokenStore.get)
@@ -356,17 +360,11 @@ export class AccessClient extends Context.Service<
               ? Str.replace(/^test-token-/u, "")(Redacted.value(token.value))
               : "";
 
-            const loaded = Effect.succeed(
+            return (
               (byEmail !== undefined && byEmail[email] !== undefined
                 ? byEmail[email]
                 : initial.workspaces) ?? []
             );
-
-            return yield* initial.workspacesDelayMs === undefined
-              ? loaded
-              : loaded.pipe(
-                  Effect.delay(`${initial.workspacesDelayMs} millis`)
-                );
           }),
           previewInvite: () =>
             Effect.succeed({

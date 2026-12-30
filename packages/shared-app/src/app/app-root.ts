@@ -83,8 +83,7 @@ const flushThenSignOut = (pendingDeleteId: string | null) =>
           reason: "Could not sign out. Try again.",
         }),
       onSuccess: () => AppMessageSchema.SignedOut(),
-    }),
-    Command.afterRefetch("5 seconds")
+    })
   );
 
 const navTravel = (

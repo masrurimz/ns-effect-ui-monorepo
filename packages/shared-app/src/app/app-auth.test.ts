@@ -411,6 +411,29 @@ layer(
       })
   );
 
+  it.effect("text typed right after signing out stays in the form", () =>
+    Effect.gen(function* test() {
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signInAs(play, "first@example.com");
+
+      yield* TestClock.adjust("5 seconds");
+
+      yield* goTo("/account");
+
+      yield* play.click(byId("sign-out-btn"));
+
+      yield* fireInput(play, "email-input", "second@example.com");
+
+      yield* TestClock.adjust("10 seconds");
+
+      assert.strictEqual(
+        play.root.get(byId("email-input"))?.props?.value,
+        "second@example.com"
+      );
+    })
+  );
+
   it.effect(
     "a page the first person opened loads fresh for the second person",
     () =>
