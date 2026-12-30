@@ -105,6 +105,20 @@ const TaskRow = (
     .attr("aria-label", `Delete ${task.title}`)
     .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
 
+  let deleteSlot = null;
+
+  if (compact && native) {
+    deleteSlot = h.span
+      .class("flex shrink-0 items-center")
+      .children(deleteButton);
+  } else if (!compact) {
+    deleteSlot = h.span
+      .class(
+        "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
+      )
+      .children(deleteButton);
+  }
+
   const row = h.div
     .attr("data-task-row", "")
     .class(
@@ -163,15 +177,7 @@ const TaskRow = (
             )
         ),
       due === null ? null : TaskDue(h, task, due, { overdue, swipe: compact }),
-      compact
-        ? native
-          ? h.span.class("flex shrink-0 items-center").children(deleteButton)
-          : null
-        : h.span
-            .class(
-              "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none"
-            )
-            .children(deleteButton)
+      deleteSlot
     );
 
   if (!compact || native) {

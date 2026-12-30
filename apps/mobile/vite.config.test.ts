@@ -50,6 +50,7 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
       animations.filter((value) => /var\(|linear\(|scroll\(/u.test(value))
     ).toEqual([]);
     expect(result.css).not.toContain("::view-transition");
+    expect(result.css).not.toMatch(/font-weight:[^;]*\b\d(?!00\b)\d{2}\b/u);
     expect(result.css).toMatch(
       /\.bg-background\s*\{\s*background-color:\s*var\(--background\)/u
     );

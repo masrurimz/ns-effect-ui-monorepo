@@ -93,9 +93,21 @@ export const nativeAnimations: Plugin = {
   postcssPlugin: "ns-native-animations",
 };
 
+export const hundredFontWeights: Plugin = {
+  Once(root) {
+    root.walkDecls(/font-weight$/u, (decl) => {
+      decl.value = decl.value.replaceAll(/\b\d{3}\b/gu, (weight) =>
+        String(Math.round(Number(weight) / 100) * 100)
+      );
+    });
+  },
+  postcssPlugin: "ns-hundred-font-weights",
+};
+
 export const nativeCssPlugins = (projectRoot: string): AcceptedPlugin[] => [
   ...MasonPostcss.plugins({ projectRoot }),
   dropStartingStyle,
   fractionPercentOpacity,
   nativeAnimations,
+  hundredFontWeights,
 ];

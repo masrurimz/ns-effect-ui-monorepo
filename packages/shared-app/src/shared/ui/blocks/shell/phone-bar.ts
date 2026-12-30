@@ -144,7 +144,7 @@ export const PhoneBar = <Msg, Page = string>(
           .attr("aria-label", options.tabsLabel)
           .attr("data-phonebar-tabs", "")
           .class(
-            "tab-scroll-fade flex min-w-0 items-center overflow-x-auto rounded-full"
+            "tab-scroll-fade flex h-12.5 min-w-0 items-center overflow-x-auto rounded-full"
           )
           .onMount(
             ScrollTabIntoView({

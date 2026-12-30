@@ -3,6 +3,8 @@ import * as Num from "effect/Number";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
+import { cn } from "#lib/cn";
+
 import { APP_TITLE } from "../ui/blocks/index.ts";
 
 type AuthDrawing = "ring" | "none";
@@ -31,21 +33,26 @@ const segmentPaths = Arr.map(
 );
 
 const ringLooks = {
-  desktop: "block h-auto w-[min(830px,105vh)]",
+  desktop: "block aspect-square w-[min(830px,105vh)]",
   phone:
     "mx-auto block min-h-0 w-full flex-1 max-h-[340px] max-w-[min(340px,84vw)]",
 } as const;
 
-const RingDrawing = <Msg>(
+const ringTones = {
+  lit: "absolute inset-0 size-full text-lit",
+  unlit: "absolute inset-0 size-full text-brand-soft dark:text-brand-wash",
+} as const;
+
+const RingLayer = <Msg>(
   h: Html.H<Msg>,
-  progress: number,
-  look: keyof typeof ringLooks
+  shown: number,
+  tone: keyof typeof ringTones
 ) =>
   h.svg
     .attrs({
-      "aria-hidden": "true",
-      class: ringLooks[look],
+      class: ringTones[tone],
       fill: "none",
+      stroke: "currentColor",
       "stroke-linecap": "round",
       "stroke-width": "10",
       viewBox: "-55 -55 110 110",
@@ -53,14 +60,22 @@ const RingDrawing = <Msg>(
     .children(
       Arr.map(segmentPaths, (path, index) =>
         h.path
-          .attrs({ d: path, stroke: "currentColor" })
+          .attrs({ d: path, "stroke-opacity": index < shown ? "1" : "0" })
           .class(
-            index < progress
-              ? "text-lit transition duration-300 motion-reduce:transition-none"
-              : "text-brand-soft dark:text-brand-wash transition duration-300 motion-reduce:transition-none"
+            "transition-[stroke-opacity] duration-300 motion-reduce:transition-none"
           )
       )
     );
+
+const RingDrawing = <Msg>(
+  h: Html.H<Msg>,
+  progress: number,
+  look: keyof typeof ringLooks
+) =>
+  h.div
+    .attr("aria-hidden", "true")
+    .class(cn("relative", ringLooks[look]))
+    .children(RingLayer(h, 6, "unlit"), RingLayer(h, progress, "lit"));
 
 const cardMargins = {
   none: "m-2",

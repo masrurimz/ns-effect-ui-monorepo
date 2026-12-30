@@ -84,33 +84,34 @@ const ProgressCard = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
 
   const share = total === 0 ? 0 : Math.min(done / total, 1);
 
-  const circle = { cx: "20", cy: "20", fill: "none", r: String(radius) };
+  const circle = { cx: "20", cy: "20", r: String(radius) };
 
-  const ring = h.svg
-    .attrs({
-      "aria-label": `${done} of ${total} done`,
-      role: "img",
-      viewBox: "0 0 40 40",
-    })
-    .class("size-12 shrink-0")
+  const layer = {
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "4",
+    viewBox: "0 0 40 40",
+  };
+
+  const ring = h.div
+    .attrs({ "aria-label": `${done} of ${total} done`, role: "img" })
+    .class("relative size-12 shrink-0")
     .children(
-      h.circle
-        .attrs({
-          ...circle,
-          stroke: "currentColor",
-          "stroke-width": "4",
-        })
-        .class("text-border"),
-      h.circle
-        .attrs({
-          ...circle,
-          stroke: "currentColor",
-          "stroke-dasharray": `${length * share} ${length}`,
-          "stroke-linecap": "round",
-          "stroke-width": "4",
-          transform: "rotate(-90 20 20)",
-        })
-        .class("text-primary")
+      h.svg
+        .attrs(layer)
+        .class("absolute inset-0 size-12 text-border")
+        .children(h.circle.attrs(circle)),
+      h.svg
+        .attrs(layer)
+        .class("absolute inset-0 size-12 text-primary")
+        .children(
+          h.circle.attrs({
+            ...circle,
+            "stroke-dasharray": `${length * share} ${length}`,
+            "stroke-linecap": "round",
+            transform: "rotate(-90 20 20)",
+          })
+        )
     );
 
   return Card(h, { size: "list" }).children(

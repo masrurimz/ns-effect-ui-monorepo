@@ -55,7 +55,7 @@ export const UserTile = <Msg>(
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "bg-brand-soft text-brand-soft-foreground relative grid shrink-0 place-items-center rounded-full font-bold",
+        "bg-brand-soft text-brand-soft-foreground relative flex shrink-0 items-center justify-center rounded-full font-bold",
         tileSizes[options.size ?? "md"]
       )
     )
