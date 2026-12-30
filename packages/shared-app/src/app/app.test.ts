@@ -129,6 +129,7 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
 
 const dispatchShortcut = (key: string): boolean => {
   let prevented = false;
+
   const event = Object.assign(new Event("keydown"), {
     ctrlKey: true,
     preventDefault: () => {
@@ -301,6 +302,139 @@ const workspaceSwitchLayer = (options?: {
       )
     : SwitchWorkspace.layer;
 
+const tasksQueryLayerFor = (options?: {
+  readonly delayTasksMs?: number;
+  readonly failFirstTasksFetch?: boolean;
+}) => {
+  if (options?.delayTasksMs !== undefined) {
+    const delayMs = options.delayTasksMs;
+
+    return TasksQuery.toLayer(
+      Effect.succeed(() =>
+        Effect.gen(function* loadDelayedTasks() {
+          yield* Effect.sleep(`${delayMs} millis`);
+
+          return Arr.map(initialTasks, (task) => ({ ...task }));
+        })
+      )
+    );
+  }
+
+  if (options?.failFirstTasksFetch === true) {
+    return TasksQuery.toLayer(
+      Effect.gen(function* build() {
+        const attempts = yield* Ref.make(0);
+
+        return () =>
+          Effect.gen(function* fetchTasks() {
+            const attempt = yield* Ref.updateAndGet(attempts, Num.increment);
+
+            if (attempt === 1) {
+              return yield* new Forbidden({
+                decisionId: "refresh-test",
+                message: "Tasks unavailable.",
+                rules: [],
+              });
+            }
+
+            return Arr.map(initialTasks, (task) => ({ ...task }));
+          });
+      })
+    );
+  }
+
+  return TasksQuery.layer;
+};
+
+const inviteMemberLayerFor = (options?: {
+  readonly failFirstInvite?: boolean;
+  readonly inviteEmails?: string[];
+}) => {
+  if (options?.inviteEmails !== undefined) {
+    const emails = options.inviteEmails;
+
+    return InviteMember.toLayer(
+      Effect.gen(function* buildRecordingInvite() {
+        const client = yield* AccessClient;
+
+        return (input: { readonly email: string; readonly roleKey: string }) =>
+          Effect.sync(() => {
+            emails.push(input.email);
+          }).pipe(Effect.andThen(client.createInvite(input)));
+      })
+    );
+  }
+
+  if (options?.failFirstInvite === true) {
+    return InviteMember.toLayer(
+      Effect.gen(function* buildFailingInvite() {
+        const attempts = yield* Ref.make(0);
+
+        return (input: { readonly email: string; readonly roleKey: string }) =>
+          Effect.gen(function* runInvite() {
+            const attempt = yield* Ref.updateAndGet(attempts, Num.increment);
+
+            if (attempt === 1) {
+              return yield* new AccessApiFailure({
+                code: "forbidden",
+                message: "You are not allowed to do that.",
+              });
+            }
+
+            return {
+              email: input.email,
+              expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+              id: "test-invite",
+              roleKey: input.roleKey,
+            };
+          });
+      })
+    );
+  }
+
+  return InviteMember.layer;
+};
+
+const deleteTaskLayerFor = (options?: {
+  readonly deleteLog?: string[];
+  readonly failDeletes?: boolean;
+}) => {
+  if (options?.deleteLog === undefined) {
+    return DeleteTaskCommand.layer;
+  }
+
+  const log = options.deleteLog;
+  const failDeletes = options.failDeletes === true;
+
+  return DeleteTaskCommand.toLayer(
+    Effect.gen(function* buildDelete() {
+      const tokenStore = yield* TokenStore;
+      const client = yield* ApiClient;
+
+      return ({ id }: { readonly id: string }) =>
+        Effect.gen(function* remove() {
+          const tenant = yield* tokenStore.getTenant;
+          const token = yield* tokenStore.get;
+
+          log.push(
+            `${Option.match(tenant, {
+              onNone: () => "none",
+              onSome: (value) => Redacted.value(value),
+            })}|${Option.isSome(token)}`
+          );
+
+          if (failDeletes) {
+            return yield* new TaskNotFound({ id });
+          }
+
+          yield* client["tasks.delete"]({ id });
+
+          return yield* Effect.void;
+        });
+    })
+  );
+};
+
 const makeAppTestLayer = (options?: {
   readonly confirmsByLink?: boolean;
   readonly deleteLog?: string[];
@@ -377,41 +511,7 @@ const makeAppTestLayer = (options?: {
     keyboard.layer,
     Insets.layerTest,
     SessionQuery.layer,
-    options?.delayTasksMs !== undefined
-      ? TasksQuery.toLayer(
-          Effect.succeed(() =>
-            Effect.gen(function* loadDelayedTasks() {
-              yield* Effect.sleep(`${options.delayTasksMs} millis`);
-
-              return Arr.map(initialTasks, (task) => ({ ...task }));
-            })
-          )
-        )
-      : options?.failFirstTasksFetch === true
-        ? TasksQuery.toLayer(
-            Effect.gen(function* build() {
-              const attempts = yield* Ref.make(0);
-
-              return () =>
-                Effect.gen(function* fetchTasks() {
-                  const attempt = yield* Ref.updateAndGet(
-                    attempts,
-                    Num.increment
-                  );
-
-                  if (attempt === 1) {
-                    return yield* new Forbidden({
-                      decisionId: "refresh-test",
-                      message: "Tasks unavailable.",
-                      rules: [],
-                    });
-                  }
-
-                  return Arr.map(initialTasks, (task) => ({ ...task }));
-                });
-            })
-          )
-        : TasksQuery.layer,
+    tasksQueryLayerFor(options),
     authenticateLayer(options),
     RequestCode.layer,
     SignInWithCode.layer,
@@ -436,53 +536,7 @@ const makeAppTestLayer = (options?: {
     membersQueryLayer(options),
     PendingInvitesQuery.layer,
     workspaceSwitchLayer(options),
-    options?.inviteEmails !== undefined
-      ? InviteMember.toLayer(
-          Effect.gen(function* buildRecordingInvite() {
-            const client = yield* AccessClient;
-            const emails = options.inviteEmails ?? [];
-
-            return (input: {
-              readonly email: string;
-              readonly roleKey: string;
-            }) =>
-              Effect.sync(() => {
-                emails.push(input.email);
-              }).pipe(Effect.andThen(client.createInvite(input)));
-          })
-        )
-      : options?.failFirstInvite === true
-        ? InviteMember.toLayer(
-            Effect.gen(function* buildFailingInvite() {
-              const attempts = yield* Ref.make(0);
-
-              return (input: {
-                readonly email: string;
-                readonly roleKey: string;
-              }) =>
-                Effect.gen(function* runInvite() {
-                  const attempt = yield* Ref.updateAndGet(
-                    attempts,
-                    Num.increment
-                  );
-
-                  if (attempt === 1) {
-                    return yield* new AccessApiFailure({
-                      code: "forbidden",
-                      message: "You are not allowed to do that.",
-                    });
-                  }
-
-                  return {
-                    email: input.email,
-                    expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
-                    id: "test-invite",
-                    roleKey: input.roleKey,
-                  };
-                });
-            })
-          )
-        : InviteMember.layer,
+    inviteMemberLayerFor(options),
     options?.failFirstRevoke === true
       ? RevokeInvite.toLayer(
           Effect.gen(function* buildFailingRevoke() {
@@ -511,34 +565,7 @@ const makeAppTestLayer = (options?: {
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
     ToggleTaskCommand.layer,
-    options?.deleteLog === undefined
-      ? DeleteTaskCommand.layer
-      : DeleteTaskCommand.toLayer(
-          Effect.gen(function* buildDelete() {
-            const tokenStore = yield* TokenStore;
-            const client = yield* ApiClient;
-            const log = options.deleteLog ?? [];
-
-            return ({ id }: { readonly id: string }) =>
-              Effect.gen(function* remove() {
-                const tenant = yield* tokenStore.getTenant;
-                const token = yield* tokenStore.get;
-
-                log.push(
-                  `${Option.match(tenant, {
-                    onNone: () => "none",
-                    onSome: (value) => Redacted.value(value),
-                  })}|${Option.isSome(token)}`
-                );
-
-                if (options.failDeletes === true) {
-                  return yield* new TaskNotFound({ id });
-                }
-
-                yield* client["tasks.delete"]({ id });
-              });
-          })
-        ),
+    deleteTaskLayerFor(options),
     RefreshTasksCommand.layer
   ).pipe(
     Layer.provide(

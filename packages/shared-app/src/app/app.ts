@@ -541,7 +541,7 @@ const phoneBarFor = (
 
 const shellShownFor = (
   model: AppModel,
-  session: AsyncResult.AsyncResult<boolean, never>,
+  session: AsyncResult.AsyncResult<boolean>,
   currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>
 ): boolean => {
   if (isBareAuthRoute(model.route)) {
@@ -554,7 +554,11 @@ const shellShownFor = (
     onSuccess: ({ value }) => value,
   });
 
-  return signedIn === true && !needsNameStep(signedIn === true, currentUser);
+  if (signedIn !== true) {
+    return false;
+  }
+
+  return !needsNameStep(true, currentUser);
 };
 
 const isBareAuthRoute = (route: typeof AppRoute.Type): boolean =>
@@ -997,9 +1001,11 @@ export const App = Html.component({
 
     ChangedRoute: ($, { route }) => {
       const { undoTask } = $.model;
+
       const leavingComposer =
         Predicate.isTagged("NewTask")($.model.route) &&
         !Predicate.isTagged("NewTask")(route);
+
       const base = leavingComposer
         ? {
             ...closedOverlays,
@@ -1283,6 +1289,7 @@ export const App = Html.component({
 
     NewTaskRequested: ($) => {
       const onComposer = Predicate.isTagged("NewTask")($.model.route);
+
       const step = onComposer
         ? $.evolve({
             priorityOpen: false,
@@ -1322,6 +1329,7 @@ export const App = Html.component({
         shellModeFor(modeInputOf($.model)) === "bar"
           ? "phone-search-trigger"
           : "shell-search-trigger";
+
       const view = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value
         : null;
@@ -1346,6 +1354,7 @@ export const App = Html.component({
     SearchActivated: ($, item) => {
       if (item.kind === "new-task") {
         const onComposer = Predicate.isTagged("NewTask")($.model.route);
+
         const step = onComposer
           ? $.evolve({ ...closedOverlays, priorityOpen: false, tagOpen: false })
           : $.evolve({
