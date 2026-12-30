@@ -1,4 +1,3 @@
-import { PrioritySchema } from "@ns-effect-ui/domain";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -92,17 +91,12 @@ export const AppModelSchema = Schema.Struct({
   branchOpenIds: Schema.Array(Schema.String),
   compactMode: Schema.Boolean,
   currentTenantId: Schema.NullOr(Schema.String),
-  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
-  draftPriority: PrioritySchema,
-  draftTag: Schema.String,
-  draftTitle: Schema.String,
   hapticsEnabled: Schema.Boolean,
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
   keyboardHeight: Schema.Finite,
   keyboardVisible: Schema.Boolean,
   menuSheetOpen: Schema.Boolean,
-  priorityOpen: Schema.Boolean,
   railStackOpenId: Schema.NullOr(Schema.String),
   reducedMotion: Schema.Boolean,
   route: AppRoute,
@@ -114,7 +108,6 @@ export const AppModelSchema = Schema.Struct({
   sidebarOverOpen: Schema.Boolean,
   switcherOpen: Schema.Boolean,
   syncCycle: Schema.Finite,
-  tagOpen: Schema.Boolean,
   taskError: Schema.String,
   viewportCoarse: Schema.Boolean,
   viewportHeight: Schema.Finite,
@@ -135,7 +128,7 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   ClosedSheetMenu: {},
   ClosedWorkspaceSwitcher: {},
   ClickedOpenMembers: {},
-  ClickedOpenComposer: { title: Schema.String },
+  ClickedOpenComposer: {},
   ClickedSyncFeed: {},
   ClickedUndo: {},
   CreatedTask: {},
@@ -175,24 +168,15 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   WorkspaceSwitchRequested: { tenantId: Schema.String },
   WorkspaceSwitched: {},
   InviteAccepted: {},
-  PickedDraftTag: { value: Schema.String },
   PasswordResetFinished: {},
-  PickedDraftDueAt: { value: Schema.NullOr(Schema.DateTimeUtc) },
   RequestedCloseComposer: {},
-  RequestedClosePriority: {},
   RequestedCloseInvite: {},
-  RequestedCloseTag: {},
   RequestedForgotPassword: {},
-  RequestedOpenPriority: {},
-  RequestedOpenTag: {},
   RequestedSignIn: {},
   RequestedSignOut: {},
   RequestedSignUp: {},
-  SelectedDraftPriority: { priority: PrioritySchema },
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
-  UpdatedDraftTag: { value: Schema.String },
-  UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
   ReturnedToSignIn: {},
   SignedOut: {},
@@ -384,13 +368,6 @@ const hueClassNames = {
   "hue-slate": "hue-slate",
   "hue-violet": "hue-violet",
 } as const;
-
-const emptyDraft = {
-  draftDueAt: null,
-  draftPriority: "normal" as const,
-  draftTag: "",
-  draftTitle: "",
-};
 
 const closedOverlays = {
   menuSheetOpen: false,
@@ -789,44 +766,24 @@ const pageBodyFor = (
     body = TasksPageNoDeps(h, {
       key: "tasks",
       onEmit: {
-        ClickedOpenComposer: ({ title }) =>
-          AppMessageSchema.ClickedOpenComposer({ title }),
+        ClickedOpenComposer: () => AppMessageSchema.ClickedOpenComposer(),
         ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
         CreatedTask: () => AppMessageSchema.CreatedTask(),
         ClickedUndo: () => AppMessageSchema.ClickedUndo(),
         DeletedTask: ({ id, title }) =>
           AppMessageSchema.DeletedTask({ id, title }),
         FailedTask: ({ reason }) => AppMessageSchema.FailedTask({ reason }),
-        PickedDraftTag: ({ value }) =>
-          AppMessageSchema.PickedDraftTag({ value }),
-        PickedDraftDueAt: ({ value }) =>
-          AppMessageSchema.PickedDraftDueAt({ value }),
         RequestedCloseComposer: () => AppMessageSchema.RequestedCloseComposer(),
-        RequestedClosePriority: () => AppMessageSchema.RequestedClosePriority(),
-        RequestedCloseTag: () => AppMessageSchema.RequestedCloseTag(),
-        RequestedOpenPriority: () => AppMessageSchema.RequestedOpenPriority(),
-        RequestedOpenTag: () => AppMessageSchema.RequestedOpenTag(),
-        SelectedDraftPriority: ({ priority }) =>
-          AppMessageSchema.SelectedDraftPriority({ priority }),
-        UpdatedDraftTag: ({ value }) =>
-          AppMessageSchema.UpdatedDraftTag({ value }),
-        UpdatedDraftTitle: ({ value }) =>
-          AppMessageSchema.UpdatedDraftTitle({ value }),
         UpdatedTask: () => AppMessageSchema.UpdatedTask(),
       },
       props: {
         compactMode: model.compactMode,
         composerOpen: Predicate.isTagged("NewTask")(model.route),
-        draftDueAt: model.draftDueAt,
-        draftPriority: model.draftPriority,
-        draftTag: model.draftTag,
-        draftTitle: model.draftTitle,
+        hapticsEnabled: model.hapticsEnabled,
         insetBottom: model.insetBottom,
         insetTop: model.insetTop,
         newInHeader: shellMode !== "bar",
-        priorityOpen: model.priorityOpen,
         syncCycle: model.syncCycle,
-        tagOpen: model.tagOpen,
         taskError: model.taskError,
         tenantId,
         view: taskViews[model.route._tag] ?? "home",
@@ -884,14 +841,12 @@ const AppRoot = Html.component({
     branchOpenIds: [],
     compactMode: false,
     currentTenantId: null,
-    ...emptyDraft,
     hapticsEnabled: true,
     insetBottom: 0,
     insetTop: 0,
     keyboardHeight: 0,
     keyboardVisible: false,
     menuSheetOpen: false,
-    priorityOpen: false,
     railStackOpenId: null,
     reducedMotion: false,
     route: $.props.route,
@@ -903,7 +858,6 @@ const AppRoot = Html.component({
     sidebarOverOpen: false,
     switcherOpen: false,
     syncCycle: 1,
-    tagOpen: false,
     taskError: "",
     viewportCoarse: nativeViewportState.pointerCoarse,
     viewportHeight: nativeViewportState.height,
@@ -958,19 +912,7 @@ const AppRoot = Html.component({
     ChangedRoute: ($, { route }) => {
       const pending = $.reads.pendingDelete.undoTask;
 
-      const leavingComposer =
-        Predicate.isTagged("NewTask")($.model.route) &&
-        !Predicate.isTagged("NewTask")(route);
-
-      const base = leavingComposer
-        ? {
-            ...closedOverlays,
-            ...emptyDraft,
-            priorityOpen: false,
-            route,
-            tagOpen: false,
-          }
-        : { ...closedOverlays, route };
+      const base = { ...closedOverlays, route };
 
       const step =
         pending === null || isTaskRoute(route)
@@ -987,13 +929,8 @@ const AppRoot = Html.component({
     ClickedOpenMembers: ($) =>
       $.run(AppNavigation.Members.push().pipe(Command.asNoop)),
 
-    ClickedOpenComposer: ($, { title }) =>
-      $.evolve({
-        ...emptyDraft,
-        draftTitle: title,
-        priorityOpen: false,
-        tagOpen: false,
-      }).run(
+    ClickedOpenComposer: ($) =>
+      $.run(
         AppNavigation.NewTask.push().pipe(Command.asNoop),
         TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tap" })
       ),
@@ -1004,12 +941,7 @@ const AppRoot = Html.component({
       ),
 
     CreatedTask: ($) =>
-      $.evolve({
-        ...emptyDraft,
-        priorityOpen: false,
-        tagOpen: false,
-        taskError: "",
-      }).run(
+      $.evolve({ taskError: "" }).run(
         AppNavigation.Home.replace().pipe(Command.asNoop),
         TriggerHaptic.make({
           enabled: $.model.hapticsEnabled,
@@ -1044,9 +976,6 @@ const AppRoot = Html.component({
       $.evolve({ syncCycle: (c) => c + 1 }).run(
         AppNavigation.Home.replace().pipe(Command.asNoop)
       ),
-    PickedDraftTag: ($, { value }) =>
-      $.evolve({ draftTag: value, tagOpen: false }),
-
     PasswordResetFinished: ($) =>
       $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
@@ -1071,24 +1000,8 @@ const AppRoot = Html.component({
       $.run(AppNavigation.SignUp.push().pipe(Command.asNoop)),
 
     RequestedCloseComposer: ($) =>
-      $.evolve({
-        ...emptyDraft,
-        priorityOpen: false,
-        tagOpen: false,
-      }).run(
+      $.run(
         AppNavigation.Home.replace().pipe(Command.asNoop),
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
-      ),
-
-    PickedDraftDueAt: ($, { value }) => $.evolve({ draftDueAt: value }),
-
-    RequestedClosePriority: ($) => $.evolve({ priorityOpen: false }),
-    RequestedCloseTag: ($) => $.evolve({ tagOpen: false }),
-    RequestedOpenPriority: ($) => $.evolve({ priorityOpen: true }),
-    RequestedOpenTag: ($) => $.evolve({ tagOpen: true }),
-
-    SelectedDraftPriority: ($, { priority }) =>
-      $.evolve({ draftPriority: priority, priorityOpen: false }).run(
         TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "tick" })
       ),
 
@@ -1101,10 +1014,6 @@ const AppRoot = Html.component({
       $.evolve({ hapticsEnabled: checked }).run(
         TriggerHaptic.make({ enabled: checked, style: "tick" })
       ),
-
-    UpdatedDraftTag: ($, { value }) => $.evolve({ draftTag: value }),
-
-    UpdatedDraftTitle: ($, { value }) => $.evolve({ draftTitle: value }),
 
     ReturnedToSignIn: ($) =>
       $.run(
@@ -1187,22 +1096,9 @@ const AppRoot = Html.component({
     },
 
     NewTaskRequested: ($) => {
-      const onComposer = Predicate.isTagged("NewTask")($.model.route);
+      const step = $.evolve({ searchOpen: false });
 
-      const step = onComposer
-        ? $.evolve({
-            priorityOpen: false,
-            searchOpen: false,
-            tagOpen: false,
-          })
-        : $.evolve({
-            ...emptyDraft,
-            priorityOpen: false,
-            searchOpen: false,
-            tagOpen: false,
-          });
-
-      return onComposer
+      return Predicate.isTagged("NewTask")($.model.route)
         ? step
         : step.run(
             AppNavigation.NewTask.push().pipe(Command.asNoop),
@@ -1252,18 +1148,9 @@ const AppRoot = Html.component({
 
     SearchActivated: ($, item) => {
       if (item.kind === "new-task") {
-        const onComposer = Predicate.isTagged("NewTask")($.model.route);
+        const step = $.evolve(closedOverlays);
 
-        const step = onComposer
-          ? $.evolve({ ...closedOverlays, priorityOpen: false, tagOpen: false })
-          : $.evolve({
-              ...closedOverlays,
-              ...emptyDraft,
-              priorityOpen: false,
-              tagOpen: false,
-            });
-
-        return onComposer
+        return Predicate.isTagged("NewTask")($.model.route)
           ? step
           : step.run(
               AppNavigation.NewTask.push().pipe(Command.asNoop),

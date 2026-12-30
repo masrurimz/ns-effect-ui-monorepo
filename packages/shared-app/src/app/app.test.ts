@@ -1788,7 +1788,11 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
             .toExist();
           yield* play.click(Locator.attr("aria-label", "New task"));
           yield* play.expect(byId("draft-title-input")).toExist();
-          assert.strictEqual(play.root.model()?.draftTitle, "Keep me");
+          yield* play.fire(Locator.tag("form"), "submit", {
+            entries: [["title", "Keep me"]],
+            fields: { title: "Keep me" },
+          });
+          yield* play.expect(Locator.text("Keep me")).toExist();
         })
     );
 
