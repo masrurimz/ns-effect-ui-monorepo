@@ -29,4 +29,6 @@ export {
 
 export { SignOut } from "./sign-out.ts";
 
+export { RefreshCurrentUser } from "./refresh-current-user.ts";
+
 export type { SessionUser } from "./auth-client.ts";

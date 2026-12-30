@@ -28,6 +28,7 @@ import { SwitchWorkspace, WorkspacesQuery } from "../shared/api/index.ts";
 import type { AuthFailure, SessionUser } from "../shared/auth/index.ts";
 import {
   CurrentUserQuery,
+  RefreshCurrentUser,
   SessionQuery,
   SignOut,
 } from "../shared/auth/index.ts";
@@ -1082,7 +1083,10 @@ export const App = Html.component({
     UpdatedDraftTitle: ($, { value }) => $.evolve({ draftTitle: value }),
 
     ReturnedToSignIn: ($) =>
-      $.run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
+      $.run(
+        AppNavigation.SignIn.replace().pipe(Command.asNoop),
+        RefreshCurrentUser.make({}).pipe(Command.asNoop)
+      ),
 
     SignedOut: ($) =>
       $.evolve({ syncCycle: (c) => c + 1 }).run(

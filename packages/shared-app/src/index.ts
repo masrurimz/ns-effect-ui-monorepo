@@ -23,6 +23,7 @@ import {
 import {
   Authenticate,
   CurrentUserQuery,
+  RefreshCurrentUser,
   SessionQuery,
   SignOut,
 } from "./shared/auth/index.ts";
@@ -142,6 +143,7 @@ export const SharedDomainLayer = Layer.mergeAll(
   ResetPassword.layer,
   ResendVerification.layer,
   SignOut.layer,
+  RefreshCurrentUser.layer,
   VerifyEmailQuery.layer,
   InvitePreviewQuery.layer,
   InviteMember.layer,
