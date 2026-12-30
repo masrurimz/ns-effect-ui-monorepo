@@ -8,6 +8,7 @@ import { ResetPassword } from "./pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  FlushPendingDelete,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "./pages/tasks/index.ts";
@@ -137,7 +138,7 @@ export { AppRoute } from "./app/routes.ts";
 
 export type { AppMessage, AppModel } from "./app/app.ts";
 
-export const SharedDomainLayer = Layer.mergeAll(
+const sharedDomainLayers = Layer.mergeAll(
   FetchSnapshot.layer,
   TriggerHaptic.layer,
   FocusById.layer,
@@ -168,4 +169,9 @@ export const SharedDomainLayer = Layer.mergeAll(
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,
   RefreshTasksCommand.layer
+);
+
+export const SharedDomainLayer = Layer.mergeAll(
+  sharedDomainLayers,
+  FlushPendingDelete.layer.pipe(Layer.provide(sharedDomainLayers))
 ).pipe(Layer.provideMerge(AccessClient.layer));

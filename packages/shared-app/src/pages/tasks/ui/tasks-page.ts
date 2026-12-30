@@ -34,6 +34,7 @@ import {
   TextField,
 } from "../../../shared/ui/blocks/index.ts";
 import { CreateTaskCommand } from "./create-task.ts";
+import { PendingDelete } from "./pending-delete.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { TaskViewSchema } from "./task-groups.ts";
 import {
@@ -56,7 +57,6 @@ export const TasksPagePropsSchema = Schema.Struct({
   draftPriority: PrioritySchema,
   draftTag: Schema.String,
   draftTitle: Schema.String,
-  hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
   newInHeader: Schema.Boolean,
@@ -65,7 +65,6 @@ export const TasksPagePropsSchema = Schema.Struct({
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
   tenantId: Schema.NullOr(Schema.String),
-  undoTitle: Schema.NullOr(Schema.String),
   view: TaskViewSchema,
 });
 
@@ -165,6 +164,7 @@ export const TasksPageNoDeps = Html.component({
   model: TasksPageModelSchema,
   name: "TasksPage",
   props: TasksPagePropsSchema,
+  reads: { pendingDelete: PendingDelete },
   queries: {
     currentUser: {
       args: () => ({ cycle: 0 }),
@@ -352,13 +352,15 @@ export const TasksPageNoDeps = Html.component({
     const tasksLoaded = AsyncResult.isSuccess(tasksResult);
 
     const taskList = {
-      error: tasksFailed ? "Tasks could not be loaded." : h.props.taskError,
+      error: tasksFailed
+        ? "Tasks could not be loaded."
+        : h.props.taskError || h.reads.pendingDelete.error,
       failed: tasksFailed,
       items: tasksLoaded ? tasksResult.value : [],
       loaded: tasksLoaded,
     };
 
-    const hidden = new Set(h.props.hiddenTaskIds);
+    const hidden = new Set(h.reads.pendingDelete.hiddenTaskIds);
     const tasks = Arr.filter(taskList.items, (task) => !hidden.has(task.id));
 
     const snapshot = AsyncResult.match(h.queries.snapshot, {
@@ -631,7 +633,7 @@ export const TasksPageNoDeps = Html.component({
       ),
       UndoToast(h, {
         bottom: h.props.insetBottom + (h.props.newInHeader ? 26 : 130),
-        title: h.props.undoTitle,
+        title: h.reads.pendingDelete.undoTask?.title ?? null,
       }),
       composerNode
     );

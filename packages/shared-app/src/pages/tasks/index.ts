@@ -6,7 +6,9 @@ export { RefreshTasksCommand } from "./ui/refresh-tasks.ts";
 
 export { ToggleTaskCommand } from "./ui/toggle-task.ts";
 
-export { UndoWindow } from "./ui/undo-window.ts";
+export { FlushPendingDelete, PendingDelete } from "./ui/pending-delete.ts";
+
+export { PendingDeleteMessageSchema } from "./ui/pending-delete.ts";
 
 export { TasksPageNoDeps } from "./ui/tasks-page.ts";
 

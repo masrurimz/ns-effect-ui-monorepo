@@ -6,7 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, Head, Router, UiSchema } from "effect/ui";
+import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
 import { AccountPageNoDeps } from "../pages/account/index.ts";
@@ -19,9 +19,10 @@ import { ResetPasswordPageNoDeps } from "../pages/reset-password/index.ts";
 import { SignInPageNoDeps } from "../pages/sign-in/index.ts";
 import { SignUpPageNoDeps } from "../pages/sign-up/index.ts";
 import {
-  DeleteTaskCommand,
+  FlushPendingDelete,
+  PendingDelete,
+  PendingDeleteMessageSchema,
   TasksPageNoDeps,
-  UndoWindow,
 } from "../pages/tasks/index.ts";
 import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
@@ -96,7 +97,6 @@ export const AppModelSchema = Schema.Struct({
   draftTag: Schema.String,
   draftTitle: Schema.String,
   hapticsEnabled: Schema.Boolean,
-  hiddenTaskIds: Schema.Array(Schema.String),
   insetBottom: Schema.Finite,
   insetTop: Schema.Finite,
   keyboardHeight: Schema.Finite,
@@ -116,9 +116,6 @@ export const AppModelSchema = Schema.Struct({
   syncCycle: Schema.Finite,
   tagOpen: Schema.Boolean,
   taskError: Schema.String,
-  undoTask: Schema.NullOr(
-    Schema.Struct({ id: Schema.String, title: Schema.String })
-  ),
   viewportCoarse: Schema.Boolean,
   viewportHeight: Schema.Finite,
   viewportNative: Schema.Boolean,
@@ -143,8 +140,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   ClickedUndo: {},
   CreatedTask: {},
   DeletedTask: { id: Schema.String, title: Schema.String },
-  DeletedTaskSucceeded: { id: Schema.String },
-  FailedDelete: { id: Schema.String },
   FailedTask: { reason: Schema.String },
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
   KeyboardVisibilityChanged: {
@@ -153,11 +148,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   },
   Navigated: { page: Schema.String },
   NewTaskRequested: {},
-  PendingDeleteFinished: {
-    action: Schema.Literals(["sign-out", "switch"]),
-    id: Schema.String,
-    tenantId: Schema.NullOr(Schema.String),
-  },
   OpenedRailStack: { branchId: Schema.String },
   OpenedSearch: { triggerId: Schema.String },
   OpenedWorkspaceSwitcher: {},
@@ -201,7 +191,6 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   SelectedDraftPriority: { priority: PrioritySchema },
   ToggledCompactMode: { checked: Schema.Boolean },
   ToggledHaptics: { checked: Schema.Boolean },
-  UndoWindowEnded: { id: Schema.String },
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftTitle: { value: Schema.String },
   UpdatedTask: {},
@@ -244,15 +233,6 @@ const needsNameStep = (
   user.value !== null &&
   Str.trim(user.value.name) === "";
 
-const removeTask = (id: string) =>
-  DeleteTaskCommand.make({ id }).pipe(
-    Command.match({
-      onFailure: () => AppMessageSchema.FailedDelete({ id }),
-      onSuccess: () => AppMessageSchema.DeletedTaskSucceeded({ id }),
-    }),
-    Command.afterRefetch("5 seconds")
-  );
-
 const switchWorkspaceCommand = (tenantId: string) =>
   SwitchWorkspace.make({ tenantId }).pipe(
     Command.match({
@@ -267,12 +247,18 @@ const flushPendingDelete = (
   action: "sign-out" | "switch",
   tenantId: string | null
 ) =>
-  DeleteTaskCommand.make({ id }).pipe(
+  FlushPendingDelete.make({ action, id, tenantId }).pipe(
     Command.match({
       onFailure: () =>
-        AppMessageSchema.PendingDeleteFinished({ action, id, tenantId }),
+        action === "switch"
+          ? AppMessageSchema.WorkspaceSwitchFailed()
+          : AppMessageSchema.FailedTask({
+              reason: "Could not sign out. Try again.",
+            }),
       onSuccess: () =>
-        AppMessageSchema.PendingDeleteFinished({ action, id, tenantId }),
+        action === "switch"
+          ? AppMessageSchema.WorkspaceSwitched()
+          : AppMessageSchema.SignedOut(),
     }),
     Command.afterRefetch("5 seconds")
   );
@@ -835,7 +821,6 @@ const pageBodyFor = (
         draftPriority: model.draftPriority,
         draftTag: model.draftTag,
         draftTitle: model.draftTitle,
-        hiddenTaskIds: model.hiddenTaskIds,
         insetBottom: model.insetBottom,
         insetTop: model.insetTop,
         newInHeader: shellMode !== "bar",
@@ -844,7 +829,6 @@ const pageBodyFor = (
         tagOpen: model.tagOpen,
         taskError: model.taskError,
         tenantId,
-        undoTitle: model.undoTask?.title ?? null,
         view: taskViews[model.route._tag] ?? "home",
       },
     });
@@ -873,11 +857,12 @@ const maybeShell = (
       )
     : null;
 
-export const App = Html.component({
+const AppRoot = Html.component({
   message: AppMessageSchema,
   model: AppModelSchema,
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
+  reads: { pendingDelete: PendingDelete },
   queries: {
     currentUser: {
       args: () => ({ cycle: 0 }),
@@ -901,7 +886,6 @@ export const App = Html.component({
     currentTenantId: null,
     ...emptyDraft,
     hapticsEnabled: true,
-    hiddenTaskIds: [],
     insetBottom: 0,
     insetTop: 0,
     keyboardHeight: 0,
@@ -921,7 +905,6 @@ export const App = Html.component({
     syncCycle: 1,
     tagOpen: false,
     taskError: "",
-    undoTask: null,
     viewportCoarse: nativeViewportState.pointerCoarse,
     viewportHeight: nativeViewportState.height,
     viewportNative: nativeViewportState.isNative,
@@ -973,7 +956,7 @@ export const App = Html.component({
       ),
 
     ChangedRoute: ($, { route }) => {
-      const { undoTask } = $.model;
+      const pending = $.reads.pendingDelete.undoTask;
 
       const leavingComposer =
         Predicate.isTagged("NewTask")($.model.route) &&
@@ -990,13 +973,11 @@ export const App = Html.component({
         : { ...closedOverlays, route };
 
       const step =
-        undoTask === null || isTaskRoute(route)
+        pending === null || isTaskRoute(route)
           ? $.evolve(base).run(ScrollShellTop.make({}))
-          : $.evolve({ ...base, undoTask: null }).run(
-              Command.interrupt(UndoWindow),
-              removeTask(undoTask.id),
-              ScrollShellTop.make({})
-            );
+          : $.evolve(base)
+              .send(PendingDelete, PendingDeleteMessageSchema.RemovePending())
+              .run(ScrollShellTop.make({}));
 
       const travel = navTravel($.model, pageOf(route._tag));
 
@@ -1036,58 +1017,14 @@ export const App = Html.component({
         })
       ),
 
-    ClickedUndo: ($) => {
-      const { undoTask } = $.model;
+    ClickedUndo: ($) =>
+      $.send(PendingDelete, PendingDeleteMessageSchema.UndoRequested()),
 
-      return undoTask === null
-        ? $.model
-        : $.evolve({
-            hiddenTaskIds: without(undoTask.id),
-            undoTask: null,
-          }).run(
-            Command.interrupt(UndoWindow),
-            TriggerHaptic.make({
-              enabled: $.model.hapticsEnabled,
-              style: "tick",
-            })
-          );
-    },
-
-    DeletedTask: ($, { id, title }) => {
-      const previous = $.model.undoTask;
-
-      const next = $.evolve({
-        hiddenTaskIds: (ids) => [...ids, id],
-        taskError: "",
-        undoTask: { id, title },
-      }).run(
-        UndoWindow.make({ id }).pipe(
-          Command.map(() => AppMessageSchema.UndoWindowEnded({ id }))
-        ),
-        TriggerHaptic.make({ enabled: $.model.hapticsEnabled, style: "thud" })
-      );
-
-      return previous === null ? next : next.run(removeTask(previous.id));
-    },
-
-    DeletedTaskSucceeded: ($, { id }) =>
-      $.evolve({ hiddenTaskIds: without(id) }),
-
-    FailedDelete: ($, { id }) =>
-      $.evolve({
-        hiddenTaskIds: without(id),
-        taskError: "The task could not be deleted.",
-      }).run(
-        TriggerHaptic.make({
-          enabled: $.model.hapticsEnabled,
-          style: "warning",
-        })
+    DeletedTask: ($, { id, title }) =>
+      $.send(
+        PendingDelete,
+        PendingDeleteMessageSchema.DeletedTask({ id, title })
       ),
-
-    UndoWindowEnded: ($, { id }) =>
-      $.model.undoTask?.id === id
-        ? $.evolve({ undoTask: null }).run(removeTask(id))
-        : $.model,
 
     FailedTask: ($, { reason }) =>
       $.evolve({ taskError: reason }).run(
@@ -1120,29 +1057,14 @@ export const App = Html.component({
       $.run(AppNavigation.SignIn.push().pipe(Command.asNoop)),
 
     RequestedSignOut: ($) => {
-      const { undoTask } = $.model;
+      const pending = $.reads.pendingDelete.undoTask;
 
-      return undoTask === null
+      return pending === null
         ? $.run(signOutCommand())
-        : $.evolve({ undoTask: null }).run(
-            Command.interrupt(UndoWindow),
-            flushPendingDelete(undoTask.id, "sign-out", null)
-          );
-    },
-
-    PendingDeleteFinished: ($, { action, id, tenantId }) => {
-      const step = $.evolve({
-        hiddenTaskIds: without(id),
-        taskError: "",
-      });
-
-      if (action === "sign-out") {
-        return step.run(signOutCommand());
-      }
-
-      return tenantId === null
-        ? step
-        : step.run(switchWorkspaceCommand(tenantId));
+        : $.send(
+            PendingDelete,
+            PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
+          ).run(flushPendingDelete(pending.id, "sign-out", null));
     },
 
     RequestedSignUp: ($) =>
@@ -1195,7 +1117,9 @@ export const App = Html.component({
         currentTenantId: null,
         syncCycle: (c) => c + 1,
         taskError: "",
-      }).run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
+      })
+        .send(PendingDelete, PendingDeleteMessageSchema.Cleared())
+        .run(AppNavigation.SignIn.replace().pipe(Command.asNoop)),
 
     BranchToggled: ($, { branchId }) => {
       const resolved = Option.getOrUndefined(
@@ -1351,18 +1275,20 @@ export const App = Html.component({
       }
 
       if (item.kind === "sign-out") {
-        const { undoTask } = $.model;
+        const pending = $.reads.pendingDelete.undoTask;
 
-        return undoTask === null
+        return pending === null
           ? $.evolve(closedOverlays).run(signOutCommand())
-          : $.evolve({ ...closedOverlays, undoTask: null }).run(
-              Command.interrupt(UndoWindow),
-              flushPendingDelete(undoTask.id, "sign-out", null)
-            );
+          : $.evolve(closedOverlays)
+              .send(
+                PendingDelete,
+                PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
+              )
+              .run(flushPendingDelete(pending.id, "sign-out", null));
       }
 
       if (item.kind === "workspace" && item.tenantId !== null) {
-        const { undoTask } = $.model;
+        const pending = $.reads.pendingDelete.undoTask;
 
         const step = $.evolve({
           ...closedOverlays,
@@ -1370,14 +1296,14 @@ export const App = Html.component({
           workspaceFailed: false,
         });
 
-        return undoTask === null
+        return pending === null
           ? step.run(switchWorkspaceCommand(item.tenantId))
           : step
-              .evolve({ undoTask: null })
-              .run(
-                Command.interrupt(UndoWindow),
-                flushPendingDelete(undoTask.id, "switch", item.tenantId)
-              );
+              .send(
+                PendingDelete,
+                PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
+              )
+              .run(flushPendingDelete(pending.id, "switch", item.tenantId));
       }
 
       const navigation = item.page === null ? null : pushPage(item.page);
@@ -1482,28 +1408,30 @@ export const App = Html.component({
       ),
 
     WorkspaceSwitchRequested: ($, { tenantId }) => {
-      const { undoTask } = $.model;
+      const pending = $.reads.pendingDelete.undoTask;
 
       const step = $.evolve({
         currentTenantId: tenantId,
         workspaceFailed: false,
       });
 
-      return undoTask === null
+      return pending === null
         ? step.run(switchWorkspaceCommand(tenantId))
         : step
-            .evolve({ undoTask: null })
-            .run(
-              Command.interrupt(UndoWindow),
-              flushPendingDelete(undoTask.id, "switch", tenantId)
-            );
+            .send(
+              PendingDelete,
+              PendingDeleteMessageSchema.FlushStarted({ id: pending.id })
+            )
+            .run(flushPendingDelete(pending.id, "switch", tenantId));
     },
 
     WorkspaceSwitched: ($) => {
       const step = $.evolve({
         ...closedOverlays,
         workspaceFailed: false,
-      }).run(AppNavigation.Home.push().pipe(Command.asNoop));
+      })
+        .send(PendingDelete, PendingDeleteMessageSchema.Cleared())
+        .run(AppNavigation.Home.push().pipe(Command.asNoop));
 
       const travel = navTravel($.model, "Home");
 
@@ -1593,3 +1521,15 @@ export const App = Html.component({
       );
   },
 });
+
+export const App = Component.provide(AppRoot, [
+  {
+    props: (
+      _props: { readonly route: typeof AppRoute.Type },
+      model: AppModel
+    ) => ({
+      hapticsEnabled: model.hapticsEnabled,
+    }),
+    provider: PendingDelete,
+  },
+]);

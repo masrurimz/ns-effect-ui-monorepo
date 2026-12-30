@@ -23,6 +23,7 @@ import { ResetPassword } from "../pages/reset-password/index.ts";
 import {
   CreateTaskCommand,
   DeleteTaskCommand,
+  FlushPendingDelete,
   RefreshTasksCommand,
   ToggleTaskCommand,
 } from "../pages/tasks/index.ts";
@@ -604,10 +605,15 @@ const makeAppTestLayer = (options?: {
     Layer.provide(platform)
   );
 
+  const withFlush = Layer.mergeAll(
+    domain,
+    FlushPendingDelete.layer.pipe(Layer.provide(domain))
+  );
+
   return Layer.mergeAll(
     TestHost.layer(),
     platform,
-    domain,
+    withFlush,
     RouterStack.layer({ routes: AppRoute, url: options?.initialUrl })
   );
 };
