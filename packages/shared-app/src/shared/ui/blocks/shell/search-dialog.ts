@@ -9,7 +9,6 @@ import { Button } from "#ui/button";
 import { DialogBackdrop, DialogPopup, DialogViewport } from "#ui/dialog";
 import { Input, InputGroup, InputIcon } from "#ui/input";
 
-import { SheetOptionRow } from "../grouped-row.ts";
 import { LucideIcon } from "../lucide-icon.ts";
 import { SheetDialog } from "../picker-surface.ts";
 import type {
@@ -99,23 +98,26 @@ const ResultRow = <Msg>(
 ) => {
   const { item } = options;
 
-  return SheetOptionRow(h, {
-    ariaLabel: item.label,
-    id: optionId(item),
-    onPicked: options.messages.onActivateSearchItem(item),
-    selected: options.selected,
+  return Button(h, {
+    class: "h-auto min-h-11 shrink-0 gap-3.25 px-3",
+    onPress: options.messages.onActivateSearchItem(item),
+    variant: "option",
   })
+    .id(optionId(item))
+    .attr("role", "option")
+    .attr("aria-selected", options.selected ? "true" : "false")
+    .attr("aria-label", item.label)
     .attr("tabindex", "-1")
     .children(
       item.kind === "workspace"
         ? WorkspaceTile(h, {
             name: item.label,
-            small: true,
+            size: "sm",
             hue: item.hue,
           })
-        : LucideIcon(h, { class: "size-4 shrink-0", icon: item.icon }),
+        : LucideIcon(h, { class: "size-4.5 shrink-0", icon: item.icon }),
       h.span
-        .class("min-h-0 min-w-0 flex-1 truncate text-start")
+        .class("min-h-0 min-w-0 flex-1 truncate text-start font-semibold")
         .children(item.label),
       item.kind === "workspace"
         ? h.span
@@ -146,7 +148,7 @@ const ResultsList = <Msg>(
         h.p
           .attr("aria-hidden", "true")
           .class(
-            "m-0 px-3 pt-2 pb-1 text-xs leading-4 font-semibold text-muted-foreground"
+            "m-0 px-2.5 pt-2.5 pb-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground"
           )
           .children(group.label),
         ...Arr.map(group.items, (item) =>

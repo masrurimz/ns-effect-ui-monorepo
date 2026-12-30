@@ -11,20 +11,28 @@ import { SheetDialog, SheetHeader } from "../picker-surface.ts";
 import type { ShellUser, ShellWorkspaceOption } from "./shell-types.ts";
 import { initialsFor } from "./shell-types.ts";
 
+export type TileSize = "xs" | "sm";
+
+const tileSizes = {
+  md: "size-9 text-[12.5px]",
+  sm: "size-7.5 text-[10.5px]",
+  xs: "size-6.5 text-[9.5px]",
+} as const;
+
 export const WorkspaceTile = <Msg>(
   h: Html.H<Msg>,
   options: {
-    readonly name: string;
-    readonly small?: boolean | undefined;
     readonly hue?: HueClass | undefined;
+    readonly name: string;
+    readonly size?: TileSize | undefined;
   }
 ) =>
   h.span
     .attr("aria-hidden", "true")
     .class(
       cn(
-        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-xl text-sm font-bold",
-        options.small === true ? "size-8 text-xs" : "size-9",
+        "bg-primary text-primary-foreground grid shrink-0 place-items-center rounded-md font-[650]",
+        tileSizes[options.size ?? "md"],
         options.hue
       )
     )
@@ -32,21 +40,74 @@ export const WorkspaceTile = <Msg>(
 
 export const UserTile = <Msg>(
   h: Html.H<Msg>,
-  options: { readonly user: ShellUser; readonly small?: boolean | undefined }
+  options: { readonly user: ShellUser; readonly size?: TileSize | undefined }
 ) =>
   h.span
     .attr("aria-hidden", "true")
     .class(
-      `relative grid shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground ${options.small === true ? "size-8 text-xs" : "size-9"}`
+      cn(
+        "relative grid shrink-0 place-items-center rounded-full bg-secondary font-[650] text-secondary-foreground",
+        tileSizes[options.size ?? "md"]
+      )
     )
     .children(
       options.user.initials,
       options.user.unverified
         ? h.span
             .class(
-              "absolute -top-0.5 -end-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-frame"
+              options.size === "xs"
+                ? "absolute -top-[3px] -end-[3px] size-2 rounded-full bg-attention ring-[1.5px] ring-background"
+                : "absolute -top-px -end-px size-2.5 rounded-full bg-attention ring-2 ring-background"
             )
             .attr("aria-hidden", "true")
+        : null
+    );
+
+const sectionLabel =
+  "m-0 px-2.5 pt-2.5 pb-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground";
+
+const SwitcherRow = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly current: boolean;
+    readonly detail: string;
+    readonly name: string;
+    readonly onPress: Msg | undefined;
+    readonly tile: Html.Element<Msg, never, Html.Events, HTMLSpanElement, "span">;
+    readonly touch: boolean;
+  }
+) =>
+  Button(h, {
+    class: options.touch
+      ? "h-auto min-h-13 shrink-0 gap-3.25 px-3 py-1.5"
+      : "h-auto min-h-11 shrink-0 gap-3.25 px-3 py-1.5",
+    onPress: options.onPress,
+    variant: "option",
+  })
+    .attr("aria-current", options.current ? "true" : undefined)
+    .children(
+      options.tile,
+      h.span
+        .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+        .children(
+          h.span
+            .class(
+              options.current
+                ? "min-h-0 truncate text-sm leading-5 font-[640]"
+                : "min-h-0 truncate text-sm leading-5 font-semibold"
+            )
+            .children(options.name),
+          h.span
+            .class(
+              "min-h-0 truncate text-[12.5px] leading-4.5 text-muted-foreground"
+            )
+            .children(options.detail)
+        ),
+      options.current
+        ? LucideIcon(h, {
+            class: "ml-auto size-4.5 shrink-0",
+            icon: Check,
+          })
         : null
     );
 
@@ -54,6 +115,7 @@ export interface SwitcherContentOptions<Msg> {
   readonly failed: boolean;
   readonly onOpenAccount: Msg;
   readonly onSwitch: (tenantId: string) => Msg;
+  readonly touch?: boolean | undefined;
   readonly user: ShellUser;
   readonly workspaces: readonly ShellWorkspaceOption[] | null;
 }
@@ -73,48 +135,24 @@ export const SwitcherContent = <Msg>(
   const rows =
     notice === null
       ? Arr.map(options.workspaces ?? [], (workspace) =>
-          Button(h, {
-            class: "min-h-11 w-full shrink-0",
+          SwitcherRow(h, {
+            current: workspace.current,
+            detail: workspace.role,
+            name: workspace.name,
             onPress: workspace.current
               ? undefined
               : options.onSwitch(workspace.tenantId),
-            variant: "bare",
+            tile: WorkspaceTile(h, {
+              hue: workspace.hue,
+              name: workspace.name,
+            }),
+            touch: options.touch === true,
           })
-            .attr("aria-current", workspace.current ? "true" : undefined)
-            .children(
-              WorkspaceTile(h, {
-                name: workspace.name,
-                small: true,
-                hue: workspace.hue,
-              }),
-              h.span
-                .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
-                .children(
-                  h.span
-                    .class("min-h-0 truncate text-sm leading-5 font-semibold")
-                    .children(workspace.name),
-                  h.span
-                    .class(
-                      "min-h-0 truncate text-xs leading-4 text-muted-foreground"
-                    )
-                    .children(workspace.role)
-                ),
-              workspace.current
-                ? LucideIcon(h, {
-                    class: "ml-auto size-4 shrink-0 text-brand",
-                    icon: Check,
-                  })
-                : null
-            )
         )
       : [h.p.class("px-3 py-2 text-sm text-muted-foreground").children(notice)];
 
-  return h.div.class("flex flex-col gap-1").children(
-    h.p
-      .class(
-        "m-0 px-3 pt-2 pb-1 text-xs leading-4 font-semibold text-muted-foreground"
-      )
-      .children("Workspaces"),
+  return h.div.class("flex flex-col").children(
+    h.p.class(sectionLabel).children("Workspaces"),
     options.failed
       ? h.p
           .attr("role", "alert")
@@ -122,28 +160,15 @@ export const SwitcherContent = <Msg>(
           .children("Could not switch workspace. Try again.")
       : null,
     ...rows,
-    h.p
-      .class(
-        "m-0 px-3 pt-3 pb-1 text-xs leading-4 font-semibold text-muted-foreground"
-      )
-      .children("You"),
-    Button(h, {
-      class: "min-h-11 w-full shrink-0",
+    h.p.class(sectionLabel).children("You"),
+    SwitcherRow(h, {
+      current: false,
+      detail: "Your account",
+      name: options.user.name,
       onPress: options.onOpenAccount,
-      variant: "bare",
-    }).children(
-      UserTile(h, { small: true, user: options.user }),
-      h.span
-        .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
-        .children(
-          h.span
-            .class("min-h-0 truncate text-sm leading-5 font-semibold")
-            .children(options.user.name),
-          h.span
-            .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
-            .children("Your account")
-        )
-    )
+      tile: UserTile(h, { user: options.user }),
+      touch: options.touch === true,
+    })
   );
 };
 
@@ -175,6 +200,7 @@ export const WorkspaceSheet = <Msg>(
           failed: options.failed,
           onOpenAccount: options.onOpenAccount,
           onSwitch: options.onSwitch,
+          touch: true,
           user: options.user,
           workspaces: options.workspaces,
         })

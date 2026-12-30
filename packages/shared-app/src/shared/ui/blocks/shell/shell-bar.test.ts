@@ -328,7 +328,7 @@ const Harness = Html.component({
         accountHref: "/account",
         formOnly: false,
         messages,
-        place: { current: "Tasks", parent: "Studio Ruang" },
+        place: { current: "Tasks", tile: null },
         showNewTask: true,
         tabs: tasksTabs,
         tabsLabel: "Tasks pages",

@@ -425,17 +425,17 @@ const phoneBarFor = (
   let up: PhoneBarOptions<AppMessage>["up"] = spaceUp;
 
   if (isNewTaskRoute) {
-    place = { current: "New task", parent: null };
+    place = { current: "New task", tile: null };
     up = { href: "/tasks/today", label: "Tasks", page: "TasksToday" };
   } else if (outer !== undefined && inner !== undefined) {
-    place = { current: inner.label, parent: null };
+    place = { current: inner.label, tile: null };
     up = {
       href: hrefForPage(openPage(outer)),
       label: outer.label,
       page: openPage(outer),
     };
   } else if (outer !== undefined) {
-    place = { current: outer.label, parent: null };
+    place = { current: outer.label, tile: null };
     up = {
       href: hrefForPage(spaceHome(resolved.space)),
       label: workspaceName,
@@ -444,14 +444,14 @@ const phoneBarFor = (
   } else if (isYouSpace) {
     const workspacePage = spaceHome(Option.getOrThrow(Arr.get(spaces, 0)));
 
-    place = { current: "Your account", parent: null };
+    place = { current: user.name, tile: "user" };
     up = {
       href: hrefForPage(workspacePage),
-      label: user.name,
+      label: workspaceName,
       page: workspacePage,
     };
   } else {
-    place = { current: workspaceName, parent: null };
+    place = { current: workspaceName, tile: "workspace" };
     up = null;
   }
 

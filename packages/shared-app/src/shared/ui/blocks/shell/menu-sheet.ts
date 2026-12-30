@@ -51,7 +51,7 @@ export const MenuSheet = <Msg>(
     .children(
       h.div.class("mx-auto flex w-full max-w-160 flex-col gap-2").children(
         Button(h, {
-          class: "min-h-14 w-full shrink-0 justify-start",
+          class: "h-auto min-h-14 w-full shrink-0 justify-start gap-2.75 px-2.5",
           onPress: options.messages.onOpenWorkspaceSwitcher,
           variant: "ghost",
         })
@@ -68,11 +68,11 @@ export const MenuSheet = <Msg>(
               .children(
                 h.span
                   .class(
-                    "min-h-0 truncate text-xs leading-4 text-muted-foreground"
+                    "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
                   )
                   .children(options.kind),
                 h.span
-                  .class("min-h-0 truncate text-sm leading-5 font-semibold")
+                  .class("min-h-0 truncate text-[14.5px] leading-4.5 font-[650]")
                   .children(options.name)
               ),
             LucideIcon(h, {
@@ -88,6 +88,7 @@ export const MenuSheet = <Msg>(
                 items: Arr.map(group.items, nodeWithoutCurrent),
               })),
           messages: options.messages,
+          sheet: true,
           touchTargets: true,
         })
       )

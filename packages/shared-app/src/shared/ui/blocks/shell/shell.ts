@@ -88,22 +88,30 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     )
     .children("Skip to content");
 
-  const panelClasses = {
-    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background",
-    framed:
-      "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background",
-  } as const;
-
   const barVisible =
     mode === "bar" && phoneBar !== null && !options.keyboardOpen;
 
+  const panelClasses = {
+    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background @container",
+    barWithPlace:
+      "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background @container",
+    framed:
+      "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background @container",
+  } as const;
+
+  let panelClass: keyof typeof panelClasses = "framed";
+
+  if (mode === "bar") {
+    panelClass = barVisible ? "barWithPlace" : "bar";
+  }
+
   const panel = h.div
     .id("shell-panel")
-    .class(mode === "bar" ? panelClasses.bar : panelClasses.framed)
+    .class(panelClasses[panelClass])
     .children(
       options.body,
       barVisible
-        ? h.div.attr("aria-hidden", "true").class("h-32 shrink-0")
+        ? h.div.attr("aria-hidden", "true").class("h-29 shrink-0")
         : null
     );
 
@@ -184,7 +192,22 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
       )
     );
   } else {
-    frame = h.div.class("flex h-full w-full flex-col").children(panel);
+    frame = h.div.class("flex h-full w-full flex-col").children(
+      panel,
+      barVisible && phoneBar !== null
+        ? PhoneBar(h, {
+            accountHref: phoneBar.accountHref,
+            formOnly: phoneBar.formOnly,
+            messages: phoneBar.messages,
+            place: phoneBar.place,
+            showNewTask: phoneBar.showNewTask,
+            tabs: phoneBar.tabs,
+            tabsLabel: phoneBar.tabsLabel,
+            up: phoneBar.up,
+            user: phoneBar.user,
+          })
+        : null
+    );
   }
 
   return h.div
@@ -196,21 +219,6 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     .children(
       skipLink,
       frame,
-      barVisible && phoneBar !== null
-        ? h.div.class("absolute inset-x-0 bottom-0 z-30").children(
-            PhoneBar(h, {
-              accountHref: phoneBar.accountHref,
-              formOnly: phoneBar.formOnly,
-              messages: phoneBar.messages,
-              place: phoneBar.place,
-              showNewTask: phoneBar.showNewTask,
-              tabs: phoneBar.tabs,
-              tabsLabel: phoneBar.tabsLabel,
-              up: phoneBar.up,
-              user: phoneBar.user,
-            })
-          )
-        : null,
       MenuSheet(h, {
         groups: menuSheet.groups,
         kind: menuSheet.kind,

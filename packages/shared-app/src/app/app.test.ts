@@ -1417,10 +1417,10 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toExist();
         yield* goTo("/account");
         yield* play
-          .expect(Locator.attr("aria-label", "Your account menu"))
+          .expect(Locator.attr("aria-label", "Test User menu"))
           .toExist();
         yield* play
-          .expect(Locator.attr("aria-label", "Up to Test User"))
+          .expect(Locator.attr("aria-label", "Up to Workspace"))
           .toExist();
       })
     );

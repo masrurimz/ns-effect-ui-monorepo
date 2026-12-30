@@ -140,10 +140,29 @@ export const navLinkAttrs = <Msg>(
       preventDefault: true,
     });
 
+export const treeRowHeight = (input: {
+  readonly child: boolean;
+  readonly sheet: boolean;
+  readonly touch: boolean;
+}): string => {
+  if (input.sheet) {
+    return "min-h-11.5 text-[15px]";
+  }
+
+  const text = input.child ? "text-[13.5px]" : "text-sm";
+
+  if (input.touch) {
+    return cn("min-h-11", text);
+  }
+
+  return cn(input.child ? "min-h-8.5" : "min-h-9.5", text);
+};
+
 export interface LeafLinkOptions<Msg> {
   readonly depth?: number | undefined;
   readonly leaf: ShellLeaf;
   readonly messages: ShellMessages<Msg>;
+  readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
@@ -155,15 +174,26 @@ export const LeafLink = <Msg>(
   const depth = options.depth ?? 0;
   const child = depth >= 1;
 
+  let look = child ? "font-[480]" : "font-[530]";
+
+  if (leaf.current) {
+    look = child ? "font-[640]" : "font-[660]";
+  }
+
   const classes = cn(
-    `flex min-w-0 items-center rounded-xl text-sm no-underline ${pressLook}`,
+    `flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
     depth === 0 && "gap-2.75 px-3",
     depth === 1 && "ps-10.5 pe-3",
     depth > 1 && "ps-14 pe-3",
-    options.touchTargets ? "min-h-11" : "min-h-9.5",
+    treeRowHeight({
+      child,
+      sheet: options.sheet === true,
+      touch: options.touchTargets,
+    }),
     leaf.current
-      ? "bg-nav-3 text-nav-foreground font-semibold"
-      : "text-foreground hover:bg-accent font-medium"
+      ? "bg-nav-3 text-nav-foreground"
+      : "text-foreground hover:bg-accent",
+    look
   );
 
   const link = navLinkAttrs(
@@ -186,6 +216,7 @@ export interface BranchRowOptions<Msg> {
   readonly branch: ShellBranch;
   readonly depth?: number | undefined;
   readonly messages: ShellMessages<Msg>;
+  readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
@@ -198,14 +229,16 @@ export const BranchRow = <Msg>(
   const child = depth >= 1;
 
   const linkLook = cn(
-    `flex min-w-0 flex-1 items-center rounded-xl pe-9.5 text-sm no-underline ${pressLook}`,
+    `flex min-w-0 flex-1 items-center rounded-md pe-9.5 text-foreground no-underline ${pressLook}`,
     depth === 0 && "gap-2.75 ps-3",
     depth === 1 && "ps-10.5",
     depth > 1 && "ps-14",
-    options.touchTargets ? "min-h-11" : "min-h-9.5",
-    branch.current
-      ? "font-semibold"
-      : "text-foreground hover:bg-accent font-medium"
+    treeRowHeight({
+      child,
+      sheet: options.sheet === true,
+      touch: options.touchTargets,
+    }),
+    branch.current ? "font-[660]" : "hover:bg-accent font-[530]"
   );
 
   const link = navLinkAttrs(h.a.class(linkLook), {
@@ -216,7 +249,7 @@ export const BranchRow = <Msg>(
     child
       ? null
       : LucideIcon(h, {
-          class: `size-4.5 shrink-0 ${branch.current ? "" : "text-muted-foreground"}`,
+          class: `size-4.5 shrink-0 ${branch.current ? "text-brand" : "text-muted-foreground"}`,
           icon: branch.icon,
         }),
     h.span.class("min-h-0 min-w-0 flex-1 truncate").children(branch.label)
@@ -224,8 +257,9 @@ export const BranchRow = <Msg>(
 
   const toggle = Button(h, {
     onPress: options.messages.onToggleBranch(branch.id),
-    size: options.touchTargets ? "touch-icon" : "icon",
-    variant: "ghost",
+    class: options.touchTargets ? "h-11 w-11" : "w-8.5",
+    size: "icon",
+    variant: "muted",
   })
     .attr("aria-expanded", branch.expanded ? "true" : "false")
     .attr(
@@ -234,7 +268,7 @@ export const BranchRow = <Msg>(
     )
     .children(
       LucideIcon(h, {
-        class: `size-4 shrink-0 transition-transform motion-reduce:transition-none ${branch.expanded ? "rotate-90" : ""}`,
+        class: `size-3.75 shrink-0 transition-transform motion-reduce:transition-none ${branch.expanded ? "rotate-90" : ""}`,
         icon: ChevronRight,
       })
     );
@@ -249,6 +283,7 @@ export const BranchRow = <Msg>(
 
 export interface TreeNodeOptions<Msg> {
   readonly messages: ShellMessages<Msg>;
+  readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
@@ -265,6 +300,7 @@ export const OpenNode = <Msg>(
       depth,
       leaf: node,
       messages: options.messages,
+      sheet: options.sheet,
       touchTargets: options.touchTargets,
     });
   }
@@ -272,7 +308,7 @@ export const OpenNode = <Msg>(
   const children = node.expanded
     ? [
         h.div
-          .class("flex flex-col gap-0.5 pb-1")
+          .class("flex flex-col gap-0.5")
           .children(
             ...Arr.map(node.children, (child) =>
               OpenNode(h, child, options, depth + 1)
@@ -281,11 +317,12 @@ export const OpenNode = <Msg>(
       ]
     : [];
 
-  return h.div.class(cn("rounded-xl", toneLooks[node.tone ?? "none"])).children(
+  return h.div.class(cn("rounded-md", toneLooks[node.tone ?? "none"])).children(
     BranchRow(h, {
       branch: node,
       depth,
       messages: options.messages,
+      sheet: options.sheet,
       touchTargets: options.touchTargets,
     }),
     ...children
@@ -295,6 +332,7 @@ export const OpenNode = <Msg>(
 export interface ShellTreeOptions<Msg> {
   readonly groups: readonly ShellGroup[];
   readonly messages: ShellMessages<Msg>;
+  readonly sheet?: boolean | undefined;
   readonly touchTargets: boolean;
 }
 
@@ -302,7 +340,7 @@ export const ShellTree = <Msg>(
   h: Html.H<Msg>,
   options: ShellTreeOptions<Msg>
 ) =>
-  h.div.class("flex min-h-0 flex-col gap-2").children(
+  h.div.class("flex min-h-0 flex-col gap-3 pt-0.5").children(
     ...Arr.map(options.groups, (group) => {
       const items = h.ul
         .class("m-0 flex list-none flex-col gap-0.5 p-0")
@@ -314,6 +352,7 @@ export const ShellTree = <Msg>(
               .children(
                 OpenNode(h, node, {
                   messages: options.messages,
+                  sheet: options.sheet,
                   touchTargets: options.touchTargets,
                 })
               )
@@ -325,7 +364,7 @@ export const ShellTree = <Msg>(
         : h.div.children(
             h.p
               .class(
-                "m-0 px-3 pt-1.5 pb-1.5 text-xs leading-4 font-semibold text-muted-foreground"
+                "m-0 px-3 py-1.5 text-[12.5px] leading-4 font-semibold text-muted-foreground"
               )
               .children(group.label),
             items
@@ -376,7 +415,7 @@ const RailLeafLink = <Msg>(
     const link = navLinkAttrs(
       h.a
         .class(
-          `grid h-11 w-13 shrink-0 place-items-center rounded-xl no-underline ${pressLook} ${leaf.current ? "bg-nav-3 text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          `grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "bg-nav-3 text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
         .attr("aria-current", leaf.current ? "page" : undefined)
         .attr("aria-label", leaf.label),
@@ -392,7 +431,7 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-xl px-1 text-xs leading-tight no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-[680] text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -455,7 +494,7 @@ const RailStack = <Msg>(
   const tile = options.compact
     ? h.span
         .class(
-          "grid h-11 w-13 shrink-0 place-items-center rounded-xl bg-nav-3 text-nav-foreground"
+          "grid h-11 w-13 shrink-0 place-items-center rounded-md bg-nav-3 text-nav-foreground"
         )
         .children(
           LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon })
@@ -469,7 +508,7 @@ const RailStack = <Msg>(
               .attr("aria-hidden", "true")
               .class(
                 cn(
-                  "absolute inset-x-0 top-[var(--band-top)] bottom-0 flex justify-center rounded-xl pt-1.5",
+                  "absolute inset-x-0 top-[var(--band-top)] bottom-0 flex justify-center rounded-md pt-1.5",
                   toneLooks[band.tone]
                 )
               )
@@ -477,20 +516,20 @@ const RailStack = <Msg>(
               .children(
                 h.span
                   .class(
-                    "min-h-0 max-w-full truncate px-1 text-xs leading-3.5 font-medium"
+                    "min-h-0 max-w-full truncate px-1 text-caption"
                   )
                   .children(band.label)
               )
           ),
           h.span
             .class(
-              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-xl bg-nav-3 px-1 text-nav-foreground"
+              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-md bg-nav-3 px-1 text-nav-foreground"
             )
             .children(
               LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),
               h.span
                 .class(
-                  "min-h-0 max-w-full truncate text-xs leading-tight font-semibold"
+                  "min-h-0 max-w-full truncate text-caption font-[680]"
                 )
                 .children(current.label)
             )
@@ -500,7 +539,7 @@ const RailStack = <Msg>(
     navLinkAttrs(
       h.a
         .class(
-          `flex min-w-0 items-center gap-2 rounded-lg px-2 text-sm no-underline ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          `flex min-w-0 items-center gap-2 rounded-sm px-3 text-sm no-underline ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9"} ${leaf.current ? "bg-nav-3 font-semibold text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
         .attr("aria-current", leaf.current ? "page" : undefined),
       { href: leaf.href, messages: options.messages, page: leaf.page }
@@ -532,7 +571,7 @@ const RailStack = <Msg>(
         popover
           .trigger({
             element: Button(h, {
-              class: "h-auto shrink-0 justify-center",
+              class: "h-auto shrink-0 justify-center px-0",
               variant: "bare",
             })
               .id(`shell-rail-stack-${branch.id}`)
@@ -548,7 +587,7 @@ const RailStack = <Msg>(
               popover
                 .popup(
                   h.div.class(
-                    "relative flex w-52 origin-[var(--transform-origin)] flex-col gap-0.5 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                    "relative flex w-54 origin-[var(--transform-origin)] flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
                   )
                 )
                 .children(
@@ -615,10 +654,12 @@ export const SidebarOpen = <Msg>(
     .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
     .children(
       h.span
-        .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
+        .class(
+          "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
+        )
         .children(options.kind),
       h.span
-        .class("min-h-0 truncate text-sm leading-5 font-semibold")
+        .class("min-h-0 truncate text-[14.5px] leading-4.5 font-[650]")
         .children(options.name)
     );
 
@@ -630,16 +671,28 @@ export const SidebarOpen = <Msg>(
     workspaces: options.switcher.workspaces,
   });
 
+  const triggerLook = cn(
+    "h-auto min-h-13.5 w-full min-w-0 flex-1 justify-start gap-2.75 px-2.5",
+    options.showToggle && "pe-11.5"
+  );
+
+  const triggerChevrons = options.showToggle
+    ? null
+    : LucideIcon(h, {
+        class: "size-4 shrink-0 text-muted-foreground",
+        icon: ChevronsUpDown,
+      });
+
   const workspaceControl = options.workspaceAsButton
-    ? h.div.class("flex min-w-0 flex-1 -ms-1").children(
+    ? h.div.class("flex min-w-0 flex-1").children(
         Button(h, {
-          class: "min-h-13.5 w-full min-w-0 shrink-0 justify-start gap-2.75",
+          class: triggerLook,
           onPress: messages.onOpenWorkspaceSwitcher,
           variant: "ghost",
         })
           .id("shell-workspace-trigger")
           .attr("aria-label", options.name)
-          .children(workspaceTile, workspaceText)
+          .children(workspaceTile, workspaceText, triggerChevrons)
       )
     : Popover(h, {
         key: "shell-workspace-switcher",
@@ -652,22 +705,21 @@ export const SidebarOpen = <Msg>(
           align: "start",
           open: options.workspaceOpen,
           side: "bottom",
-          sideOffset: 4,
+          sideOffset: 10,
           topLayer: true,
         },
         view: (popover) =>
-          h.div.class("flex min-w-0 flex-1 -ms-1").children(
+          h.div.class("flex min-w-0 flex-1").children(
             popover
               .trigger({
                 element: Button(h, {
-                  class:
-                    "min-h-13.5 w-full min-w-0 flex-1 shrink-0 justify-start gap-2.75",
+                  class: triggerLook,
                   variant: "ghost",
                 })
                   .id("shell-workspace-trigger")
                   .attr("aria-label", options.name),
               })
-              .children(workspaceTile, workspaceText),
+              .children(workspaceTile, workspaceText, triggerChevrons),
             popover
               .portal(h.div)
               ?.children(
@@ -675,7 +727,7 @@ export const SidebarOpen = <Msg>(
                   popover
                     .popup(
                       h.div.class(
-                        "relative flex w-72 origin-[var(--transform-origin)] flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                        "relative flex w-72 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
                       )
                     )
                     .attr("aria-label", "Workspaces")
@@ -686,20 +738,25 @@ export const SidebarOpen = <Msg>(
       });
 
   const searchRow = Button(h, {
-    class: "min-h-11 w-full shrink-0 justify-start",
+    class: cn(
+      "w-full shrink-0 justify-start gap-2.5 ps-3 pe-2",
+      options.touchTargets && "min-h-11"
+    ),
     onPress: messages.onOpenSearch("shell-search-trigger"),
     variant: "field",
   })
     .id("shell-search-trigger")
     .children(
       LucideIcon(h, {
-        class: "size-4 shrink-0 text-muted-foreground",
+        class: "size-4.5 shrink-0 text-muted-foreground",
         icon: Search,
       }),
       h.span
-        .class("min-h-0 flex-1 truncate text-start")
+        .class(
+          "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
+        )
         .children("Search or jump to"),
-      Kbd(h)
+      Kbd(h, { variant: "soft" })
         .attr("aria-hidden", "true")
         .children(options.searchHint ?? "Ctrl K")
     );
@@ -710,7 +767,7 @@ export const SidebarOpen = <Msg>(
       : navLinkAttrs(
           h.a
             .class(
-              `flex shrink-0 items-center gap-2.75 rounded-xl px-3 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9.5"}`
+              `flex shrink-0 items-center gap-2.75 rounded-md px-3 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground ${pressLook} ${options.touchTargets ? "min-h-11" : "min-h-9.5"}`
             )
             .attr("aria-label", options.back.label),
           {
@@ -728,7 +785,7 @@ export const SidebarOpen = <Msg>(
   const footerLink = navLinkAttrs(
     h.a
       .class(
-        `flex min-h-13.5 shrink-0 items-center gap-2.75 rounded-xl px-2.5 no-underline hover:bg-accent ${pressLook}`
+        `flex min-h-13.5 shrink-0 items-center gap-2.75 rounded-md px-2.5 no-underline hover:bg-accent ${pressLook}`
       )
       .attr("aria-label", "Account"),
     { href: options.accountHref, messages, page: "Account" }
@@ -739,7 +796,7 @@ export const SidebarOpen = <Msg>(
       .children(
         h.span
           .class(
-            "min-h-0 truncate text-sm leading-5 font-semibold text-foreground"
+            "min-h-0 truncate text-[14.5px] leading-4.5 font-[650] text-foreground"
           )
           .children(options.user.name),
         h.span
@@ -760,13 +817,14 @@ export const SidebarOpen = <Msg>(
       "flex h-full w-full flex-col gap-2 overflow-hidden bg-frame pe-2 ps-2.5 py-2 text-foreground"
     )
     .children(
-      h.div.class("flex shrink-0 items-center gap-1").children(
+      h.div.class("relative flex shrink-0 items-center").children(
         workspaceControl,
         options.showToggle
           ? Button(h, {
+              class: "absolute end-0 top-1.5",
               onPress: messages.onToggleSidebar,
               size: "touch-icon",
-              variant: "ghost",
+              variant: "muted",
             })
               .id("shell-sidebar-toggle")
               .attr("aria-label", "Close sidebar")
@@ -867,7 +925,7 @@ export const SidebarRail = <Msg>(
               popover
                 .popup(
                   h.div.class(
-                    "relative flex w-72 origin-[var(--transform-origin)] flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
+                    "relative flex w-72 origin-[var(--transform-origin)] flex-col rounded-xl bg-popover p-1.5 text-popover-foreground shadow-float transition-[opacity,scale] duration-fast ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[instant]:duration-0"
                   )
                 )
                 .attr("aria-label", "Workspaces")
@@ -887,7 +945,7 @@ export const SidebarRail = <Msg>(
   return h.nav
     .attr("aria-label", options.kind)
     .class(
-      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 px-2 py-2"}`
+      `flex h-full min-h-0 shrink-0 flex-col items-center overflow-hidden bg-frame text-foreground ${compact ? "w-16 gap-0 px-1 py-1" : "w-20 gap-1 ps-2.5 pe-2 py-2"}`
     )
     .children(
       Button(h, {
