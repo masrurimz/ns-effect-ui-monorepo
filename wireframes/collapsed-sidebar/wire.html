@@ -1,0 +1,65 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Hand;src:url(hand.woff2)}@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900}
+*{box-sizing:border-box}body{margin:0;background:#fff;font:500 13px/18px Inter;color:#3a3a3a;width:1480px}
+.b{padding:26px 28px 30px;width:1480px;background:#fff}.b h2{font:400 34px/38px Hand;margin:0 0 2px;color:#222}.b>p{margin:0 0 18px;font:400 21px/26px Hand;color:#666}
+.r{display:flex;gap:28px}.c{flex:none}.cap{font:400 21px/24px Hand;color:#444;margin:0 0 8px}
+.w{position:relative;border:2px solid #555;border-radius:18px;background:#ededed;overflow:hidden}
+.w>*,.a{position:absolute}.pg{background:#fff;border:1.5px solid #bbb;border-radius:14px}
+.ic{width:20px;height:20px;border:2px solid #8a8a8a;border-radius:6px}.ic.on{border-color:#6d3fd1;background:#6d3fd1}.sel{background:#e4dafa;border-radius:11px;width:38px;height:38px}
+.tile{width:30px;height:30px;border-radius:50%;background:#6d3fd1;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.eb{font-size:13px;color:#6b6b6b;white-space:nowrap}.t{font-size:27px;line-height:32px;font-weight:720;letter-spacing:-.02em;color:#222;white-space:nowrap}
+.bx{background:#f3f3f3;border:1.5px dashed #c6c6c6;border-radius:10px}.bar{background:#d5d5d5;border-radius:3px 3px 0 0}
+.m{background:#fff;border:2px solid #555;border-radius:13px;padding:6px;box-shadow:0 10px 26px -10px #0005;z-index:5}.m div{padding:6px 10px;border-radius:8px;white-space:nowrap}.m div.on{background:#e4dafa;color:#5527b3;font-weight:680}.m .in{padding-left:26px}.m small{display:block;color:#888;padding:4px 10px 2px;font-size:11.5px}
+.tk{height:3px;border-radius:3px;background:#a9a9a9}.tk.on{background:#6d3fd1;height:4px}
+.n{font:400 20px/21px Hand;color:#c2410c;z-index:7}.cur{z-index:9;width:18px}
+.cv{display:inline-block;width:9px;height:9px;border:solid #6d3fd1;border-width:0 2.6px 2.6px 0;transform:rotate(45deg);margin:0 0 6px 9px}
+.sp{background:#f7f7f7;border:1.5px solid #bbb;border-radius:14px 0 0 14px}.v{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:600;white-space:nowrap}
+svg.a{overflow:visible}</style><body><script>
+const W=690,HH=410;
+const el=(c,x,y,w,h,t='',s='')=>`<div class="${c}" style="left:${x}px;top:${y}px;${w?`width:${w}px;`:''}${h?`height:${h}px;`:''}${s}">${t}</div>`;
+const note=(x,y,t,s='')=>el('n',x,y,0,0,t,s);
+const cursor=(x,y)=>`<svg class="cur" style="left:${x}px;top:${y}px" width="20" height="24" viewBox="0 0 20 24"><path d="M2 1v18l5-4 3 7 3-1.500-3-7h6z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>`;
+const Y={tile:14,find:62,back:104,over:150,plan:196,money:242,team:288};
+const rail=(o={})=>{const k=o.shift||0;return el('tile',13,Y.tile,0,0,'RL')+['find','back','over','plan'].map(n=>el('ic',18,Y[n],0,0,'',n==='find'?'border-radius:50%':'')).join('')+(o.nosel?'':el('sel',9,Y.money-9))+el('ic on',18,Y.money)+el('ic',18,Y.team+k)+el('ic',18,HH-38,0,0,'','border-radius:50%')};
+const chart=(x,y,w,h)=>el('bx',x,y,w,h)+[.5,.8,.62,.3,.55,.6].map((v,i)=>el('bar',x+34+i*((w-60)/6),y+h-18-v*(h-60),(w-60)/12,v*(h-60))).join('');
+const head=(x,y,cv)=>el('eb',x,y,0,0,'Money &nbsp;›&nbsp; Reports')+el('t',x,y+18,0,0,'Monthly'+(cv?'<i class="cv"></i>':''));
+const win=(body,w=W,h=HH)=>`<div class="w" style="width:${w}px;height:${h}px">${body}</div>`;
+const col=(cap,body)=>`<div class="c"><p class="cap">${cap}</p>${body}</div>`;
+const board=(id,h,p,...cs)=>`<section class="b" id="${id}"><h2>${h}</h2><p>${p}</p><div class="r">${cs.join('')}</div></section>`;
+const pg=(x=56)=>el('pg',x,8,W-x-12,HH-20);
+const now=board('0','Before: one strip, two jobs','Small words squeezed under icons. It tries to be the menu and the address at the same time.');
+const menu=(x,y,rows,s='')=>`<div class="m" style="left:${x}px;top:${y}px;${s}">${rows}</div>`;
+const sib='<div class="on">Monthly</div><div>Suppliers</div>';
+const tree='<small>Money</small><div>Summary</div><div>Invoices &nbsp;<b style="color:#c2410c">1</b></div><div>Reports</div><div class="on in">Monthly</div><div class="in">Suppliers</div>';
+// 1 living title
+const c1=board('1','1. The title is the menu','The sidebar goes back to quiet icons. The heading you already read becomes the way to move around.',
+ col('Resting',win(rail()+pg()+head(86,34,1)+chart(86,108,430,240)+note(262,54,'← the little arrow says "there is more here"'))),
+ col('Tap the title, or any word above it',win(rail()+pg()+head(86,34,1)+chart(86,108,430,240)+menu(80,92,sib,'width:180px')+cursor(188,72)+note(278,100,'pages beside this one')+el('n',240,28,0,0,'tap "Reports" for Summary, Invoices…'))));
+// 2 ticks
+const tk=(y,on)=>[[14,0],[14,0],[14,0],[9,1],[9,0]].map(([w,c],i)=>el('tk '+(c?'on':''),i>2?24:19+0,y+i*8,w+(c?3:0))).join('');
+const c2=board('2','2. Marks that bloom','Each hidden page is one small mark. Shorter means deeper, purple is you. Reach for the marks and they grow into names.',
+ col('Resting',win(rail({shift:50})+tk(286)+pg()+head(86,34)+chart(86,108,430,240)+note(68,290,'← 5 marks = 5 pages','background:#fff'))),
+ col('Point at them, or tap Money again',win(rail({shift:50})+pg()+head(86,34)+chart(86,108,430,240)+menu(50,170,tree,'width:190px')+cursor(150,322)+note(252,232,'floats over the page,<br>nothing moves','background:#fffc'))));
+// 3 line
+const line=(d,ex='')=>`<svg class="a" style="left:0;top:0;z-index:4" width="${W}" height="${HH}"><path d="${d}" fill="none" stroke="#6d3fd1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${ex}</svg>`;
+const st=(x,y,big)=>`<circle cx="${x}" cy="${y}" r="${big?9:6}" fill="#fff" stroke="#6d3fd1" stroke-width="${big?5:4}"/>`;
+const ln='M28 252H52Q70 252 70 234V74Q70 56 88 56H330';
+const c3=board('3','3. The metro line','A line in your workspace colour runs from the icon, out of the sidebar and through every level. The big stop is you.',
+ col('Resting',win(rail({nosel:1})+pg()+line(ln,st(110,56)+st(210,56)+st(330,56,1))+el('ic on',18,Y.money,0,0,'','z-index:5')+el('eb',92,72,0,0,'Money','z-index:5')+el('eb',188,72,0,0,'Reports','z-index:5')+el('eb',302,72,0,0,'<b style="color:#222">Monthly</b>','z-index:5')+el('t',100,110,0,0,'Monthly')+chart(100,158,416,196)+note(362,46,'← you are here'))),
+ col('Point at a stop and it branches',win(rail({nosel:1})+pg()+line(ln+'M228 56Q246 56 246 74V84Q246 98 260 98H330',st(110,56)+st(210,56)+st(330,56,1)+st(330,98))+el('ic on',18,Y.money,0,0,'','z-index:5')+el('eb',92,72,0,0,'Money','z-index:5')+el('eb',180,72,0,0,'Reports','z-index:5')+el('eb',350,47,0,0,'<b style="color:#222">Monthly</b>','z-index:5')+el('eb',350,89,0,0,'Suppliers','z-index:5')+el('t',100,124,0,0,'Monthly')+chart(100,168,416,186)+cursor(330,102)+note(430,82,'other stops on the line'))));
+// 4 folders
+const c4=board('4','4. Folded pages','Going deeper slides a new page on top. The ones you came from stay as folded edges, like a stack of paper.',
+ col('Resting',win(rail()+el('sp',56,8,90,HH-20)+el('sp',88,8,90,HH-20,'','background:#fbfbfb')+pg(120)+el('v',63,24,0,0,'Money')+el('v',95,24,0,0,'Reports')+el('t',148,34,0,0,'Monthly')+chart(148,86,430,262)+note(150,358,'two folded edges = two levels deep'))),
+ col('Point at an edge and it slides out',win(rail()+el('sp',56,8,220,HH-20)+el('v',63,24,0,0,'Money')+['Summary','Invoices','Reports'].map((t,i)=>el(i===2?'on':'',94,24+i*36,150,30,t,`padding:6px 10px;border-radius:8px;${i===2?'background:#e4dafa;color:#5527b3;font-weight:680':''}`)).join('')+el('sp',256,8,90,HH-20,'','background:#fbfbfb')+pg(288)+el('v',263,24,0,0,'Reports')+el('t',316,34,0,0,'Monthly')+chart(316,86,330,262)+cursor(180,50)+note(94,150,'the page moves over<br>to make room'))));
+// 5 pick
+const ph=(body)=>`<div class="w" style="width:230px;height:410px;border-radius:32px;background:#fff">${body}</div>`;
+const wd=340,rl=(k)=>el('',0,0,54,HH,'','background:#ededed')+rail({shift:k});
+const sm=(b)=>`<div class="w" style="width:${wd}px;height:${HH}px">${b}</div>`;
+const pgs=el('pg',56,8,wd-68,HH-20);
+const c5=board('5','My pick: 1 and 2 together','The marks show how deep you are, and open the whole section. The title says the names, and opens the pages beside this one.',
+ col('Resting',sm(rail({shift:50})+tk(286)+pgs+head(78,34,1)+chart(78,108,226,220))),
+ col('Title opened',sm(rail({shift:50})+tk(286)+pgs+head(78,34,1)+chart(78,108,226,220)+menu(72,92,sib,'width:170px')+cursor(182,72))),
+ col('Scrolled: title shrinks to a pill',sm(rail({shift:50})+tk(286)+pgs+chart(78,16,226,120)+el('bx',78,150,226,210)+el('',100,22,180,34,'Reports&nbsp; ›&nbsp; <b>Monthly</b><i class="cv" style="margin-left:7px;width:7px;height:7px;margin-bottom:3px"></i>','background:#fff;border:2px solid #555;border-radius:99px;display:flex;align-items:center;justify-content:center;z-index:5'))),
+ col('Phone: stays as it is',ph(head(20,40)+chart(20,112,186,180)+el('',14,318,198,46,'','border:2px solid #555;border-radius:18px;background:#fff')+el('',18,322,94,38,'','background:#e4dafa;border-radius:14px')+el('ic on',55,331)+el('ic',153,331)+el('eb',22,376,0,0,'↰ Money')+el('eb',146,376,0,0,'All pages'))));
+document.body.innerHTML=[c1,c2,c3,c4,c5].join('');
+</script>

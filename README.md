@@ -23,3 +23,7 @@ git show app-shell-r2:app-shell/index.html > /tmp/r2.html
 Address options from round 4 on: `?os=apple|android|windows|linux`, `?side=closed`, `?theme=dark`, `?colour=0` to `7`, `?app=clinic|shop|plain`, and `?in=0` for sign-in. Round 6 adds `?side=closed&rail=unfold|strip|swap|flyout`.
 
 `build.ts` makes `index.html` from `proto.css` and `proto.js`. `shots.ts` captures and checks every screen. Both import packages from `~/work/labs/ns-effect-ui`.
+
+## Wireframes
+
+`wireframes/collapsed-sidebar/` holds four ideas for the closed sidebar on a nested page, drawn after round 6 (tag `collapsed-wireframes`). Open `wire.html`.
