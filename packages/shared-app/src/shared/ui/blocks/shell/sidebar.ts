@@ -38,6 +38,13 @@ import {
 } from "./workspace-switcher.ts";
 import type { SwitcherContentOptions } from "./workspace-switcher.ts";
 
+const bandNameClasses = [
+  "[view-transition-name:rail-stack-0]",
+  "[view-transition-name:rail-stack-1]",
+  "[view-transition-name:rail-stack-2]",
+  "[view-transition-name:rail-stack-3]",
+] as const;
+
 const toneLooks = {
   "nav-1": "bg-nav-1 text-nav-foreground",
   "nav-2": "bg-nav-2 text-nav-foreground",
@@ -233,14 +240,14 @@ export const LeafLink = <Msg>(
     ];
 
   const classes = cn(
-    `flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
+    `relative flex min-w-0 items-center rounded-md no-underline ${pressLook}`,
     depth === 0 && "gap-2.75 px-3",
     depth === 1 && "ps-10.5 pe-3",
     depth > 1 && "ps-14 pe-3",
     rowKinds[rowKind],
     leafTextLook,
     leaf.current
-      ? "bg-nav-3 text-nav-foreground"
+      ? "text-nav-foreground"
       : "text-foreground hover:bg-accent"
   );
 
@@ -250,13 +257,22 @@ export const LeafLink = <Msg>(
   );
 
   return link.children(
+    leaf.current
+      ? h.span
+          .attr("aria-hidden", "true")
+          .class(
+            "absolute inset-0 rounded-md bg-nav-3 [view-transition-name:sidebar-selected]"
+          )
+      : null,
     child
       ? null
       : LucideIcon(h, {
-          class: `size-4.5 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
+          class: `relative size-4.5 shrink-0 ${leaf.current ? "" : "text-muted-foreground"}`,
           icon: leaf.icon,
         }),
-    h.span.class("min-h-0 min-w-0 flex-1 truncate").children(leaf.label)
+    h.span
+      .class("relative min-h-0 min-w-0 flex-1 truncate")
+      .children(leaf.label)
   );
 };
 
@@ -469,7 +485,7 @@ const RailLeafLink = <Msg>(
     const link = navLinkAttrs(
       h.a
         .class(
-          `grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "bg-nav-3 text-nav-foreground" : "text-foreground hover:bg-accent"}`
+          `relative grid h-11 w-13 shrink-0 place-items-center rounded-md no-underline ${pressLook} ${leaf.current ? "text-nav-foreground" : "text-foreground hover:bg-accent"}`
         )
         .attr("aria-current", leaf.current ? "page" : undefined)
         .attr("aria-label", leaf.label),
@@ -477,7 +493,14 @@ const RailLeafLink = <Msg>(
     );
 
     return link.children(
-      LucideIcon(h, { class: "size-5 shrink-0", icon: leaf.icon }),
+      leaf.current
+        ? h.span
+            .attr("aria-hidden", "true")
+            .class(
+              "absolute inset-0 rounded-md bg-nav-3 [view-transition-name:sidebar-selected]"
+            )
+        : null,
+      LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
       h.span.class("sr-only").children(leaf.label)
     );
   }
@@ -485,15 +508,24 @@ const RailLeafLink = <Msg>(
   const link = navLinkAttrs(
     h.a
       .class(
-        `flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "bg-nav-3 font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
+        `relative flex h-13.5 w-16 shrink-0 flex-col items-center justify-center gap-0.75 rounded-md px-1 text-caption no-underline ${pressLook} ${leaf.current ? "font-bold text-nav-foreground" : "text-foreground hover:bg-accent"}`
       )
       .attr("aria-current", leaf.current ? "page" : undefined),
     { href: leaf.href, messages: options.messages, page: leaf.page }
   );
 
   return link.children(
-    LucideIcon(h, { class: "size-5 shrink-0", icon: leaf.icon }),
-    h.span.class("min-h-0 max-w-full truncate").children(leaf.label)
+    leaf.current
+      ? h.span
+          .attr("aria-hidden", "true")
+          .class(
+            "absolute inset-0 rounded-md bg-nav-3 [view-transition-name:sidebar-selected]"
+          )
+      : null,
+    LucideIcon(h, { class: "relative size-5 shrink-0", icon: leaf.icon }),
+    h.span
+      .class("relative min-h-0 max-w-full truncate")
+      .children(leaf.label)
   );
 };
 
@@ -548,10 +580,15 @@ const RailStack = <Msg>(
   const tile = options.compact
     ? h.span
         .class(
-          "grid h-11 w-13 shrink-0 place-items-center rounded-md bg-nav-3 text-nav-foreground"
+          "relative grid h-11 w-13 shrink-0 place-items-center rounded-md text-nav-foreground"
         )
         .children(
-          LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon })
+          h.span
+            .attr("aria-hidden", "true")
+            .class(
+              "absolute inset-0 rounded-md bg-nav-3 [view-transition-name:sidebar-selected]"
+            ),
+          LucideIcon(h, { class: "relative size-5 shrink-0", icon: current.icon })
         )
     : h.span
         .class("relative block w-16 shrink-0")
@@ -563,7 +600,8 @@ const RailStack = <Msg>(
               .class(
                 cn(
                   "absolute inset-x-0 top-[var(--band-top)] bottom-0 flex justify-center rounded-md pt-1.5",
-                  toneLooks[band.tone]
+                  toneLooks[band.tone],
+                  bandNameClasses[index] ?? ""
                 )
               )
               .style({ "--band-top": `${index * 25}px` })
@@ -575,7 +613,7 @@ const RailStack = <Msg>(
           ),
           h.span
             .class(
-              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-md bg-nav-3 px-1 text-nav-foreground"
+              "absolute inset-x-0 bottom-0 flex h-13.5 flex-col items-center justify-center gap-0.75 rounded-md bg-nav-3 px-1 text-nav-foreground [view-transition-name:rail-stack-top]"
             )
             .children(
               LucideIcon(h, { class: "size-5 shrink-0", icon: current.icon }),

@@ -2,6 +2,7 @@ import * as Str from "effect/String";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
+import { cn } from "#lib/cn";
 import { Button } from "#ui/button";
 
 import type { ShellMode } from "../../../device/shell-mode.ts";
@@ -107,7 +108,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   const panel = h.div
     .id("shell-panel")
-    .class(panelKinds[panelKind])
+    .class(cn(panelKinds[panelKind], "[view-transition-name:shell-panel]"))
     .children(
       options.body,
       barVisible
@@ -119,7 +120,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   if (mode === "open" && openSidebar !== null) {
     frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
-      h.div.class("w-66 shrink-0").children(
+      h.div.class("w-66 shrink-0 [view-transition-name:shell-sidebar]").children(
         SidebarOpen(h, {
           accountHref: openSidebar.accountHref,
           back: openSidebar.back,
@@ -140,7 +141,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     );
   } else if (mode === "rail" && railSidebar !== null) {
     frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
-      h.div.class("shrink-0").children(
+      h.div.class("shrink-0 [view-transition-name:shell-sidebar]").children(
         SidebarRail(h, {
           accountHref: railSidebar.accountHref,
           back: railSidebar.back,
@@ -170,7 +171,7 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
         }).attr("aria-label", "Close sidebar"),
         h.div
           .class(
-            "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float"
+            "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float [view-transition-name:shell-sidebar]"
           )
           .children(
             SidebarOpen(h, {

@@ -105,11 +105,11 @@ const TabLink = <Msg>(
       .key(id)
       .class(
         cn(
-          "flex h-12.5 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
+          "relative flex h-12.5 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
           options.tabCount < 5 && "w-18.5 shrink grow-0",
           options.tabCount >= 5 && "w-16 shrink grow-0",
           current
-            ? "bg-brand-soft text-tab-on text-brand-soft-foreground [view-transition-name:phonebar-selected]"
+            ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-foreground hover:bg-accent opacity-86"
         )
       )
@@ -118,8 +118,17 @@ const TabLink = <Msg>(
   );
 
   return link.children(
-    LucideIcon(h, { class: "size-5 shrink-0", icon }),
-    h.span.class("min-h-0 w-full min-w-0 truncate").children(label)
+    current
+      ? h.span
+          .attr("aria-hidden", "true")
+          .class(
+            "absolute inset-0 rounded-full bg-brand-soft [view-transition-name:phonebar-selected]"
+          )
+      : null,
+    LucideIcon(h, { class: "relative size-5 shrink-0", icon }),
+    h.span
+      .class("relative min-h-0 w-full min-w-0 truncate")
+      .children(label)
   );
 };
 
@@ -137,7 +146,7 @@ export const PhoneBar = <Msg>(
       : h.nav
           .attr("aria-label", options.tabsLabel)
           .class(
-            "glass pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1"
+            "glass pointer-events-auto flex max-w-full min-w-0 items-center overflow-x-auto rounded-full p-1 [view-transition-name:phonebar]"
           )
           .onMount(
             ScrollTabIntoView({

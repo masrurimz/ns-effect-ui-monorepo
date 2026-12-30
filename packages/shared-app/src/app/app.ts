@@ -72,6 +72,7 @@ import {
   workspaceOptionsFor,
 } from "./navigation/shell-view.ts";
 import { pageOf, spaces } from "./navigation/spaces.ts";
+import { travelType, travelTypeTo } from "./navigation/transition-direction.ts";
 import type { AppPage } from "./navigation/spaces.ts";
 import { AppRoute } from "./routes.ts";
 
@@ -247,8 +248,8 @@ const modeInputOf = (model: AppModel): ShellModeInput => ({
   width: model.viewportWidth,
 });
 
-const wantsPhonebarTransition = (model: AppModel): boolean =>
-  !model.reducedMotion && shellModeFor(modeInputOf(model)) === "bar";
+const navTravel = (model: AppModel, to: AppPage): string | null =>
+  travelType(spaces, pageOf(model.route._tag), to);
 
 const pushPage = (page: string) => {
   switch (page) {
@@ -920,9 +921,9 @@ export const App = Html.component({
               ScrollShellTop.make({})
             );
 
-      return wantsPhonebarTransition($.model)
-        ? step.viewTransition(["phonebar-selected"])
-        : step;
+      const travel = travelType(spaces, pageOf($.model.route._tag), pageOf(route._tag));
+
+      return travel === null ? step : step.viewTransition([travel]);
     },
 
     ClickedOpenMembers: ($) =>
@@ -1145,9 +1146,9 @@ export const App = Html.component({
       const step = $.evolve(closedOverlays);
       const moved = navigation === null ? step : step.run(navigation);
 
-      return wantsPhonebarTransition($.model)
-        ? moved.viewTransition(["phonebar-selected"])
-        : moved;
+      const travel = travelTypeTo(spaces, pageOf($.model.route._tag), page);
+
+      return travel === null ? moved : moved.viewTransition([travel]);
     },
 
     NewTaskRequested: ($) =>
@@ -1266,8 +1267,14 @@ export const App = Html.component({
 
     ShellScrolled: ($) => $.model,
 
-    SidebarClosedChanged: ($, { closed }) =>
-      $.evolve({ sidebarClosed: closed }),
+    SidebarClosedChanged: ($, { closed }) => {
+      const input = modeInputOf($.model);
+      const before = shellModeFor(input);
+      const after = shellModeFor({ ...input, sidebarClosed: closed });
+      const step = $.evolve({ sidebarClosed: closed });
+
+      return before === after ? step : step.viewTransition(["sidebar-toggle"]);
+    },
 
     SidebarToggled: ($) => {
       const mode = shellModeFor(modeInputOf($.model));
@@ -1279,11 +1286,15 @@ export const App = Html.component({
       if (mode === "rail") {
         return $.model.viewportWidth >= 1024 && $.model.viewportHeight >= 480
           ? $.run(SetSidebarClosed.make({ closed: false }))
-          : $.evolve({ sidebarOverOpen: true });
+          : $.evolve({ sidebarOverOpen: true }).viewTransition([
+              "sidebar-over",
+            ]);
       }
 
       if (mode === "over") {
-        return $.evolve({ sidebarOverOpen: false });
+        return $.evolve({ sidebarOverOpen: false }).viewTransition([
+          "sidebar-over",
+        ]);
       }
 
       return $.model;
@@ -1320,9 +1331,9 @@ export const App = Html.component({
         workspaceFailed: false,
       }).run(AppNavigation.Home.push().pipe(Command.asNoop));
 
-      return wantsPhonebarTransition($.model)
-        ? step.viewTransition(["phonebar-selected"])
-        : step;
+      const travel = navTravel($.model, "Home");
+
+      return travel === null ? step : step.viewTransition([travel]);
     },
 
     UpdatedTask: ($) =>
