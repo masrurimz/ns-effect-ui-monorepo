@@ -566,7 +566,7 @@ const homeDate = (
 ) =>
   h.p
     .id("home-date")
-    .class("m-0 -mt-8 min-w-0 wrap-anywhere text-body text-muted-foreground")
+    .class("m-0 mt-0.5 min-w-0 wrap-anywhere text-body text-muted-foreground")
     .children(dateLabelFor(options.now, options.timeZone, options.locale));
 
 export interface HomeOptions {
@@ -640,9 +640,10 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
   if (view === "home") {
     return Page(h, {
       action,
+      subtitle: homeDate(h, { locale, now, timeZone }),
       title: greetingFor(now, timeZone, options.userName),
       wide: true,
-    }).children(homeDate(h, { locale, now, timeZone }), content);
+    }).children(content);
   }
 
   return Page(h, {

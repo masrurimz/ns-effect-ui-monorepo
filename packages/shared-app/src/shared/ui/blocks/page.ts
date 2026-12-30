@@ -5,6 +5,7 @@ import { cn } from "#lib/cn";
 export interface PageOptions<Action = never> {
   readonly action?: Action | undefined;
   readonly eyebrow?: string | undefined;
+  readonly subtitle?: Action | undefined;
   readonly title?: string | undefined;
   readonly wide?: boolean | undefined;
 }
@@ -18,6 +19,10 @@ export const Page = <Msg, Action>(
 ) => {
   const action = isActionElement<Msg>(options?.action)
     ? options.action
+    : undefined;
+
+  const subtitle = isActionElement<Msg>(options?.subtitle)
+    ? options.subtitle
     : undefined;
 
   const header =
@@ -38,7 +43,8 @@ export const Page = <Msg, Action>(
                       .children(options.eyebrow),
                 h.h1
                   .class("m-0 text-title text-foreground")
-                  .children(options.title)
+                  .children(options.title),
+                subtitle ?? null
               ),
             action ?? null
           );
