@@ -197,7 +197,40 @@ it("darkens each menu level towards the current page", () => {
   }
 });
 
-it("keeps neutrals a trace of the hue and colour only on the deepest menu level", () => {
+it("steps the menu levels evenly, colour rising with depth", () => {
+  const failures = Arr.flatMap(hueNames, (hue) =>
+    Arr.flatMap(["light", "dark"] as const, (mode) => {
+      const palette = paletteFor(hue, mode);
+
+      const steps = Arr.map(
+        ["nav-1", "nav-2", "nav-3"] as const,
+        (role) => palette[role]
+      );
+
+      const lights = Arr.map(steps, (hex) => oklab(linear(hex))[0] ?? 0);
+
+      const firstGap = Math.abs((lights[0] ?? 0) - (lights[1] ?? 0));
+
+      const secondGap = Math.abs((lights[1] ?? 0) - (lights[2] ?? 0));
+
+      const chromas = Arr.map(steps, chromaOf);
+
+      return [
+        ...(Math.abs(firstGap - secondGap) <= 0.005
+          ? []
+          : [`${hue} ${mode} gaps ${firstGap} vs ${secondGap}`]),
+        ...((chromas[0] ?? 0) < (chromas[1] ?? 0) &&
+        (chromas[1] ?? 0) < (chromas[2] ?? 0)
+          ? []
+          : [`${hue} ${mode} chroma ${chromas.join(",")}`]),
+      ];
+    })
+  );
+
+  expect(failures).toEqual([]);
+});
+
+it("keeps neutrals a trace of the hue", () => {
   expect(appHue).toBe("violet");
   expect(hueNames).toEqual([
     "blue",
@@ -220,16 +253,6 @@ it("keeps neutrals a trace of the hue and colour only on the deepest menu level"
 
           return chroma <= 0.021 ? [] : [`${hue} ${mode} ${role}: ${chroma}`];
         }),
-        ...(hue === "slate"
-          ? []
-          : [
-              ...(chromaOf(palette["nav-3"]) > 0.04
-                ? []
-                : [`${hue} ${mode} nav-3: ${chromaOf(palette["nav-3"])}`]),
-              ...(chromaOf(palette["nav-3"]) > 2 * chromaOf(palette["nav-2"])
-                ? []
-                : [`${hue} ${mode} nav-3 vs nav-2`]),
-            ]),
         ...(mode === "dark"
           ? []
           : Arr.flatMap(neutralRoles, (role) => {

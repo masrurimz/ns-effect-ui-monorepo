@@ -47,16 +47,12 @@ const neutrals = {
 } as const;
 
 const navSteps = {
-  "nav-1": { dark: [0.205, 0.012], light: [0.912, 0.011] },
-  "nav-2": { dark: [0.26, 0.02], light: [0.888, 0.017] },
-  "nav-3": { dark: [0.42, 0.62], light: [0.8, 0.62] },
+  "nav-1": { dark: [0.215, 0.133], light: [0.91, 0.12] },
+  "nav-2": { dark: [0.28, 0.3], light: [0.882, 0.267] },
+  "nav-3": { dark: [0.345, 0.467], light: [0.854, 0.44] },
 } as const;
 
-export const neutralRoles: readonly PaletteRole[] = [
-  ...Rec.keys(neutrals),
-  "nav-1",
-  "nav-2",
-];
+export const neutralRoles: readonly PaletteRole[] = Rec.keys(neutrals);
 
 const roles = {
   brand: { dark: [0.81, 0.85], light: [0.45, 1] },
@@ -138,23 +134,9 @@ export const paletteFor = (name: HueName, mode: Mode) => {
     oklchToHex(role[mode][0], role[mode][1], hue)
   );
 
-  const nav = {
-    "nav-1": oklchToHex(
-      navSteps["nav-1"][mode][0],
-      navSteps["nav-1"][mode][1],
-      hue
-    ),
-    "nav-2": oklchToHex(
-      navSteps["nav-2"][mode][0],
-      navSteps["nav-2"][mode][1],
-      hue
-    ),
-    "nav-3": oklchToHex(
-      navSteps["nav-3"][mode][0],
-      navSteps["nav-3"][mode][1] * chroma,
-      hue
-    ),
-  };
+  const nav = Rec.map(navSteps, (step) =>
+    oklchToHex(step[mode][0], step[mode][1] * chroma, hue)
+  );
 
   const merged = { ...plain, ...base, ...nav };
 
