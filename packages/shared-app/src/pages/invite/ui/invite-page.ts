@@ -34,8 +34,7 @@ import {
   emailLooksValid,
   formatWait,
 } from "../../../shared/auth/index.ts";
-import { roleLabel } from "../../../shared/ui/blocks/index.ts";
-import { LucideIcon } from "../../../shared/ui/blocks/index.ts";
+import { LucideIcon, roleLabel } from "../../../shared/ui/blocks/index.ts";
 import { AcceptInvite } from "./accept-invite.ts";
 import { InvitePreviewQuery } from "./invite-preview-query.ts";
 
