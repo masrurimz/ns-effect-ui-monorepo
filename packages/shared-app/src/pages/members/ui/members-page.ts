@@ -22,10 +22,8 @@ import {
   watchKeyboard,
 } from "../../../shared/device/index.ts";
 import {
-  BackButton,
   GroupedSeparator,
   Page,
-  PageTitle,
   PickerSelect,
   pickerSurface,
   roleLabel,
@@ -51,12 +49,9 @@ export const MembersPageModelSchema = Schema.Struct({
 
 export type MembersPageModel = typeof MembersPageModelSchema.Type;
 
-export const MembersEventsSchema = UiSchema.TaggedEnum({
-  RequestedClose: {},
-});
+export const MembersEventsSchema = UiSchema.TaggedEnum({});
 
 export const MembersMessageSchema = UiSchema.TaggedEnum({
-  ClickedBack: {},
   ClickedInvite: {},
   ClickedRevoke: { id: Schema.String },
   EmailUpdated: { value: Schema.String },
@@ -279,7 +274,6 @@ export const MembersPageNoDeps = Html.component({
     ),
   ],
   update: {
-    ClickedBack: ($) => $.emit(MembersEventsSchema.RequestedClose()),
     ClickedInvite: ($) => {
       if ($.model.busy) {
         return $.model;
@@ -360,14 +354,7 @@ export const MembersPageNoDeps = Html.component({
 
     const { showForm, showPending } = sections;
 
-    return Page(h).children(
-      h.header.class("flex flex-col items-start gap-3").children(
-        BackButton(h, {
-          label: "Back to account",
-          onClick: MembersMessageSchema.ClickedBack(),
-        }),
-        PageTitle(h, "Members")
-      ),
+    return Page(h, { title: "Members" }).children(
       failed
         ? h.p
             .attr("role", "alert")
