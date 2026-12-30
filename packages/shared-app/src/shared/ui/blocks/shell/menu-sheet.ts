@@ -1,0 +1,68 @@
+import type { Html } from "effect/ui/html";
+import { ChevronsUpDown } from "lucide";
+
+import { Button } from "#ui/button";
+
+import { LucideIcon } from "../lucide-icon.ts";
+import { SheetDialog } from "../picker-surface.ts";
+import type { ShellGroup, ShellMessages, ShellUser } from "./shell-types.ts";
+import { ShellTree } from "./sidebar.ts";
+import { UserTile, WorkspaceTile } from "./workspace-switcher.ts";
+
+export interface MenuSheetOptions<Msg> {
+  readonly groups: readonly ShellGroup[];
+  readonly kind: string;
+  readonly messages: ShellMessages<Msg>;
+  readonly name: string;
+  readonly open: boolean;
+  readonly tile: "user" | "workspace";
+  readonly user: ShellUser;
+}
+
+export const MenuSheet = <Msg>(
+  h: Html.H<Msg>,
+  options: MenuSheetOptions<Msg>
+) =>
+  SheetDialog(h, {
+    label: "Menu",
+    onCancel: options.messages.onCloseSheetMenu,
+    onSwipeClose: options.messages.onCloseSheetMenu,
+    open: options.open,
+  })
+    .attr("data-dismissable", "false")
+    .children(
+      h.div.class("mx-auto flex w-full max-w-160 flex-col gap-2").children(
+        Button(h, {
+          class: "min-h-14 w-full shrink-0 justify-start",
+          onPress: options.messages.onOpenWorkspaceSwitcher,
+          variant: "ghost",
+        })
+          .attr("aria-label", options.name)
+          .children(
+            options.tile === "user"
+              ? UserTile(h, { user: options.user })
+              : WorkspaceTile(h, { name: options.name }),
+            h.span
+              .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+              .children(
+                h.span
+                  .class(
+                    "min-h-0 truncate text-xs leading-4 text-muted-foreground"
+                  )
+                  .children(options.kind),
+                h.span
+                  .class("min-h-0 truncate text-sm leading-5 font-semibold")
+                  .children(options.name)
+              ),
+            LucideIcon(h, {
+              class: "size-4 shrink-0 text-muted-foreground",
+              icon: ChevronsUpDown,
+            })
+          ),
+        ShellTree(h, {
+          groups: options.groups,
+          messages: options.messages,
+          touchTargets: true,
+        })
+      )
+    );
