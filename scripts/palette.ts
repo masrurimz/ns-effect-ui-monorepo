@@ -8,16 +8,14 @@ export const palettePath = fileURLToPath(
   new URL("../packages/shared-app/src/styles/palettes.css", import.meta.url)
 );
 
-export const appHue = "green";
+export const appHue = "indigo";
 
 const hues = {
   blue: [245, 0.13],
-  green: [155, 0.11],
   honey: [75, 0.095],
   indigo: [275, 0.15],
   plum: [335, 0.14],
   slate: [255, 0.025],
-  teal: [195, 0.08],
   violet: [300, 0.15],
 } as const;
 
@@ -43,9 +41,9 @@ const roles = {
   lit: { dark: [0.62, 0.9], light: [0.64, 1] },
   muted: { dark: [0.3, 0.08], light: [0.9, 0.14] },
   "muted-foreground": { dark: [0.78, 0.08], light: [0.44, 0.1] },
-  "nav-1": { dark: [0.205, 0.13], light: [0.903, 0.15] },
-  "nav-2": { dark: [0.26, 0.21], light: [0.878, 0.23] },
-  "nav-3": { dark: [0.42, 0.62], light: [0.8, 0.62] },
+  "nav-1": { dark: [0.21, 0.18], light: [0.908, 0.2] },
+  "nav-2": { dark: [0.265, 0.3], light: [0.888, 0.31] },
+  "nav-3": { dark: [0.355, 0.46], light: [0.848, 0.46] },
   "nav-foreground": { dark: [0.96, 0.12], light: [0.24, 0.6] },
   popover: { dark: [0.27, 0.08], light: [1, 0] },
   ring: { dark: [0.81, 0.85], light: [0.45, 1] },
