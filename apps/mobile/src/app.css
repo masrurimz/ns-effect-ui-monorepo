@@ -26,6 +26,11 @@ ActionBar {
   android-elevation: 0;
 }
 
+/* The phone has no view transitions, so a new page plays its own entrance. */
+#main-content {
+  animation: page-rise-in var(--motion-page) var(--ease-out-soft) both;
+}
+
 TabView {
   tab-background-color: var(--background);
   selected-tab-text-color: var(--foreground);

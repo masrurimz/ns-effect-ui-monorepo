@@ -136,9 +136,9 @@ const TaskRow = (
                 ? Arr.map(doneDotIndexes, (index) =>
                     h.span
                       .key(`done-dot-${index}`)
-                      .attr("data-task-done-dot", "")
+                      .attr("data-task-done-dot", String(index))
                       .class(
-                        "pointer-events-none absolute top-1/2 start-1/2 size-1.75 rounded-full bg-primary"
+                        "pointer-events-none absolute inset-0 m-auto size-1.75 rounded-full bg-primary"
                       )
                   )
                 : null

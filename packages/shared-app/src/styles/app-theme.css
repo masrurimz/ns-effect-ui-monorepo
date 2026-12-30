@@ -263,32 +263,32 @@
     var(--ease-burst, cubic-bezier(0.1, 0.8, 0.3, 1)) both;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(2) {
+[data-just-finished="true"] ~ [data-task-done-dot="0"] {
   --burst-x: 23.9px;
   --burst-y: 7.4px;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(3) {
+[data-just-finished="true"] ~ [data-task-done-dot="1"] {
   --burst-x: 5.6px;
   --burst-y: 24.4px;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(4) {
+[data-just-finished="true"] ~ [data-task-done-dot="2"] {
   --burst-x: -18.4px;
   --burst-y: 16.9px;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(5) {
+[data-just-finished="true"] ~ [data-task-done-dot="3"] {
   --burst-x: -23.9px;
   --burst-y: -7.4px;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(6) {
+[data-just-finished="true"] ~ [data-task-done-dot="4"] {
   --burst-x: -5.6px;
   --burst-y: -24.4px;
 }
 
-[data-just-finished="true"] ~ [data-task-done-dot]:nth-child(7) {
+[data-just-finished="true"] ~ [data-task-done-dot="5"] {
   --burst-x: 18.4px;
   --burst-y: -16.9px;
 }
@@ -308,16 +308,12 @@
 @keyframes task-done-dot {
   from {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(0, 0) scale(1);
   }
 
   to {
     opacity: 0;
-    transform: translate(
-        calc(-50% + var(--burst-x, 0px)),
-        calc(-50% + var(--burst-y, 0px))
-      )
-      scale(0.2);
+    transform: translate(var(--burst-x, 0px), var(--burst-y, 0px)) scale(0.2);
   }
 }
 

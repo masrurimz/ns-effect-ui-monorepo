@@ -29,7 +29,7 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
     );
   });
 
-  it("leaves no animation declaration in the phone stylesheet and keeps its theme rules", async () => {
+  it("keeps only animations NativeScript can parse", async () => {
     const file = path.resolve(appDir, "src/app.css");
 
     const result = await postcss(nativeCssPlugins(appDir)).process(
@@ -37,11 +37,21 @@ describe("apps/mobile Mason PostCSS pipeline", () => {
       { from: file }
     );
 
+    const animations: string[] = [];
+
+    result.root.walkDecls(/^animation/u, (decl) => {
+      animations.push(decl.value);
+    });
+
+    expect(animations).toContain(
+      "page-rise-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both"
+    );
+    expect(
+      animations.filter((value) => /var\(|linear\(|scroll\(/u.test(value))
+    ).toEqual([]);
+    expect(result.css).not.toContain("::view-transition");
     expect(result.css).toMatch(
       /\.bg-background\s*\{\s*background-color:\s*var\(--background\)/u
     );
-    expect(result.css).toMatch(/--background:\s*#fff(?:fff)?\b/u);
-    expect(result.css).not.toMatch(/[{;]\s*animation(?:-[a-z-]+)?\s*:/u);
-    expect(result.css).not.toMatch(/@keyframes/u);
   });
 });

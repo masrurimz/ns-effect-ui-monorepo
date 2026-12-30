@@ -1,5 +1,8 @@
 import { MasonPostcss } from "@effect/ui-nativescript/node";
-import type { AcceptedPlugin, AtRule, Declaration, Plugin } from "postcss";
+import type { AcceptedPlugin, Plugin, Root } from "postcss";
+import valueParser from "postcss-value-parser";
+
+const springlessCurve = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 export const dropStartingStyle: Plugin = {
   Once(root) {
@@ -25,36 +28,74 @@ export const fractionPercentOpacity: Plugin = {
   postcssPlugin: "ns-fraction-percent-opacity",
 };
 
-export const dropAnimations: Plugin = {
+const readsThemeTokens = (root: Root): ReadonlyMap<string, string> => {
+  const tokens = new Map<string, string>();
+
+  root.walkDecls(/^--(?:animate|ease|motion)-/u, (decl) => {
+    if (!tokens.has(decl.prop)) {
+      tokens.set(decl.prop, decl.value);
+    }
+  });
+
+  return tokens;
+};
+
+const nativeTiming = (
+  value: string,
+  tokens: ReadonlyMap<string, string>
+): string => {
+  const parsed = valueParser(value);
+
+  parsed.walk((node) => {
+    if (node.type !== "function") {
+      return;
+    }
+
+    const token =
+      node.value === "var" ? tokens.get(node.nodes[0]?.value ?? "") : undefined;
+
+    if (token !== undefined) {
+      Object.assign(node, { type: "word", value: nativeTiming(token, tokens) });
+    } else if (node.value === "linear") {
+      Object.assign(node, { type: "word", value: springlessCurve });
+    }
+  });
+
+  return valueParser.stringify(parsed.nodes);
+};
+
+export const nativeAnimations: Plugin = {
   Once(root) {
-    const animations: Declaration[] = [];
-
-    root.walkDecls((decl) => {
-      if (decl.prop.toLowerCase().startsWith("animation")) {
-        animations.push(decl);
-      }
+    root.walkRules(/::view-transition/u, (rule) => {
+      rule.remove();
     });
 
-    for (const decl of animations) {
-      decl.remove();
-    }
-
-    const keyframes: AtRule[] = [];
-
-    root.walkAtRules(/keyframes/u, (atRule) => {
-      keyframes.push(atRule);
+    root.walkDecls("animation-timeline", ({ parent }) => {
+      parent?.each((node) => {
+        if (node.type === "decl" && node.prop.startsWith("animation")) {
+          node.remove();
+        }
+      });
     });
 
-    for (const atRule of keyframes) {
-      atRule.remove();
-    }
+    const tokens = readsThemeTokens(root);
+
+    root.walkDecls(/^animation/u, (decl) => {
+      decl.value = nativeTiming(decl.value, tokens);
+    });
+
+    root.walkAtRules("keyframes", (keyframes) => {
+      keyframes.walkDecls("filter", (decl) => {
+        decl.remove();
+      });
+    });
   },
-  postcssPlugin: "ns-drop-animations",
+  postcssPlugin: "ns-native-animations",
 };
 
 export const nativeCssPlugins = (projectRoot: string): AcceptedPlugin[] => [
   ...MasonPostcss.plugins({ projectRoot }),
   dropStartingStyle,
   fractionPercentOpacity,
-  dropAnimations,
+  nativeAnimations,
 ];

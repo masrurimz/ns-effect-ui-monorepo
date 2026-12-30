@@ -1942,7 +1942,7 @@ const circleT3 = (done: string, justFinished: string) =>
     Locator.and(Locator.attr("data-just-finished", justFinished))
   );
 
-const doneDots = Locator.attr("data-task-done-dot", "");
+const doneDots = Locator.attr("data-task-done-dot");
 
 layer(makeAppTestLayer(), { buildPerTest: true })(
   "Shared sample app task finish state",
