@@ -70,7 +70,7 @@ const desk = () => innerWidth >= 600;
 const roomy = () => innerWidth >= 1024 && innerHeight >= 480;
 const nav = () => !desk() ? "bar" : roomy() ? (S.closed ? "rail" : "open") : S.over ? "over" : "rail";
 // collapsed sidebar: how it shows a page that sits deeper than the top menu. A short window has no room, so there the page strip stays.
-const RAIL = q.get("rail") || "unfold", deepRail = () => nav() === "rail" && innerHeight >= 480 && RAIL !== "strip" ? RAIL : "";
+const RAIL = q.get("rail") || "marks", deepRail = () => nav() === "rail" && innerHeight >= 480 && RAIL !== "strip" ? RAIL : "";
 const toggleSide = () => { if (roomy()) { S.closed = !S.closed; try { localStorage.side = S.closed ? "closed" : "open"; } catch {} } else S.over = !S.over; S.focus = '[data-a="side"]'; render(); };
 const UA = navigator.userAgent, OS = q.get("os") || (/Android/.test(UA) ? "android" : /iPhone|iPad|Mac/.test(UA) ? "apple" : /Windows/.test(UA) ? "windows" : "linux");
 
@@ -142,12 +142,15 @@ const dock = (formOnly) => {
   return `<div class="dock ${formOnly ? "solo" : ""}" data-key="${l.key}" data-depth="${l.depth}">${formOnly ? "" : `<div class="bar low"><nav class="pill glass ${l.items.length > 4 ? "five" : ""}" aria-label="${l.name} pages"><i class="blob"></i>${l.items.map(tab).join("")}</nav>${act}</div>`}<div class="crumb glass">${up ? `<button class="up" data-a="go:${up[1]}" aria-label="Up to ${up[0]}">${i("CornerLeftUp")}${l.tile ? "" : `<span class="trunc">${up[0]}</span>`}</button>${l.tile ? "" : `<i aria-hidden="true">/</i>`}` : ""}${formOnly ? `<span class="nm trunc">New task</span>` : `<button class="nm" data-a="open:menu" aria-haspopup="dialog" aria-expanded="${S.open === "menu"}" aria-label="${l.name}. Open menu">${l.tile ? shape(l.tile, "xs " + (l.tile.me ? "me" : "")) : ""}<span id="cn" class="trunc">${l.name}</span>${i("ChevronsUpDown")}</button><span class="end"><button class="sx" data-a="open:find" aria-label="Search">${i("Search")}</button><button class="sx" data-a="go:account" aria-label="Your account"><span class="dot">${shape(ME, "me xs")}</span></button></span>`}</div></div>`;
 };
 // one row for every list in the menu: leading icon or tile, label, one quiet line, one badge
-const it = ({ to, fly, label, icon, tile, note, badge = "", on, cur, tog = "", cls = "" }) => `<li><div class="ir"><button class="it ${cls} ${on ? "on" : ""} ${note ? "two" : ""}" data-a="${fly ? `open:fly-${fly}` : `go:${to}`}" ${fly ? `aria-haspopup="dialog" aria-expanded="${S.open === "fly-" + fly}"` : ""} title="${label}" ${cur ? 'aria-current="page"' : ""}>${tile ? shape(tile, "sm") : icon ? `<span class="ti">${i(icon)}</span>` : ""}<span class="grow"><span class="trunc">${label}</span>${note ? `<small class="trunc">${note}</small>` : ""}</span>${badge}</button>${tog}</div>`;
+const marksOn = () => deepRail() === "marks";
+const it = ({ to, fly, label, icon, tile, note, badge = "", on, cur, tog = "", cls = "" }) => `<li ${marksOn() ? `data-fl="${to}" data-nm="${label}"` : ""}><div class="ir"><button class="it ${cls} ${on ? "on" : ""} ${note ? "two" : ""}" data-a="${fly ? `open:fly-${fly}` : `go:${to}`}" ${fly ? `aria-haspopup="dialog" aria-expanded="${S.open === "fly-" + fly}"` : ""} ${marksOn() ? "" : `title="${label}"`} ${cur ? 'aria-current="page"' : ""}>${tile ? shape(tile, "sm") : icon ? `<span class="ti">${i(icon)}</span>` : ""}<span class="grow"><span class="trunc">${label}</span>${note ? `<small class="trunc">${note}</small>` : ""}</span>${badge}</button>${tog}</div>`;
+// one mark per page inside a section, deeper pages shorter
+const flat = (n) => n.views.flatMap((v) => [{ v, d: 0, to: n.id + "/" + v.id }, ...v.views.map((y) => ({ v: y, d: 1, to: n.id + "/" + v.id + "/" + y.id }))]);
 const tree = (rail) => {
   const { sp, sec, view, sub } = at(), b = sp.base;
   const node = (n, pre, d, cur, next) => {
     const to = pre + n.id, key = sp.key + to, kids = n.views.length > 0, fly = d === 0 && kids && rail && deepRail() === "flyout", open = kids && (rail ? deepRail() === "unfold" && n === cur : S.tog[key] ?? n === cur), on = n === cur;
-    return it({ to, fly: fly ? n.id : "", note: fly && on ? [sub, view].find(Boolean)?.label : "", label: n.label, icon: d ? "" : n.icon, on, cur: on && !open, badge: open ? "" : n.soon ? bdg("Soon") : n.hot ? hot(n.hot) : n.warn ? `<span class="wd"><span class="sr">Needs attention</span></span>` : n.n ? `<span class="n num">${n.n()}</span>` : "", tog: kids && !rail ? `<button class="tg" data-a="tog:${key}" aria-expanded="${open}" aria-label="${n.label} pages">${i("ChevronRight")}</button>` : "" }) + (open ? `<ul class="branch" aria-label="${n.label} pages">${n.views.map((v) => node(v, to + "/", d + 1, on ? next[0] : null, next.slice(1))).join("")}</ul>` : "") + "</li>";
+    return it({ to, fly: fly ? n.id : "", note: fly && on ? [sub, view].find(Boolean)?.label : "", label: n.label, icon: d ? "" : n.icon, on, cur: on && !open, badge: open ? "" : n.soon ? bdg("Soon") : n.hot ? hot(n.hot) : n.warn ? `<span class="wd"><span class="sr">Needs attention</span></span>` : n.n ? `<span class="n num">${n.n()}</span>` : "", tog: kids && !rail ? `<button class="tg" data-a="tog:${key}" aria-expanded="${open}" aria-label="${n.label} pages">${i("ChevronRight")}</button>` : "" }) + (open ? `<ul class="branch" aria-label="${n.label} pages">${n.views.map((v) => node(v, to + "/", d + 1, on ? next[0] : null, next.slice(1))).join("")}</ul>` : "") + (d === 0 && on && marksOn() ? ((ls) => `<button class="mks" data-m ${kids ? 'aria-haspopup="true" aria-expanded="false"' : ""} aria-current="page" aria-label="${ls.join(", ")}${kids ? ". Show pages" : ""}" style="--n:${ls.length}">${ls.map((l, k) => `<span class="ly" style="--k:${k};--up:${ls.length - 1 - k}">${k === ls.length - 1 ? `<span class="fi">${i(n.icon)}</span>` : ""}<span class="wh">${l}</span></span>`).join("")}${n.hot && hot(n.hot) || ""}</button>`)([n.label, ...(kids ? [view?.label, sub?.label] : [])].filter(Boolean)) : "") + "</li>";
   };
   if (rail && deepRail() === "swap" && level().d > 1) { const l = level(); return `<div class="tree" data-sp="${sp.key}"><i class="mark"></i><ul class="grp">${it({ to: l.up[1], label: l.d > 2 ? l.up[0] : "Menu", icon: "CornerLeftUp", cls: "back" })}</li></ul><ul class="grp" aria-label="${l.name} pages">${l.items.map((n) => it({ to: n.to, label: n.label, icon: n.icon, on: n.cur, cur: n.cur, badge: n.hot ? hot(n.hot) : "" }) + "</li>").join("")}</ul></div>`; }
   const back = sp.parent ? `<ul class="grp">${it({ to: sp.up, label: rail ? "Back" : `Back to ${sp.parent.name}`, icon: "CornerLeftUp", cls: "back" })}</li></ul>` : "";
@@ -196,7 +199,7 @@ const settle = () => {
       const name = $("#cn"); if (deep && name && was.label) { const n = name.getBoundingClientRect(); name.animate([{ transform: `translate(${was.label.left - n.left}px,${was.label.top - n.top}px) scale(.79)`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], { duration: 460, easing: SPRING }); }
     }
   }
-  const sc = [...document.querySelectorAll(".tree")].find((x) => x.offsetWidth), mark = sc?.querySelector(".mark"); if (sc) { const at2 = [...sc.querySelectorAll("[aria-current=page]")].find((x) => x.offsetWidth); now.mark = seat(sc, at2, mark); if (!at2) mark.style.width = 0; if (was.nav === nav() && was.sp === sc.dataset.sp) slide(mark, was.mark, now.mark, 380); if (at2) at2.scrollIntoView({ block: "nearest" }); now.sp = sc.dataset.sp;
+  const sc = [...document.querySelectorAll(".tree")].find((x) => x.offsetWidth), mark = sc?.querySelector(".mark"); if (sc) { const at2 = [...sc.querySelectorAll("[aria-current=page]")].find((x) => x.offsetWidth); now.mark = seat(sc, marksOn() ? at2?.closest("li") : at2, mark); if (!at2) mark.style.width = 0; if (was.nav === nav() && was.sp === sc.dataset.sp) slide(mark, was.mark, now.mark, 380); if (at2) at2.scrollIntoView({ block: "nearest" }); now.sp = sc.dataset.sp;
     if (!calm && was.sp && was.sp !== now.sp) { const dir = at().sp.depth > (was.sd || 0) ? 28 : -28; [...sc.querySelectorAll(":scope>.grp")].forEach((x, k) => x.animate([{ opacity: 0, transform: `translateX(${dir}px)` }, { opacity: 1, transform: "none" }], { duration: 340, delay: 30 * k, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" })); } }
   now.sd = at().sp.depth;
   const vs = $(".views"); if (vs) { now.vs = seat(vs, vs.querySelector("[aria-current]"), $(".mark2")); if (was.lv === $(".dock")?.dataset.key) slide($(".mark2"), was.vs, now.vs, 380); }
@@ -245,7 +248,7 @@ function paint() {
   let r = raw(); if (r === "loading") { $("#app").innerHTML = skeleton() + lab(); was = {}; return; }
   if (!S.in && !AUTH.includes(r)) { S.want = r.split(/[/~]/)[0]; if (S.want === "home") S.want = ""; r = "sign-in"; }
   if (S.in && AUTH.includes(r) && !S.bloom) r = "home";
-  const root = document.documentElement; root.style.cssText = tint(themeFor(r)); root.dataset.nav = nav();
+  const root = document.documentElement; root.style.cssText = tint(themeFor(r)); root.dataset.nav = nav(); root.classList.toggle("rm", marksOn());
   const keep = document.activeElement?.dataset?.a || (document.activeElement?.id && "#" + document.activeElement.id), same = $("#app").dataset.r === r, y = $(".page")?.scrollTop;
   const lbl = $(".pill [aria-current] .tl")?.getBoundingClientRect(), tapped = S.tap && document.contains(S.tap) ? S.tap.querySelector(".tl")?.getBoundingClientRect() : null; if (was) { was.label = tapped || lbl; was.tabs = $(".pill")?.innerHTML; }
   $("#app").innerHTML = (AUTH.includes(r) ? auth(r) : shell()) + lab(); $("#app").dataset.r = r; S.tap = null;
@@ -257,6 +260,37 @@ function paint() {
   else if (S.focus) { $(S.focus)?.focus(); S.focus = ""; }
   else if (keep) (keep[0] === "#" ? $(keep) : $(`[data-a="${keep}"]`))?.focus({ preventScroll: true });
 }
+// the marks grow into names. Pointing opens it after a beat, a click or Enter opens it at once, leaving gives a moment of grace.
+let bl = null, blT = 0;
+const unbloom = (back) => { clearTimeout(blT); if (!bl) return; const { el, li } = bl; bl = null; li.querySelector(".mks")?.setAttribute("aria-expanded", "false"); li.classList.remove("lit"); if (back) (li.querySelector(".mks") || li.querySelector(".it"))?.focus(); if (calm) return el.remove(); el.style.pointerEvents = "none"; el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-6px) scale(.98)" }], { duration: 130, easing: "ease-in", fill: "forwards" }).onfinish = () => el.remove(); };
+const first = (el) => (el.querySelector("button[aria-current]") || el.querySelector("button"))?.focus();
+const bloom = (li, focus) => {
+  clearTimeout(blT); if (bl?.li === li) { if (focus) first(bl.el); return; } const swap = !!bl; unbloom();
+  const { sp, sec, view, sub } = at(), n = sp.nav.find((x) => sp.base + x.id === li.dataset.fl), rows = n ? flat(n) : [], cur = n === sec ? sub || view : null, el = document.createElement("div"); if (!rows.length && li.querySelector(".mks")) return;
+  el.className = "blm " + (rows.length ? "" : "tip"); if (rows.length) { el.setAttribute("role", "group"); el.setAttribute("aria-label", li.dataset.nm + " pages"); }
+  el.innerHTML = `<p>${li.dataset.nm}</p>` + rows.map((x) => x.v.views.length ? `<span class="hd">${x.v.label}</span>` : `<button class="${x.d ? "nst" : ""}" data-a="go:${sp.base + x.to}" ${x.v === cur ? 'aria-current="page"' : ""}><span class="lb2">${x.v.label}</span>${x.v.hot ? hot(x.v.hot) : ""}</button>`).join("");
+  document.body.append(el); const r = li.getBoundingClientRect(), h = el.offsetHeight, top = rows.length ? Math.max(8, Math.min(r.top, innerHeight - h - 8)) : r.top + (r.height - h) / 2;
+  el.style.left = r.right + 4 + "px"; el.style.top = top + "px"; bl = { el, li }; li.classList.add("lit"); li.querySelector(".mks")?.setAttribute("aria-expanded", "true");
+  if (!calm) {
+    const E = "cubic-bezier(.2,.9,.25,1)", ms = [...li.querySelectorAll(".mks i")], bx = el.getBoundingClientRect();
+    if (!rows.length || !li.querySelector(".mks")) el.animate([{ opacity: 0, transform: `translateX(${swap ? -3 : -8}px)` }, { opacity: 1, transform: "none" }], { duration: rows.length ? 200 : 130, easing: E });
+    else {
+      const m = li.querySelector(".mks").getBoundingClientRect(), a = Math.max(0, m.top - bx.top), z = Math.max(0, bx.bottom - m.bottom);
+      el.animate([{ clipPath: `inset(${a}px 78% ${z}px -30px round 12px)`, transform: "translateX(-14px)", opacity: .2 }, { clipPath: "inset(-40px -40px -60px -40px round 18px)", transform: "none", opacity: 1 }], { duration: 340, easing: E });
+      [...el.querySelectorAll("p~*")].forEach((row, k) => { const q = ms[k]?.getBoundingClientRect(); if (!q) return; const t = row.querySelector(".lb2") || row, w = row.getBoundingClientRect(); t.animate([{ opacity: 0, transform: `translate(${q.left - w.left - 8}px,${q.top - w.top - w.height / 2}px) scale(.35,.12)`, transformOrigin: "0 50%" }, { opacity: 1, offset: .55 }, { opacity: 1, transform: "none", transformOrigin: "0 50%" }], { duration: 360, delay: k * 18, easing: E, fill: "backwards" }); });
+    }
+  }
+  if (focus) first(el);
+};
+document.addEventListener("pointerover", (e) => { if (e.pointerType === "touch") return; const li = e.target.closest?.("[data-fl]"); if (li) { clearTimeout(blT); if (bl?.li !== li) blT = setTimeout(() => li.isConnected && bloom(li), bl ? 60 : 160); } else if (e.target.closest?.(".blm:not(.tip)")) clearTimeout(blT); else { clearTimeout(blT); if (bl) blT = setTimeout(unbloom, 280); } });
+document.addEventListener("focusin", (e) => { const li = e.target.closest?.("[data-fl]"); if (li && e.target.matches(":focus-visible") && !li.querySelector(".mks")) bloom(li); else if (bl && !e.target.closest?.(".blm") && li !== bl.li) unbloom(); });
+document.addEventListener("click", (e) => { const li = e.target.closest("[data-fl]"), m = li?.querySelector(".mks"); if (m) { e.stopImmediatePropagation(); bl?.li === li && e.detail && e.pointerType === "touch" ? unbloom() : bloom(li, e.detail === 0); } else if (bl) unbloom(); }, true);
+document.addEventListener("keydown", (e) => { if (!bl) return; if (e.key === "Escape") { e.stopImmediatePropagation(); unbloom(true); } const l = [...bl?.el.querySelectorAll("button") || []], k = l.indexOf(document.activeElement); if (k >= 0 && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); l[(k + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length].focus(); } }, true);
+addEventListener("hashchange", () => unbloom());
+// the layers slide out from under each other when the level or section changes
+let stackKey = "";
+const stackUp = () => { const m = document.querySelector(".tree .mks"), key = m ? m.closest("li").dataset.fl + m.style.getPropertyValue("--n") : ""; if (m?.offsetWidth && stackKey && key !== stackKey && !calm) [...m.querySelectorAll(".ly")].forEach((l, k) => k && l.animate([{ transform: `translateY(${-28 * k}px) scale(.94)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.35,.5,1)" })); stackKey = key; };
+addEventListener("hashchange", () => requestAnimationFrame(stackUp)); requestAnimationFrame(stackUp);
 let last = "";
 function render() {
   const key = (AUTH.includes(raw()) || !S.in ? "a" + raw() : "s") + themeFor(!S.in && !AUTH.includes(raw()) ? "sign-in" : raw());

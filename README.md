@@ -12,6 +12,7 @@ Open `app-shell/index.html` in a browser. It is one file and needs no server. Pi
 | 4 | `app-shell-r4` | Sidebar that closes, tablet and landscape, one accent per platform |
 | 5 | `app-shell-r5` | Spaces that each have their own menu, three levels, layered surfaces, two-line sidebar rows, squircle New button |
 | 6 | `app-shell-r6` | Closed sidebar opens the current section in place, so every level shows. Compared with a page strip, a swapped menu and a fly-out |
+| 7 | `app-shell-r7` | Closed sidebar shows the open section as stacked layers, parents behind and the current page in front. Checked by `marks.ts` |
 
 To bring a round back:
 
