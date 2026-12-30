@@ -41,7 +41,7 @@ export const pageBodyFor = (
   signedIn: boolean | null,
   needsName: boolean
 ) => {
-  const belowStatusBar = (page: View.Child<AppMessage>) =>
+  const belowStatusBar = <R>(page: View.Child<AppMessage, R>) =>
     h.div.style({ paddingTop: `${device.insetTop}px` }).children(page);
 
   let body;
