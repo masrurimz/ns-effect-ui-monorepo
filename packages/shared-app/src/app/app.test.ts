@@ -112,8 +112,13 @@ const signIn = (play: Play.Play<AppModel, AppMessage, never>) =>
       ],
       fields: { email: "user@example.com", password: "password" },
     });
-    yield* play.expect(byId("new-task-btn")).toExist();
-    yield* play.expect(byId("task-summary")).toHaveText(/3 open$/u);
+  });
+
+const goTo = (href: string) =>
+  Effect.gen(function* navigate() {
+    const router = yield* Router.Router;
+
+    yield* router.navigate(href);
   });
 
 const authenticateLayer = (options?: {
@@ -423,7 +428,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* signIn(play);
-        yield* play.click(byId("open-charts-btn"));
+        yield* goTo("/charts");
 
         for (const title of [
           "Stacked Bar",
@@ -439,7 +444,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           yield* play.expect(Locator.text(title)).toExist();
         }
 
-        yield* play.click(byId("back-to-tasks-btn"));
+        yield* goTo("/");
         yield* play.expect(byId("new-task-btn")).toExist();
       })
     );
@@ -453,15 +458,11 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Present <dialog> natively via showModal"))
           .toExist();
-        yield* play.expect(byId("task-summary")).toHaveText("3 open");
+        yield* play.expect(byId("task-progress")).toHaveText("2 of 5 done");
 
         yield* play
           .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
           .toBeAbsent();
-        yield* play.click(byId("toggle-done-btn"));
-        yield* play
-          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
-          .toExist();
 
         yield* play.click(byId("new-task-btn"));
         yield* play.fire(byId("draft-title-input"), "input", {
@@ -479,7 +480,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play
           .expect(Locator.text("Verify on iPhone Simulator"))
           .toExist();
-        yield* play.expect(byId("task-summary")).toHaveText("4 open");
+        yield* play.expect(byId("task-progress")).toHaveText("2 of 6 done");
         assert.deepStrictEqual(hapticsLog, ["success", "tap", "success"]);
       })
     );
@@ -531,7 +532,8 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* signIn(play);
-        yield* play.click(byId("open-account-btn"));
+        yield* goTo("/account/settings");
+        yield* play.expect(byId("switch-compact")).toExist();
         yield* play.click(byId("switch-compact"));
         yield* play
           .expect(byId("switch-compact"))
@@ -543,7 +545,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .expect(byId("switch-haptics"))
           .toHaveAttribute("aria-checked", "false");
 
-        yield* play.click(byId("back-to-tasks-btn"));
+        yield* goTo("/");
         yield* play.expect(Locator.className("py-1")).toHaveCount(3);
         yield* play.click(byId("new-task-btn"));
         yield* play.expect(byId("draft-title-input")).toExist();
@@ -551,7 +553,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
       })
     );
 
-    it.effect("a finished task moves to the folded Done list", () =>
+    it.effect("a finished task lands on the Done page", () =>
       Effect.gen(function* test() {
         const play = yield* Play.make(App, Router.props(AppRoute));
 
@@ -559,14 +561,47 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* play.click(
           Locator.text("Trigger native Haptics through Effect Layers")
         );
-        yield* play.expect(byId("task-summary")).toHaveText("2 open");
+        yield* play.expect(byId("task-progress")).toHaveText("3 of 5 done");
         yield* play
           .expect(Locator.text("Trigger native Haptics through Effect Layers"))
           .toBeAbsent();
-        yield* play.click(byId("toggle-done-btn"));
+        yield* goTo("/tasks/done");
         yield* play
           .expect(Locator.text("Trigger native Haptics through Effect Layers"))
           .toExist();
+        yield* play
+          .expect(Locator.text("Present <dialog> natively via showModal"))
+          .toBeAbsent();
+      })
+    );
+
+    it.effect("shows each task view and its empty state", () =>
+      Effect.gen(function* test() {
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play
+          .expect(Locator.tag("h1"))
+          .toHaveText(/^Good (?<part>morning|afternoon|evening), Test$/u);
+        yield* play.expect(byId("home-date")).toExist();
+
+        yield* goTo("/tasks/today");
+        yield* play.expect(Locator.text("Nothing due today")).toExist();
+        yield* play.expect(dialogTask).toBeAbsent();
+        yield* play.expect(byId("new-task-btn")).toExist();
+
+        yield* goTo("/tasks/upcoming");
+        yield* play.expect(Locator.text("Nothing planned")).toExist();
+
+        yield* goTo("/tasks/all");
+        yield* play.expect(Locator.text("No date")).toExist();
+        yield* play.expect(dialogTask).toExist();
+
+        yield* goTo("/tasks/done");
+        yield* play
+          .expect(Locator.text("Wire Effect UI Renderer.Host to MasonKit"))
+          .toExist();
+        yield* play.expect(dialogTask).toBeAbsent();
       })
     );
 
@@ -577,7 +612,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
         yield* signIn(play);
         yield* play.click(deleteDialogTask);
         yield* play.expect(dialogTask).toBeAbsent();
-        yield* play.expect(byId("task-summary")).toHaveText("2 open");
+        yield* play.expect(byId("task-progress")).toHaveText("2 of 4 done");
 
         yield* TestClock.adjust("5 seconds");
         yield* play.click(byId("undo-delete-btn"));
@@ -636,7 +671,7 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
 
         yield* signIn(play);
         yield* play.click(deleteDialogTask);
-        yield* play.click(byId("open-account-btn"));
+        yield* goTo("/account");
         yield* play.expect(byId("sign-out-btn")).toExist();
         assert.isFalse(yield* serverHas(dialogTitle));
       })
@@ -679,7 +714,7 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
         yield* play.click(byId("retry-tasks-btn"));
 
         yield* play.expect(dialogTask).toExist();
-        yield* play.expect(byId("task-summary")).toHaveText("3 open");
+        yield* play.expect(byId("task-progress")).toHaveText("2 of 5 done");
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );
@@ -953,13 +988,16 @@ layer(
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
-      yield* play.click(byId("open-account-btn"));
+      yield* goTo("/account/workspaces");
+      yield* play.expect(byId("workspace-tenant-member")).toExist();
       yield* play.click(byId("workspace-tenant-member"));
       yield* play.expect(Locator.text("Workspace switched.")).toExist();
       yield* play
         .expect(byId("workspace-tenant-member"))
         .toHaveAttribute("aria-current", "true");
 
+      yield* goTo("/account");
+      yield* play.expect(byId("sign-out-btn")).toExist();
       yield* play.click(byId("sign-out-btn"));
       yield* play.expect(byId("email-input")).toExist();
     })
@@ -1020,7 +1058,8 @@ layer(
         const play = yield* Play.make(App, Router.props(AppRoute));
 
         yield* signIn(play);
-        yield* play.click(byId("open-account-btn"));
+        yield* goTo("/account/workspaces");
+        yield* play.expect(byId("members-btn")).toExist();
         yield* play.click(byId("members-btn"));
         yield* play.expect(Locator.text("owner@example.com")).toExist();
         yield* play
@@ -1045,7 +1084,8 @@ layer(
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
-      yield* play.click(byId("open-account-btn"));
+      yield* goTo("/account/workspaces");
+      yield* play.expect(byId("members-btn")).toExist();
       yield* play.click(byId("members-btn"));
       yield* play
         .expect(Locator.text("Could not load members. Reload the page."))
@@ -1063,7 +1103,8 @@ layer(makeAppTestLayer({ delayMembersMs: 400, members: ownerView }), {
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
-      yield* play.click(byId("open-account-btn"));
+      yield* goTo("/account/workspaces");
+      yield* play.expect(byId("members-btn")).toExist();
       yield* play.click(byId("members-btn"));
       yield* play.expect(Locator.text("Loading members…")).toExist();
       yield* play.expect(byId("send-invite-btn")).toBeAbsent();
@@ -1092,7 +1133,8 @@ layer(
       const play = yield* Play.make(App, Router.props(AppRoute));
 
       yield* signIn(play);
-      yield* play.click(byId("open-account-btn"));
+      yield* goTo("/account/workspaces");
+      yield* play.expect(byId("members-btn")).toExist();
       yield* play.click(byId("members-btn"));
       yield* play.expect(byId("send-invite-btn")).toExist();
       yield* play.fire(byId("invite-email-input"), "input", {

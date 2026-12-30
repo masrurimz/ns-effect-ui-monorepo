@@ -3,25 +3,16 @@ import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import {
-  BackButton,
-  Chart,
-  ChartSpec,
-  PageTitle,
-} from "../../../shared/ui/blocks/index.ts";
+import { Chart, ChartSpec, Page } from "../../../shared/ui/blocks/index.ts";
 import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
 
 export const ChartsPagePropsSchema = Schema.Struct({});
 
 export const ChartsPageModelSchema = Schema.Struct({});
 
-export const ChartsPageEventsSchema = UiSchema.TaggedEnum({
-  RequestedClose: {},
-});
+export const ChartsPageEventsSchema = UiSchema.TaggedEnum({});
 
-export const ChartsPageMessageSchema = UiSchema.TaggedEnum({
-  ClickedBack: {},
-});
+export const ChartsPageMessageSchema = UiSchema.TaggedEnum({});
 
 const monthConfig: ChartConfig = {
   desktop: { label: "Desktop", tone: "chart-1" },
@@ -177,38 +168,20 @@ export const ChartsPage = Html.component({
   props: ChartsPagePropsSchema,
 }).make({
   init: () => ({}),
-  update: {
-    ClickedBack: ($) => $.emit(ChartsPageEventsSchema.RequestedClose()),
-  },
+  update: {},
   view: (h) =>
-    h.main
-      .class(
-        "flex flex-col gap-6 w-full max-w-6xl mx-auto p-4 pb-24 md:p-6 md:pb-24 lg:p-8 landscape:pb-6 bg-background text-foreground"
-      )
-      .children(
-        h.header.class("flex flex-col items-start gap-3").children(
-          BackButton(h, {
-            id: "back-to-tasks-btn",
-            label: "Back to tasks",
-            onClick: ChartsPageMessageSchema.ClickedBack(),
-          }),
-          h.div
-            .class("flex flex-col")
-            .children(
-              PageTitle(h, "Charts"),
-              h.p
-                .class("m-0 text-sm leading-5 text-muted-foreground")
-                .children("Every chart in the kit, on sample data.")
-            )
-        ),
-        h.section
-          .class(
-            "grid grid-cols-1 gap-4 landscape:max-lg:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 items-start"
+    Page(h, { title: "Charts", wide: true }).children(
+      h.p
+        .class("m-0 -mt-4 text-sm leading-5 text-muted-foreground")
+        .children("Every chart in the kit, on sample data."),
+      h.section
+        .class(
+          "grid grid-cols-1 gap-4 landscape:max-lg:grid-cols-2 md:grid-cols-2 items-start"
+        )
+        .children(
+          ...Arr.map(charts, (chart) =>
+            Chart(h, { key: chart.id, props: chart })
           )
-          .children(
-            ...Arr.map(charts, (chart) =>
-              Chart(h, { key: chart.id, props: chart })
-            )
-          )
-      ),
+        )
+    ),
 });

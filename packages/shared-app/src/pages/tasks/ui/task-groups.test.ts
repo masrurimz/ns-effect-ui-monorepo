@@ -4,7 +4,14 @@ import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 
-import { groupTasks, dueLabeller, taskSummary } from "./task-groups.ts";
+import {
+  dateLabelFor,
+  greetingFor,
+  groupTasks,
+  dueLabeller,
+  taskSummary,
+  tasksForView,
+} from "./task-groups.ts";
 
 const timeZone = "Asia/Jakarta";
 
@@ -20,6 +27,8 @@ const task = (id: string, dueAt: string | null, done = false): Task => ({
 });
 
 const label = dueLabeller({ locale: "en-US", now, timeZone });
+
+const at = (iso: string) => DateTime.makeUnsafe(iso);
 
 const read = (dueAt: string) => {
   const { day, time } = label(DateTime.makeUnsafe(dueAt));
@@ -93,6 +102,134 @@ describe("task groups", () => {
       "Jan 4, 2027",
       "9:00 AM",
     ]);
+  });
+
+  it("filters grouped tasks to each view", () => {
+    const grouped = groupTasks(
+      [
+        task("undated", null),
+        task("later", "2027-01-03T17:00:00Z"),
+        task("tomorrow", "2026-12-28T17:00:00Z"),
+        task("tonight", "2026-12-28T16:59:59Z"),
+        task("finished today", "2026-12-28T10:00:00Z", true),
+        task("finished earlier", "2026-12-01T10:00:00Z", true),
+        task("finished undated", null, true),
+        task("yesterday", "2026-12-27T10:00:00Z"),
+      ],
+      now,
+      timeZone
+    );
+
+    const ids = (view: Parameters<typeof tasksForView>[1]) => {
+      const filtered = tasksForView(grouped, view, now, timeZone);
+
+      return [
+        Arr.map(filtered.groups, (group) => [
+          group.title,
+          ...Arr.map(group.tasks, ({ done, id }) => `${id}${done ? "*" : ""}`),
+        ]),
+        Arr.map(filtered.done, ({ id }) => id),
+      ];
+    };
+
+    assert.deepStrictEqual(ids("home"), [
+      [
+        ["Overdue", "yesterday"],
+        ["Today", "finished today*", "tonight"],
+        ["No date", "undated"],
+      ],
+      [],
+    ]);
+    assert.deepStrictEqual(ids("today"), [
+      [
+        ["Overdue", "yesterday"],
+        ["Today", "tonight"],
+      ],
+      [],
+    ]);
+    assert.deepStrictEqual(ids("upcoming"), [
+      [["Upcoming", "tomorrow", "later"]],
+      [],
+    ]);
+    assert.deepStrictEqual(ids("all"), [
+      [
+        ["Overdue", "yesterday"],
+        ["Today", "tonight"],
+        ["Upcoming", "tomorrow", "later"],
+        ["No date", "undated"],
+      ],
+      [],
+    ]);
+    assert.deepStrictEqual(ids("done"), [
+      [],
+      ["finished today", "finished earlier", "finished undated"],
+    ]);
+  });
+
+  it("keeps a near-midnight due time in its local day", () => {
+    const lateNow = DateTime.makeUnsafe("2026-12-28T16:30:00Z");
+
+    const grouped = groupTasks(
+      [
+        task("before midnight", "2026-12-28T16:59:59Z"),
+        task("after midnight", "2026-12-28T17:30:00Z"),
+        task("done after midnight", "2026-12-28T17:30:00Z", true),
+        task("done before midnight", "2026-12-28T16:45:00Z", true),
+      ],
+      lateNow,
+      timeZone
+    );
+
+    const home = tasksForView(grouped, "home", lateNow, timeZone);
+
+    assert.deepStrictEqual(
+      Arr.map(home.groups, (group) => [
+        group.title,
+        ...Arr.map(group.tasks, ({ id }) => id),
+      ]),
+      [["Today", "done before midnight", "before midnight"]]
+    );
+    assert.deepStrictEqual(
+      Arr.map(
+        tasksForView(grouped, "upcoming", lateNow, timeZone).groups,
+        (group) => Arr.map(group.tasks, ({ id }) => id)
+      ),
+      [["after midnight"]]
+    );
+    assert.deepStrictEqual(
+      Arr.map(
+        tasksForView(grouped, "today", lateNow, timeZone).groups,
+        (group) => [group.title, ...Arr.map(group.tasks, ({ id }) => id)]
+      ),
+      [["Today", "before midnight"]]
+    );
+  });
+
+  it("greets by local time and the first name, plain when unknown", () => {
+    assert.strictEqual(
+      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, "Dewi Lestari"),
+      "Good morning, Dewi"
+    );
+    assert.strictEqual(
+      greetingFor(at("2026-12-28T07:00:00Z"), timeZone, "Dewi Lestari"),
+      "Good afternoon, Dewi"
+    );
+    assert.strictEqual(
+      greetingFor(at("2026-12-28T12:00:00Z"), timeZone, "Dewi Lestari"),
+      "Good evening, Dewi"
+    );
+    assert.strictEqual(
+      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, null),
+      "Good morning"
+    );
+    assert.strictEqual(
+      greetingFor(at("2026-12-28T02:00:00Z"), timeZone, "  "),
+      "Good morning"
+    );
+    assert.strictEqual(
+      dateLabelFor(at("2026-12-28T16:30:00Z"), timeZone, "en-US"),
+      "Monday, December 28"
+    );
   });
 
   it("says when everything is done and stays quiet with no tasks", () => {
