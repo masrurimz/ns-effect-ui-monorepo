@@ -19,7 +19,6 @@ import { AcceptInvite, InvitePreviewQuery } from "../pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "../pages/members/index.ts";
 import { ResetPassword } from "../pages/reset-password/index.ts";
 import {
-  BurstDoneCommand,
   CreateTaskCommand,
   DeleteTaskCommand,
   RefreshTasksCommand,
@@ -128,20 +127,6 @@ const goTo = (href: string) =>
 
     yield* router.navigate(href);
   });
-
-const burstDoneLayer = (burstLog: string[] | undefined) =>
-  burstLog === undefined
-    ? BurstDoneCommand.layer
-    : BurstDoneCommand.toLayer(
-        Effect.gen(function* build() {
-          yield* Effect.void;
-
-          return ({ id }: { readonly id: string }) =>
-            Effect.sync(() => {
-              burstLog.push(id);
-            });
-        })
-      );
 
 const authenticateLayer = (options?: {
   readonly failAuthentication?: boolean;
@@ -259,7 +244,6 @@ const makeAppTestLayer = (options?: {
   readonly failFirstInvite?: boolean;
   readonly failFirstRevoke?: boolean;
   readonly failFirstTasksFetch?: boolean;
-  readonly burstLog?: string[];
   readonly failPasswordReset?: boolean;
   readonly initialUrl?: string;
   readonly members?: {
@@ -429,7 +413,6 @@ const makeAppTestLayer = (options?: {
     AcceptInvite.layer,
     CurrentUserQuery.layer,
     CreateTaskCommand.layer,
-    burstDoneLayer(options?.burstLog),
     ToggleTaskCommand.layer,
     DeleteTaskCommand.layer,
     RefreshTasksCommand.layer
@@ -1584,43 +1567,47 @@ layer(
   );
 });
 
-const burstLog: string[] = [];
-
-const circleT3 = (done: string) =>
+const circleT3 = (done: string, justFinished: string) =>
   Locator.attr("data-task-circle", "t-3").pipe(
-    Locator.and(Locator.attr("data-done", done))
+    Locator.and(Locator.attr("data-done", done)),
+    Locator.and(Locator.attr("data-just-finished", justFinished))
   );
 
-layer(makeAppTestLayer({ burstLog }), { buildPerTest: true })(
-  "Shared sample app task finish burst",
+const doneDots = Locator.attr("data-task-done-dot", "");
+
+layer(makeAppTestLayer(), { buildPerTest: true })(
+  "Shared sample app task finish state",
   (it) => {
-    it.effect("bursts only when a task becomes done, not on undo", () =>
-      Effect.gen(function* test() {
-        burstLog.length = 0;
-        const play = yield* Play.make(App, Router.props(AppRoute));
+    it.effect(
+      "marks only the just-finished task, with six dots, and clears on the next toggle",
+      () =>
+        Effect.gen(function* test() {
+          const play = yield* Play.make(App, Router.props(AppRoute));
 
-        yield* signIn(play);
-        yield* goTo("/tasks/all");
+          yield* signIn(play);
+          yield* goTo("/tasks/all");
 
-        yield* play.expect(circleT3("false")).toExist();
+          yield* play.expect(circleT3("false", "false")).toExist();
+          yield* play.expect(doneDots).toHaveCount(0);
 
-        assert.deepStrictEqual(burstLog, []);
+          yield* play.click(circleT3("false", "false"));
 
-        yield* play.click(circleT3("false"));
+          yield* play.expect(circleT3("false", "false")).toBeAbsent();
 
-        assert.deepStrictEqual(burstLog, ["t-3"]);
+          yield* goTo("/tasks/done");
 
-        yield* play.expect(circleT3("false")).toBeAbsent();
+          yield* play.expect(circleT3("true", "true")).toExist();
+          yield* play.expect(doneDots).toHaveCount(6);
 
-        yield* goTo("/tasks/done");
+          yield* play.click(circleT3("true", "true"));
 
-        yield* play.expect(circleT3("true")).toExist();
-        yield* play.click(circleT3("true"));
+          yield* play.expect(circleT3("true", "true")).toBeAbsent();
 
-        assert.deepStrictEqual(burstLog, ["t-3"]);
+          yield* goTo("/tasks/all");
 
-        yield* play.expect(circleT3("true")).toBeAbsent();
-      })
+          yield* play.expect(circleT3("false", "false")).toExist();
+          yield* play.expect(doneDots).toHaveCount(0);
+        })
     );
   }
 );

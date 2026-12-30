@@ -37,7 +37,6 @@ import { CreateTaskCommand } from "./create-task.ts";
 import { RefreshTasksCommand } from "./refresh-tasks.ts";
 import { TaskViewSchema } from "./task-groups.ts";
 import {
-  BurstDoneCommand,
   HomeMain,
   priorities,
   priorityLabel,
@@ -74,6 +73,7 @@ export const TasksPageModelSchema = Schema.Struct({
   draftDueMonth: Schema.DateTimeUtc,
   draftDueTime: Schema.NullOr(TimeOfDay),
   dueOpen: Schema.Boolean,
+  justFinishedTaskId: Schema.NullOr(Schema.String),
   keyboardHeight: Schema.Finite,
   tagQuery: Schema.String,
 });
@@ -195,6 +195,7 @@ export const TasksPageNoDeps = Html.component({
     draftDueMonth: epochMonth,
     draftDueTime: null,
     dueOpen: false,
+    justFinishedTaskId: null,
     keyboardHeight: 0,
     tagQuery: "",
   }),
@@ -327,9 +328,9 @@ export const TasksPageNoDeps = Html.component({
 
       const finishing = Option.isSome(current) && !current.value.done;
 
-      return finishing
-        ? $.run(BurstDoneCommand.make({ id }), toggle)
-        : $.run(toggle);
+      return $.run(toggle).evolve({
+        justFinishedTaskId: finishing ? id : null,
+      });
     },
     UpdatedDraftTag: ($, { value }) =>
       $.emit(TasksPageEventsSchema.UpdatedDraftTag({ value })),
@@ -610,6 +611,7 @@ export const TasksPageNoDeps = Html.component({
         HomeMain(h, {
           compact: phoneComposer,
           compactRows: h.props.compactMode,
+          justFinishedTaskId: model.justFinishedTaskId,
           loaded: AsyncResult.isSuccess(h.queries.tasks),
           locale,
           newInHeader: h.props.newInHeader,

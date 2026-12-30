@@ -1,10 +1,7 @@
 import type { Priority, Task } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 import { Check, ListChecks, Plus, X } from "lucide";
@@ -46,8 +43,11 @@ interface TaskListOptions {
   readonly compactRows: boolean;
   readonly dueLabel: (dueAt: DateTime.Utc) => DueLabel;
   readonly itemSize: number;
+  readonly justFinishedTaskId: string | null;
   readonly renderAll: boolean;
 }
+
+const doneDotIndexes = [0, 1, 2, 3, 4, 5] as const;
 
 const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
   const tag = Str.trim(task.tag);
@@ -65,160 +65,6 @@ const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
       tag
     );
 };
-
-export const cssMs = (value: string): number => Number.parseFloat(value) || 0;
-
-const tokenMs = (name: string): number =>
-  cssMs(
-    Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name))
-  );
-
-const tokenEase = (name: string): string =>
-  Str.trim(getComputedStyle(document.documentElement).getPropertyValue(name));
-
-const playBurst = (node: Element): void => {
-  const slideEase = tokenEase("--ease-slide");
-
-  const circleOptions: KeyframeAnimationOptions = {
-    duration: tokenMs("--motion-done"),
-  };
-
-  if (slideEase !== "") {
-    circleOptions.easing = slideEase;
-  }
-
-  node.animate(
-    [{ transform: "scale(0.35) rotate(-70deg)" }, { transform: "none" }],
-    circleOptions
-  );
-
-  const animateTick = (tick: Element): void => {
-    const tickOptions: KeyframeAnimationOptions = {
-      delay: tokenMs("--motion-tick-delay"),
-      duration: tokenMs("--motion-slide"),
-      fill: "backwards",
-    };
-
-    if (slideEase !== "") {
-      tickOptions.easing = slideEase;
-    }
-
-    tick.animate([{ transform: "scale(0)" }, { transform: "none" }], tickOptions);
-  };
-
-  const tickNow = node.querySelector("svg");
-
-  if (tickNow !== null) {
-    animateTick(tickNow);
-  }
-
-  const doc = node.ownerDocument;
-  const burstEase = tokenEase("--ease-burst");
-
-  for (let index = 0; index < 6; index += 1) {
-    const bit = doc.createElement("span");
-
-    bit.className =
-      "pointer-events-none absolute left-1/2 top-1/2 size-1.75 rounded-full bg-primary opacity-0";
-    node.append(bit);
-
-    const angle = (index / 6) * Math.PI * 2 + 0.3;
-
-    const bitOptions: KeyframeAnimationOptions = {
-      duration: tokenMs("--motion-burst"),
-    };
-
-    if (burstEase !== "") {
-      bitOptions.easing = burstEase;
-    }
-
-    const animation = bit.animate(
-      [
-        { opacity: 1, transform: "translate(-50%, -50%) scale(1)" },
-        {
-          opacity: 0,
-          transform: `translate(calc(-50% + ${Math.cos(angle) * 25}px), calc(-50% + ${Math.sin(angle) * 25}px)) scale(0.2)`,
-        },
-      ],
-      bitOptions
-    );
-
-    animation.onfinish = () => {
-      bit.remove();
-    };
-  }
-};
-
-const burstDone = (node: Element): void => {
-  if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return;
-  }
-
-  const id = (node as HTMLElement).dataset.taskCircle;
-  const doc = node.ownerDocument;
-
-  if (id === undefined || doc.body === null) {
-    return;
-  }
-
-  const findDone = (): Element | null =>
-    [...doc.querySelectorAll<HTMLElement>("[data-task-circle]")].find(
-      (el) => el.dataset.taskCircle === id && el.dataset.done === "true"
-    ) ?? null;
-
-  const ready = findDone();
-
-  if (ready !== null) {
-    playBurst(ready);
-    return;
-  }
-
-  let observer: MutationObserver;
-  let deadline: ReturnType<typeof setTimeout>;
-
-  const stop = (): void => {
-    observer.disconnect();
-    clearTimeout(deadline);
-  };
-
-  observer = new MutationObserver(() => {
-    const doneNode = findDone();
-
-    if (doneNode !== null) {
-      stop();
-      playBurst(doneNode);
-    }
-  });
-
-  deadline = setTimeout(stop, 1200);
-
-  observer.observe(doc.body, { childList: true, subtree: true });
-};
-
-export class BurstDoneCommand extends Command.Service<BurstDoneCommand>()(
-  "app/TaskDoneBurst",
-  {
-    args: { id: Schema.String },
-    error: Schema.Never,
-  }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* build() {
-      yield* Effect.void;
-
-      return ({ id }: { readonly id: string }) =>
-        Effect.sync(() => {
-          const circle = globalThis.document?.querySelector(
-            `[data-task-circle="${id}"]`
-          );
-
-          if (circle !== undefined && circle !== null) {
-            burstDone(circle);
-          }
-        });
-    })
-  );
-}
 
 const dueLooks = {
   hover:
@@ -254,8 +100,9 @@ const TaskRow = (
   h: Html.H<TasksPageMessage>,
   task: Task,
   overdue: boolean,
-  { compact, compactRows, dueLabel }: TaskListOptions
+  { compact, compactRows, dueLabel, justFinishedTaskId }: TaskListOptions
 ) => {
+  const justFinished = task.done && justFinishedTaskId === task.id;
   const due =
     task.dueAt === null || task.dueAt === undefined
       ? null
@@ -290,14 +137,31 @@ const TaskRow = (
         .attr("aria-pressed", task.done ? "true" : "false")
         .children(
           h.span
-            .attr("data-done", String(task.done))
-            .attr("data-task-circle", task.id)
             .class(
-              "relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+              "relative flex size-6.5 shrink-0 items-center justify-center"
             )
             .children(
-              task.done
-                ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
+              h.span
+                .attr("data-done", String(task.done))
+                .attr("data-just-finished", String(justFinished))
+                .attr("data-task-circle", task.id)
+                .class(
+                  "relative flex size-full items-center justify-center rounded-full border border-muted-foreground bg-card data-[done=true]:border-primary data-[done=true]:text-primary-foreground data-[done=true]:bg-primary"
+                )
+                .children(
+                  task.done
+                    ? LucideIcon(h, { class: "size-3.5 shrink-0", icon: Check })
+                    : null
+                ),
+              justFinished
+                ? Arr.map(doneDotIndexes, (index) =>
+                    h.span
+                      .key(`done-dot-${index}`)
+                      .attr("data-task-done-dot", "")
+                      .class(
+                        "pointer-events-none absolute top-1/2 left-1/2 size-1.75 rounded-full bg-primary"
+                      )
+                  )
                 : null
             ),
           h.div
@@ -707,6 +571,7 @@ const homeDate = (
 export interface HomeOptions {
   readonly compact: boolean;
   readonly compactRows: boolean;
+  readonly justFinishedTaskId: string | null;
   readonly loaded: boolean;
   readonly locale: string | undefined;
   readonly newInHeader: boolean;
@@ -729,6 +594,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     compactRows: options.compactRows,
     dueLabel: dueLabeller({ locale, now, timeZone }),
     itemSize: options.compactRows ? 53 : 62,
+    justFinishedTaskId: options.justFinishedTaskId,
     renderAll: options.renderAll,
   };
 

@@ -6,7 +6,6 @@ import { AcceptInvite, InvitePreviewQuery } from "./pages/invite/index.ts";
 import { InviteMember, RevokeInvite } from "./pages/members/index.ts";
 import { ResetPassword } from "./pages/reset-password/index.ts";
 import {
-  BurstDoneCommand,
   CreateTaskCommand,
   DeleteTaskCommand,
   RefreshTasksCommand,
@@ -150,7 +149,6 @@ export const SharedDomainLayer = Layer.mergeAll(
   AcceptInvite.layer,
   CurrentUserQuery.layer,
   CreateTaskCommand.layer,
-  BurstDoneCommand.layer,
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,
   RefreshTasksCommand.layer
