@@ -8,8 +8,6 @@ export const ChartToneSchema = Schema.Literals([
   "chart-5",
 ]);
 
-export type ChartTone = typeof ChartToneSchema.Type;
-
 export const ChartSeriesConfigSchema = Schema.Struct({
   label: Schema.String,
   tone: ChartToneSchema,

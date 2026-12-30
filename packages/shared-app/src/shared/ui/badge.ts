@@ -13,13 +13,13 @@ const variants = {
   outline: "border-border bg-background text-foreground [a&]:hover:bg-accent",
   brand: "bg-brand-soft text-brand-soft-foreground [a&]:hover:bg-brand-soft/85",
   destructive: "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/15",
-  success: "bg-success/12 text-success [a&]:hover:bg-success/18",
-  warning: "bg-warning/14 text-warning [a&]:hover:bg-warning/20"
+  success: "bg-success/12 text-emerald-800 dark:text-success [a&]:hover:bg-success/18",
+  warning: "bg-warning/14 text-amber-800 dark:text-warning [a&]:hover:bg-warning/20"
 } as const
 
 const sizes = {
   sm: "h-4.5 px-1.5 text-[10px] [&_svg]:size-2.5",
-  default: "h-5 px-2 text-[11px] [&_svg]:size-3",
+  default: "h-5 px-2 text-xs [font-weight:580] [&_svg]:size-3",
   lg: "h-6 px-2.5 text-xs [&_svg]:size-3.5"
 } as const
 

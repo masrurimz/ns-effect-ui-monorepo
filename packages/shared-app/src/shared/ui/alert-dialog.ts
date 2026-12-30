@@ -17,7 +17,7 @@ export type AlertDialogSize = keyof typeof sizes
 export const AlertDialogBackdrop = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>
   alertDialog.backdrop(
     h.div.class(cn(
-      "fixed inset-0 bg-scrim transition-opacity duration-slow",
+      "fixed inset-0 bg-scrim transition-opacity duration-scrim",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
       options.class
     ))
@@ -34,11 +34,11 @@ export const AlertDialogPopup = <Msg>(
 ) =>
   alertDialog.popup(
     h.div.class(cn(
-      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-lg border bg-popover p-6 text-sm",
-      "text-foreground shadow-float outline-none",
-      "transition-[opacity,scale] duration-slow ease-out",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl border bg-popover p-6 text-sm",
+      "text-foreground shadow-float ring-1 ring-border/60 outline-none",
+      "transition-[opacity,scale] duration-grow ease-out forced-colors:border",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
       sizes[options.size ?? "default"],
       options.class
     ))
@@ -49,7 +49,7 @@ export const AlertDialogHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}
 
 export const AlertDialogTitle = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>
   alertDialog.title(
-    h.h2.class(cn("m-0 border-0 p-0 text-[16px] leading-snug font-semibold tracking-tight", options.class))
+    h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.class))
   )
 
 export const AlertDialogDescription = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>

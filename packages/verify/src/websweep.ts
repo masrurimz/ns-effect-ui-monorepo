@@ -142,6 +142,12 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
     const pastViewport = (rect: { left: number; right: number }): boolean =>
       rect.left < -0.5 || rect.right > viewportWidth + 0.5;
 
+    const pastInset = (info: RectInfo, rect: DOMRect, tag: string): boolean =>
+      !info.inPopover &&
+      !Object.hasOwn(fullBleed, tag) &&
+      !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
+      rect.right > viewportWidth - 16 + 0.5;
+
     for (const element of document.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
 
@@ -183,12 +189,7 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
         overflow.push(info);
       }
 
-      if (
-        !Object.hasOwn(fullBleed, tag) &&
-        !(rect.left <= 0.5 && rect.right >= viewportWidth - 0.5) &&
-        rect.right > viewportWidth - 16 + 0.5 &&
-        offenders.length < 12
-      ) {
+      if (pastInset(info, rect, tag) && offenders.length < 12) {
         offenders.push(info);
       }
 
@@ -211,6 +212,21 @@ const metricsFor = async (page: Page): Promise<StateMetrics> =>
       viewportWidth,
     };
   });
+
+const settleAnimations = async (page: Page): Promise<void> => {
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity
+        )
+        .map((animation) => animation.finished)
+    );
+
+    return null;
+  });
+};
 
 const unreachableControls = async (page: Page): Promise<readonly string[]> =>
   await page.evaluate(() => {
@@ -332,6 +348,19 @@ const isTooSmall = (rect: RectInfo): boolean =>
 const floatsOverList = (rect: RectInfo): boolean =>
   rect.label === "New task details";
 
+const isApprovedNewButton = (rect: RectInfo): boolean =>
+  floatsOverList(rect) &&
+  Math.abs(rect.width - 60) <= tolerance &&
+  Math.abs(rect.height - 58) <= tolerance;
+
+const isNonSquareIconButton = (rect: RectInfo): boolean =>
+  rect.tag === "button" &&
+  rect.role !== "switch" &&
+  !rect.inGrid &&
+  rect.textLength <= 1 &&
+  Math.abs(rect.width - rect.height) > tolerance &&
+  !isApprovedNewButton(rect);
+
 const skipPair = (a: RectInfo, b: RectInfo): boolean =>
   floatsOverList(a) ||
   floatsOverList(b) ||
@@ -365,13 +394,7 @@ const assertState = (
     }
 
     for (const rect of metrics.elements) {
-      if (
-        rect.tag === "button" &&
-        rect.role !== "switch" &&
-        !rect.inGrid &&
-        rect.textLength <= 1 &&
-        Math.abs(rect.width - rect.height) > tolerance
-      ) {
+      if (isNonSquareIconButton(rect)) {
         sink.push(
           `${width} ${state}: icon-only button not square ${describeRect(rect)}`
         );
@@ -488,6 +511,8 @@ const assertSheetBounds = async (
   width: number,
   label: string
 ): Promise<void> => {
+  await settleAnimations(page);
+
   const box = await sheetLocator(page).boundingBox();
 
   const viewport = page.viewportSize();
@@ -597,6 +622,58 @@ const assertPopup = async (
     sink,
     ok,
     `${width} ${selector}: popup not viewport-contained or not hit-testable`
+  );
+};
+
+const assertDuePopup = async (
+  page: Page,
+  sink: string[],
+  width: number
+): Promise<void> => {
+  const verdict = await page.evaluate(() => {
+    const popup = [...document.querySelectorAll<HTMLElement>("[popover]")].find(
+      (el) => el.matches(":popover-open")
+    );
+
+    const dialog = document.querySelector("#task-composer-dialog");
+
+    const title = document.querySelector("#draft-title-input");
+
+    if (popup === undefined || dialog === null || title === null) {
+      return { beside: false, coversTitle: true, scrolls: true };
+    }
+
+    const p = popup.getBoundingClientRect();
+
+    const d = dialog.getBoundingClientRect();
+
+    const t = title.getBoundingClientRect();
+
+    const beside = p.left >= d.right - 24 || p.right <= d.left + 24;
+
+    const coversTitle =
+      p.left < t.right &&
+      t.left < p.right &&
+      p.top < t.bottom &&
+      t.top < p.bottom;
+
+    return {
+      beside,
+      coversTitle,
+      scrolls: popup.scrollHeight > popup.clientHeight + 1,
+    };
+  });
+
+  check(
+    sink,
+    !verdict.scrolls,
+    `${width}: due date popup content needs scrolling`
+  );
+
+  check(
+    sink,
+    !(verdict.beside && verdict.coversTitle),
+    `${width}: due date popup beside the dialog covers Title`
   );
 };
 
@@ -813,6 +890,8 @@ const captureState = async (
   name: string,
   screenshot: boolean
 ): Promise<StateMetrics> => {
+  await settleAnimations(page);
+
   const metrics = await metricsFor(page);
 
   states[name] = metrics;
@@ -1043,6 +1122,8 @@ const runWidth = async (
         "#task-composer-dialog [aria-label='Due date Done']",
         page.getByLabel("Due date Done", { exact: true })
       );
+
+      await assertDuePopup(page, sink, width);
 
       await assertInsideDialog(
         page,

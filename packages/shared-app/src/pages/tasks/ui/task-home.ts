@@ -22,6 +22,7 @@ import type { IconNode } from "lucide";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 import { Input, InputGroup, InputIcon } from "#ui/input";
+import { Kbd } from "#ui/kbd";
 import { Separator } from "#ui/separator";
 
 import { LucideIcon, PageTitle } from "../../../shared/ui/blocks/index.ts";
@@ -128,7 +129,7 @@ const TaskRow = (
       id: task.id,
       title: task.title,
     }),
-    size: compact ? "touch-icon-sm" : "icon-sm",
+    size: compact ? "touch-icon" : "icon-sm",
     variant: "muted",
   })
     .attr("aria-label", `Delete ${task.title}`)
@@ -201,10 +202,10 @@ interface HomeRow {
 }
 
 const cardRowLooks = {
-  both: "flex min-w-0 flex-col rounded-t-2xl rounded-b-2xl bg-card text-foreground",
-  bottom: "flex min-w-0 flex-col rounded-b-2xl bg-card text-foreground",
+  both: "flex min-w-0 flex-col rounded-t-lg rounded-b-lg bg-card text-foreground",
+  bottom: "flex min-w-0 flex-col rounded-b-lg bg-card text-foreground",
   middle: "flex min-w-0 flex-col bg-card text-foreground",
-  top: "flex min-w-0 flex-col rounded-t-2xl bg-card text-foreground",
+  top: "flex min-w-0 flex-col rounded-t-lg bg-card text-foreground",
 } as const;
 
 type CardRowLook = keyof typeof cardRowLooks;
@@ -251,7 +252,7 @@ const doneToggle = (
     Button(h, {
       onPress: TasksPageMessageSchema.ClickedToggleDone(),
       size: "touch-row",
-      variant: "row",
+      variant: "option",
     })
       .id("toggle-done-btn")
       .attr("aria-expanded", open ? "true" : "false")
@@ -395,11 +396,8 @@ const QuickAdd = (h: Html.H<TasksPageMessage>, title: string) =>
             name: "quick-title",
             placeholder: "Add a task",
           }),
-        h.kbd
+        Kbd(h, { variant: "soft" })
           .attr("aria-hidden", "true")
-          .class(
-            "rounded-md border border-border px-1.5 py-0.5 font-sans text-xs text-muted-foreground"
-          )
           .children("Enter"),
         Button(h, {
           class: "me-2 ms-3 shrink-0",
@@ -560,7 +558,7 @@ export const UndoToast = (
         ? null
         : h.div
             .class(
-              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-lg bg-foreground pe-2 ps-4 text-sm text-background shadow-float"
+              "pointer-events-auto flex min-h-14 min-w-0 max-w-md flex-row items-center gap-3 rounded-xl bg-foreground pe-2 ps-4 text-sm text-background shadow-float ring-1 ring-foreground/10"
             )
             .children(
               h.span
@@ -643,7 +641,7 @@ export const NewTaskFab = (
     .children(
       Button(h, {
         onPress: TasksPageMessageSchema.ClickedOpenComposer(),
-        size: "fab",
+        size: "phone-action",
       })
         .id("new-task-btn")
         .attr("aria-label", "New task details")

@@ -13,10 +13,10 @@ interface ClassOption {
 
 const popup =
   "max-h-[var(--available-height)] max-w-[min(320px,var(--available-width))] min-w-[200px] origin-[var(--transform-origin)] " +
-  "overflow-y-auto rounded-lg border bg-popover p-1 text-[13px] leading-snug text-foreground shadow-float outline-none " +
-  "transition-[opacity,scale] duration-fast ease-out data-[nested]:min-w-[150px] " +
-  "data-[starting-style]:scale-95 data-[starting-style]:opacity-0 " +
-  "data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:duration-100 " +
+  "overflow-y-auto rounded-xl border bg-popover p-1.5 text-sm leading-snug text-foreground shadow-float ring-1 ring-border/60 outline-none " +
+  "transition-[opacity,scale] duration-grow ease-grow data-[nested]:min-w-[150px] " +
+  "data-[starting-style]:scale-90 data-[starting-style]:opacity-0 " +
+  "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-100 " +
   "data-[instant]:transition-none"
 
 const item =

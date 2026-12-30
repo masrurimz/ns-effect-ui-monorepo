@@ -170,7 +170,8 @@ const presentationForSnapshot = (snapshot: Snapshot | undefined) => {
 };
 
 const composerLooks = {
-  desktopFields: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
+  desktopFields:
+    "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto outline-none",
   desktopForm: "flex min-h-0 flex-1 flex-col gap-4 p-5",
   phoneFields: "flex flex-col gap-4",
   phoneForm: "flex flex-col gap-4",
@@ -455,6 +456,7 @@ export const TasksPageNoDeps = Html.component({
       .children(
         h.div
           .class(composerLooks[phoneComposer ? "phoneFields" : "desktopFields"])
+          .attr("tabindex", phoneComposer ? undefined : "0")
           .children(
             phoneComposer
               ? h.div
@@ -500,6 +502,7 @@ export const TasksPageNoDeps = Html.component({
                       )
                   ),
             TextField(h, {
+              autofocus: !phoneComposer,
               id: "draft-title-input",
               label: "Title",
               name: "title",
@@ -633,7 +636,7 @@ export const TasksPageNoDeps = Html.component({
         .id("task-composer-dialog")
         .modal(h.props.composerOpen)
         .class(
-          "open:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-modal bg-popover text-popover-foreground border border-border shadow-float w-full max-w-md"
+          "open:flex fixed inset-0 m-auto h-fit max-h-dvh flex-col overflow-hidden p-0 rounded-xl bg-popover text-popover-foreground border border-border shadow-float ring-1 ring-border/60 w-full max-w-md"
         )
         .on(
           "cancel",

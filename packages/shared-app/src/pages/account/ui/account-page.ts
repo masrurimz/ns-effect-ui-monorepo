@@ -76,7 +76,6 @@ const SettingRow = (
         Switch(h, {
           onToggle: ({ checked }) => options.onToggle(checked),
           props: { checked: options.checked, name: options.id },
-          size: "touch",
         })
           .id(options.id)
           .attr("aria-label", options.title)
@@ -133,7 +132,7 @@ const WorkspacesCard = (h: Html.H<AccountPageMessage>, view: WorkspacesView) =>
           tenantId: workspace.tenantId,
         }),
         size: "touch-row",
-        variant: "row",
+        variant: "option",
       })
         .id(`workspace-${workspace.tenantId}`)
         .attr("aria-label", `Switch to ${workspace.name}`)
@@ -320,7 +319,7 @@ export const AccountPageNoDeps = Html.component({
         Button(h, {
           onPress: AccountMessageSchema.ClickedSignOut(),
           size: "touch-row",
-          variant: "row",
+          variant: "option",
         })
           .id("sign-out-btn")
           .children(

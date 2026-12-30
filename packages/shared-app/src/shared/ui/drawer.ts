@@ -29,8 +29,8 @@ const viewports = {
 // The edge the popup sits on, where it slides in from, and a strip of its own
 // colour past that edge, so a swipe the other way shows no gap.
 const edges = {
-  down: "w-full max-h-[calc(100%-3rem)] rounded-t-xl border-t " +
-    "data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full " +
+  down: "w-full max-h-[calc(100%-3rem)] rounded-t-sheet border-t " +
+    "data-[ending-style]:translate-y-full data-[starting-style]:translate-y-[60%] data-[starting-style]:opacity-40 " +
     "after:inset-x-0 after:top-full after:h-[50vh] " +
     "data-[nested-drawer-open]:translate-y-[calc(var(--nested-drawers)*-14px)]",
   up: "w-full max-h-[calc(100%-3rem)] rounded-b-xl border-b " +
@@ -50,7 +50,7 @@ export const DrawerBackdrop = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options
     h.div.class(cn(
       options.contained === true ? "absolute" : "fixed",
       "inset-0 bg-scrim",
-      "opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-slow",
+      "opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-scrim",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[swiping]:duration-0",
       options.class
     ))
@@ -82,7 +82,7 @@ export const DrawerPopup = <Msg>(
       "translate-x-[var(--drawer-swipe-movement-x)]",
       "translate-y-[calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y))]",
       "scale-[calc(1-0.04*var(--nested-drawers))] data-[nested-drawer-open]:brightness-95",
-      "transition-[translate,scale,filter] duration-slow ease-[cubic-bezier(0.32,0.72,0,1)]",
+      "transition-[translate,scale,filter,opacity] duration-sheet ease-sheet forced-colors:border",
       "data-[ending-style]:duration-[calc(var(--drawer-swipe-strength)*300ms)]",
       "after:pointer-events-none after:absolute after:bg-inherit",
       edges[drawer.swipeDirection],
@@ -116,10 +116,10 @@ export const DrawerHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn("flex flex-col gap-1.5", options.class))
 
 export const DrawerTitle = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options: ClassOption = {}) =>
-  drawer.title(h.h2.class(cn("m-0 border-0 p-0 text-[16px] leading-snug font-semibold tracking-tight", options.class)))
+  drawer.title(h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.class)))
 
 export const DrawerDescription = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options: ClassOption = {}) =>
-  drawer.description(h.p.class(cn("m-0 text-[13px] leading-normal text-muted-foreground", options.class)))
+  drawer.description(h.p.class(cn("m-0 text-detail text-muted-foreground", options.class)))
 
 /** A scrolling area in the popup. Inside it a mouse drag selects text and a touch scrolls, instead of swiping. */
 export const DrawerScrollArea = <Msg>(h: Html.H<Msg>, drawer: DrawerParts, options: ClassOption = {}) =>

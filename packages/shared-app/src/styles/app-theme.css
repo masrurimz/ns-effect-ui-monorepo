@@ -1,78 +1,114 @@
 :root,
 .ns-light {
+  --radius: 10px;
+  --radius-xs: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 5px);
   --radius-modal: calc(var(--radius) * 2);
-  --radius-sheet: min(calc(var(--radius) * 3.5), 32px);
+  --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
+  --radius-panel: calc(var(--radius) + 4px);
+  --radius-dock: 22px;
+  --radius-action: 18px;
+  --radius-action-squircle: 26px;
   --overlay-inset: 8px;
   --motion-fast: 150ms;
   --motion-slow: 240ms;
-  --scrim: color-mix(in oklab, var(--shadow-color) 32%, transparent);
+  --motion-scrim: 180ms;
+  --motion-press: 240ms;
+  --motion-grow: 240ms;
+  --motion-page: 240ms;
+  --motion-switch: 280ms;
+  --motion-sidebar: 320ms;
+  --motion-sheet: 380ms;
+  --motion-slide: 420ms;
+  --motion-bar: 460ms;
+  --motion-done: 620ms;
+  --press-scale: 0.97;
+  --press-scale-action: 0.92;
+  --press-scale-icon: 0.88;
+  --glass-alpha: 86%;
+  --glass-blur: 22px;
+  --glass-saturate: 1.7;
+  --glass-rim: rgb(255 255 255 / 0.9);
+  --edge-reach: 28px;
+  --edge-blur-near: 3px;
+  --edge-blur: 10px;
+  --edge-fade: 18px;
+  --attention: #c2410c;
+  --scrim: rgb(16 20 18 / 0.34);
 }
 
 .dark,
 [data-theme].dark,
 .ns-dark {
-  --scrim: color-mix(in oklab, var(--shadow-color) 50%, transparent);
-  --secondary: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --accent: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --shadow-float:
-    0 1px 2px color-mix(in oklab, var(--shadow-color) 40%, transparent),
-    0 12px 32px -8px color-mix(in oklab, var(--shadow-color) 70%, transparent);
+  --scrim: rgb(0 0 0 / 0.56);
+  --glass-rim: rgb(255 255 255 / 0.14);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass-alpha: 100%;
+    --glass-blur: 0px;
+    --glass-saturate: 1;
+    --edge-blur-near: 0px;
+    --edge-blur: 0px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Apple and Windows keep their own font. A Linux browser resolves `system-ui`
+   to whatever fontconfig picks, so the desktop's UI font goes before it. */
+[data-theme="app"] {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Adwaita Sans", Cantarell,
+    system-ui, Roboto, sans-serif;
+}
+
+.ns-light {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 [data-theme="app"],
 .ns-light {
   color-scheme: light;
-  --background: #f2f2f2;
-  --foreground: #202020;
-  --card: #ffffff;
-  --card-foreground: #202020;
-  --popover: #ffffff;
-  --popover-foreground: #202020;
-  --primary: #171717;
-  --primary-foreground: #ffffff;
-  --brand: #171717;
-  --brand-foreground: #ffffff;
-  --secondary: #e6e6e6;
-  --secondary-foreground: #202020;
-  --muted: #e6e6e6;
-  --muted-foreground: #646464;
-  --accent: #e8e8e8;
-  --accent-foreground: #202020;
-  --destructive: #e5484d;
+  --destructive: #be222a;
   --destructive-foreground: #ffffff;
-  --success: #30a46c;
+  --success: #18794e;
   --warning: #ffc53d;
-  --border: #d9d9d9;
-  --input: #cecece;
-  --ring: #646464;
   --shadow-color: #18181a;
+  --shadow-float:
+    0 0 0 0.5px rgb(20 24 22 / 0.12), 0 2px 6px rgb(20 24 22 / 0.08),
+    0 14px 34px -10px rgb(20 24 22 / 0.28);
 }
 
 [data-theme="app"].dark,
 .ns-dark {
   color-scheme: dark;
-  --background: #0e0e0e;
-  --foreground: #eeeeee;
-  --card: #1a1a1a;
-  --card-foreground: #eeeeee;
-  --popover: #212121;
-  --popover-foreground: #eeeeee;
-  --primary: #e5e5e5;
-  --primary-foreground: #171717;
-  --brand: #e5e5e5;
-  --brand-foreground: #171717;
-  --secondary-foreground: #eeeeee;
-  --muted: #242424;
-  --muted-foreground: #b4b4b4;
-  --accent-foreground: #eeeeee;
-  --destructive: #e5484d;
-  --destructive-foreground: #ffffff;
+  --destructive: #fb817f;
+  --destructive-foreground: #2a0808;
   --success: #30a46c;
   --warning: #ffc53d;
-  --border: #3a3a3a;
-  --input: #484848;
-  --ring: #b4b4b4;
   --shadow-color: #000000;
+  --shadow-float:
+    0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.35),
+    0 14px 34px -10px rgb(0 0 0 / 0.8);
+}
+
+@theme static {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease-grow: linear(0, 0.5 20%, 1.02 48%, 1);
+  --ease-sheet: linear(0, 0.42 14%, 0.86 32%, 1.012 52%, 1);
+  --ease-switch: linear(0, 0.6 22%, 1.08 44%, 1);
+  --ease-slide: linear(0, 0.36 12%, 0.8 28%, 1.01 48%, 1);
 }
 
 @theme inline {
@@ -82,10 +118,96 @@
   --radius-sheet: var(--radius-sheet);
   --transition-duration-fast: var(--motion-fast);
   --transition-duration-slow: var(--motion-slow);
+  --transition-duration-scrim: var(--motion-scrim);
+  --transition-duration-press: var(--motion-press);
+  --transition-duration-grow: var(--motion-grow);
+  --transition-duration-page: var(--motion-page);
+  --transition-duration-switch: var(--motion-switch);
+  --transition-duration-sidebar: var(--motion-sidebar);
+  --transition-duration-sheet: var(--motion-sheet);
+  --transition-duration-slide: var(--motion-slide);
+  --transition-duration-bar: var(--motion-bar);
+  --transition-duration-done: var(--motion-done);
+  --radius-dock: var(--radius-dock);
+  --radius-action: var(--radius-action);
+  --radius-action-squircle: var(--radius-action-squircle);
+  --color-attention: var(--attention);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-frame: var(--frame);
+  --color-nav-1: var(--nav-1);
+  --color-nav-2: var(--nav-2);
+  --color-nav-3: var(--nav-3);
+  --color-nav-foreground: var(--nav-foreground);
+  --radius-panel: var(--radius-panel);
+  --radius-xl: var(--radius-xl);
+  --text-title: 28px;
+  --text-title--line-height: 34px;
+  --text-title--font-weight: 680;
+  --text-title--letter-spacing: -0.025em;
+  --text-bar-title: 18px;
+  --text-bar-title--line-height: 20px;
+  --text-bar-title--font-weight: 660;
+  --text-section: 14px;
+  --text-section--line-height: 20px;
+  --text-section--font-weight: 640;
+  --text-row-title: 15px;
+  --text-row-title--line-height: 20px;
+  --text-row-title--font-weight: 560;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-detail: 13px;
+  --text-detail--line-height: 18px;
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-caption--font-weight: 560;
+  --text-nav: 14px;
+  --text-nav--line-height: 20px;
+  --text-nav--font-weight: 530;
+  --text-nav-on: 14px;
+  --text-nav-on--line-height: 20px;
+  --text-nav-on--font-weight: 660;
+  --text-nav-child: 13.5px;
+  --text-nav-child--line-height: 20px;
+  --text-nav-child--font-weight: 480;
+  --text-nav-child-on: 13.5px;
+  --text-nav-child-on--line-height: 20px;
+  --text-nav-child-on--font-weight: 640;
+  --text-menu: 15px;
+  --text-menu--line-height: 20px;
+  --text-menu--font-weight: 530;
+  --text-menu-on: 15px;
+  --text-menu-on--line-height: 20px;
+  --text-menu-on--font-weight: 660;
+  --text-label: 12.5px;
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 600;
+  --text-eyebrow: 12.5px;
+  --text-eyebrow--line-height: 16px;
+  --text-eyebrow--font-weight: 560;
+  --text-name: 14.5px;
+  --text-name--line-height: 18px;
+  --text-name--font-weight: 650;
+  --text-option-on: 14px;
+  --text-option-on--line-height: 20px;
+  --text-option-on--font-weight: 640;
+  --text-option-detail: 12.5px;
+  --text-option-detail--line-height: 18px;
+  --text-option-detail--font-weight: 400;
+  --text-tab-on: 11px;
+  --text-tab-on--line-height: 14px;
+  --text-tab-on--font-weight: 680;
+  --text-place: 14px;
+  --text-place--line-height: 20px;
+  --text-place--font-weight: 680;
+  --text-up: 13px;
+  --text-up--line-height: 18px;
+  --text-up--font-weight: 540;
+  --text-count: 14px;
+  --text-count--line-height: 20px;
+  --text-count--font-weight: 450;
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-foreground: var(--brand-soft-foreground);
   --color-brand-wash: var(--brand-wash);
@@ -115,5 +237,30 @@
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-lit: var(--lit);
   --color-ring: var(--ring);
+}
+
+@utility glass {
+  background-color: color-mix(
+    in oklab,
+    var(--background) var(--glass-alpha),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+    saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow:
+    var(--shadow-float),
+    inset 0 1px 0 var(--glass-rim);
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+@utility squircle {
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
 }

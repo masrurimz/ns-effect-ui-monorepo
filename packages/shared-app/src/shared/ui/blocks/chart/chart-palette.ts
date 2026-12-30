@@ -1,44 +1,48 @@
+import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
-import type { ChartTone } from "./chart-config.ts";
+import { ChartToneSchema } from "./chart-config.ts";
 
-export type ChartColorScheme = "light" | "dark";
+export const ChartPaletteSchema = Schema.Struct({
+  axis: Schema.String,
+  grid: Schema.String,
+  series: Schema.Record(ChartToneSchema, Schema.String),
+});
 
-export interface ChartPalette {
-  readonly axis: string;
-  readonly grid: string;
-  readonly series: Readonly<Record<ChartTone, string>>;
-}
+export type ChartPalette = typeof ChartPaletteSchema.Type;
 
-const lightPalette: ChartPalette = {
-  axis: "#646464",
-  grid: "#e0e0e0",
-  series: {
-    "chart-1": "#4f46e5",
-    "chart-2": "#d97706",
-    "chart-3": "#0d9488",
-    "chart-4": "#be123c",
-    "chart-5": "#0284c7",
-  },
+export const readChartPalette = (
+  read: (variable: string) => string
+): ChartPalette | null => {
+  const palette = {
+    axis: read("--muted-foreground"),
+    grid: read("--border"),
+    series: {
+      "chart-1": read("--chart-1"),
+      "chart-2": read("--chart-2"),
+      "chart-3": read("--chart-3"),
+      "chart-4": read("--chart-4"),
+      "chart-5": read("--chart-5"),
+    },
+  };
+
+  return Arr.every(
+    [palette.axis, palette.grid, ...Rec.values(palette.series)],
+    (colour) => colour !== ""
+  )
+    ? palette
+    : null;
 };
-
-const darkPalette: ChartPalette = {
-  axis: "#b4b4b4",
-  grid: "#313131",
-  series: {
-    "chart-1": "#6366f1",
-    "chart-2": "#fcd34d",
-    "chart-3": "#5eead4",
-    "chart-4": "#f43f5e",
-    "chart-5": "#38bdf8",
-  },
-};
-
-export const chartPalette = (scheme: ChartColorScheme): ChartPalette =>
-  scheme === "dark" ? darkPalette : lightPalette;
 
 export const withAlpha = (hex: string, alpha: number): string => {
-  const value = Number.parseInt(Str.slice(hex, 1), 16);
+  const digits = Str.slice(hex, 1);
+
+  const value = Number.parseInt(
+    digits.length === 3 ? Str.replaceAll(/./gu, "$&$&")(digits) : digits,
+    16
+  );
 
   const red = Math.floor(value / 65_536) % 256;
 

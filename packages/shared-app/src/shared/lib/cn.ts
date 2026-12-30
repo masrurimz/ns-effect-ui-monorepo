@@ -2,8 +2,59 @@ import { extendTailwindMerge } from "tailwind-merge"
 
 const twMerge = extendTailwindMerge({
   extend: {
-    classGroups: { duration: [{ duration: ["fast", "slow"] }] },
-    theme: { radius: ["modal", "sheet"], shadow: ["float"] }
+    classGroups: {
+      duration: [
+        {
+          duration: [
+            "fast",
+            "slow",
+            "scrim",
+            "press",
+            "grow",
+            "page",
+            "switch",
+            "sidebar",
+            "sheet",
+            "slide",
+            "bar",
+            "done"
+          ]
+        }
+      ],
+      "font-size": [
+        {
+          text: [
+            "title",
+            "bar-title",
+            "section",
+            "row-title",
+            "body",
+            "detail",
+            "caption",
+            "nav",
+            "nav-on",
+            "nav-child",
+            "nav-child-on",
+            "menu",
+            "menu-on",
+            "label",
+            "eyebrow",
+            "name",
+            "option-on",
+            "option-detail",
+            "tab-on",
+            "place",
+            "up",
+            "count"
+          ]
+        }
+      ]
+    },
+    theme: {
+      ease: ["out-soft", "press", "grow", "sheet", "switch", "slide"],
+      radius: ["modal", "sheet", "panel", "dock", "action", "action-squircle"],
+      shadow: ["float"]
+    }
   }
 })
 

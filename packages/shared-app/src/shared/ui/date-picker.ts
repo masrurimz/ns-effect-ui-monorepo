@@ -67,8 +67,8 @@ export const DatePickerPopup = <Msg>(
   datePicker.popup(
     h.div.class(
       cn(
-        "flex max-h-[var(--available-height)] origin-[var(--transform-origin)] gap-3 overflow-y-auto rounded-lg border bg-popover p-3 shadow-float outline-none " +
-          "transition-[opacity,scale] duration-fast starting:scale-95 starting:opacity-0",
+        "flex max-h-[var(--available-height)] origin-[var(--transform-origin)] gap-3 overflow-y-auto rounded-xl border bg-popover p-3 shadow-float ring-1 ring-border/60 outline-none " +
+          "transition-[opacity,scale] duration-grow ease-grow starting:scale-90 starting:opacity-0",
         options.class
       )
     )

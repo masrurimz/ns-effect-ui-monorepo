@@ -6,14 +6,15 @@ import * as Predicate from "effect/Predicate";
 import type { Canvas } from "effect/ui/html";
 
 import type { ChartConfig } from "./chart-config.ts";
+import { chartDefaults } from "./chart-defaults.ts";
 import { layoutChart } from "./chart-layout.ts";
-import { chartPalette, withAlpha } from "./chart-palette.ts";
+import { withAlpha } from "./chart-palette.ts";
 import { ChartSpec } from "./chart-spec.ts";
 import type { ChartRow } from "./chart-spec.ts";
 
-const one = chartPalette("light").series["chart-1"];
+const one = chartDefaults.light.series["chart-1"];
 
-const two = chartPalette("light").series["chart-2"];
+const two = chartDefaults.light.series["chart-2"];
 
 type CanvasDrawItem = Canvas.Shape;
 
@@ -56,7 +57,7 @@ const layoutFor = (
     config,
     data,
     height,
-    palette: chartPalette("light"),
+    palette: chartDefaults.light,
     selectedIndex,
     series,
     spec,

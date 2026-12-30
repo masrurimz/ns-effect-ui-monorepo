@@ -2,8 +2,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
 import { Mount, UiSchema } from "effect/ui";
 import { Canvas, Html, HtmlSubscription } from "effect/ui/html";
 
@@ -17,8 +19,10 @@ import {
 } from "#ui/card";
 
 import { ChartConfigSchema } from "./chart-config.ts";
+import { chartDefaults } from "./chart-defaults.ts";
 import { layoutChart, seriesColor } from "./chart-layout.ts";
-import { chartPalette } from "./chart-palette.ts";
+import { ChartPaletteSchema, readChartPalette } from "./chart-palette.ts";
+import type { ChartPalette } from "./chart-palette.ts";
 import { ChartRowSchema, ChartSpec } from "./chart-spec.ts";
 
 export const ChartPropsSchema = Schema.Struct({
@@ -34,6 +38,7 @@ export const ChartPropsSchema = Schema.Struct({
 });
 
 export const ChartModelSchema = Schema.Struct({
+  colors: Schema.NullOr(ChartPaletteSchema),
   dark: Schema.Boolean,
   selectedIndex: Schema.NullOr(Schema.Finite),
   width: Schema.Finite,
@@ -43,8 +48,72 @@ export const ChartMessageSchema = UiSchema.TaggedEnum({
   ChangedScheme: { dark: Schema.Boolean },
   Cleared: {},
   Measured: { width: Schema.Finite },
+  Recolored: { colors: ChartPaletteSchema },
   Selected: { index: Schema.Finite },
 });
+
+interface ViewStyle {
+  readonly getCssVariable: (variable: string) => string | null;
+}
+
+const isViewStyle = (style: unknown): style is ViewStyle =>
+  Predicate.hasProperty(style, "getCssVariable") &&
+  Predicate.isFunction(style.getCssVariable);
+
+const themeColors = (node: Element): ChartPalette | null => {
+  const viewStyle: unknown = "style" in node ? node.style : undefined;
+
+  if (isViewStyle(viewStyle)) {
+    return readChartPalette((variable) =>
+      Str.trim(viewStyle.getCssVariable(variable) ?? "")
+    );
+  }
+
+  if (!("getComputedStyle" in globalThis)) {
+    return null;
+  }
+
+  const style = getComputedStyle(node);
+
+  return readChartPalette((variable) =>
+    Str.trim(style.getPropertyValue(variable))
+  );
+};
+
+export const ReadChartColors = Mount.makeStream(
+  "ReadChartColors",
+  { args: {} },
+  (node: Element, _args, changes) =>
+    Stream.callback<ChartPalette>((queue) =>
+      Effect.gen(function* runRead() {
+        let last = "";
+
+        const send = () => {
+          const colors = themeColors(node);
+
+          if (colors === null) {
+            return;
+          }
+
+          const next = Arr.join(
+            [colors.axis, colors.grid, ...Rec.values(colors.series)],
+            " "
+          );
+
+          if (next !== last) {
+            last = next;
+            Queue.offerUnsafe(queue, colors);
+          }
+        };
+
+        yield* Effect.sync(send);
+        yield* Effect.forkScoped(
+          Stream.runForEach(Stream.tick("300 millis"), () => Effect.sync(send))
+        );
+        yield* Stream.runForEach(changes, () => Effect.void);
+      })
+    )
+);
 
 interface MeasurableNode {
   readonly addEventListener: (type: string, listener: () => void) => void;
@@ -129,7 +198,7 @@ export const Chart = Html.component({
   name: "Chart",
   props: ChartPropsSchema,
 }).make({
-  init: () => ({ dark: false, selectedIndex: null, width: 0 }),
+  init: () => ({ colors: null, dark: false, selectedIndex: null, width: 0 }),
   subscriptions: () => [
     HtmlSubscription.onMediaQuery("(prefers-color-scheme: dark)", (dark) =>
       ChartMessageSchema.ChangedScheme({ dark })
@@ -139,6 +208,7 @@ export const Chart = Html.component({
     ChangedScheme: ($, { dark }) => $.evolve({ dark }),
     Cleared: ($) => $.evolve({ selectedIndex: null }),
     Measured: ($, { width }) => $.evolve({ width }),
+    Recolored: ($, { colors }) => $.evolve({ colors }),
     Selected: ($, { index }) =>
       $.evolve({
         selectedIndex: $.model.selectedIndex === index ? null : index,
@@ -147,7 +217,8 @@ export const Chart = Html.component({
   view: (h, model) => {
     const { width } = model;
 
-    const palette = chartPalette(model.dark ? "dark" : "light");
+    const palette =
+      model.colors ?? chartDefaults[model.dark ? "dark" : "light"];
 
     const selectedIndex =
       model.selectedIndex !== null &&
@@ -220,6 +291,11 @@ export const Chart = Html.component({
         h.figure
           .id(h.props.id)
           .class("flex flex-col gap-3 w-full min-w-0")
+          .onMount(
+            ReadChartColors({}).pipe(
+              Mount.map((colors) => ChartMessageSchema.Recolored({ colors }))
+            )
+          )
           .children(
             layout.hasData
               ? h.div.class("flex flex-col gap-3 w-full min-w-0").children(
@@ -256,7 +332,7 @@ export const Chart = Html.component({
                         .id(`${h.props.id}-tooltip`)
                         .attr("role", "status")
                         .class(
-                          "rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-float"
+                          "rounded-xl border border-border bg-popover px-2.5 py-1.5 text-xs shadow-float ring-1 ring-border/60"
                         )
                         .children(
                           h.p

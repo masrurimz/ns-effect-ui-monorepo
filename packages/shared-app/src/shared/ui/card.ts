@@ -14,7 +14,7 @@ const variants = {
 const sizes = {
   default: "gap-5 py-5",
   sm: "gap-3.5 py-3.5",
-  list: "min-w-0 gap-0 rounded-2xl py-0"
+  list: "min-w-0 gap-0 rounded-lg py-0"
 } as const
 
 export type CardVariant = keyof typeof variants
@@ -27,7 +27,7 @@ export const cardVariants = (
   options: ClassOption & { readonly variant?: CardVariant | undefined; readonly size?: CardSize | undefined } = {}
 ): string =>
   cn(
-    "group/card flex flex-col overflow-hidden rounded-lg text-[13px] text-foreground",
+    "group/card flex flex-col overflow-hidden rounded-lg text-foreground",
     variants[options.variant ?? "default"],
     sizes[options.size ?? "default"],
     options.class
@@ -52,10 +52,10 @@ export const CardHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   ))
 
 export const CardTitle = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.h2.class(cn("m-0 text-[15px] leading-snug font-semibold tracking-tight", options.class))
+  h.h2.class(cn("m-0 text-row-title", options.class))
 
 export const CardDescription = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.p.class(cn("m-0 text-[13px] leading-normal text-muted-foreground", options.class))
+  h.p.class(cn("m-0 text-detail text-muted-foreground", options.class))
 
 /** A button or menu in the header's top right corner. */
 export const CardAction = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>

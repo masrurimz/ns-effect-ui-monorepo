@@ -3,7 +3,7 @@ import { Input as KitInput, type InputElement, type InputProps } from "effect/ui
 import { cn } from "#lib/cn"
 
 const base =
-  "block h-8.5 w-full min-w-0 rounded-md border border-input bg-background px-3 text-[13px] text-foreground shadow-sm outline-none " +
+  "block h-9.5 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none " +
   "transition-[border-color,box-shadow] duration-fast placeholder:text-muted-foreground " +
   "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 " +
   "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 " +
@@ -15,9 +15,9 @@ const base =
 
 const sizes = {
   default: "",
-  sm: "h-7 rounded-sm px-2.5 text-xs",
-  lg: "h-10 px-3.5 text-sm",
-  touch: "h-12 rounded-xl bg-card px-4 text-base shadow-none",
+  sm: "h-8 px-2.5 text-xs",
+  lg: "h-11 px-3.5 text-sm",
+  touch: "h-13 bg-card px-4 text-base",
   grouped: "h-full flex-1 rounded-none border-0 border-transparent bg-transparent px-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent"
 } as const
 
@@ -52,10 +52,11 @@ export const Input = <Msg, R = never>(
     .class(inputVariants(options))
 
 const groupSizes = {
+  search: "min-h-[50px] rounded-sm border-0 bg-muted text-base [&>input]:text-base",
   default: "",
-  touch: "h-12 rounded-[14px] border-transparent bg-secondary shadow-none focus-within:ring-2 focus-within:ring-ring/60",
-  "touch-lg": "h-14 rounded-2xl bg-card shadow-none focus-within:ring-3 focus-within:ring-ring/20",
-  field: "h-12 rounded-xl border-input bg-card shadow-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
+  touch: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+  "touch-lg": "h-14 bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+  field: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
 } as const
 
 export type InputGroupSize = keyof typeof groupSizes
@@ -66,7 +67,7 @@ export type InputGroupSize = keyof typeof groupSizes
  */
 export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly size?: InputGroupSize | undefined } = {}) =>
   h.div.class(cn(
-    "flex h-8.5 w-full items-center rounded-md border border-input bg-background shadow-sm",
+    "flex h-9.5 w-full items-center rounded-md border border-input bg-card",
     "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
     "data-[invalid]:border-destructive has-[input[aria-invalid=true]]:border-destructive has-[input[data-disabled]]:opacity-50",
     "[&>input]:h-full [&>input]:flex-1 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0",
@@ -83,7 +84,7 @@ export const InputIcon = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
 /** A muted block of text at either end: a protocol, a unit, a currency. */
 export const InputAddon = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.span.class(cn(
-    "inline-flex shrink-0 items-center self-stretch bg-muted px-2.5 text-[13px] whitespace-nowrap text-muted-foreground",
+    "inline-flex shrink-0 items-center self-stretch bg-muted px-2.5 text-sm whitespace-nowrap text-muted-foreground",
     "first:rounded-l-[calc(var(--radius-md)-1px)] first:border-r first:border-input",
     "last:rounded-r-[calc(var(--radius-md)-1px)] last:border-l last:border-input",
     options.class

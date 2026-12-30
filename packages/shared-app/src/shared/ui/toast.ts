@@ -56,8 +56,8 @@ export const Toast = <Msg>(
 ) =>
   toastProvider.root({
     element: h.div.class(cn(
-      "absolute inset-x-0 bottom-0 z-[calc(100_-_var(--toast-index,0))] box-border origin-bottom rounded-md border",
-      "h-[var(--toast-frontmost-height,auto)] bg-popover text-[13px] leading-snug text-foreground shadow-float",
+      "absolute inset-x-0 bottom-0 z-[calc(100_-_var(--toast-index,0))] box-border origin-bottom rounded-xl border",
+      "h-[var(--toast-frontmost-height,auto)] bg-popover text-sm leading-snug text-foreground shadow-float ring-1 ring-border/60",
       "group-data-[side=top]/toasts:top-0 group-data-[side=top]/toasts:bottom-auto group-data-[side=top]/toasts:origin-top",
       "translate-y-[calc(var(--toast-index,0)_*_var(--toast-peek)_*_var(--toast-direction))]",
       "scale-[calc(1_-_var(--toast-index,0)_*_0.05)]",
@@ -100,7 +100,7 @@ export const ToastTitle = <Msg>(
   toast: ToastItem,
   options: ClassOption = {}
 ) =>
-  toastProvider.title({ element: h.div.class(cn("font-medium", options.class)), toast }).children(toast.title)
+  toastProvider.title({ element: h.div.class(cn("text-row-title", options.class)), toast }).children(toast.title)
 
 export const ToastDescription = <Msg>(
   h: Html.H<Msg>,
@@ -109,7 +109,7 @@ export const ToastDescription = <Msg>(
   options: ClassOption = {}
 ) =>
   toastProvider
-    .description({ element: h.div.class(cn("text-muted-foreground", options.class)), toast })
+    .description({ element: h.div.class(cn("text-detail text-muted-foreground", options.class)), toast })
     .children(toast.description)
 
 /** A button for the consumer's own action. Chain `.on("click", message)` and the label. */

@@ -5,10 +5,10 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
 import type { ChartConfig } from "./chart-config.ts";
+import { chartDefaults } from "./chart-defaults.ts";
 import { layoutChart } from "./chart-layout.ts";
-import { chartPalette } from "./chart-palette.ts";
 import { ChartSpec } from "./chart-spec.ts";
-import { Chart, MeasureChartWidth } from "./chart.ts";
+import { Chart, MeasureChartWidth, ReadChartColors } from "./chart.ts";
 
 const config: ChartConfig = {
   done: { label: "Done", tone: "chart-2" },
@@ -48,7 +48,7 @@ const paintArgs = (selectedIndex: number | null) =>
       config,
       data: props.data,
       height: 192,
-      palette: chartPalette("light"),
+      palette: chartDefaults.light,
       selectedIndex,
       series: ["open", "done"],
       spec,
@@ -73,6 +73,7 @@ describe("Chart", () => {
       const scene = yield* HtmlScene.make(Chart, props);
 
       scene
+        .expectMount(ReadChartColors({}))
         .expectMount(MeasureChartWidth({}))
         .mounted(MeasureChartWidth, 320)
         .expectMount(paintArgs(null))
@@ -92,7 +93,10 @@ describe("Chart", () => {
     Effect.gen(function* run() {
       const scene = yield* HtmlScene.make(Chart, emptyProps);
 
-      scene.expect(Locator.text("No data yet")).toExist();
+      scene
+        .expectMount(ReadChartColors({}))
+        .expect(Locator.text("No data yet"))
+        .toExist();
     })
   );
 
@@ -100,7 +104,10 @@ describe("Chart", () => {
     Effect.gen(function* run() {
       const scene = yield* HtmlScene.make(Chart, zeroProps);
 
-      scene.expect(Locator.text("No data yet")).toExist();
+      scene
+        .expectMount(ReadChartColors({}))
+        .expect(Locator.text("No data yet"))
+        .toExist();
     })
   );
 });

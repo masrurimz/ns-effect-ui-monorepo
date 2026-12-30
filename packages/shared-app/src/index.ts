@@ -30,7 +30,10 @@ import { FetchSnapshot, TriggerHaptic } from "./shared/device/index.ts";
 
 export { APP_TITLE } from "./shared/ui/blocks/index.ts";
 
-export { MeasureChartWidth } from "./shared/ui/blocks/chart/chart.ts";
+export {
+  MeasureChartWidth,
+  ReadChartColors,
+} from "./shared/ui/blocks/chart/chart.ts";
 
 export { FetchSnapshot } from "./shared/device/snapshot.ts";
 

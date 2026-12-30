@@ -272,7 +272,7 @@ export const PickerDateTime = <Msg>(
           class: "min-h-12",
           onPress: options.onCommit(null),
           size: "touch-option",
-          variant: "row-destructive",
+          variant: "option-destructive",
         })
           .attr("aria-label", `${options.label} Clear`)
           .children(`Remove ${Str.toLowerCase(options.label)}`);
@@ -423,11 +423,14 @@ export const PickerDateTime = <Msg>(
         RequestedOpen: () => options.onOpenChange(true),
       },
       props: {
+        align: "start",
         anchor: fieldId,
-        collisionAvoidance: { fallbackAxisSide: "none" },
+        collisionAvoidance: { fallbackAxisSide: "end", side: "flip" },
+        collisionPadding: 16,
         locale: options.locale,
         month: options.draftMonth,
         open: options.open,
+        side: "inline-end",
         sideOffset: 6,
         today,
         topLayer: true,
