@@ -32,3 +32,12 @@ export { PickerSelect } from "./picker-select.ts";
 export { PickerDateTime, dueDraftForValue } from "./picker-date-time.ts";
 
 export { LucideIcon } from "./lucide-icon.ts";
+
+export { Shell } from "./shell/shell.ts";
+
+export type {
+  MenuSheetOptions,
+  PhoneBarOptions,
+  SearchDialogOptions,
+  ShellOptions,
+} from "./shell/shell.ts";

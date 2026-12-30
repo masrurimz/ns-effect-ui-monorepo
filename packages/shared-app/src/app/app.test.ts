@@ -48,9 +48,14 @@ import {
 } from "../shared/auth/index.ts";
 import {
   FetchSnapshot,
+  FocusById,
   Insets,
-  makeTestKeyboard,
+  ScrollShellTop,
+  SetSidebarClosed,
+  SidebarPreference,
   TriggerHaptic,
+  makeTestKeyboard,
+  makeTestViewport,
 } from "../shared/device/index.ts";
 import { App } from "./app.ts";
 import type { AppMessage, AppModel } from "./app.ts";
@@ -59,6 +64,8 @@ import { AppRoute } from "./routes.ts";
 const hapticsLog: HapticStyle[] = [];
 
 const keyboard = makeTestKeyboard();
+
+const viewport = makeTestViewport();
 
 const byId = (id: string) => Locator.attr("id", id);
 
@@ -240,6 +247,7 @@ const makeAppTestLayer = (options?: {
     readonly id: string;
     readonly roleKey: string;
   }[];
+  readonly sidebarClosed?: boolean;
   readonly staleTenantId?: string;
   readonly signUpNames?: string[];
   readonly testUserEmail?: string;
@@ -274,6 +282,9 @@ const makeAppTestLayer = (options?: {
       })
     ),
     TriggerHaptic.layer,
+    FocusById.layer,
+    ScrollShellTop.layer,
+    SetSidebarClosed.layer,
     keyboard.layer,
     Insets.layerTest,
     SessionQuery.layer,
@@ -397,8 +408,12 @@ const makeAppTestLayer = (options?: {
     Layer.provideMerge(
       ApiClient.layerTest(initialTasks, options?.workspaces ?? [])
     ),
-    Layer.provide(AuthClient.layerTest(options?.testUserEmail)),
+    Layer.provideMerge(AuthClient.layerTest(options?.testUserEmail)),
     Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
+    Layer.provideMerge(
+      SidebarPreference.layerTest(options?.sidebarClosed ?? false)
+    ),
+    Layer.provideMerge(viewport.layer),
     Layer.provide(platform)
   );
 
