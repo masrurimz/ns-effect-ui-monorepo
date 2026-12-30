@@ -57,7 +57,7 @@ const RingDrawing = <Msg>(
           .class(
             index < progress
               ? "stroke-lit transition duration-300 motion-reduce:transition-none"
-              : "stroke-muted transition duration-300 motion-reduce:transition-none"
+              : "stroke-brand-soft dark:stroke-brand-wash transition duration-300 motion-reduce:transition-none"
           )
       )
     );
