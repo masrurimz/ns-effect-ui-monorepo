@@ -4,7 +4,8 @@ import { cn } from "#lib/cn"
 const base =
   "inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-4 " +
   "text-sm leading-none font-medium whitespace-nowrap no-underline select-none " +
-  "transition-[background-color,border-color,color,opacity] duration-fast active:translate-y-px " +
+  "transition-[background-color,border-color,color,opacity,scale] duration-press ease-press " +
+  "active:scale-(--press-scale) data-[disabled]:active:scale-100 " +
   "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&[data-loading][data-disabled]]:opacity-100 [&_svg]:size-[15px] [&_svg]:shrink-0 " +
   "data-[loading]:before:size-3 data-[loading]:before:animate-spin data-[loading]:before:rounded-full " +
   "data-[loading]:before:border-2 data-[loading]:before:border-current data-[loading]:before:border-r-transparent"
@@ -18,11 +19,11 @@ const variants = {
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",
   link: "h-auto px-0 text-foreground underline underline-offset-4",
   surface: "bg-card text-foreground hover:bg-accent",
-  field: "bg-card/62 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--border)_55%,transparent)] hover:bg-card hover:shadow-[inset_0_0_0_1px_var(--border)] active:translate-y-0",
+  field: "bg-card/62 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--border)_55%,transparent)] hover:bg-card hover:shadow-[inset_0_0_0_1px_var(--border)] active:scale-100",
   muted: "text-muted-foreground hover:bg-accent hover:text-foreground",
-  bare: "justify-start gap-3 text-left whitespace-normal active:translate-y-0",
-  option: "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal hover:bg-brand-wash active:translate-y-0 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
-  "option-destructive": "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal text-destructive hover:bg-destructive/10 active:translate-y-0 focus-visible:-outline-offset-2 aria-[current]:bg-destructive/10 aria-selected:bg-destructive/10 data-[selected]:bg-destructive/10"
+  bare: "justify-start gap-3 text-left whitespace-normal active:scale-100",
+  option: "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal hover:bg-brand-wash active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
+  "option-destructive": "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal text-destructive hover:bg-destructive/10 active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-destructive/10 aria-selected:bg-destructive/10 data-[selected]:bg-destructive/10"
 } as const
 
 const sizes = {
@@ -38,12 +39,11 @@ const sizes = {
   "touch-option": "h-12 px-4 text-base leading-snug [&_svg]:size-4",
   "touch-inline": "h-auto min-h-11 rounded-lg px-0 text-base leading-snug font-normal",
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
-  fab: "h-[58px] w-[60px] rounded-xl px-0 squircle shadow-float [&_svg]:size-6",
+  "phone-action": "h-[58px] w-[60px] flex-col gap-0.5 rounded-action px-0 text-caption font-[650] shadow-float squircle " +
+    "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-[21px]",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
-  "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4",
-  "phone-action":
-    "h-14.5 w-15 flex-col gap-0.5 rounded-2xl px-0 text-xs leading-3.5 font-semibold [&_svg]:size-5"
+  "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"
 } as const
 
 export type ButtonVariant = keyof typeof variants

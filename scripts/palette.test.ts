@@ -5,7 +5,9 @@ import * as Arr from "effect/Array";
 
 import { hueClasses } from "../packages/shared-app/src/shared/lib/hue.ts";
 import {
+  chartDefaultsPath,
   hueNames,
+  renderChartDefaults,
   oklchToHex,
   paletteFor,
   palettePath,
@@ -33,6 +35,56 @@ const contrast = (a: string, b: string): number => {
   return (high + 0.05) / (low + 0.05);
 };
 
+const oklab = ([r, g, b]: readonly [number, number, number]) => {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ] as const;
+};
+
+const linear = (hex: string): readonly [number, number, number] => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+
+  return [r, g, b];
+};
+
+const sights = {
+  deuteranopia: ([r, g, b]: readonly [number, number, number]) =>
+    [
+      0.29275 * r + 0.70725 * g,
+      0.29275 * r + 0.70725 * g,
+      -0.02234 * r + 0.02234 * g + b,
+    ] as const,
+  protanopia: ([r, g, b]: readonly [number, number, number]) =>
+    [
+      0.11238 * r + 0.88761 * g,
+      0.11238 * r + 0.88761 * g,
+      0.004 * r - 0.004 * g + b,
+    ] as const,
+  typical: (colour: readonly [number, number, number]) => colour,
+};
+
+const distance = (a: string, b: string, sight: keyof typeof sights) => {
+  const [from, to] = [a, b].map((hex) => oklab(sights[sight](linear(hex))));
+
+  return Math.hypot(
+    ...(from ?? []).map((value, index) => value - (to?.[index] ?? 0))
+  );
+};
+
+const tones = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
+
 const textOn: readonly (readonly [PaletteRole, readonly PaletteRole[]])[] = [
   [
     "foreground",
@@ -54,6 +106,46 @@ it("offers a workspace exactly the hues the stylesheet defines", () => {
   expect(hueClasses.toSorted()).toEqual(
     hueNames.map((name) => `hue-${name}`).toSorted()
   );
+});
+
+it("matches the generated chart defaults", () => {
+  expect(readFileSync(chartDefaultsPath, "utf-8")).toBe(renderChartDefaults());
+});
+
+it("keeps every two chart series apart and visible on a card", () => {
+  const floors = {
+    deuteranopia: 0.08,
+    protanopia: 0.08,
+    typical: 0.13,
+  } as const;
+
+  const failures = Arr.flatMap(hueNames, (hue) =>
+    Arr.flatMap(["light", "dark"] as const, (mode) => {
+      const palette = paletteFor(hue, mode);
+
+      return Arr.flatMap(tones, (tone, index) => [
+        ...(contrast(palette[tone], palette.card) >= 3
+          ? []
+          : [`${hue} ${mode} ${tone} on card`]),
+        ...Arr.flatMap(tones.slice(index + 1), (other) =>
+          Arr.flatMap(
+            ["typical", "protanopia", "deuteranopia"] as const,
+            (sight) => {
+              const apart = distance(palette[tone], palette[other], sight);
+
+              return apart >= floors[sight]
+                ? []
+                : [
+                    `${hue} ${mode} ${tone}/${other} ${sight}: ${apart.toFixed(3)}`,
+                  ];
+            }
+          )
+        ),
+      ]);
+    })
+  );
+
+  expect(failures).toEqual([]);
 });
 
 it("converts known OKLCH colours", () => {

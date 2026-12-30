@@ -56,7 +56,7 @@ export const PositionerPopup = <Msg>(
 ) =>
   h.div.class(cn(
     "relative origin-[var(--transform-origin)] rounded-xl border bg-popover text-sm text-foreground shadow-float ring-1 ring-border/60",
-    "transition-[opacity,scale] duration-fast starting:scale-95 starting:opacity-0",
+    "transition-[opacity,scale] duration-grow ease-grow starting:scale-90 starting:opacity-0",
     sizes[options.size ?? "default"],
     options.class
   ))

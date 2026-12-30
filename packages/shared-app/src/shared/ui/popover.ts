@@ -31,9 +31,9 @@ export const PopoverPopup = <Msg>(
     h.div.class(cn(
       "relative flex origin-[var(--transform-origin)] flex-col gap-2 rounded-xl border bg-popover p-1.5 text-sm",
       "text-foreground shadow-float ring-1 ring-border/60 outline-none",
-      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-fast ease-out",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+      "h-[var(--popup-height,auto)] transition-[opacity,scale,height] duration-grow ease-grow forced-colors:border",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
       "data-[instant]:duration-0",
       sizes[options.size ?? "default"],
       options.class

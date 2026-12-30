@@ -24,7 +24,7 @@ export type DialogSize = keyof typeof sizes
 export const DialogBackdrop = <Msg>(h: Html.H<Msg>, dialog: DialogParts, options: ClassOption = {}) =>
   dialog.backdrop(
     h.div.class(cn(
-      "fixed inset-0 bg-scrim transition-opacity duration-slow",
+      "fixed inset-0 bg-scrim transition-opacity duration-scrim",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
       options.class
     ))
@@ -54,9 +54,9 @@ export const DialogPopup = <Msg>(
     h.div.class(cn(
       "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl border bg-popover p-6 text-sm",
       "text-foreground shadow-float ring-1 ring-border/60 outline-none",
-      "transition-[opacity,scale,translate,filter] duration-slow ease-out",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+      "transition-[opacity,scale,translate,filter] duration-grow ease-out forced-colors:border",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
       "data-[nested-dialog-open]:-translate-y-[calc(14px*var(--nested-dialogs))]",
       "data-[nested-dialog-open]:scale-[calc(1-0.05*var(--nested-dialogs))]",
       "data-[nested-dialog-open]:brightness-95",

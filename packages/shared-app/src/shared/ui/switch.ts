@@ -34,7 +34,7 @@ export const Switch = <Msg>(
           h.button.class(cn(
             "inline-flex shrink-0 items-center rounded-full border-0 bg-input p-0.5 transition-colors duration-fast " +
               "data-[checked]:bg-brand data-[readonly]:cursor-default " +
-              "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+              "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:border forced-colors:border-[CanvasText]",
             size.root,
             options.class
           ))
@@ -42,7 +42,7 @@ export const Switch = <Msg>(
         .children(
           parts.thumb(
             h.span.class(cn(
-              "rounded-full bg-background shadow-sm transition-[translate,background-color] duration-fast " +
+              "rounded-full bg-background shadow-sm transition-[translate,background-color] duration-switch ease-switch forced-colors:bg-[CanvasText] " +
                 "dark:bg-foreground data-[checked]:bg-brand-foreground dark:data-[checked]:bg-brand-foreground",
               size.thumb
             ))

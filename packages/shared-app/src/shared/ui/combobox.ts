@@ -134,9 +134,9 @@ export const ComboboxPopup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
       "box-border flex max-h-[min(var(--available-height),20rem)] w-[var(--anchor-width)] min-w-48 flex-col",
       "max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-sm text-foreground",
       "shadow-float ring-1 ring-border/60 outline-none",
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-fast",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-grow ease-grow",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
       options.class
     ))
   )

@@ -416,7 +416,7 @@ const phoneBarFor = (
     onNone: () => null,
     onSome: (up) => ({
       href: hrefForPage(up.page),
-      label: Option.getOrNull(up.label),
+      label: Option.getOrElse(up.label, () => workspaceName),
       page: up.page,
     }),
   });

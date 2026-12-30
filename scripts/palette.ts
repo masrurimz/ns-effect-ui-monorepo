@@ -8,6 +8,13 @@ export const palettePath = fileURLToPath(
   new URL("../packages/shared-app/src/styles/palettes.css", import.meta.url)
 );
 
+export const chartDefaultsPath = fileURLToPath(
+  new URL(
+    "../packages/shared-app/src/shared/ui/blocks/chart/chart-defaults.ts",
+    import.meta.url
+  )
+);
+
 export const appHue = "indigo";
 
 const hues = {
@@ -50,9 +57,17 @@ const roles = {
   secondary: { dark: [0.36, 0.12], light: [0.9, 0.14] },
 } as const;
 
+const series = {
+  "chart-2": { dark: [0.65, 0.15, 60], light: [0.68, 0.12, 40] },
+  "chart-3": { dark: [0.55, 0.15, 250], light: [0.68, 0.15, 290] },
+  "chart-4": { dark: [0.55, 0.15, 350], light: [0.6, 0.12, 210] },
+  "chart-5": { dark: [0.65, 0.08, 150], light: [0.55, 0.15, 120] },
+} as const;
+
 const aliases = {
   "accent-foreground": "foreground",
   "card-foreground": "foreground",
+  "chart-1": "brand",
   "popover-foreground": "foreground",
   primary: "brand",
   "primary-foreground": "brand-foreground",
@@ -93,7 +108,10 @@ export const oklchToHex = (
     .join("")}`;
 };
 
-export type PaletteRole = keyof typeof aliases | keyof typeof roles;
+export type PaletteRole =
+  | keyof typeof aliases
+  | keyof typeof roles
+  | keyof typeof series;
 
 export const paletteFor = (name: HueName, mode: Mode) => {
   const [hue, chroma] = hues[name];
@@ -104,6 +122,7 @@ export const paletteFor = (name: HueName, mode: Mode) => {
 
   return {
     ...base,
+    ...Rec.map(series, (tone) => oklchToHex(...tone[mode])),
     ...Rec.map(aliases, (source) => base[source]),
   } satisfies Record<PaletteRole, string>;
 };
@@ -129,6 +148,35 @@ export const renderPalettes = (): string =>
     ),
   ].join("\n\n")}\n`;
 
+const chartColors = (mode: Mode): string => {
+  const palette = paletteFor(appHue, mode);
+
+  const tones = Arr.map(
+    ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const,
+    (tone) => `      "${tone}": "${palette[tone]}",`
+  );
+
+  return [
+    `  ${mode}: {`,
+    `    axis: "${palette["muted-foreground"]}",`,
+    `    grid: "${palette.border}",`,
+    "    series: {",
+    ...tones,
+    "    },",
+    "  },",
+  ].join("\n");
+};
+
+export const renderChartDefaults = (): string =>
+  [
+    "export const chartDefaults = {",
+    chartColors("dark"),
+    chartColors("light"),
+    "} as const;",
+    "",
+  ].join("\n");
+
 if (import.meta.main) {
   writeFileSync(palettePath, renderPalettes());
+  writeFileSync(chartDefaultsPath, renderChartDefaults());
 }

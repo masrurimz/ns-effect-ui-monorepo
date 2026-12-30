@@ -17,7 +17,7 @@ export type AlertDialogSize = keyof typeof sizes
 export const AlertDialogBackdrop = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>
   alertDialog.backdrop(
     h.div.class(cn(
-      "fixed inset-0 bg-scrim transition-opacity duration-slow",
+      "fixed inset-0 bg-scrim transition-opacity duration-scrim",
       "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
       options.class
     ))
@@ -36,9 +36,9 @@ export const AlertDialogPopup = <Msg>(
     h.div.class(cn(
       "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl border bg-popover p-6 text-sm",
       "text-foreground shadow-float ring-1 ring-border/60 outline-none",
-      "transition-[opacity,scale] duration-slow ease-out",
-      "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
-      "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+      "transition-[opacity,scale] duration-grow ease-out forced-colors:border",
+      "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
+      "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",
       sizes[options.size ?? "default"],
       options.class
     ))
