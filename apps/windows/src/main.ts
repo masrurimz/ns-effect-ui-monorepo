@@ -9,7 +9,9 @@ import {
   Keyboard,
   Insets,
   SharedDomainLayer,
+  SidebarPreference,
   TokenStore,
+  Viewport,
 } from "@ns-effect-ui/shared";
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
@@ -44,6 +46,8 @@ const AppLayer = SharedDomainLayer.pipe(
   Layer.provideMerge(WindowsPlatform.layer),
   Layer.provideMerge(Keyboard.layerTest()),
   Layer.provideMerge(Insets.layerTest),
+  Layer.provideMerge(Viewport.layerNative),
+  Layer.provideMerge(SidebarPreference.layer),
   Layer.provideMerge(RouterStack.layer({ routes: AppRoute }))
 );
 

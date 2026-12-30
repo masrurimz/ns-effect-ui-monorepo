@@ -84,15 +84,15 @@ const readSidebarClosed = (): boolean => {
 };
 
 const writeSidebarClosed = (closed: boolean): void => {
-  try {
-    if (closed) {
-      globalThis.localStorage.setItem("app-sidebar-closed", "true");
-    } else {
-      globalThis.localStorage.removeItem("app-sidebar-closed");
-    }
-  } catch {
-    return;
-  }
+  Effect.runSync(
+    Effect.sync(() => {
+      if (closed) {
+        globalThis.localStorage.setItem("app-sidebar-closed", "true");
+      } else {
+        globalThis.localStorage.removeItem("app-sidebar-closed");
+      }
+    }).pipe(Effect.ignore)
+  );
 };
 
 const sidebarPreferenceLayer = SidebarPreference.layerWith(

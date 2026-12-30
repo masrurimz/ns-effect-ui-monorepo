@@ -27,7 +27,9 @@ export {
 
 export { SetSidebarClosed } from "./set-sidebar-closed.ts";
 
-export { FocusById, ScrollShellTop } from "./shell-dom.ts";
+export { FocusById } from "./focus-by-id.ts";
+
+export { ScrollShellTop } from "./scroll-shell-top.ts";
 
 export type { SidebarPreferenceService } from "./sidebar-preference.ts";
 

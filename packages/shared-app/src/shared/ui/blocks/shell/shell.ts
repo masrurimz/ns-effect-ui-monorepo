@@ -5,6 +5,7 @@ import type { Html } from "effect/ui/html";
 import { Button } from "#ui/button";
 
 import type { ShellMode } from "../../../device/shell-mode.ts";
+import type { HueClass } from "../../../lib/hue.ts";
 import { MenuSheet } from "./menu-sheet.ts";
 import type { MenuSheetOptions } from "./menu-sheet.ts";
 import { PhoneBar } from "./phone-bar.ts";
@@ -18,13 +19,15 @@ import { WorkspaceSheet } from "./workspace-switcher.ts";
 import type { WorkspaceSheetOptions } from "./workspace-switcher.ts";
 
 export type { MenuSheetOptions } from "./menu-sheet.ts";
+
 export type { PhoneBarOptions } from "./phone-bar.ts";
+
 export type { SearchDialogOptions } from "./search-dialog.ts";
 
 export interface ShellOptions<Msg> {
   readonly body: Html.Element<Msg> | View.Child<Msg> | View.Text;
   readonly escapeMessage: Msg | null;
-  readonly hueClass: string;
+  readonly className: HueClass;
   readonly keyboardOpen: boolean;
   readonly menuSheet: MenuSheetOptions<Msg>;
   readonly messages: ShellMessages<Msg>;
@@ -37,7 +40,18 @@ export interface ShellOptions<Msg> {
 }
 
 export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
-  const { messages, mode } = options;
+  const {
+    className,
+    menuSheet,
+    messages,
+    mode,
+    openSidebar,
+    phoneBar,
+    railSidebar,
+    searchDialog,
+    workspaceSheet,
+  } = options;
+
   const searchTrigger =
     mode === "bar" ? "phone-search-trigger" : "shell-search-trigger";
 
@@ -74,17 +88,18 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
     )
     .children("Skip to content");
 
-  const panelClasses =
-    mode === "bar"
-      ? "relative min-h-0 flex-1 overflow-y-auto bg-background"
-      : "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background";
+  const panelClasses = {
+    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background",
+    framed:
+      "relative m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background",
+  } as const;
 
   const barVisible =
-    mode === "bar" && options.phoneBar !== null && !options.keyboardOpen;
+    mode === "bar" && phoneBar !== null && !options.keyboardOpen;
 
   const panel = h.div
     .id("shell-panel")
-    .class(panelClasses)
+    .class(mode === "bar" ? panelClasses.bar : panelClasses.framed)
     .children(
       options.body,
       barVisible
@@ -94,23 +109,49 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   let frame;
 
-  if (mode === "open" && options.openSidebar !== null) {
-    frame = h.div
-      .class("flex h-full w-full min-w-0 flex-1")
-      .children(
-        h.div
-          .class("w-66 shrink-0")
-          .children(SidebarOpen(h, options.openSidebar)),
-        panel
-      );
-  } else if (mode === "rail" && options.railSidebar !== null) {
-    frame = h.div
-      .class("flex h-full w-full min-w-0 flex-1")
-      .children(
-        h.div.class("shrink-0").children(SidebarRail(h, options.railSidebar)),
-        panel
-      );
-  } else if (mode === "over" && options.openSidebar !== null) {
+  if (mode === "open" && openSidebar !== null) {
+    frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
+      h.div.class("w-66 shrink-0").children(
+        SidebarOpen(h, {
+          accountHref: openSidebar.accountHref,
+          back: openSidebar.back,
+          groups: openSidebar.groups,
+          kind: openSidebar.kind,
+          messages: openSidebar.messages,
+          name: openSidebar.name,
+          showToggle: openSidebar.showToggle,
+          switcher: openSidebar.switcher,
+          tile: openSidebar.tile,
+          touchTargets: openSidebar.touchTargets,
+          user: openSidebar.user,
+          workspaceAsButton: openSidebar.workspaceAsButton,
+          workspaceOpen: openSidebar.workspaceOpen,
+        })
+      ),
+      panel
+    );
+  } else if (mode === "rail" && railSidebar !== null) {
+    frame = h.div.class("flex h-full w-full min-w-0 flex-1").children(
+      h.div.class("shrink-0").children(
+        SidebarRail(h, {
+          accountHref: railSidebar.accountHref,
+          back: railSidebar.back,
+          compact: railSidebar.compact,
+          groups: railSidebar.groups,
+          kind: railSidebar.kind,
+          messages: railSidebar.messages,
+          name: railSidebar.name,
+          railStackOpenId: railSidebar.railStackOpenId,
+          switcher: railSidebar.switcher,
+          tile: railSidebar.tile,
+          touchTargets: railSidebar.touchTargets,
+          user: railSidebar.user,
+          workspaceOpen: railSidebar.workspaceOpen,
+        })
+      ),
+      panel
+    );
+  } else if (mode === "over" && openSidebar !== null) {
     frame = h.div.class("relative flex h-full w-full flex-col").children(
       panel,
       h.div.class("absolute inset-0 z-40").children(
@@ -121,9 +162,25 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
         }).attr("aria-label", "Close sidebar"),
         h.div
           .class(
-            "absolute start-2 top-2 bottom-2 z-50 w-66 max-w-[calc(100vw-1rem)] overflow-hidden rounded-panel shadow-float"
+            "absolute start-2 top-2 bottom-2 z-50 w-66 overflow-hidden rounded-panel shadow-float"
           )
-          .children(SidebarOpen(h, options.openSidebar))
+          .children(
+            SidebarOpen(h, {
+              accountHref: openSidebar.accountHref,
+              back: openSidebar.back,
+              groups: openSidebar.groups,
+              kind: openSidebar.kind,
+              messages: openSidebar.messages,
+              name: openSidebar.name,
+              showToggle: openSidebar.showToggle,
+              switcher: openSidebar.switcher,
+              tile: openSidebar.tile,
+              touchTargets: openSidebar.touchTargets,
+              user: openSidebar.user,
+              workspaceAsButton: openSidebar.workspaceAsButton,
+              workspaceOpen: openSidebar.workspaceOpen,
+            })
+          )
       )
     );
   } else {
@@ -132,21 +189,57 @@ export const Shell = <Msg>(h: Html.H<Msg>, options: ShellOptions<Msg>) => {
 
   return h.div
     .class(
-      `relative flex h-full w-full flex-col overflow-hidden bg-frame text-foreground ${options.hueClass}`
+      "relative flex h-full w-full flex-col overflow-hidden bg-frame text-foreground"
     )
+    .class(className)
     .on("keydown", keydown, { preventDefault: true })
     .children(
       skipLink,
       frame,
-      barVisible && options.phoneBar !== null
-        ? h.div
-            .class("absolute inset-x-0 bottom-0 z-30")
-            .children(PhoneBar(h, options.phoneBar))
+      barVisible && phoneBar !== null
+        ? h.div.class("absolute inset-x-0 bottom-0 z-30").children(
+            PhoneBar(h, {
+              accountHref: phoneBar.accountHref,
+              formOnly: phoneBar.formOnly,
+              messages: phoneBar.messages,
+              place: phoneBar.place,
+              showNewTask: phoneBar.showNewTask,
+              tabs: phoneBar.tabs,
+              tabsLabel: phoneBar.tabsLabel,
+              up: phoneBar.up,
+              user: phoneBar.user,
+            })
+          )
         : null,
-      MenuSheet(h, options.menuSheet),
-      SearchDialog(h, options.searchDialog),
+      MenuSheet(h, {
+        groups: menuSheet.groups,
+        kind: menuSheet.kind,
+        messages: menuSheet.messages,
+        name: menuSheet.name,
+        open: menuSheet.open,
+        tenantId: menuSheet.tenantId,
+        tile: menuSheet.tile,
+        user: menuSheet.user,
+      }),
+      SearchDialog(h, {
+        activeIndex: searchDialog.activeIndex,
+        groups: searchDialog.groups,
+        messages: searchDialog.messages,
+        open: searchDialog.open,
+        phone: searchDialog.phone,
+        query: searchDialog.query,
+        triggerId: searchDialog.triggerId,
+      }),
       mode === "bar"
-        ? WorkspaceSheet(h, options.workspaceSheet)
+        ? WorkspaceSheet(h, {
+            failed: workspaceSheet.failed,
+            onCancel: workspaceSheet.onCancel,
+            onOpenAccount: workspaceSheet.onOpenAccount,
+            onSwitch: workspaceSheet.onSwitch,
+            open: workspaceSheet.open,
+            user: workspaceSheet.user,
+            workspaces: workspaceSheet.workspaces,
+          })
         : h.div.class("hidden")
     );
 };

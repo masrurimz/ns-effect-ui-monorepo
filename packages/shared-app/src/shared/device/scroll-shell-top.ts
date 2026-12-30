@@ -2,20 +2,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Command } from "effect/ui";
 
-export class FocusById extends Command.Service<FocusById>()("app/FocusById", {
-  args: { id: Schema.String },
-  error: Schema.Never,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* build() {
-      return ({ id }: { readonly id: string }) =>
-        Effect.sync(() => {
-          globalThis.document?.getElementById(id)?.focus();
-        });
-    })
-  );
-}
-
 export class ScrollShellTop extends Command.Service<ScrollShellTop>()(
   "app/ScrollShellTop",
   {
@@ -25,6 +11,8 @@ export class ScrollShellTop extends Command.Service<ScrollShellTop>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* build() {
+      yield* Effect.void;
+
       return () =>
         Effect.sync(() => {
           const panel = globalThis.document?.getElementById("shell-panel");

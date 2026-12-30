@@ -34,7 +34,9 @@ import {
   App,
   AppRoute,
   SharedDomainLayer,
+  SidebarPreference,
   TokenStore,
+  Viewport,
 } from "@ns-effect-ui/shared";
 import type {
   KeyboardState as SharedKeyboardState,
@@ -487,6 +489,9 @@ const AppLayer = Layer.mergeAll(
     Layer.provideMerge(routerLayer),
     Layer.provideMerge(platformLayer)
   )
+).pipe(
+  Layer.provideMerge(Viewport.layerNative),
+  Layer.provideMerge(SidebarPreference.layer)
 );
 
 MasonHost.run(App, Router.props(AppRoute), {

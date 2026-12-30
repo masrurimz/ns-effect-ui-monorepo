@@ -31,9 +31,7 @@ import {
   FocusById,
   ScrollShellTop,
   SetSidebarClosed,
-  SidebarPreference,
   TriggerHaptic,
-  Viewport,
 } from "./shared/device/index.ts";
 
 export { APP_TITLE } from "./shared/ui/blocks/index.ts";
@@ -151,8 +149,4 @@ export const SharedDomainLayer = Layer.mergeAll(
   ToggleTaskCommand.layer,
   DeleteTaskCommand.layer,
   RefreshTasksCommand.layer
-).pipe(
-  Layer.provideMerge(AccessClient.layer),
-  Layer.provideMerge(SidebarPreference.layer),
-  Layer.provideMerge(Viewport.layerNative)
-);
+).pipe(Layer.provideMerge(AccessClient.layer));

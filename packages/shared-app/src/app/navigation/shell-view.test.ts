@@ -3,11 +3,8 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { House } from "lucide";
 
-import type {
-  ShellBranch,
-  ShellNode,
-} from "../../shared/ui/blocks/shell/shell-types.ts";
-import { isShellBranch } from "../../shared/ui/blocks/shell/shell-types.ts";
+import type { ShellBranch, ShellNode } from "../../shared/ui/blocks/index.ts";
+import { isShellBranch } from "../../shared/ui/blocks/index.ts";
 import { resolveNav } from "./nav-model.ts";
 import type { NavNode, NavSpace } from "./nav-model.ts";
 import {
@@ -109,10 +106,12 @@ const nodeById = (nodes: readonly ShellNode[], id: string): ShellNode =>
 describe("shellGroupsFor on a three-level tree", () => {
   it("tones current leaf nav-3, parent nav-2, grandparent nav-1", () => {
     const resolved = Option.getOrThrow(resolveNav(deepSpaces, "DeepLeaf"));
+
     const groups = shellGroupsFor(resolved, hrefFor, {
       closedIds: [],
       openIds: [],
     });
+
     const items = groups[0]?.items ?? [];
     const outer = branchById(items, "outer");
     const middle = branchById(items, "middle");
@@ -158,6 +157,7 @@ describe("shellGroupsFor on a three-level tree", () => {
       closedIds: ["middle"],
       openIds: [],
     });
+
     const middle = branchById(closed[0]?.items ?? [], "middle");
 
     assert.strictEqual(middle.expanded, false);
@@ -166,6 +166,7 @@ describe("shellGroupsFor on a three-level tree", () => {
 
   it("gives the current level as phone siblings", () => {
     const resolved = Option.getOrThrow(resolveNav(deepSpaces, "DeepLeaf"));
+
     const siblings = shellSiblingsFor(resolved, hrefFor, {
       closedIds: [],
       openIds: [],
@@ -188,10 +189,12 @@ describe("shellGroupsFor on a three-level tree", () => {
 describe("shellGroupsFor on the app menu", () => {
   it("tones Tasks today with nav-2 parent and no other fills", () => {
     const resolved = Option.getOrThrow(resolveNav(spaces, "TasksToday"));
+
     const groups = shellGroupsFor(resolved, hrefForPage, {
       closedIds: [],
       openIds: [],
     });
+
     const items = Arr.flatMap(groups, (group) => group.items);
     const tasks = branchById(items, "tasks");
     const today = nodeById(items, "today");
@@ -223,14 +226,10 @@ describe("search groups", () => {
         tenantId: "tenant-1",
       },
     ]);
+
     const labels = Arr.map(groups, (group) => group.label);
 
-    assert.deepStrictEqual(labels, [
-      "In Studio Ruang",
-      "Your account",
-      "Do",
-      "Go to",
-    ]);
+    assert.deepStrictEqual(labels, ["In Studio Ruang", "Do", "Go to"]);
 
     const pageItems = groups[0]?.items ?? [];
 
@@ -241,7 +240,7 @@ describe("search groups", () => {
     assert.strictEqual(pageItems[1]?.page, "TasksToday");
     assert.strictEqual(pageItems[1]?.href, "/tasks/today");
 
-    const doItems = groups[2]?.items ?? [];
+    const doItems = groups[1]?.items ?? [];
 
     assert.deepStrictEqual(
       Arr.map(doItems, (item) => item.kind),

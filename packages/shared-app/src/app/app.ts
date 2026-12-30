@@ -23,8 +23,9 @@ import {
 } from "../pages/tasks/index.ts";
 import type { TaskView } from "../pages/tasks/index.ts";
 import { VerifyEmailPageNoDeps } from "../pages/verify-email/index.ts";
-import type { WorkspacesView } from "../shared/api/index.ts";
+import type { AccessApiFailure, WorkspacesView } from "../shared/api/index.ts";
 import { SwitchWorkspace, WorkspacesQuery } from "../shared/api/index.ts";
+import type { AuthFailure, SessionUser } from "../shared/auth/index.ts";
 import {
   CurrentUserQuery,
   SessionQuery,
@@ -43,17 +44,19 @@ import {
   watchSidebarPreference,
   watchViewport,
 } from "../shared/device/index.ts";
-import type { ShellModeInput } from "../shared/device/index.ts";
+import type { ShellMode, ShellModeInput } from "../shared/device/index.ts";
 import { hueClassFor } from "../shared/lib/hue.ts";
 import { APP_TITLE, ScrollView, Shell } from "../shared/ui/blocks/index.ts";
 import type {
   MenuSheetOptions,
   PhoneBarOptions,
   SearchDialogOptions,
+  ShellMessages,
   ShellOptions,
+  ShellUser,
 } from "../shared/ui/blocks/index.ts";
-import type { ShellMessages } from "../shared/ui/blocks/shell/shell-types.ts";
-import { resolveNav, spaceHome } from "./navigation/nav-model.ts";
+import { openPage, resolveNav, spaceHome } from "./navigation/nav-model.ts";
+import type { ResolvedNav } from "./navigation/nav-model.ts";
 import type { ShellBranchState } from "./navigation/shell-view.ts";
 import {
   hrefForPage,
@@ -69,6 +72,7 @@ import {
   workspaceOptionsFor,
 } from "./navigation/shell-view.ts";
 import { pageOf, spaces } from "./navigation/spaces.ts";
+import type { AppPage } from "./navigation/spaces.ts";
 import { AppRoute } from "./routes.ts";
 
 const AppNavigation = Router.navigable(AppRoute);
@@ -251,43 +255,54 @@ const pushPage = (page: string) => {
     case "Account": {
       return AppNavigation.Account.push().pipe(Command.asNoop);
     }
+
     case "AccountSettings": {
       return AppNavigation.AccountSettings.push().pipe(Command.asNoop);
     }
+
     case "AccountWorkspaces": {
       return AppNavigation.AccountWorkspaces.push().pipe(Command.asNoop);
     }
+
     case "Charts": {
       return AppNavigation.Charts.push().pipe(Command.asNoop);
     }
+
     case "Home": {
       return AppNavigation.Home.push().pipe(Command.asNoop);
     }
+
     case "Members": {
       return AppNavigation.Members.push().pipe(Command.asNoop);
     }
+
     case "NewTask": {
       return AppNavigation.NewTask.push().pipe(Command.asNoop);
     }
+
     case "TasksAll": {
       return AppNavigation.TasksAll.push().pipe(Command.asNoop);
     }
+
     case "TasksDone": {
       return AppNavigation.TasksDone.push().pipe(Command.asNoop);
     }
+
     case "TasksToday": {
       return AppNavigation.TasksToday.push().pipe(Command.asNoop);
     }
+
     case "TasksUpcoming": {
       return AppNavigation.TasksUpcoming.push().pipe(Command.asNoop);
     }
+
     default: {
       return null;
     }
   }
 };
 
-const bareRouteTags: readonly RouteTag[] = [
+const bareRouteTags = new Set<RouteTag>([
   "ForgotPassword",
   "Invite",
   "NotFound",
@@ -295,10 +310,10 @@ const bareRouteTags: readonly RouteTag[] = [
   "SignIn",
   "SignUp",
   "VerifyEmail",
-];
+]);
 
 const titleForTag = (tag: RouteTag): string => {
-  if (bareRouteTags.includes(tag)) {
+  if (bareRouteTags.has(tag)) {
     return APP_TITLE;
   }
 
@@ -309,9 +324,11 @@ const titleForTag = (tag: RouteTag): string => {
 
 const searchGroupsFromView = (view: WorkspacesView | null) => {
   const options = workspaceOptionsFor(view) ?? [];
+
   const current = Option.getOrUndefined(
     Arr.findFirst(options, (option) => option.current)
   );
+
   const name = current?.name ?? "Workspace";
 
   return searchGroupsFor(name, options);
@@ -352,6 +369,17 @@ const isShellBody = (
 ): value is ShellOptions<AppMessage>["body"] =>
   typeof value === "object" && value !== null;
 
+const hueClassNames = {
+  "hue-blue": "hue-blue",
+  "hue-green": "hue-green",
+  "hue-honey": "hue-honey",
+  "hue-indigo": "hue-indigo",
+  "hue-plum": "hue-plum",
+  "hue-slate": "hue-slate",
+  "hue-teal": "hue-teal",
+  "hue-violet": "hue-violet",
+} as const;
+
 const closedOverlays = {
   menuSheetOpen: false,
   railStackOpenId: null,
@@ -359,6 +387,424 @@ const closedOverlays = {
   sidebarOverOpen: false,
   switcherOpen: false,
 };
+
+const escapeMessageFor = (
+  model: AppModel,
+  shellMode: ShellMode
+): AppMessage | null => {
+  let escapeMessage: AppMessage | null = null;
+
+  if (model.searchOpen) {
+    escapeMessage = AppMessageSchema.ClosedSearch();
+  } else if (model.switcherOpen) {
+    escapeMessage = AppMessageSchema.ClosedWorkspaceSwitcher();
+  } else if (model.railStackOpenId !== null) {
+    escapeMessage = AppMessageSchema.ClosedRailStack();
+  } else if (model.menuSheetOpen) {
+    escapeMessage = AppMessageSchema.ClosedSheetMenu();
+  } else if (shellMode === "over") {
+    escapeMessage = AppMessageSchema.ClosedOverSidebar();
+  }
+
+  return escapeMessage;
+};
+
+const phoneBarFor = (
+  model: AppModel,
+  resolved: ResolvedNav<AppPage>,
+  page: AppPage,
+  user: ShellUser,
+  branchState: ShellBranchState,
+  workspaceName: string
+): PhoneBarOptions<AppMessage> => {
+  const isNewTaskRoute = Predicate.isTagged("NewTask")(model.route);
+  const { parents } = resolved;
+  const outer = Option.getOrUndefined(Arr.get(parents, 0));
+  const inner = Option.getOrUndefined(Arr.get(parents, 1));
+  const isYouSpace = resolved.space.id === "you";
+
+  const spaceUp = Option.match(resolved.up, {
+    onNone: () => null,
+    onSome: (up) => ({
+      href: hrefForPage(up.page),
+      label: Option.getOrNull(up.label),
+      page: up.page,
+    }),
+  });
+
+  let place: PhoneBarOptions<AppMessage>["place"];
+  let up: PhoneBarOptions<AppMessage>["up"] = spaceUp;
+
+  if (isNewTaskRoute) {
+    place = { current: "New task", parent: "Tasks" };
+    up = { href: "/tasks/today", label: "Tasks", page: "TasksToday" };
+  } else if (outer !== undefined && inner !== undefined) {
+    place = { current: inner.label, parent: outer.label };
+    up = {
+      href: hrefForPage(openPage(outer)),
+      label: outer.label,
+      page: openPage(outer),
+    };
+  } else if (outer !== undefined) {
+    place = { current: outer.label, parent: workspaceName };
+    up = {
+      href: hrefForPage(spaceHome(resolved.space)),
+      label: workspaceName,
+      page: spaceHome(resolved.space),
+    };
+  } else if (isYouSpace) {
+    place = { current: user.name, parent: null };
+    up = {
+      href: hrefForPage(spaceHome(resolved.space)),
+      label: workspaceName,
+      page: spaceHome(resolved.space),
+    };
+  } else {
+    place = { current: workspaceName, parent: null };
+    up = null;
+  }
+
+  return {
+    accountHref: "/account",
+    formOnly: isNewTaskRoute,
+    messages: shellMessages,
+    place,
+    showNewTask:
+      (page === "Home" ||
+        page === "TasksAll" ||
+        page === "TasksDone" ||
+        page === "TasksToday" ||
+        page === "TasksUpcoming") &&
+      !isNewTaskRoute,
+    tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
+    tabsLabel: `${resolved.space.kind} pages`,
+    up,
+    user,
+  };
+};
+
+const isBareAuthRoute = (route: typeof AppRoute.Type): boolean =>
+  Predicate.isTagged("ResetPassword")(route) ||
+  Predicate.isTagged("ForgotPassword")(route) ||
+  Predicate.isTagged("VerifyEmail")(route) ||
+  Predicate.isTagged("Invite")(route);
+
+const shellFor = (
+  h: Html.H<AppMessage>,
+  model: AppModel,
+  body: ShellOptions<AppMessage>["body"],
+  user: ShellUser,
+  workspacesView: WorkspacesView | null
+) => {
+  const shellMode = shellModeFor(modeInputOf(model));
+
+  const workspaceOptions = workspaceOptionsFor(workspacesView);
+
+  const currentWorkspace = Option.getOrUndefined(
+    Arr.findFirst(workspaceOptions ?? [], (option) => option.current)
+  );
+
+  const workspaceName = currentWorkspace?.name ?? "Workspace";
+  const page = pageOf(model.route._tag);
+
+  const resolved = Option.getOrElse(resolveNav(spaces, page), () =>
+    Option.getOrThrow(resolveNav(spaces, "Home"))
+  );
+
+  const branchState: ShellBranchState = {
+    closedIds: model.branchClosedIds,
+    openIds: model.branchOpenIds,
+  };
+
+  const groups = shellGroupsFor(resolved, hrefForPage, branchState);
+  const isYouSpace = resolved.space.id === "you";
+  const headerName = isYouSpace ? user.name : workspaceName;
+  const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
+  const touchTargets = model.viewportNative || model.viewportWidth < 1024;
+
+  const switcher = {
+    failed: model.workspaceFailed,
+    onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
+    onSwitch: (tenantId: string) =>
+      AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+    user,
+    workspaces: workspaceOptions,
+  };
+
+  const openSidebar =
+    shellMode === "open" || shellMode === "over"
+      ? {
+          accountHref: "/account",
+          back: isYouSpace
+            ? {
+                href: hrefForPage(
+                  spaceHome(Option.getOrThrow(Arr.get(spaces, 0)))
+                ),
+                label: `Back to ${workspaceName}`,
+                page: spaceHome(Option.getOrThrow(Arr.get(spaces, 0))),
+              }
+            : null,
+          groups,
+          kind: resolved.space.kind,
+          messages: shellMessages,
+          name: headerName,
+          showToggle: shellMode === "open",
+          switcher,
+          tile,
+          touchTargets,
+          user,
+          workspaceAsButton: false,
+          workspaceOpen: model.switcherOpen,
+        }
+      : null;
+
+  const railSidebar =
+    shellMode === "rail"
+      ? {
+          accountHref: "/account",
+          back: isYouSpace,
+          compact: isCompactRail(modeInputOf(model)),
+          groups,
+          kind: resolved.space.kind,
+          messages: shellMessages,
+          name: headerName,
+          railStackOpenId: model.railStackOpenId,
+          switcher,
+          tile,
+          touchTargets,
+          user,
+          workspaceOpen: model.switcherOpen,
+        }
+      : null;
+
+  const phoneBar = phoneBarFor(
+    model,
+    resolved,
+    page,
+    user,
+    branchState,
+    workspaceName
+  );
+
+  const menuSheet: MenuSheetOptions<AppMessage> = {
+    groups,
+    kind: resolved.space.kind,
+    messages: shellMessages,
+    name: headerName,
+    open: model.menuSheetOpen,
+    tenantId: workspacesView?.currentTenantId ?? undefined,
+    tile,
+    user,
+  };
+
+  const searchDialog: SearchDialogOptions<AppMessage> = {
+    activeIndex: model.searchActiveIndex,
+    groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
+    messages: shellMessages,
+    open: model.searchOpen,
+    phone: shellMode === "bar",
+    query: model.searchQuery,
+    triggerId: model.searchTriggerId,
+  };
+
+  const escapeMessage = escapeMessageFor(model, shellMode);
+
+  const shellOptions = {
+    body,
+    escapeMessage,
+    className:
+      hueClassNames[hueClassFor(workspacesView?.currentTenantId ?? "")],
+    keyboardOpen: model.keyboardVisible,
+    menuSheet,
+    messages: shellMessages,
+    mode: shellMode,
+    openSidebar,
+    phoneBar,
+    railSidebar,
+    searchDialog,
+    workspaceSheet: {
+      failed: model.workspaceFailed,
+      onCancel: AppMessageSchema.ClosedWorkspaceSwitcher(),
+      onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
+      onSwitch: (tenantId: string) =>
+        AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
+      open: model.switcherOpen,
+      user,
+      workspaces: workspaceOptions,
+    },
+  };
+
+  return Shell(h, {
+    ...shellOptions,
+    menuSheet,
+    openSidebar,
+    phoneBar,
+    railSidebar,
+    searchDialog,
+  });
+};
+
+const pageBodyFor = (
+  h: Html.H<AppMessage>,
+  model: AppModel,
+  signedIn: boolean,
+  shellMode: ShellMode
+) => {
+  let body;
+  let inShell = false;
+  const accountSection = accountSections[model.route._tag];
+
+  if (Predicate.isTagged("ResetPassword")(model.route)) {
+    body = ResetPasswordPageNoDeps(h, {
+      key: "reset-password",
+      onEmit: {
+        PasswordReset: () => AppMessageSchema.PasswordResetFinished(),
+        RequestedForgotPassword: () =>
+          AppMessageSchema.RequestedForgotPassword(),
+        RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
+      },
+      props: { token: model.route.search.token ?? null },
+    });
+  } else if (Predicate.isTagged("ForgotPassword")(model.route)) {
+    body = ForgotPasswordPageNoDeps(h, {
+      key: "forgot-password",
+      onEmit: {
+        RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
+      },
+    });
+  } else if (Predicate.isTagged("VerifyEmail")(model.route)) {
+    body = VerifyEmailPageNoDeps(h, {
+      key: "verify-email",
+      onEmit: {
+        RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
+      },
+      props: { token: model.route.search.token ?? null },
+    });
+  } else if (Predicate.isTagged("Invite")(model.route)) {
+    body = InvitePageNoDeps(h, {
+      key: "invite",
+      onEmit: {
+        Accepted: () => AppMessageSchema.InviteAccepted(),
+        RequestedTasks: () => AppMessageSchema.RequestedCloseInvite(),
+      },
+      props: { token: model.route.search.token ?? null },
+    });
+  } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
+    body = SignUpPageNoDeps(h, {
+      key: "sign-up",
+      onEmit: {
+        Authenticated: () => AppMessageSchema.Authenticated(),
+        RequestedSignIn: () => AppMessageSchema.RequestedSignIn(),
+      },
+    });
+  } else if (!signedIn) {
+    body = SignInPageNoDeps(h, {
+      key: "sign-in",
+      onEmit: {
+        Authenticated: () => AppMessageSchema.Authenticated(),
+        RequestedForgotPassword: () =>
+          AppMessageSchema.RequestedForgotPassword(),
+        RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
+      },
+    });
+  } else if (accountSection !== undefined) {
+    inShell = true;
+    body = AccountPageNoDeps(h, {
+      key: "account",
+      onEmit: {
+        RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
+        SignedOut: () => AppMessageSchema.SignedOut(),
+        ToggledCompactMode: ({ checked }) =>
+          AppMessageSchema.ToggledCompactMode({ checked }),
+        ToggledHaptics: ({ checked }) =>
+          AppMessageSchema.ToggledHaptics({ checked }),
+      },
+      props: {
+        compactMode: model.compactMode,
+        hapticsEnabled: model.hapticsEnabled,
+        section: accountSection,
+      },
+    });
+  } else if (Predicate.isTagged("Members")(model.route)) {
+    inShell = true;
+    body = MembersPageNoDeps(h, {
+      key: "members",
+    });
+  } else if (Predicate.isTagged("Charts")(model.route)) {
+    inShell = true;
+    body = ChartsPage(h, {
+      key: "charts",
+    });
+  } else {
+    inShell = true;
+    body = TasksPageNoDeps(h, {
+      key: "tasks",
+      onEmit: {
+        ClickedOpenComposer: ({ title }) =>
+          AppMessageSchema.ClickedOpenComposer({ title }),
+        ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
+        CreatedTask: () => AppMessageSchema.CreatedTask(),
+        ClickedUndo: () => AppMessageSchema.ClickedUndo(),
+        DeletedTask: ({ id, title }) =>
+          AppMessageSchema.DeletedTask({ id, title }),
+        FailedTask: ({ reason }) => AppMessageSchema.FailedTask({ reason }),
+        PickedDraftTag: ({ value }) =>
+          AppMessageSchema.PickedDraftTag({ value }),
+        RequestedCloseComposer: () => AppMessageSchema.RequestedCloseComposer(),
+        RequestedClosePriority: () => AppMessageSchema.RequestedClosePriority(),
+        RequestedCloseTag: () => AppMessageSchema.RequestedCloseTag(),
+        RequestedOpenPriority: () => AppMessageSchema.RequestedOpenPriority(),
+        RequestedOpenTag: () => AppMessageSchema.RequestedOpenTag(),
+        SelectedDraftPriority: ({ priority }) =>
+          AppMessageSchema.SelectedDraftPriority({ priority }),
+        UpdatedDraftTag: ({ value }) =>
+          AppMessageSchema.UpdatedDraftTag({ value }),
+        UpdatedDraftTitle: ({ value }) =>
+          AppMessageSchema.UpdatedDraftTitle({ value }),
+        UpdatedTask: () => AppMessageSchema.UpdatedTask(),
+      },
+      props: {
+        compactMode: model.compactMode,
+        composerOpen: Predicate.isTagged("NewTask")(model.route),
+        draftPriority: model.draftPriority,
+        draftTag: model.draftTag,
+        draftTitle: model.draftTitle,
+        hiddenTaskIds: model.hiddenTaskIds,
+        insetBottom: model.insetBottom,
+        insetTop: model.insetTop,
+        newInHeader: shellMode !== "bar",
+        priorityOpen: model.priorityOpen,
+        syncCycle: model.syncCycle,
+        tagOpen: model.tagOpen,
+        taskError: model.taskError,
+        undoTitle: model.undoTask?.title ?? null,
+        view: taskViews[model.route._tag] ?? "home",
+      },
+    });
+  }
+
+  return { body, inShell };
+};
+
+const maybeShell = (
+  h: Html.H<AppMessage>,
+  model: AppModel,
+  body: ShellOptions<AppMessage>["body"],
+  inShell: boolean,
+  currentUser: AsyncResult.AsyncResult<SessionUser | null, AuthFailure>,
+  workspaces: AsyncResult.AsyncResult<WorkspacesView, AccessApiFailure>
+) =>
+  inShell
+    ? shellFor(
+        h,
+        model,
+        body,
+        shellUserFor(
+          AsyncResult.isSuccess(currentUser) ? currentUser.value : null
+        ),
+        AsyncResult.isSuccess(workspaces) ? workspaces.value : null
+      )
+    : null;
 
 export const App = Html.component({
   message: AppMessageSchema,
@@ -455,6 +901,7 @@ export const App = Html.component({
 
     ChangedRoute: ($, { route }) => {
       const { undoTask } = $.model;
+
       const step =
         undoTask === null || isTaskRoute(route)
           ? $.evolve({ ...closedOverlays, route }).run(ScrollShellTop.make({}))
@@ -717,6 +1164,7 @@ export const App = Html.component({
       const view = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value
         : null;
+
       const groups = searchGroupsFromView(view);
       const count = searchItemsMatching(groups, "").length;
 
@@ -777,6 +1225,7 @@ export const App = Html.component({
       const view = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value
         : null;
+
       const groups = searchGroupsFromView(view);
       const count = searchItemsMatching(groups, $.model.searchQuery).length;
 
@@ -793,6 +1242,7 @@ export const App = Html.component({
       const view = AsyncResult.isSuccess($.queries.workspaces)
         ? $.queries.workspaces.value
         : null;
+
       const groups = searchGroupsFromView(view);
       const count = searchItemsMatching(groups, value).length;
 
@@ -879,327 +1329,37 @@ export const App = Html.component({
     const signedIn = AsyncResult.isSuccess(h.queries.session)
       ? h.queries.session.value
       : false;
+
     const sessionLoading = AsyncResult.isInitial(h.queries.session);
     const shellMode = shellModeFor(modeInputOf(model));
 
-    let body;
-    let inShell = false;
-    let showsTasks = false;
-    const accountSection = accountSections[model.route._tag];
+    const page = pageBodyFor(h, model, signedIn, shellMode);
 
-    if (Predicate.isTagged("ResetPassword")(model.route)) {
-      body = ResetPasswordPageNoDeps(h, {
-        key: "reset-password",
-        onEmit: {
-          PasswordReset: () => AppMessageSchema.PasswordResetFinished(),
-          RequestedForgotPassword: () =>
-            AppMessageSchema.RequestedForgotPassword(),
-          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
-        },
-        props: { token: model.route.search.token ?? null },
-      });
-    } else if (Predicate.isTagged("ForgotPassword")(model.route)) {
-      body = ForgotPasswordPageNoDeps(h, {
-        key: "forgot-password",
-        onEmit: {
-          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
-        },
-      });
-    } else if (Predicate.isTagged("VerifyEmail")(model.route)) {
-      body = VerifyEmailPageNoDeps(h, {
-        key: "verify-email",
-        onEmit: {
-          RequestedSignIn: () => AppMessageSchema.ReturnedToSignIn(),
-        },
-        props: { token: model.route.search.token ?? null },
-      });
-    } else if (Predicate.isTagged("Invite")(model.route)) {
-      body = InvitePageNoDeps(h, {
-        key: "invite",
-        onEmit: {
-          Accepted: () => AppMessageSchema.InviteAccepted(),
-          RequestedTasks: () => AppMessageSchema.RequestedCloseInvite(),
-        },
-        props: { token: model.route.search.token ?? null },
-      });
-    } else if (!signedIn && Predicate.isTagged("SignUp")(model.route)) {
-      body = SignUpPageNoDeps(h, {
-        key: "sign-up",
-        onEmit: {
-          Authenticated: () => AppMessageSchema.Authenticated(),
-          RequestedSignIn: () => AppMessageSchema.RequestedSignIn(),
-        },
-      });
-    } else if (!signedIn) {
-      body = SignInPageNoDeps(h, {
-        key: "sign-in",
-        onEmit: {
-          Authenticated: () => AppMessageSchema.Authenticated(),
-          RequestedForgotPassword: () =>
-            AppMessageSchema.RequestedForgotPassword(),
-          RequestedSignUp: () => AppMessageSchema.RequestedSignUp(),
-        },
-      });
-    } else if (accountSection !== undefined) {
-      inShell = true;
-      body = AccountPageNoDeps(h, {
-        key: "account",
-        onEmit: {
-          RequestedMembers: () => AppMessageSchema.ClickedOpenMembers(),
-          SignedOut: () => AppMessageSchema.SignedOut(),
-          ToggledCompactMode: ({ checked }) =>
-            AppMessageSchema.ToggledCompactMode({ checked }),
-          ToggledHaptics: ({ checked }) =>
-            AppMessageSchema.ToggledHaptics({ checked }),
-        },
-        props: {
-          compactMode: model.compactMode,
-          hapticsEnabled: model.hapticsEnabled,
-          section: accountSection,
-        },
-      });
-    } else if (Predicate.isTagged("Members")(model.route)) {
-      inShell = true;
-      body = MembersPageNoDeps(h, {
-        key: "members",
-      });
-    } else if (Predicate.isTagged("Charts")(model.route)) {
-      inShell = true;
-      body = ChartsPage(h, {
-        key: "charts",
-      });
-    } else {
-      inShell = true;
-      showsTasks = true;
-      body = TasksPageNoDeps(h, {
-        key: "tasks",
-        onEmit: {
-          ClickedOpenComposer: ({ title }) =>
-            AppMessageSchema.ClickedOpenComposer({ title }),
-          ClickedSyncFeed: () => AppMessageSchema.ClickedSyncFeed(),
-          CreatedTask: () => AppMessageSchema.CreatedTask(),
-          ClickedUndo: () => AppMessageSchema.ClickedUndo(),
-          DeletedTask: ({ id, title }) =>
-            AppMessageSchema.DeletedTask({ id, title }),
-          FailedTask: ({ reason }) => AppMessageSchema.FailedTask({ reason }),
-          PickedDraftTag: ({ value }) =>
-            AppMessageSchema.PickedDraftTag({ value }),
-          RequestedCloseComposer: () =>
-            AppMessageSchema.RequestedCloseComposer(),
-          RequestedClosePriority: () =>
-            AppMessageSchema.RequestedClosePriority(),
-          RequestedCloseTag: () => AppMessageSchema.RequestedCloseTag(),
-          RequestedOpenPriority: () => AppMessageSchema.RequestedOpenPriority(),
-          RequestedOpenTag: () => AppMessageSchema.RequestedOpenTag(),
-          SelectedDraftPriority: ({ priority }) =>
-            AppMessageSchema.SelectedDraftPriority({ priority }),
-          UpdatedDraftTag: ({ value }) =>
-            AppMessageSchema.UpdatedDraftTag({ value }),
-          UpdatedDraftTitle: ({ value }) =>
-            AppMessageSchema.UpdatedDraftTitle({ value }),
-          UpdatedTask: () => AppMessageSchema.UpdatedTask(),
-        },
-        props: {
-          compactMode: model.compactMode,
-          composerOpen: Predicate.isTagged("NewTask")(model.route),
-          draftPriority: model.draftPriority,
-          draftTag: model.draftTag,
-          draftTitle: model.draftTitle,
-          hiddenTaskIds: model.hiddenTaskIds,
-          insetBottom: model.insetBottom,
-          insetTop: model.insetTop,
-          newInHeader: shellMode !== "bar",
-          priorityOpen: model.priorityOpen,
-          syncCycle: model.syncCycle,
-          tagOpen: model.tagOpen,
-          taskError: model.taskError,
-          undoTitle: model.undoTask?.title ?? null,
-          view: taskViews[model.route._tag] ?? "home",
-        },
-      });
-    }
+    const { body } = page;
 
-    const bareAuthRoute =
-      Predicate.isTagged("ResetPassword")(model.route) ||
-      Predicate.isTagged("ForgotPassword")(model.route) ||
-      Predicate.isTagged("VerifyEmail")(model.route) ||
-      Predicate.isTagged("Invite")(model.route);
+    let { inShell } = page;
+
+    const bareAuthRoute = isBareAuthRoute(model.route);
 
     if (sessionLoading && !bareAuthRoute) {
-      body = h.div.class("h-full w-full bg-background");
       inShell = false;
     }
 
-    let shellElement = null;
+    const frameBody =
+      sessionLoading && !bareAuthRoute
+        ? h.div.class("h-full w-full bg-background")
+        : body;
 
-    if (inShell) {
-      const user = shellUserFor(
-        AsyncResult.isSuccess(h.queries.currentUser)
-          ? h.queries.currentUser.value
-          : null
-      );
-      const workspacesView = AsyncResult.isSuccess(h.queries.workspaces)
-        ? h.queries.workspaces.value
-        : null;
-      const workspaceOptions = workspaceOptionsFor(workspacesView);
-      const currentWorkspace = Option.getOrUndefined(
-        Arr.findFirst(workspaceOptions ?? [], (option) => option.current)
-      );
-      const workspaceName = currentWorkspace?.name ?? "Workspace";
-      const page = pageOf(model.route._tag);
-      const resolved = Option.getOrElse(resolveNav(spaces, page), () =>
-        Option.getOrThrow(resolveNav(spaces, "Home"))
-      );
-      const branchState: ShellBranchState = {
-        closedIds: model.branchClosedIds,
-        openIds: model.branchOpenIds,
-      };
-      const groups = shellGroupsFor(resolved, hrefForPage, branchState);
-      const isYouSpace = resolved.space.id === "you";
-      const headerName = isYouSpace ? user.name : workspaceName;
-      const tile: "user" | "workspace" = isYouSpace ? "user" : "workspace";
-      const touchTargets = model.viewportNative || model.viewportWidth < 1024;
-      const switcher = {
-        failed: model.workspaceFailed,
-        onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
-        onSwitch: (tenantId: string) =>
-          AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
-        user,
-        workspaces: workspaceOptions,
-      };
-      const openSidebar =
-        shellMode === "open" || shellMode === "over"
-          ? {
-              accountHref: "/account",
-              back: isYouSpace
-                ? {
-                    href: hrefForPage(
-                      spaceHome(Option.getOrThrow(Arr.get(spaces, 0)))
-                    ),
-                    label: `Back to ${workspaceName}`,
-                    page: spaceHome(Option.getOrThrow(Arr.get(spaces, 0))),
-                  }
-                : null,
-              groups,
-              kind: resolved.space.kind,
-              messages: shellMessages,
-              name: headerName,
-              showToggle: shellMode === "open",
-              switcher,
-              tile,
-              touchTargets,
-              user,
-              workspaceAsButton: false,
-              workspaceOpen: model.switcherOpen,
-            }
-          : null;
-      const railSidebar =
-        shellMode === "rail"
-          ? {
-              accountHref: "/account",
-              back: isYouSpace,
-              compact: isCompactRail(modeInputOf(model)),
-              groups,
-              kind: resolved.space.kind,
-              messages: shellMessages,
-              name: headerName,
-              railStackOpenId: model.railStackOpenId,
-              switcher,
-              tile,
-              touchTargets,
-              user,
-              workspaceOpen: model.switcherOpen,
-            }
-          : null;
-      const isNewTaskRoute = Predicate.isTagged("NewTask")(model.route);
-      const parentBranch = Option.getOrUndefined(
-        Arr.get(resolved.parents, resolved.parents.length - 1)
-      );
-      const phoneBar: PhoneBarOptions<AppMessage> = {
-        accountHref: "/account",
-        formOnly: isNewTaskRoute,
-        messages: shellMessages,
-        place: isNewTaskRoute
-          ? { current: "New task", parent: "Home" }
-          : {
-              current: resolved.current.label,
-              parent: parentBranch?.label ?? null,
-            },
-        showNewTask: isTaskRoute(model.route) && !isNewTaskRoute,
-        tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
-        tabsLabel: `${resolved.space.kind} pages`,
-        up: Option.match(resolved.up, {
-          onNone: () => null,
-          onSome: (up) => ({
-            href: hrefForPage(up.page),
-            label: Option.getOrNull(up.label),
-            page: up.page,
-          }),
-        }),
-        user,
-      };
-      const menuSheet: MenuSheetOptions<AppMessage> = {
-        groups,
-        kind: resolved.space.kind,
-        messages: shellMessages,
-        name: headerName,
-        open: model.menuSheetOpen,
-        tile,
-        user,
-      };
-      const searchDialog: SearchDialogOptions<AppMessage> = {
-        activeIndex: model.searchActiveIndex,
-        groups: searchGroupsFor(workspaceName, workspaceOptions ?? []),
-        messages: shellMessages,
-        open: model.searchOpen,
-        phone: shellMode === "bar",
-        query: model.searchQuery,
-        triggerId: model.searchTriggerId,
-      };
-      const escapeMessage = model.searchOpen
-        ? AppMessageSchema.ClosedSearch()
-        : model.switcherOpen
-          ? AppMessageSchema.ClosedWorkspaceSwitcher()
-          : model.railStackOpenId !== null
-            ? AppMessageSchema.ClosedRailStack()
-            : model.menuSheetOpen
-              ? AppMessageSchema.ClosedSheetMenu()
-              : shellMode === "over"
-                ? AppMessageSchema.ClosedOverSidebar()
-                : null;
-      const shellOptions = {
-        body: isShellBody(body) ? body : h.text(""),
-        escapeMessage,
-        hueClass: hueClassFor(workspacesView?.currentTenantId ?? ""),
-        keyboardOpen: model.keyboardVisible,
-        menuSheet,
-        messages: shellMessages,
-        mode: shellMode,
-        openSidebar,
-        phoneBar,
-        railSidebar,
-        searchDialog,
-        workspaceSheet: {
-          failed: model.workspaceFailed,
-          onCancel: AppMessageSchema.ClosedWorkspaceSwitcher(),
-          onOpenAccount: AppMessageSchema.Navigated({ page: "Account" }),
-          onSwitch: (tenantId: string) =>
-            AppMessageSchema.WorkspaceSwitchRequested({ tenantId }),
-          open: model.switcherOpen,
-          user,
-          workspaces: workspaceOptions,
-        },
-      };
+    const shellBody = isShellBody(frameBody) ? frameBody : h.text("");
 
-      shellElement = Shell(h, {
-        ...shellOptions,
-        menuSheet,
-        openSidebar,
-        phoneBar,
-        railSidebar,
-        searchDialog,
-      });
-    }
+    const shellElement = maybeShell(
+      h,
+      model,
+      shellBody,
+      inShell,
+      h.queries.currentUser,
+      h.queries.workspaces
+    );
 
     const protectionHeight = model.insetTop * 1.2;
 
@@ -1207,12 +1367,10 @@ export const App = Html.component({
       .class("relative h-dvh w-full overflow-hidden bg-background")
       .children(
         shellElement ??
-          (showsTasks
-            ? body
-            : ScrollView(h, {
-                insetBottom: model.insetBottom,
-                insetTop: model.insetTop,
-              }).children(body)),
+          ScrollView(h, {
+            insetBottom: model.insetBottom,
+            insetTop: model.insetTop,
+          }).children(frameBody),
         model.insetTop > 0
           ? h.div
               .class("pointer-events-none absolute inset-x-0 top-0 w-full")

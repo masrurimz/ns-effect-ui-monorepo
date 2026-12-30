@@ -220,6 +220,15 @@ const membersQueryLayer = (options?: {
   );
 };
 
+const workspaceSwitchLayer = (options?: {
+  readonly failWorkspaceSwitch?: boolean;
+}) =>
+  options?.failWorkspaceSwitch === true
+    ? SwitchWorkspace.toLayer(() =>
+        Effect.fail(new AccessApiFailure({ code: "forbidden", message: "No." }))
+      )
+    : SwitchWorkspace.layer;
+
 const makeAppTestLayer = (options?: {
   readonly delayMembersMs?: number;
   readonly failAuthentication?: boolean;
@@ -247,6 +256,7 @@ const makeAppTestLayer = (options?: {
     readonly id: string;
     readonly roleKey: string;
   }[];
+  readonly failWorkspaceSwitch?: boolean;
   readonly sidebarClosed?: boolean;
   readonly staleTenantId?: string;
   readonly signUpNames?: string[];
@@ -332,7 +342,7 @@ const makeAppTestLayer = (options?: {
     WorkspacesQuery.layer,
     membersQueryLayer(options),
     PendingInvitesQuery.layer,
-    SwitchWorkspace.layer,
+    workspaceSwitchLayer(options),
     options?.failFirstInvite === true
       ? InviteMember.toLayer(
           Effect.gen(function* buildFailingInvite() {
@@ -411,7 +421,9 @@ const makeAppTestLayer = (options?: {
     Layer.provideMerge(AuthClient.layerTest(options?.testUserEmail)),
     Layer.provide(TokenStore.layerTest(options?.staleTenantId)),
     Layer.provideMerge(
-      SidebarPreference.layerTest(options?.sidebarClosed ?? false)
+      Layer.suspend(() =>
+        SidebarPreference.layerTest(options?.sidebarClosed ?? false)
+      )
     ),
     Layer.provideMerge(viewport.layer),
     Layer.provide(platform)
@@ -561,7 +573,11 @@ layer(makeAppTestLayer(), { buildPerTest: true })(
           .toHaveAttribute("aria-checked", "false");
 
         yield* goTo("/");
-        yield* play.expect(Locator.className("py-1")).toHaveCount(3);
+        yield* play
+          .expect(
+            Locator.className("py-1").pipe(Locator.inside(byId("main-content")))
+          )
+          .toHaveCount(3);
         yield* play.click(byId("new-task-btn"));
         yield* play.expect(byId("draft-title-input")).toExist();
         assert.deepStrictEqual(hapticsLog, []);
@@ -1176,6 +1192,251 @@ layer(
       yield* play.click(byId("revoke-invite-test-invite-1"));
       yield* play.expect(Locator.text("Invite revoked.")).toExist();
       yield* play.expect(byId("invite-error")).toHaveText(/^$/u);
+    })
+  );
+});
+
+const desktopViewport = { height: 900, isNative: false, width: 1440 };
+const tabletViewport = { height: 1180, isNative: false, width: 820 };
+const phoneViewport = { height: 844, isNative: false, width: 390 };
+
+const twoWorkspaces = [
+  { name: "Studio Ruang", roleKey: "chair", tenantId: "tenant-1" },
+  { name: "Warga RT 05", roleKey: "member", tenantId: "tenant-2" },
+];
+
+layer(makeAppTestLayer(), { buildPerTest: true })(
+  "Shared sample app shell",
+  (it) => {
+    it.effect("opens the desktop sidebar and closes it to the rail", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
+        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
+        yield* play.click(Locator.attr("aria-label", "Close sidebar"));
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
+      })
+    );
+
+    it.effect("keeps the sidebar choice after a restart", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+
+        const first = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(first);
+        viewport.emit(desktopViewport);
+        yield* first.click(Locator.attr("aria-label", "Close sidebar"));
+        yield* first
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toBeAbsent();
+      })
+    );
+
+    it.effect("opens the floating sidebar at tablet width", () =>
+      Effect.gen(function* test() {
+        viewport.emit(tabletViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.click(Locator.attr("aria-label", "Open sidebar"));
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
+        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
+        yield* play.click(
+          Locator.text("Charts").pipe(
+            Locator.inside(Locator.attr("aria-label", "Workspace"))
+          )
+        );
+        yield* play.expect(Locator.text("Stacked Bar")).toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toBeAbsent();
+      })
+    );
+
+    it.effect("shows the phone bar and opens its menu sheet", () =>
+      Effect.gen(function* test() {
+        viewport.emit(phoneViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toExist();
+        yield* play.expect(byId("new-task-btn")).toHaveCount(1);
+        yield* play.click(Locator.attr("aria-label", "Workspace menu"));
+        yield* play.click(
+          Locator.text("Charts").pipe(
+            Locator.inside(Locator.attr("aria-label", "Menu"))
+          )
+        );
+        yield* play.expect(Locator.text("Stacked Bar")).toExist();
+        yield* play
+          .expect(Locator.attr("aria-label", "Workspace menu"))
+          .toExist();
+      })
+    );
+
+    it.effect("keeps the page on Back", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+        const router = yield* Router.Router;
+
+        yield* signIn(play);
+        yield* goTo("/charts");
+        yield* play.expect(Locator.text("Stacked Bar")).toExist();
+        yield* router.back;
+        yield* play.expect(byId("new-task-btn")).toExist();
+        yield* play.expect(Locator.text("Stacked Bar")).toBeAbsent();
+      })
+    );
+
+    it.effect("opens search by keyboard and jumps to a page", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* play.fire(byId("new-task-btn"), "keydown", {
+          code: "KeyK",
+          key: "k",
+          ctrl: true,
+        });
+        const searchInput = Locator.attr("aria-label", "Search or jump to");
+
+        yield* play.expect(searchInput).toExist();
+        yield* play.fire(searchInput, "input", {
+          checked: false,
+          composing: false,
+          files: [],
+          inputType: "insertText",
+          value: "chart",
+        });
+        yield* play.fire(searchInput, "keydown", {
+          code: "Enter",
+          key: "Enter",
+        });
+        yield* play.expect(Locator.text("Stacked Bar")).toExist();
+      })
+    );
+
+    it.effect("toggles the sidebar by keyboard", () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        viewport.emit(desktopViewport);
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
+        yield* play.fire(byId("main-content"), "keydown", {
+          code: "KeyB",
+          key: "b",
+          ctrl: true,
+        });
+        assert.strictEqual(play.root.model()?.sidebarClosed, true);
+        yield* play
+          .expect(Locator.attr("aria-label", "Open sidebar"))
+          .toExist();
+        yield* play.fire(byId("main-content"), "keydown", {
+          code: "KeyB",
+          key: "b",
+          ctrl: true,
+        });
+        yield* play
+          .expect(Locator.attr("aria-label", "Close sidebar"))
+          .toExist();
+      })
+    );
+  }
+);
+
+layer(
+  makeAppTestLayer({
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app shell workspace switch", (it) => {
+  it.effect("lands on Home in the new workspace", () =>
+    Effect.gen(function* test() {
+      viewport.emit(desktopViewport);
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+      yield* play.click(
+        Locator.attr("aria-label", "Studio Ruang").pipe(
+          Locator.inside(workspaceNav)
+        )
+      );
+      yield* play.click(
+        Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+      );
+      yield* play.expect(byId("new-task-btn")).toExist();
+      yield* play
+        .expect(
+          Locator.attr("aria-label", "Warga RT 05").pipe(
+            Locator.inside(workspaceNav)
+          )
+        )
+        .toHaveAttribute("aria-expanded", "false");
+    })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    failWorkspaceSwitch: true,
+    staleTenantId: "tenant-1",
+    workspaces: twoWorkspaces,
+  }),
+  { buildPerTest: true }
+)("Shared sample app shell workspace switch failure", (it) => {
+  it.effect("says the switch failed and stays", () =>
+    Effect.gen(function* test() {
+      viewport.emit(desktopViewport);
+      const play = yield* Play.make(App, Router.props(AppRoute));
+
+      yield* signIn(play);
+      const workspaceNav = Locator.attr("aria-label", "Workspace");
+
+      yield* play.click(
+        Locator.attr("aria-label", "Studio Ruang").pipe(
+          Locator.inside(workspaceNav)
+        )
+      );
+      yield* play.click(
+        Locator.text("Warga RT 05").pipe(Locator.inside(workspaceNav))
+      );
+      yield* play
+        .expect(Locator.text("Could not switch workspace. Try again."))
+        .toExist();
     })
   );
 });

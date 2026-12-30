@@ -41,3 +41,18 @@ export type {
   SearchDialogOptions,
   ShellOptions,
 } from "./shell/shell.ts";
+
+export { initialsFor, isShellBranch } from "./shell/shell-types.ts";
+
+export type {
+  ShellBranch,
+  ShellGroup,
+  ShellLeaf,
+  ShellMessages,
+  ShellNode,
+  ShellSearchGroup,
+  ShellSearchItem,
+  ShellTone,
+  ShellUser,
+  ShellWorkspaceOption,
+} from "./shell/shell-types.ts";

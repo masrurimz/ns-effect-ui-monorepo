@@ -1,11 +1,11 @@
 import * as Arr from "effect/Array";
 import * as Num from "effect/Number";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { Building2, LogOut, Plus } from "lucide";
 
-import type { WorkspacesView } from "../../shared/api/workspaces-query.ts";
+import type { WorkspacesView } from "../../shared/api/index.ts";
 import type { SessionUser } from "../../shared/auth/index.ts";
-import { roleLabel } from "../../shared/ui/blocks/role-label.ts";
 import type {
   ShellBranch,
   ShellGroup,
@@ -16,8 +16,8 @@ import type {
   ShellTone,
   ShellUser,
   ShellWorkspaceOption,
-} from "../../shared/ui/blocks/shell/shell-types.ts";
-import { initialsFor } from "../../shared/ui/blocks/shell/shell-types.ts";
+} from "../../shared/ui/blocks/index.ts";
+import { initialsFor, roleLabel } from "../../shared/ui/blocks/index.ts";
 import type { NavBranch, NavNode, NavSpace, ResolvedNav } from "./nav-model.ts";
 import { isBranch, openPage, spaceItems } from "./nav-model.ts";
 import type { AppPage } from "./spaces.ts";
@@ -28,8 +28,13 @@ export interface ShellBranchState {
   readonly openIds: readonly string[];
 }
 
-const toneForDistance = (distance: number): ShellTone =>
-  distance <= 0 ? "nav-3" : distance === 1 ? "nav-2" : "nav-1";
+const toneForDistance = (distance: number): ShellTone => {
+  if (distance <= 0) {
+    return "nav-3";
+  }
+
+  return distance === 1 ? "nav-2" : "nav-1";
+};
 
 const parentIndexOf = <Page extends string>(
   parents: readonly NavBranch<Page>[],
@@ -64,7 +69,7 @@ const behindFor = <Page extends string>(
 };
 
 export const isBranchExpanded = <Page extends string>(
-  resolved: ResolvedNav<Page, string>,
+  resolved: ResolvedNav<Page>,
   branchId: string,
   state: ShellBranchState
 ): boolean =>
@@ -75,7 +80,7 @@ export const isBranchExpanded = <Page extends string>(
 interface Conversion<Page extends string> {
   readonly currentPage: Page;
   readonly hrefFor: (page: Page) => string;
-  readonly resolved: ResolvedNav<Page, string>;
+  readonly resolved: ResolvedNav<Page>;
   readonly state: ShellBranchState;
 }
 
@@ -99,6 +104,7 @@ const toShellNode = <Page extends string>(
 
   const branchIndex = parentIndexOf(context.resolved.parents, node.id);
   const ancestor = branchIndex >= 0;
+
   const distance = ancestor
     ? context.resolved.parents.length - branchIndex
     : -1;
@@ -120,7 +126,7 @@ const toShellNode = <Page extends string>(
 };
 
 export const shellGroupsFor = <Page extends string>(
-  resolved: ResolvedNav<Page, string>,
+  resolved: ResolvedNav<Page>,
   hrefFor: (page: Page) => string,
   state: ShellBranchState
 ): readonly ShellGroup[] => {
@@ -138,7 +144,7 @@ export const shellGroupsFor = <Page extends string>(
 };
 
 export const shellSiblingsFor = <Page extends string>(
-  resolved: ResolvedNav<Page, string>,
+  resolved: ResolvedNav<Page>,
   hrefFor: (page: Page) => string,
   state: ShellBranchState
 ): readonly ShellNode[] => {
@@ -153,7 +159,7 @@ export const shellSiblingsFor = <Page extends string>(
 };
 
 export const labelForPage = <Page extends string>(
-  allSpaces: readonly NavSpace<Page, string>[],
+  allSpaces: readonly NavSpace<Page>[],
   page: Page
 ): string | null => {
   const findLabel = (nodes: readonly NavNode<Page>[]): string | null => {
@@ -216,55 +222,58 @@ export const searchGroupsFor = (
   workspaceName: string,
   workspaces: readonly ShellWorkspaceOption[]
 ): readonly ShellSearchGroup[] => {
-  const groups: ShellSearchGroup[] = [];
+  const firstSpace = Option.getOrUndefined(Arr.get(spaces, 0));
 
-  for (const [index, space] of spaces.entries()) {
-    groups.push({
-      items: Arr.map(spaceItems(space), pageItemFor),
-      label: index === 0 ? `In ${workspaceName}` : space.kind,
-    });
-  }
+  const ownPages =
+    firstSpace === undefined
+      ? []
+      : Arr.map(spaceItems(firstSpace), pageItemFor);
 
-  groups.push({
-    items: [
-      {
-        href: "/tasks/new",
-        icon: Plus,
-        id: "new-task",
-        kind: "new-task",
-        label: "New task",
-        page: "NewTask",
-        tenantId: null,
-      },
-      {
-        href: null,
-        icon: LogOut,
-        id: "sign-out",
-        kind: "sign-out",
-        label: "Sign out",
-        page: null,
-        tenantId: null,
-      },
-    ],
-    label: "Do",
-  });
+  const youPages = Arr.flatMap(Arr.drop(spaces, 1), (space) =>
+    Arr.map(spaceItems(space), pageItemFor)
+  );
 
-  if (workspaces.length > 0) {
-    groups.push({
-      items: Arr.map(workspaces, (workspace) => ({
-        href: null,
-        icon: Building2,
-        id: `workspace-${workspace.tenantId}`,
-        kind: "workspace",
-        label: workspace.name,
-        page: null,
-        tenantId: workspace.tenantId,
-      })),
+  return [
+    { items: ownPages, label: `In ${workspaceName}` },
+    {
+      items: [
+        {
+          href: "/tasks/new",
+          icon: Plus,
+          id: "new-task",
+          kind: "new-task",
+          label: "New task",
+          page: "NewTask",
+          tenantId: null,
+        },
+        {
+          href: null,
+          icon: LogOut,
+          id: "sign-out",
+          kind: "sign-out",
+          label: "Sign out",
+          page: null,
+          tenantId: null,
+        },
+      ],
+      label: "Do",
+    },
+    {
+      items: [
+        ...Arr.map(workspaces, (workspace) => ({
+          href: null,
+          icon: Building2,
+          id: `workspace-${workspace.tenantId}`,
+          kind: "workspace" as const,
+          label: workspace.name,
+          page: null,
+          tenantId: workspace.tenantId,
+        })),
+        ...youPages,
+      ],
       label: "Go to",
-    });
-  }
-
-  return groups;
+    },
+  ];
 };
 
 export const searchItemsMatching = (
@@ -294,7 +303,11 @@ export const moveSearchIndex = (
     return -1;
   }
 
-  const base = activeIndex < 0 ? (delta < 0 ? count : -1) : activeIndex;
+  let base = activeIndex;
+
+  if (activeIndex < 0) {
+    base = delta < 0 ? count : -1;
+  }
 
   return Num.clamp(base + delta, { maximum: count - 1, minimum: 0 });
 };
