@@ -8,7 +8,7 @@ const elsewhereHues = [
   "hue-slate",
 ] as const;
 
-const ownHue = "hue-violet";
+export const ownHue = "hue-violet";
 
 export const hueClasses = [ownHue, ...elsewhereHues] as const;
 

@@ -9,6 +9,7 @@ import type {
   ShellModeInput,
 } from "../../shared/device/index.ts";
 import { isCompactRail, shellModeFor } from "../../shared/device/index.ts";
+import { ownHue } from "../../shared/lib/hue.ts";
 import type { HueClass } from "../../shared/lib/hue.ts";
 import { Shell } from "../../shared/ui/blocks/index.ts";
 import type {
@@ -315,7 +316,7 @@ export const shellElementFor = (
     messages: shellMessages,
     name: headerName,
     open: model.menuSheetOpen,
-    hue: currentWorkspace?.hue ?? "hue-indigo",
+    hue: currentWorkspace?.hue ?? ownHue,
     tile,
     user: props.user,
   };
@@ -335,7 +336,7 @@ export const shellElementFor = (
   const shellOptions = {
     body,
     escapeMessage: escapeMessageFor(model, shellMode),
-    className: hueClassNames[currentWorkspace?.hue ?? "hue-indigo"],
+    className: hueClassNames[currentWorkspace?.hue ?? ownHue],
     keyboardOpen: device.keyboardVisible,
     menuSheet,
     messages: shellMessages,
