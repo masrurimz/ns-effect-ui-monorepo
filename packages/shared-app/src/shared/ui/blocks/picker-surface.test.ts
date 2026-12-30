@@ -97,7 +97,7 @@ describe("sheetDialogClass", () => {
   it("uses the raised colour on device sheets", () => {
     expect(sheetDialogClass(true)).toContain("bg-popover");
 
-    expect(sheetDialogClass(true)).toContain("rounded-t-[28px]");
+    expect(sheetDialogClass(true)).toContain("rounded-t-sheet");
   });
 });
 
