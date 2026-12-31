@@ -29,7 +29,7 @@ const ProjectOverviewPage = Component.provide(ProjectOverviewPageNoDeps, [
   Device,
 ]);
 
-const props = { projectId: "p1", tenantId: "tenant-1" };
+const props = { editing: false, projectId: "p1", tenantId: "tenant-1" };
 
 const makeLayer = (options: {
   readonly can?: Parameters<typeof projectSeed>[0];
@@ -99,12 +99,14 @@ it.effect("renaming a project keeps its budget, dates and colour", () => {
   const updates: UpdateProject[] = [];
 
   return Effect.gen(function* test() {
-    const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
+    const play = yield* HtmlPlay.make(ProjectOverviewPage, {
+      ...props,
+      editing: true,
+    });
 
-    yield* play.click(Locator.attr("id", "edit-project-btn"));
     yield* play.type(HtmlLocator.label("Name"), "Rumah Baru");
     yield* play.click(Locator.attr("id", "submit-project-btn"));
-    yield* play.expect(Locator.attr("id", "edit-project-btn")).toExist();
+    yield* TestHost.settle;
     assert.deepStrictEqual(updates, [
       {
         budget: 240_000_000,
@@ -125,14 +127,16 @@ it.effect(
     const moneyLog: string[] = [];
 
     return Effect.gen(function* test() {
-      const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
+      const play = yield* HtmlPlay.make(ProjectOverviewPage, {
+        ...props,
+        editing: true,
+      });
 
-      yield* play.click(Locator.attr("id", "edit-project-btn"));
       yield* play.type(HtmlLocator.label("Name"), "Rumah Baru");
       const moneyFetchesBeforeSave = moneyLog.length;
 
       yield* play.click(Locator.attr("id", "submit-project-btn"));
-      yield* play.expect(Locator.attr("id", "edit-project-btn")).toExist();
+      yield* TestHost.settle;
       assert.strictEqual(moneyLog.length > moneyFetchesBeforeSave, true);
     }).pipe(Effect.provide(makeLayer({ moneyLog })));
   }
@@ -142,9 +146,11 @@ it.effect("an end date before the start is refused at its field", () => {
   const updates: UpdateProject[] = [];
 
   return Effect.gen(function* test() {
-    const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
+    const play = yield* HtmlPlay.make(ProjectOverviewPage, {
+      ...props,
+      editing: true,
+    });
 
-    yield* play.click(Locator.attr("id", "edit-project-btn"));
     yield* play.type(HtmlLocator.label("End date"), "2026-11-01");
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play
@@ -191,9 +197,11 @@ it.effect("a note over 5,000 characters says so at the field", () => {
   const updates: UpdateProject[] = [];
 
   return Effect.gen(function* test() {
-    const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
+    const play = yield* HtmlPlay.make(ProjectOverviewPage, {
+      ...props,
+      editing: true,
+    });
 
-    yield* play.click(Locator.attr("id", "edit-project-btn"));
     yield* play.type(HtmlLocator.label("Note"), Str.repeat("x", 5001));
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play.expect(Locator.text("Use 5000 characters or fewer")).toExist();

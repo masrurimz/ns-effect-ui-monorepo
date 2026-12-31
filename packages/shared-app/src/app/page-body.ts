@@ -1,8 +1,7 @@
 import type { ProjectSummary } from "@ns-effect-ui/domain";
-import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
 import * as Predicate from "effect/Predicate";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -39,50 +38,12 @@ import type { TaskView } from "../pages/tasks/index.ts";
 import { WorkspaceSettingsPageNoDeps } from "../pages/workspace-settings/index.ts";
 import type { DeviceModel } from "../shared/device/index.ts";
 import { AppRoute } from "../shared/routes/index.ts";
-import {
-  LoadFailedCard,
-  LoadingRows,
-  NotFoundBody,
-  Page,
-} from "../shared/ui/blocks/index.ts";
 import { AppMessageSchema } from "./app-schema.ts";
 import type { AppMessage, AppModel } from "./app-schema.ts";
 import { authPage } from "./auth-page.ts";
 import { loadFailed } from "./load-failed.ts";
 import { notFoundBody } from "./not-found-page.ts";
-
-const projectGate = <R>(
-  h: Html.H<AppMessage>,
-  projects: AsyncResult.AsyncResult<readonly ProjectSummary[], unknown>,
-  projectId: string,
-  render: () => View.Content<AppMessage, R>
-): View.Content<AppMessage, R> =>
-  AsyncResult.match(projects, {
-    onFailure: () =>
-      h.div.children(
-        Page(h, { title: "Project" }).children(
-          LoadFailedCard(h, {
-            onRetry: AppMessageSchema.RequestedReload(),
-            title: "Could not load the project",
-          })
-        )
-      ),
-    onInitial: () =>
-      h.div.children(
-        Page(h, { title: "Project" }).children(
-          LoadingRows(h, "Loading project")
-        )
-      ),
-    onSuccess: ({ value }) =>
-      Arr.some(value, (project) => project.id === projectId)
-        ? render()
-        : NotFoundBody(h, {
-            onHome: AppMessageSchema.Navigated({
-              page: "Home",
-              travel: false,
-            }),
-          }),
-  });
+import { projectGate } from "./project-gate.ts";
 
 const taskViewFor = (view: string): TaskView =>
   Match.value(view).pipe(
@@ -138,6 +99,10 @@ const tasksPage = (
     },
   });
 
+interface ProjectRoute {
+  readonly params: { readonly projectId: string };
+}
+
 const shellBodyFor = (
   h: Html.H<AppMessage>,
   model: AppModel,
@@ -175,6 +140,53 @@ const shellBodyFor = (
   ) =>
     shell(
       tasksPage(h, model, device, view, composerOpen, tenantId, selectedTaskId)
+    );
+
+  const invoicesPage = (r: ProjectRoute, adding: boolean) =>
+    shell(
+      projectGate(h, projects, r.params.projectId, () =>
+        InvoicesPageNoDeps(h, {
+          fallback,
+          key: AppRoute.printPath(
+            AppRoute.ProjectMoneyInvoices({ params: r.params })
+          ),
+          onEmit: {
+            ClosedForm: () =>
+              AppMessageSchema.ClosedProjectForm({
+                page: "ProjectMoneyInvoices",
+                projectId: r.params.projectId,
+              }),
+            RequestedHome: () =>
+              AppMessageSchema.Navigated({ page: "Home", travel: false }),
+          },
+          props: { adding, projectId: r.params.projectId, tenantId },
+        })
+      )
+    );
+
+  const overviewPage = (r: ProjectRoute, editing: boolean) =>
+    shell(
+      projectGate(h, projects, r.params.projectId, () =>
+        ProjectOverviewPageNoDeps(h, {
+          fallback,
+          key: AppRoute.printPath(
+            AppRoute.ProjectOverview({ params: r.params })
+          ),
+          onEmit: {
+            ClosedForm: () =>
+              AppMessageSchema.ClosedProjectForm({
+                page: "ProjectOverview",
+                projectId: r.params.projectId,
+              }),
+            Archived: () =>
+              AppMessageSchema.Navigated({
+                page: "Projects",
+                travel: false,
+              }),
+          },
+          props: { editing, projectId: r.params.projectId, tenantId },
+        })
+      )
     );
 
   return AppRoute.match(route, {
@@ -265,6 +277,8 @@ const shellBodyFor = (
           props: { section: "people" },
         })
       ),
+    EditProject: (r) => overviewPage(r, true),
+    NewInvoice: (r) => invoicesPage(r, true),
     NewProject: (r) =>
       shell(
         ProjectNewPageNoDeps(h, {
@@ -302,23 +316,7 @@ const shellBodyFor = (
           })
         )
       ),
-    ProjectMoneyInvoices: (r) =>
-      shell(
-        projectGate(h, projects, r.params.projectId, () =>
-          InvoicesPageNoDeps(h, {
-            fallback,
-            key: AppRoute.printPath(r),
-            onEmit: {
-              RequestedHome: () =>
-                AppMessageSchema.Navigated({ page: "Home", travel: false }),
-            },
-            props: {
-              projectId: r.params.projectId,
-              tenantId,
-            },
-          })
-        )
-      ),
+    ProjectMoneyInvoices: (r) => invoicesPage(r, false),
     ProjectMoneyReportsMonthly: (r) =>
       shell(
         projectGate(h, projects, r.params.projectId, () =>
@@ -372,23 +370,7 @@ const shellBodyFor = (
           })
         )
       ),
-    ProjectOverview: (r) =>
-      shell(
-        projectGate(h, projects, r.params.projectId, () =>
-          ProjectOverviewPageNoDeps(h, {
-            fallback,
-            key: AppRoute.printPath(r),
-            onEmit: {
-              Archived: () =>
-                AppMessageSchema.Navigated({
-                  page: "Projects",
-                  travel: false,
-                }),
-            },
-            props: { projectId: r.params.projectId, tenantId },
-          })
-        )
-      ),
+    ProjectOverview: (r) => overviewPage(r, false),
     ProjectPlanBoard: (r) =>
       shell(
         projectGate(h, projects, r.params.projectId, () =>

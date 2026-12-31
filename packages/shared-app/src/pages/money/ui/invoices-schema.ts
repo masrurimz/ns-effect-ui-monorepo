@@ -65,7 +65,6 @@ export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
   DecisionSucceeded: {},
   DecisionConfirmed: {},
   LeftField: { name: InvoiceFieldNameSchema },
-  OpenedAdd: {},
   OpenedCloseAdd: {},
   PickedCategory: { value: Schema.String },
   PickedSupplier: { value: Schema.String },
@@ -103,7 +102,6 @@ export const InvoicesPageModelSchema = Schema.Struct({
   picker: Schema.Struct({
     categoryOpen: Schema.Boolean,
     filterOpen: Schema.Boolean,
-    showForm: Schema.Boolean,
     supplierOpen: Schema.Boolean,
     supplierQuery: Schema.String,
   }),

@@ -215,6 +215,13 @@ const AppRootNoDeps = Html.component({
         TriggerHaptic.make({ style: "warning" })
       ),
 
+    ClosedProjectForm: ($, { page, projectId }) =>
+      $.run(
+        AppNavigation[page]
+          .replace({ params: { projectId } })
+          .pipe(Command.asNoop)
+      ),
+
     ClosedTaskDetail: ($, { view }) => {
       const replace = Match.value(view).pipe(
         Match.when("all", () => AppNavigation.TasksAll.replace(undefined)),

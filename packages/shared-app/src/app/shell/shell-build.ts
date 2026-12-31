@@ -24,6 +24,7 @@ import type {
 } from "../../shared/ui/blocks/index.ts";
 import { openTarget, resolveNav } from "../navigation/nav-model.ts";
 import type { ResolvedNav } from "../navigation/nav-model.ts";
+import { formTitles } from "../navigation/page-title.ts";
 import type { ShellBranchState } from "../navigation/shell-view.ts";
 import {
   hrefForPage,
@@ -155,7 +156,8 @@ const phoneBarFor = (
   branchState: ShellBranchState,
   identity: ShellIdentity
 ): PhoneBarOptions<AppShellMessage, AppPage> => {
-  const isNewTaskRoute = Predicate.isTagged("NewTask")(props.route);
+  const formTitle = formTitles[props.route._tag];
+  const projectId = projectIdOf(props.route);
   const { parents } = resolved;
   const outer = Option.getOrUndefined(Arr.get(parents, 0));
   const inner = Option.getOrUndefined(Arr.get(parents, 1));
@@ -174,9 +176,16 @@ const phoneBarFor = (
   let place: PhoneBarOptions<AppShellMessage, AppPage>["place"];
   let up: PhoneBarOptions<AppShellMessage, AppPage>["up"] = spaceUp;
 
-  if (isNewTaskRoute) {
-    place = { current: "New task", hue, tile: null };
-    up = { href: "/tasks/today", label: "Tasks", page: "TasksToday" };
+  if (formTitle !== undefined) {
+    place = { current: formTitle, hue, tile: null };
+    up = Predicate.isTagged("NewTask")(props.route)
+      ? { href: "/tasks/today", label: "Tasks", page: "TasksToday" }
+      : {
+          href: hrefForPage(page, projectId),
+          label: resolved.current.label,
+          page,
+          projectId,
+        };
   } else if (outer !== undefined && inner !== undefined) {
     const upTarget = openTarget(outer);
 
@@ -197,17 +206,15 @@ const phoneBarFor = (
   return {
     accountHref: "/account",
     accountPage: "Account",
-    formOnly: isNewTaskRoute,
+    formOnly: formTitle !== undefined,
     messages: shellMessages,
     place,
     showNewTask:
-      (page === "Home" ||
-        page === "TasksAll" ||
-        page === "TasksDone" ||
-        page === "TasksToday" ||
-        page === "TasksUpcoming") &&
-      !isNewTaskRoute &&
-      !Predicate.isTagged("TaskDetail")(props.route),
+      page === "Home" ||
+      page === "TasksAll" ||
+      page === "TasksDone" ||
+      page === "TasksToday" ||
+      page === "TasksUpcoming",
     tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
     tabsLabel: `${resolved.space.kind} pages`,
     up,

@@ -13,7 +13,6 @@ import {
   PickerCombobox,
   PickerSelect,
   pickerSurface,
-  SectionTitle,
   TextField,
 } from "../../../shared/ui/blocks/index.ts";
 import { InvoicesPageMessageSchema } from "./invoices-schema.ts";
@@ -52,7 +51,6 @@ export const InvoiceForm = (
   };
 
   return h.div.class("flex flex-col gap-4 p-4").children(
-    SectionTitle(h, "Add invoice"),
     Form(h, {
       onEmit: {
         Submitted: () => InvoicesPageMessageSchema.SubmittedInvoice(),

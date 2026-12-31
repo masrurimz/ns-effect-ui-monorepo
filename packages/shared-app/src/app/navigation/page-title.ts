@@ -15,7 +15,9 @@ const bareRouteTags = new Set([
   "VerifyEmail",
 ]);
 
-const formTitles: Partial<Record<RouteTag, string>> = {
+export const formTitles: Partial<Record<RouteTag, string>> = {
+  EditProject: "Edit project",
+  NewInvoice: "Add invoice",
   NewProject: "New project",
   NewTask: "New task",
   TaskDetail: "Task",

@@ -342,6 +342,8 @@ export const pageOf = (tag: string): AppPage | null =>
 
 export const projectIdOf = (route: AppRouteValue): string | undefined =>
   Match.value(route).pipe(
+    Match.when(Predicate.isTagged("EditProject"), (r) => r.params.projectId),
+    Match.when(Predicate.isTagged("NewInvoice"), (r) => r.params.projectId),
     Match.when(Predicate.isTagged("ProjectFiles"), (r) => r.params.projectId),
     Match.when(
       Predicate.isTagged("ProjectMoneyInvoices"),
@@ -377,6 +379,14 @@ export const projectIdOf = (route: AppRouteValue): string | undefined =>
 
 export const menuPageOf = (route: AppRouteValue): AppPage | null =>
   Match.value(route).pipe(
+    Match.when(
+      Predicate.isTagged("EditProject"),
+      () => "ProjectOverview" as const
+    ),
+    Match.when(
+      Predicate.isTagged("NewInvoice"),
+      () => "ProjectMoneyInvoices" as const
+    ),
     Match.when(Predicate.isTagged("NewProject"), () => "Projects" as const),
     Match.when(Predicate.isTagged("TaskDetail"), ({ params }) =>
       Match.value(params.view).pipe(

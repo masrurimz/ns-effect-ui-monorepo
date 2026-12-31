@@ -1,4 +1,4 @@
-import type { ProjectSummary, Task } from "@ns-effect-ui/domain";
+import type { MoneySummary, ProjectSummary, Task } from "@ns-effect-ui/domain";
 import { DateTime, Order } from "effect";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -9,7 +9,7 @@ import { Html } from "effect/ui/html";
 import { ChevronRight, ReceiptText, Wallet } from "lucide";
 
 import { Badge } from "#ui/badge";
-import { Button } from "#ui/button";
+import { Button, ButtonLink } from "#ui/button";
 import { Card } from "#ui/card";
 import { Skeleton } from "#ui/skeleton";
 
@@ -32,6 +32,7 @@ import {
   ConfirmDialog,
   formatDueDate,
   GroupedSeparator,
+  LoadingRows,
   LucideIcon,
   Page,
   ProgressCard,
@@ -46,7 +47,6 @@ export const ProjectOverviewPageMessageSchema = UiSchema.TaggedEnum({
   ArchiveFailed: {},
   Archived: {},
   EditCancelled: {},
-  EditClicked: {},
   Retried: {},
   SaveFailed: {},
   Saved: {},
@@ -55,6 +55,7 @@ export const ProjectOverviewPageMessageSchema = UiSchema.TaggedEnum({
 
 export const ProjectOverviewPageEventsSchema = UiSchema.TaggedEnum({
   Archived: {},
+  ClosedForm: {},
 });
 
 const rowLook =
@@ -76,18 +77,61 @@ const findProject = (
     )
   );
 
+const editBody = (
+  h: Html.H<typeof ProjectOverviewPageMessageSchema.Type>,
+  project: ProjectSummary,
+  options: {
+    readonly failure: string;
+    readonly money: MoneySummary | null;
+    readonly saving: boolean;
+    readonly waiting: boolean;
+  }
+) => {
+  if (options.waiting) {
+    return Page(h, {
+      eyebrow: project.name,
+      title: "Edit project",
+    }).children(LoadingRows(h, "Loading project…"));
+  }
+
+  return Page(h, { eyebrow: project.name, title: "Edit project" }).children(
+    ProjectForm(h, {
+      key: `edit-${project.id}`,
+      onEmit: {
+        Cancelled: () => ProjectOverviewPageMessageSchema.EditCancelled(),
+        Submitted: ({ draft }) =>
+          ProjectOverviewPageMessageSchema.Submitted({ draft }),
+      },
+      props: {
+        draft: {
+          budget: options.money?.budget ?? null,
+          endsOn: project.endsOn,
+          hue: project.hue,
+          name: project.name,
+          note: project.note,
+          startsOn: project.startsOn,
+        },
+        failure: options.failure,
+        saving: options.saving,
+        showBudget: options.money !== null,
+        submitLabel: "Save changes",
+      },
+    })
+  );
+};
+
 export const ProjectOverviewPageNoDeps = Html.component({
   events: ProjectOverviewPageEventsSchema,
   message: ProjectOverviewPageMessageSchema,
   model: Schema.Struct({
     archiving: Schema.Boolean,
     confirmingArchive: Schema.Boolean,
-    editing: Schema.Boolean,
     failure: Schema.String,
     saving: Schema.Boolean,
   }),
   name: "ProjectOverviewPage",
   props: Schema.Struct({
+    editing: Schema.Boolean,
     projectId: Schema.String,
     tenantId: Schema.String,
   }),
@@ -120,7 +164,6 @@ export const ProjectOverviewPageNoDeps = Html.component({
   init: () => ({
     archiving: false,
     confirmingArchive: false,
-    editing: false,
     failure: "",
     saving: false,
   }),
@@ -150,15 +193,20 @@ export const ProjectOverviewPageNoDeps = Html.component({
       $.evolve({ archiving: false, confirmingArchive: false }).emit(
         ProjectOverviewPageEventsSchema.Archived()
       ),
-    EditCancelled: ($) => $.evolve({ editing: false, failure: "" }),
-    EditClicked: ($) => $.evolve({ editing: true, failure: "" }),
+    EditCancelled: ($) =>
+      $.evolve({ failure: "" }).emit(
+        ProjectOverviewPageEventsSchema.ClosedForm()
+      ),
     Retried: ($) => $.run(RefreshProjectsCommand.make()),
     SaveFailed: ($) =>
       $.evolve({
         failure: "Could not save the project. Try again.",
         saving: false,
       }),
-    Saved: ($) => $.evolve({ editing: false, saving: false }),
+    Saved: ($) =>
+      $.evolve({ saving: false }).emit(
+        ProjectOverviewPageEventsSchema.ClosedForm()
+      ),
     Submitted: ($, { draft }) => {
       const { budget, ...details } = draft;
       const id = $.props.projectId;
@@ -217,31 +265,13 @@ export const ProjectOverviewPageNoDeps = Html.component({
 
     const money = Option.getOrNull(AsyncResult.value(h.queries.money));
 
-    if (model.editing) {
-      return Page(h, { eyebrow: project.name, title: "Edit project" }).children(
-        ProjectForm(h, {
-          key: `edit-${project.id}`,
-          onEmit: {
-            Cancelled: () => ProjectOverviewPageMessageSchema.EditCancelled(),
-            Submitted: ({ draft }) =>
-              ProjectOverviewPageMessageSchema.Submitted({ draft }),
-          },
-          props: {
-            draft: {
-              budget: money?.budget ?? null,
-              endsOn: project.endsOn,
-              hue: project.hue,
-              name: project.name,
-              note: project.note,
-              startsOn: project.startsOn,
-            },
-            failure: model.failure,
-            saving: model.saving,
-            showBudget: money !== null,
-            submitLabel: "Save changes",
-          },
-        })
-      );
+    if (h.props.editing && project.can.update) {
+      return editBody(h, project, {
+        failure: model.failure,
+        money,
+        saving: model.saving,
+        waiting: project.can.money && AsyncResult.isInitial(h.queries.money),
+      });
     }
 
     const { timeZone } = h.reads.device;
@@ -297,8 +327,8 @@ export const ProjectOverviewPageNoDeps = Html.component({
       action:
         project.can.update &&
         (!project.can.money || !AsyncResult.isInitial(h.queries.money))
-          ? Button(h, {
-              onPress: ProjectOverviewPageMessageSchema.EditClicked(),
+          ? ButtonLink(h, {
+              href: AppRoute.EditProject.href({ params: { projectId } }),
               size: "touch",
               variant: "secondary",
             })

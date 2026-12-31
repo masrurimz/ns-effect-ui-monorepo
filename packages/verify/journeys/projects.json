@@ -1,69 +1,288 @@
 [
-  { "do": "goto", "path": "/" },
-  { "do": "click", "text": "Use a password" },
-  { "do": "click", "text": "Create an account" },
-  { "do": "fill", "label": "Name", "value": "Project Chair" },
-  { "do": "fill", "label": "Email", "value": "project-chair@example.com" },
-  { "do": "fill", "label": "Password", "value": "project-password-123" },
-  { "do": "click", "text": "Create account" },
-  { "do": "expect", "label": "New task details" },
-  { "do": "goto", "path": "/projects/new" },
-  { "do": "fill", "label": "Name", "value": "Rumah Lestari" },
-  { "do": "fill", "label": "Note", "value": "House renovation" },
-  { "do": "click", "text": "Create project" },
-  { "do": "expect", "text": "Overview" },
-  { "do": "expect", "text": "0% done" },
-  { "do": "shot", "name": "01-overview" },
+  {
+    "do": "goto",
+    "path": "/"
+  },
+  {
+    "do": "click",
+    "text": "Use a password"
+  },
+  {
+    "do": "click",
+    "text": "Create an account"
+  },
+  {
+    "do": "fill",
+    "label": "Name",
+    "value": "Project Chair"
+  },
+  {
+    "do": "fill",
+    "label": "Email",
+    "value": "project-chair@example.com"
+  },
+  {
+    "do": "fill",
+    "label": "Password",
+    "value": "project-password-123"
+  },
+  {
+    "do": "click",
+    "text": "Create account"
+  },
+  {
+    "do": "expect",
+    "label": "New task details"
+  },
+  {
+    "do": "goto",
+    "path": "/projects/new"
+  },
+  {
+    "do": "fill",
+    "label": "Name",
+    "value": "Rumah Lestari"
+  },
+  {
+    "do": "fill",
+    "label": "Note",
+    "value": "House renovation"
+  },
+  {
+    "do": "click",
+    "text": "Create project"
+  },
+  {
+    "do": "expect",
+    "text": "Overview"
+  },
+  {
+    "do": "expect",
+    "text": "0% done"
+  },
+  {
+    "do": "shot",
+    "name": "01-overview"
+  },
   {
     "do": "sql",
     "query": "SELECT o.name FROM projects p JOIN orgs o ON o.tenant_id = p.tenant_id AND o.id = p.org_id WHERE o.name = 'Rumah Lestari'",
     "equals": "Rumah Lestari"
   },
-  { "do": "click", "text": "Plan" },
-  { "do": "click", "text": "New task" },
-  { "do": "fill", "label": "Title", "value": "Order the lamps" },
-  { "do": "click", "text": "Add task" },
-  { "do": "expect", "text": "Order the lamps" },
-  { "do": "click", "label": "Move Order the lamps" },
-  { "do": "click", "text": "Doing" },
-  { "do": "shot", "name": "02-board" },
+  {
+    "do": "click",
+    "text": "Edit"
+  },
+  {
+    "do": "expect",
+    "text": "Edit project"
+  },
+  {
+    "do": "fill",
+    "label": "Note",
+    "value": "Roof first"
+  },
+  {
+    "do": "click",
+    "text": "Save changes"
+  },
+  {
+    "do": "expect",
+    "text": "0% done"
+  },
+  {
+    "do": "expect",
+    "text": "Roof first"
+  },
+  {
+    "do": "click",
+    "text": "Edit"
+  },
+  {
+    "do": "expect",
+    "text": "Edit project"
+  },
+  {
+    "do": "reload"
+  },
+  {
+    "do": "expect",
+    "text": "Edit project"
+  },
+  {
+    "do": "shot",
+    "name": "01b-edit"
+  },
+  {
+    "do": "click",
+    "text": "Cancel"
+  },
+  {
+    "do": "expect",
+    "text": "0% done"
+  },
+  {
+    "do": "sql",
+    "query": "SELECT p.note FROM projects p JOIN orgs o ON o.tenant_id = p.tenant_id AND o.id = p.org_id WHERE o.name = 'Rumah Lestari'",
+    "equals": "Roof first"
+  },
+  {
+    "do": "click",
+    "text": "Plan"
+  },
+  {
+    "do": "click",
+    "text": "New task"
+  },
+  {
+    "do": "fill",
+    "label": "Title",
+    "value": "Order the lamps"
+  },
+  {
+    "do": "click",
+    "text": "Add task"
+  },
+  {
+    "do": "expect",
+    "text": "Order the lamps"
+  },
+  {
+    "do": "click",
+    "label": "Move Order the lamps"
+  },
+  {
+    "do": "click",
+    "text": "Doing"
+  },
+  {
+    "do": "shot",
+    "name": "02-board"
+  },
   {
     "do": "sql",
     "query": "SELECT started_at IS NOT NULL AND NOT done FROM tasks WHERE title = 'Order the lamps'",
     "equals": "t"
   },
-  { "do": "click", "text": "Money" },
-  { "do": "click", "text": "Invoices" },
-  { "do": "click", "text": "Add invoice" },
-  { "do": "shot", "name": "03-invoice-form" },
-  { "do": "fill", "label": "Supplier", "value": "Toko Kita" },
-  { "do": "click", "label": "Add “Toko Kita” as a new supplier" },
-  { "do": "click", "label": "Category" },
-  { "do": "click", "label": "Category Materials" },
-  { "do": "fill", "label": "Amount (IDR)", "value": "1500000" },
-  { "do": "fill", "label": "Issued on", "value": "2026-12-30" },
-  { "do": "click", "text": "Save invoice" },
-  { "do": "expect", "text": "Invoice added." },
-  { "do": "shot", "name": "04-invoice-waiting" },
+  {
+    "do": "click",
+    "text": "Money"
+  },
+  {
+    "do": "click",
+    "text": "Invoices"
+  },
+  {
+    "do": "click",
+    "text": "Add invoice"
+  },
+  {
+    "do": "click",
+    "text": "Cancel"
+  },
+  {
+    "do": "expect",
+    "text": "No invoices yet"
+  },
+  {
+    "do": "click",
+    "text": "Add invoice"
+  },
+  {
+    "do": "shot",
+    "name": "03-invoice-form"
+  },
+  {
+    "do": "fill",
+    "label": "Supplier",
+    "value": "Toko Kita"
+  },
+  {
+    "do": "click",
+    "label": "Add “Toko Kita” as a new supplier"
+  },
+  {
+    "do": "click",
+    "label": "Category"
+  },
+  {
+    "do": "click",
+    "label": "Category Materials"
+  },
+  {
+    "do": "fill",
+    "label": "Amount (IDR)",
+    "value": "1500000"
+  },
+  {
+    "do": "fill",
+    "label": "Issued on",
+    "value": "2026-12-30"
+  },
+  {
+    "do": "click",
+    "text": "Save invoice"
+  },
+  {
+    "do": "expect",
+    "text": "Invoice added."
+  },
+  {
+    "do": "shot",
+    "name": "04-invoice-waiting"
+  },
   {
     "do": "sql",
     "query": "SELECT status FROM invoices WHERE supplier = 'Toko Kita'",
     "equals": "waiting"
   },
-  { "do": "click", "label": "Approve Toko Kita" },
-  { "do": "expect", "text": "Approve this invoice?" },
-  { "do": "shot", "name": "05-approve" },
-  { "do": "click", "text": "Approve invoice" },
-  { "do": "expect", "text": "Invoice decision saved." },
+  {
+    "do": "click",
+    "label": "Approve Toko Kita"
+  },
+  {
+    "do": "expect",
+    "text": "Approve this invoice?"
+  },
+  {
+    "do": "shot",
+    "name": "05-approve"
+  },
+  {
+    "do": "click",
+    "text": "Approve invoice"
+  },
+  {
+    "do": "expect",
+    "text": "Invoice decision saved."
+  },
   {
     "do": "sql",
     "query": "SELECT status FROM invoices WHERE supplier = 'Toko Kita'",
     "equals": "approved"
   },
-  { "do": "click", "text": "Summary" },
-  { "do": "shot", "name": "06-summary" },
-  { "do": "expect", "text": "IDR 1.500.000" },
-  { "do": "click", "text": "Files" },
-  { "do": "expect", "text": "No files yet" },
-  { "do": "shot", "name": "07-files" }
+  {
+    "do": "click",
+    "text": "Summary"
+  },
+  {
+    "do": "shot",
+    "name": "06-summary"
+  },
+  {
+    "do": "expect",
+    "text": "IDR 1.500.000"
+  },
+  {
+    "do": "click",
+    "text": "Files"
+  },
+  {
+    "do": "expect",
+    "text": "No files yet"
+  },
+  {
+    "do": "shot",
+    "name": "07-files"
+  }
 ]

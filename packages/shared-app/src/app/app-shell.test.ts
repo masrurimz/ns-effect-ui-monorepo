@@ -154,6 +154,36 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
       })
     );
 
+    it.effect("keeps only the bottom bar on form and detail pages", () =>
+      Effect.gen(function* test() {
+        viewport.emit(phoneViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+        const pills = Locator.attr("data-phonebar-tabs", "");
+
+        yield* signIn(play);
+
+        yield* goTo("/tasks/all");
+        yield* play.expect(pills).toExist();
+
+        yield* goTo("/tasks/all/t-1");
+        yield* play.expect(pills).toBeAbsent();
+        yield* play.expect(Locator.attr("aria-label", "Up to All")).toExist();
+
+        yield* goTo("/projects/new");
+        yield* play.expect(pills).toBeAbsent();
+        yield* play
+          .expect(Locator.attr("aria-label", "Up to All projects"))
+          .toExist();
+
+        yield* goTo("/tasks/new");
+        yield* play.expect(pills).toBeAbsent();
+        yield* play.expect(Locator.attr("aria-label", "Up to Tasks")).toExist();
+
+        yield* goTo("/tasks/all");
+        yield* play.expect(pills).toExist();
+      })
+    );
+
     it.effect("hides the phone bar when the keyboard shows", () =>
       Effect.gen(function* test() {
         viewport.emit(phoneViewport);

@@ -117,6 +117,7 @@ const InvoicesWithWatcherNoDeps = Html.component({
   model: Schema.Struct({}),
   name: "InvoicesWithWatcher",
   props: Schema.Struct({
+    adding: Schema.Boolean,
     projectId: Schema.String,
     tenantId: Schema.String,
   }),
@@ -131,7 +132,7 @@ const InvoicesWithWatcherNoDeps = Html.component({
       }),
       InvoicesPage(h, {
         key: "invoices",
-        props: { projectId: h.props.projectId, tenantId: h.props.tenantId },
+        props: h.props,
       })
     ),
 });
@@ -261,6 +262,7 @@ it.effect("invoices show decide buttons only when the server allows", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -280,6 +282,7 @@ it.effect("invoices show a loading shape", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -303,6 +306,7 @@ it.effect("invoices retry after a failed load", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -318,6 +322,7 @@ it.effect("invoices say so when there are none", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -332,6 +337,7 @@ it.effect("invoices hide money from people without access", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -353,6 +359,7 @@ it.effect("invoices ask before rejecting", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -379,6 +386,7 @@ it.effect("a refused decision is explained in words", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -406,6 +414,7 @@ it.effect("a double tap on Approve sends one decide request", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -442,6 +451,7 @@ it.effect("switching project never shows the old project's invoices", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });
@@ -449,7 +459,11 @@ it.effect("switching project never shows the old project's invoices", () => {
     yield* play.expect(Locator.text("Alpha Build")).toExist();
 
     yield* Effect.sync(() => {
-      play.root.setProps({ projectId: "p2", tenantId: "tenant-1" });
+      play.root.setProps({
+        adding: false,
+        projectId: "p2",
+        tenantId: "tenant-1",
+      });
     });
     yield* TestHost.settle;
 
@@ -475,6 +489,7 @@ it.effect(
 
     return Effect.gen(function* test() {
       const play = yield* HtmlPlay.make(InvoicesWithWatcher, {
+        adding: false,
         projectId: "p1",
         tenantId: "tenant-1",
       });
@@ -510,12 +525,12 @@ it.effect(
 
     return Effect.gen(function* test() {
       const play = yield* HtmlPlay.make(InvoicesWithWatcher, {
+        adding: true,
         projectId: "p1",
         tenantId: "tenant-1",
       });
 
       yield* play.expect(Locator.text("projects:0")).toExist();
-      yield* play.click(Locator.attr("id", "add-invoice-btn"));
       yield* play.type(HtmlLocator.label("Supplier"), "Toko Bangunan Jaya");
       yield* play.click(
         HtmlLocator.role("option", { name: "Supplier Toko Bangunan Jaya" })
@@ -524,7 +539,7 @@ it.effect(
       yield* play.type(HtmlLocator.label("Amount (IDR)"), "500000");
       yield* play.type(HtmlLocator.label("Issued on"), "2026-01-15");
       yield* play.click(Locator.attr("id", "submit-invoice-btn"));
-      yield* play.expect(Locator.text("Invoice added.")).toExist();
+      yield* TestHost.settle;
       assert.strictEqual(projectsLog.length, 2);
     }).pipe(Effect.provide(withProjectsLog(api, projectsLog)));
   }
@@ -541,11 +556,11 @@ it.effect(
 
     return Effect.gen(function* test() {
       const play = yield* HtmlPlay.make(InvoicesPage, {
+        adding: true,
         projectId: "p1",
         tenantId: "tenant-1",
       });
 
-      yield* play.click(Locator.attr("id", "add-invoice-from-empty-btn"));
       yield* play.type(HtmlLocator.label("Issued on"), "2026-01-15");
       yield* play.click(Locator.attr("id", "submit-invoice-btn"));
       yield* play.expect(Locator.text("Pick the issue date")).toBeAbsent();
@@ -563,11 +578,11 @@ it.effect("submitting with no category names the missing category", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
       projectId: "p1",
       tenantId: "tenant-1",
     });
 
-    yield* play.click(Locator.attr("id", "add-invoice-from-empty-btn"));
     yield* play.click(Locator.attr("id", "submit-invoice-btn"));
     yield* play
       .expect(
@@ -590,11 +605,11 @@ it.effect("the invoice form validates empty fields", () => {
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
       projectId: "p1",
       tenantId: "tenant-1",
     });
 
-    yield* play.click(Locator.attr("id", "add-invoice-from-empty-btn"));
     yield* play.click(Locator.attr("id", "submit-invoice-btn"));
     yield* play.expect(Locator.text("Enter the amount")).toExist();
     yield* play.expect(Locator.text("Pick a supplier")).toExist();
@@ -771,6 +786,7 @@ it.effect("reports hide money from people without access", () => {
 it.effect("the status filter opens and narrows the list", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
       projectId: "p1",
       tenantId: "tenant-1",
     });

@@ -15,6 +15,7 @@ const routes = {
   ChartsBars: Route.make("/charts/bars"),
   ChartsLines: Route.make("/charts/lines"),
   ChartsShares: Route.make("/charts/shares"),
+  EditProject: Route.make("/projects/:projectId/edit", projectParams),
   ForgotPassword: Route.make("/forgot-password"),
   Home: Route.make("/"),
   Invite: Route.make("/invite", {
@@ -22,6 +23,10 @@ const routes = {
   }),
   MembersInvites: Route.make("/members/invites"),
   MembersPeople: Route.make("/members/people"),
+  NewInvoice: Route.make(
+    "/projects/:projectId/money/invoices/new",
+    projectParams
+  ),
   NewProject: Route.make("/projects/new"),
   NewTask: Route.make("/tasks/new"),
   NotFound: Route.make("/*"),

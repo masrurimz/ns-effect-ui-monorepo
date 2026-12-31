@@ -126,7 +126,9 @@ export const Shell = <Msg, Page = string>(
     .children(
       options.body,
       barVisible
-        ? h.div.attr("aria-hidden", "true").class("h-29 shrink-0")
+        ? h.div
+            .attr("aria-hidden", "true")
+            .class(phoneBar.formOnly ? "h-16 shrink-0" : "h-29 shrink-0")
         : null
     );
 

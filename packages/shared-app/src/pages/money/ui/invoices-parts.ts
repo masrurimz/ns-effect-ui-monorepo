@@ -4,7 +4,7 @@ import * as Match from "effect/Match";
 import { FileText } from "lucide";
 
 import { Badge } from "#ui/badge";
-import { Button } from "#ui/button";
+import { Button, ButtonLink } from "#ui/button";
 import { Card } from "#ui/card";
 import {
   Empty,
@@ -140,7 +140,7 @@ export const invoiceRow = (
         : null
     );
 
-export const invoicesEmpty = (h: InvoicesPageH, canCreate: boolean) =>
+export const invoicesEmpty = (h: InvoicesPageH, addHref: string | null) =>
   Empty(h, { variant: "outline" }).children(
     EmptyHeader(h).children(
       EmptyMedia(h, { variant: "icon" }).children(
@@ -155,14 +155,11 @@ export const invoicesEmpty = (h: InvoicesPageH, canCreate: boolean) =>
       )
     ),
     EmptyContent(h).children(
-      canCreate
-        ? Button(h, {
-            onPress: InvoicesPageMessageSchema.OpenedAdd(),
-            size: "touch",
-          })
+      addHref === null
+        ? null
+        : ButtonLink(h, { href: addHref, size: "touch" })
             .id("add-invoice-from-empty-btn")
             .children("Add invoice")
-        : null
     )
   );
 

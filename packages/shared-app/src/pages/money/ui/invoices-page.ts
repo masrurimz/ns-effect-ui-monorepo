@@ -6,7 +6,7 @@ import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Plus } from "lucide";
 
-import { Button } from "#ui/button";
+import { ButtonLink } from "#ui/button";
 
 import {
   CreateInvoiceCommand,
@@ -20,6 +20,7 @@ import {
   isForbiddenFailure,
   isNotFoundFailure,
 } from "../../../shared/lib/rpc-failure.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import {
   ForbiddenBody,
   LoadFailedCard,
@@ -45,6 +46,7 @@ import type { InvoicesPageH } from "./invoices-schema.ts";
 import { decisionErrorText, invoiceCreateErrorText } from "./money-helpers.ts";
 
 export const InvoicesPageEventsSchema = UiSchema.TaggedEnum({
+  ClosedForm: {},
   RequestedHome: {},
 });
 
@@ -68,6 +70,7 @@ export const InvoicesPageNoDeps = Html.component({
   model: InvoicesPageModelSchema,
   name: "InvoicesPage",
   props: Schema.Struct({
+    adding: Schema.Boolean,
     projectId: Schema.String,
     tenantId: Schema.String,
   }),
@@ -100,7 +103,6 @@ export const InvoicesPageNoDeps = Html.component({
     picker: {
       categoryOpen: false,
       filterOpen: false,
-      showForm: false,
       supplierOpen: false,
       supplierQuery: "",
     },
@@ -169,9 +171,8 @@ export const InvoicesPageNoDeps = Html.component({
         error: "",
         form: blankInvoiceForm,
         notice: "Invoice added.",
-        picker: { ...$.model.picker, showForm: false },
         saving: false,
-      }),
+      }).emit(InvoicesPageEventsSchema.ClosedForm()),
     InvoiceFailed: ($, { reason }) =>
       $.evolve({
         error: reason,
@@ -179,13 +180,10 @@ export const InvoicesPageNoDeps = Html.component({
       }),
     LeftField: ($, { name }) =>
       $.evolve({ form: InvoiceFormValidation.blur($.model.form, name) }),
-    OpenedAdd: ($) =>
-      $.evolve({ picker: { ...$.model.picker, showForm: true } }),
     OpenedCloseAdd: ($) =>
-      $.evolve({
-        form: blankInvoiceForm,
-        picker: { ...$.model.picker, showForm: false },
-      }),
+      $.evolve({ error: "", form: blankInvoiceForm }).emit(
+        InvoicesPageEventsSchema.ClosedForm()
+      ),
     PickedCategory: ($, { value }) =>
       $.evolve({
         picker: { ...$.model.picker, categoryOpen: false },
@@ -278,6 +276,28 @@ export const InvoicesPageNoDeps = Html.component({
 
     const { device } = h.reads;
     const canCreate = summary?.canCreateInvoice === true;
+
+    const addHref = AppRoute.NewInvoice.href({
+      params: { projectId: h.props.projectId },
+    });
+
+    const errorLine = h.p
+      .attr("role", "alert")
+      .class("m-0 text-sm text-destructive empty:hidden")
+      .children(model.error === "" ? null : model.error);
+
+    if (
+      h.props.adding &&
+      (canCreate || AsyncResult.isInitial(h.queries.summary))
+    ) {
+      return Page(h, { eyebrow: "Money", title: "Add invoice" }).children(
+        errorLine,
+        canCreate
+          ? invoicesForm(h, model, { device, suppliers })
+          : LoadingRows(h, "Loading…")
+      );
+    }
+
     const forYou = Arr.filter(invoices, (invoice) => invoice.canDecide).length;
 
     const statuses = Arr.dedupe(Arr.map(invoices, (invoice) => invoice.status));
@@ -289,7 +309,7 @@ export const InvoicesPageNoDeps = Html.component({
 
     const list = () => {
       if (invoices.length === 0) {
-        return model.picker.showForm ? null : invoicesEmpty(h, canCreate);
+        return invoicesEmpty(h, canCreate ? addHref : null);
       }
 
       return filtered.length === 0
@@ -299,9 +319,9 @@ export const InvoicesPageNoDeps = Html.component({
 
     return Page(h, {
       action:
-        canCreate && !model.picker.showForm && invoices.length > 0
-          ? Button(h, {
-              onPress: InvoicesPageMessageSchema.OpenedAdd(),
+        canCreate && invoices.length > 0
+          ? ButtonLink(h, {
+              href: addHref,
               size: "touch",
               variant: "brand",
             })
@@ -315,17 +335,11 @@ export const InvoicesPageNoDeps = Html.component({
           : "Suppliers, amounts and decisions",
       title: "Invoices",
     }).children(
-      h.p
-        .attr("role", "alert")
-        .class("m-0 text-sm text-destructive empty:hidden")
-        .children(model.error === "" ? null : model.error),
+      errorLine,
       h.p
         .attr("role", "status")
         .class("m-0 text-sm text-muted-foreground empty:hidden")
         .children(model.notice === "" ? null : model.notice),
-      canCreate && model.picker.showForm
-        ? invoicesForm(h, model, { device, suppliers })
-        : null,
       statuses.length > 1
         ? h.div
             .class("flex flex-row")
