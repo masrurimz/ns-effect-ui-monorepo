@@ -327,7 +327,7 @@ export const PhoneBar = <Msg, Page = string>(
       barRow,
       ScrollEdge(h, {
         className: "bottom-full overflow-hidden rounded-b-dock",
-        variant: options.formOnly ? "fade" : "dock",
+        variant: pill === null ? "fade" : "dock",
       }),
       crumb
     );

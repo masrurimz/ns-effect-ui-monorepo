@@ -128,7 +128,11 @@ export const Shell = <Msg, Page = string>(
       barVisible
         ? h.div
             .attr("aria-hidden", "true")
-            .class(phoneBar.formOnly ? "h-16 shrink-0" : "h-29 shrink-0")
+            .class(
+              phoneBar.formOnly || phoneBar.tabs.length === 0
+                ? "h-16 shrink-0"
+                : "h-29 shrink-0"
+            )
         : null
     );
 
