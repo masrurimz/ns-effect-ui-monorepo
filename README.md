@@ -63,3 +63,5 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 10 boards (`bun forms/round-10.ts`): connected steps, filter search loading.
 
 - Round 11 boards (`bun forms/round-11.ts`): drill-down, conditional and advanced filters, saved views, roomy desktop steps, floating button back.
+
+- Round 12 boards (`bun forms/round-12.ts`): split filter search, steps straight on the panel, Back joined to the floating button, real pill shape.
