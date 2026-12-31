@@ -136,6 +136,7 @@ export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
   RequestedHome: {},
   RequestedOpenSupplier: {},
   Retried: {},
+  ReviewToggled: { id: Schema.String, open: Schema.Boolean },
   SubmittedInvoice: {},
   UpdatedSupplierQuery: { value: Schema.String },
 });
@@ -143,6 +144,17 @@ export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
 export type InvoicesPageMessage = typeof InvoicesPageMessageSchema.Type;
 
 export type InvoicesPageH = Html.H<InvoicesPageMessage>;
+
+const InvoiceReviewSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("automatic") }),
+  Schema.Struct({ id: Schema.String, kind: Schema.Literal("chosen") }),
+  Schema.Struct({ kind: Schema.Literal("closed") }),
+]);
+
+export type InvoiceReview = typeof InvoiceReviewSchema.Type;
+
+/** First load: the first decidable row is open until the user chooses otherwise. */
+export const automaticInvoiceReview: InvoiceReview = { kind: "automatic" };
 
 export const InvoicesPageModelSchema = Schema.Struct({
   deciding: Schema.Boolean,
@@ -167,6 +179,7 @@ export const InvoicesPageModelSchema = Schema.Struct({
     supplierOpen: Schema.Boolean,
     supplierQuery: Schema.String,
   }),
+  review: InvoiceReviewSchema,
   saving: Schema.Boolean,
 });
 

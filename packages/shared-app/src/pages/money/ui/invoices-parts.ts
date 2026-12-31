@@ -3,9 +3,7 @@ import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
 import { FileText } from "lucide";
 
-import { Badge } from "#ui/badge";
 import { Button, ButtonLink } from "#ui/button";
-import { Card } from "#ui/card";
 import {
   Empty,
   EmptyContent,
@@ -16,16 +14,10 @@ import {
 } from "#ui/empty";
 
 import type { DeviceModel } from "../../../shared/device/index.ts";
-import { formatIdr } from "../../../shared/lib/idr.ts";
 import {
-  ConfirmDialog,
   FilterBar,
   Filters,
-  formatDay,
-  formatDueDate,
-  GroupedSeparator,
   LucideIcon,
-  RowText,
 } from "../../../shared/ui/blocks/index.ts";
 import type {
   FilterDefinition,
@@ -45,103 +37,8 @@ export const statusLabel = (status: InvoiceSummary["status"]): string =>
     Match.orElse(() => "Rejected")
   );
 
-const statusVariant = (
-  status: InvoiceSummary["status"]
-): "default" | "secondary" | "destructive" =>
-  Match.value(status).pipe(
-    Match.when("approved", () => "secondary" as const),
-    Match.when("rejected", () => "destructive" as const),
-    Match.orElse(() => "default" as const)
-  );
-
 export const categoryLabel = (category: InvoiceSummary["category"]): string =>
   category === "materials" ? "Materials" : "Labour";
-
-const decisionDialog = (
-  h: InvoicesPageH,
-  invoice: InvoiceSummary,
-  model: InvoicesPageModel,
-  decision: "approved" | "rejected"
-) => {
-  const approve = decision === "approved";
-  const verb = approve ? "approve" : "reject";
-  const pending = model.pendingDecision;
-
-  return ConfirmDialog(h, {
-    confirmLabel: approve ? "Approve invoice" : "Reject invoice",
-    description: approve
-      ? `${formatIdr(invoice.amount)} to ${invoice.supplier} counts toward the spent total.`
-      : `${formatIdr(invoice.amount)} to ${invoice.supplier} will not count toward the spent total.`,
-    destructive: !approve,
-    id: `${verb}-invoice-${invoice.id}`,
-    onCancel: InvoicesPageMessageSchema.CancelDecision(),
-    onConfirm: InvoicesPageMessageSchema.DecisionConfirmed(),
-    onOpen: InvoicesPageMessageSchema.DecisionClicked({
-      decision,
-      id: invoice.id,
-    }),
-    open: pending?.id === invoice.id && pending.decision === decision,
-    saving: model.deciding,
-    title: approve ? "Approve this invoice?" : "Reject this invoice?",
-    trigger: Button(h, {
-      size: "touch",
-      variant: approve ? "brand" : "ghost",
-    })
-      .id(`${verb}-invoice-${invoice.id}`)
-      .attr(
-        "aria-label",
-        `${approve ? "Approve" : "Reject"} ${invoice.supplier}`
-      )
-      .children(approve ? "Approve" : "Reject"),
-  });
-};
-
-const invoiceDetail = (invoice: InvoiceSummary, timeZone: string): string =>
-  invoice.decidedAt === null
-    ? `${categoryLabel(invoice.category)} · ${formatDay(invoice.issuedOn)}`
-    : `${categoryLabel(invoice.category)} · ${statusLabel(invoice.status)} by ${invoice.decidedBy ?? "someone"}, ${formatDueDate(invoice.decidedAt, timeZone)}`;
-
-export const invoiceRow = (
-  h: InvoicesPageH,
-  invoice: InvoiceSummary,
-  model: InvoicesPageModel,
-  timeZone: string
-) =>
-  h.div
-    .key(invoice.id)
-    .class(
-      "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5"
-    )
-    .children(
-      h.div.class("min-w-0 flex-1").children(
-        RowText(h, {
-          detail: invoiceDetail(invoice, timeZone),
-          title: invoice.supplier,
-        })
-      ),
-      h.div
-        .class(
-          "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3"
-        )
-        .children(
-          h.span
-            .class("text-base font-semibold text-foreground tabular-nums")
-            .children(formatIdr(invoice.amount)),
-          invoice.canDecide
-            ? null
-            : Badge(h, { variant: statusVariant(invoice.status) }).children(
-                statusLabel(invoice.status)
-              )
-        ),
-      invoice.canDecide
-        ? h.div
-            .class("flex w-full shrink-0 flex-row justify-end gap-2 sm:w-auto")
-            .children(
-              decisionDialog(h, invoice, model, "rejected"),
-              decisionDialog(h, invoice, model, "approved")
-            )
-        : null
-    );
 
 export const invoicesEmpty = (h: InvoicesPageH, addHref: string | null) =>
   Empty(h, { variant: "outline" }).children(
@@ -164,19 +61,6 @@ export const invoicesEmpty = (h: InvoicesPageH, addHref: string | null) =>
             .id("add-invoice-from-empty-btn")
             .children("Add invoice")
     )
-  );
-
-export const invoicesList = (
-  h: InvoicesPageH,
-  model: InvoicesPageModel,
-  filtered: readonly InvoiceSummary[],
-  timeZone: string
-) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(filtered, (invoice, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      invoiceRow(h, invoice, model, timeZone),
-    ])
   );
 
 export const invoicesFilterEmpty = (h: InvoicesPageH) =>

@@ -6,7 +6,6 @@ import { Form } from "effect/ui/kit";
 import { MailWarning } from "lucide";
 
 import { Button } from "#ui/button";
-import { Card } from "#ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "#ui/empty";
 import { Skeleton } from "#ui/skeleton";
 
@@ -15,13 +14,12 @@ import {
   FormActions,
   FormActionsSpacer,
   FormCard,
-  GroupedSeparator,
+  ListCard,
+  ListRow,
   LucideIcon,
   PersonAvatar,
   PickerSelect,
   roleLabel,
-  RowText,
-  SectionTitle,
   TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
@@ -160,26 +158,16 @@ export const MembersCard = (
   h: Html.H<MembersPageMessage>,
   members: readonly MemberRow[]
 ) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(members, (member, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      h.div
-        .key(member.userId)
-        .class(
-          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-        )
-        .children(
-          PersonAvatar(h, { id: member.userId, name: member.name }),
-          RowText(h, {
-            detail: member.name === member.email ? null : member.email,
-            title: member.name,
-          }),
-          h.p
-            .class("m-0 shrink-0 text-sm text-muted-foreground")
-            .children(roleLabel(member.roleKey))
-        ),
-    ])
-  );
+  ListCard(h, {
+    rows: Arr.map(members, (member) =>
+      ListRow(h, {
+        detail: member.name === member.email ? undefined : member.email,
+        eyebrow: roleLabel(member.roleKey),
+        leading: PersonAvatar(h, { id: member.userId, name: member.name }),
+        title: member.name,
+      }).key(member.userId)
+    ),
+  });
 
 export const PendingCard = (
   h: Html.H<MembersPageMessage>,
@@ -187,103 +175,88 @@ export const PendingCard = (
   pending: readonly PendingRow[],
   showPlace: boolean
 ) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(pending, (invite, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      h.div
-        .key(invite.id)
-        .class(
-          "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-        )
-        .children(
-          PersonAvatar(h, { id: invite.id, name: invite.email }),
-          RowText(h, {
-            detail: showPlace
-              ? `${roleLabel(invite.roleKey)} · ${invite.place}`
-              : roleLabel(invite.roleKey),
-            title: invite.email,
+  ListCard(h, {
+    count: pending.length,
+    rows: Arr.map(pending, (invite) =>
+      ListRow(h, {
+        detail: showPlace ? invite.place : undefined,
+        eyebrow: roleLabel(invite.roleKey),
+        leading: PersonAvatar(h, { id: invite.id, name: invite.email }),
+        title: invite.email,
+        trailing: ConfirmDialog(h, {
+          confirmLabel: "Revoke invite",
+          description: `${invite.email} will no longer be invited.`,
+          id: `revoke-invite-${invite.id}`,
+          onCancel: MembersMessageSchema.CancelRevoke(),
+          onConfirm: MembersMessageSchema.RevokeConfirmed({
+            id: invite.id,
           }),
-          ConfirmDialog(h, {
-            confirmLabel: "Revoke invite",
-            description: `${invite.email} will no longer be invited.`,
-            id: `revoke-invite-${invite.id}`,
-            onCancel: MembersMessageSchema.CancelRevoke(),
-            onConfirm: MembersMessageSchema.RevokeConfirmed({
-              id: invite.id,
-            }),
-            onOpen: MembersMessageSchema.ClickedRevoke({ id: invite.id }),
-            open: model.confirmingRevokeId === invite.id,
-            saving: model.revoking,
-            title: "Revoke this invite?",
-            trigger: Button(h, {
-              size: "touch",
-              variant: "brand",
-            })
-              .id(`revoke-invite-${invite.id}`)
-              .attr("aria-label", `Revoke invite for ${invite.email}`)
-              .children("Revoke"),
+          onOpen: MembersMessageSchema.ClickedRevoke({ id: invite.id }),
+          open: model.confirmingRevokeId === invite.id,
+          saving: model.revoking,
+          title: "Revoke this invite?",
+          trigger: Button(h, {
+            size: "bar",
+            variant: "brand",
           })
-        ),
-    ])
-  );
+            .id(`revoke-invite-${invite.id}`)
+            .attr("aria-label", `Revoke invite for ${invite.email}`)
+            .children("Revoke"),
+        }),
+      }).key(invite.id)
+    ),
+    title: "Waiting",
+  });
 
 export const ConfirmEmailCard = (h: Html.H<MembersPageMessage>) =>
-  Card(h, { size: "list" }).children(
-    h.div
-      .class(
-        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-      )
-      .children(
-        LucideIcon(h, {
+  ListCard(h, {
+    rows: [
+      ListRow(h, {
+        detail: "We sent a link to your inbox",
+        leading: LucideIcon(h, {
           class: "size-5 shrink-0 text-destructive",
           icon: MailWarning,
         }),
-        RowText(h, {
-          detail: "We sent a link to your inbox",
-          title: "Confirm your email to invite people.",
-        }),
-        Button(h, {
+        title: "Confirm your email to invite people.",
+        trailing: Button(h, {
           onPress: MembersMessageSchema.ClickedResend(),
           size: "touch",
           variant: "secondary",
         })
           .id("resend-confirmation-btn")
-          .children("Resend")
-      )
-  );
+          .children("Resend"),
+      }),
+    ],
+  });
 
 export const MembersFailedState = (h: Html.H<MembersPageMessage>) =>
-  Card(h, { size: "list" }).children(
-    h.div
-      .class(
-        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-      )
-      .children(
-        RowText(h, {
-          detail: "Try again in a moment.",
-          title: "Could not load members.",
-        }),
-        Button(h, {
+  ListCard(h, {
+    rows: [
+      ListRow(h, {
+        detail: "Try again in a moment.",
+        title: "Could not load members.",
+        trailing: Button(h, {
           onPress: MembersMessageSchema.Retried(),
           size: "touch",
           variant: "secondary",
         })
           .id("retry-members-btn")
-          .children("Retry")
-      )
-  );
+          .children("Retry"),
+      }),
+    ],
+  });
 
 export const MembersLoadingState = (h: Html.H<MembersPageMessage>) =>
-  Card(h, { size: "list" }).children(
-    Arr.map(Arr.make(3), () =>
+  ListCard(h, {
+    rows: Arr.map(Arr.make(3), () =>
       h.div
-        .class("flex min-h-15 min-w-0 flex-row items-center gap-3 px-4 py-2")
+        .class("flex items-center gap-3 px-3.5 py-3")
         .children(
           Skeleton(h, { class: "size-10", shape: "circle" }),
           Skeleton(h, { class: "h-5 w-40" })
         )
-    )
-  );
+    ),
+  });
 
 export const MembersEmptyState = (h: Html.H<MembersPageMessage>) =>
   Empty(h, { variant: "outline" }).children(
@@ -296,18 +269,14 @@ export const MembersEmptyState = (h: Html.H<MembersPageMessage>) =>
   );
 
 export const MembersNoInviteState = (h: Html.H<MembersPageMessage>) =>
-  Card(h, { size: "list" }).children(
-    h.div
-      .class(
-        "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-      )
-      .children(
-        RowText(h, {
-          detail: "Only people who can invite can add members.",
-          title: "You cannot invite people.",
-        })
-      )
-  );
+  ListCard(h, {
+    rows: [
+      ListRow(h, {
+        detail: "Only people who can invite can add members.",
+        title: "You cannot invite people.",
+      }),
+    ],
+  });
 
 export const MembersStatusSections = (
   h: Html.H<MembersPageMessage>,
@@ -354,12 +323,7 @@ export const MembersInviteSections = (
     sections.showForm ? InviteFormCard(h, options) : null,
     sections.showConfirm ? ConfirmEmailCard(h) : null,
     sections.showPending
-      ? h.section
-          .class("flex flex-col gap-2.5")
-          .children(
-            SectionTitle(h, "Waiting"),
-            PendingCard(h, model, pending, sections.showPlace)
-          )
+      ? PendingCard(h, model, pending, sections.showPlace)
       : null,
   ];
 };

@@ -14,6 +14,7 @@ const base =
 const variants = {
   default: "bg-primary text-primary-foreground hover:bg-primary/85",
   secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+  track: "bg-track text-foreground hover:bg-accent dark:bg-secondary",
   outline: "border-input bg-card text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
   ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
   "brand-text": "text-brand hover:bg-accent hover:text-brand-soft-foreground",
@@ -53,6 +54,8 @@ const sizes = {
   "phone-group": "h-14 px-5 text-sm font-bold squircle rounded-action " +
     "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-5",
   bar: "h-9 rounded-xl px-3.5 text-sm font-semibold squircle [&_svg]:size-4",
+  decision: "h-11 rounded-xl px-3.5 text-[14.5px] leading-5 font-semibold squircle [&_svg]:size-[17px]",
+  "decision-sm": "h-9 rounded-lg px-3.5 text-[13.5px] leading-5 font-semibold squircle [&_svg]:size-4",
   "filter-trigger": "h-9 rounded-[12px] px-3.5 text-sm font-semibold squircle [&_svg]:size-4",
   "menu-row": "h-[31px] min-h-0 justify-start rounded-[10px] px-2.5 text-[13.5px] leading-5",
   header: "h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
@@ -68,6 +71,7 @@ const sizes = {
   "touch-row-child": "h-auto min-h-15 px-4 py-2 ps-10 text-base leading-snug [&_svg]:size-5",
   "panel-back": "h-7 min-h-11 justify-start rounded-sm px-0 text-xs",
   "row-trigger": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto min-h-0 w-full min-w-0 justify-between gap-2.5 border-0 px-0 py-0 text-start text-base leading-[22px] whitespace-normal active:scale-100 [&_svg]:size-[18px]!",
+  "list-row": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto min-h-0 w-full min-w-0 justify-between gap-3 border-0 px-0 py-0 text-start whitespace-normal active:scale-100",
   "date-trigger": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto w-full min-w-0 border-0 rounded-sm px-0 py-0 text-start text-base leading-[22px] font-semibold whitespace-normal [&_svg]:size-[18px]!",
   "date-trigger-hero": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto w-full min-w-0 border-0 rounded-sm px-0 py-0 text-start text-hero leading-8 font-bold tracking-[-0.025em] whitespace-normal [&_svg]:size-[18px]!",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",

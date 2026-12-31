@@ -21,6 +21,7 @@ import { FiltersSection } from "./sections/filters.ts";
 import { FormActionsSection } from "./sections/form-actions.ts";
 import { FormRowsSection } from "./sections/form-rows.ts";
 import { KitBasicsSection } from "./sections/kit-basics.ts";
+import { ListRowsSection } from "./sections/list-rows.ts";
 import { StepsSection } from "./sections/steps.ts";
 
 const sectionIds = [
@@ -30,6 +31,7 @@ const sectionIds = [
   "steps",
   "filters",
   "basics",
+  "list-rows",
 ] as const;
 
 type SectionId = (typeof sectionIds)[number];
@@ -43,6 +45,7 @@ const sectionLabels: Readonly<Record<SectionId, string>> = {
   basics: "Basics",
   filters: "Filters",
   steps: "Steps",
+  "list-rows": "List rows",
 };
 
 const hues = ["violet", "blue", "honey", "indigo", "plum", "slate"] as const;
@@ -146,6 +149,10 @@ const sections = [
   {
     id: "basics",
     render: (h: Html.H<GalleryMessage>) => KitBasicsSection(h, {}),
+  },
+  {
+    id: "list-rows",
+    render: (h: Html.H<GalleryMessage>) => ListRowsSection(h, {}),
   },
 ] as const;
 

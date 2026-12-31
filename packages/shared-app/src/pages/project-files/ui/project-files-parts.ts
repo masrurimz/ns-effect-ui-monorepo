@@ -5,7 +5,6 @@ import { FileDrop, Progress } from "effect/ui/kit";
 import { FileUp } from "lucide";
 
 import { Button } from "#ui/button";
-import { Card } from "#ui/card";
 import {
   Empty,
   EmptyContent,
@@ -31,10 +30,7 @@ import {
 
 import type { DeviceModel } from "../../../shared/device/index.ts";
 import { formatFileSize } from "../../../shared/lib/idr.ts";
-import {
-  GroupedSeparator,
-  LucideIcon,
-} from "../../../shared/ui/blocks/index.ts";
+import { ListCard, LucideIcon } from "../../../shared/ui/blocks/index.ts";
 import { ProjectFilesPageMessageSchema } from "./project-files-messages.ts";
 import type {
   ProjectFilesPageH,
@@ -75,12 +71,9 @@ const filesList = (
   files: FilesList["files"],
   timeZone: string
 ) =>
-  Card(h, { size: "list" }).children(
-    Arr.flatMap(files, (file, index) => [
-      index === 0 ? null : GroupedSeparator(h),
-      fileRow(h, file, model, timeZone),
-    ])
-  );
+  ListCard(h, {
+    rows: Arr.map(files, (file) => fileRow(h, file, model, timeZone)),
+  });
 
 const uploadArea = (h: ProjectFilesPageH) =>
   FileDrop(h, {

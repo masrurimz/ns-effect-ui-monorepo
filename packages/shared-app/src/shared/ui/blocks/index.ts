@@ -12,6 +12,10 @@ export { TextField } from "./form-field.ts";
 
 export { Page, RowText, ScrollView, SectionTitle } from "./page.ts";
 
+export { ListCard, ListDecision, ListFact, ListRow } from "./list-row.ts";
+
+export type { ListRowOptions, ListRowTone } from "./list-row.ts";
+
 export { roleLabel } from "./role-label.ts";
 
 export {

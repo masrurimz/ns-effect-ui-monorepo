@@ -65,8 +65,16 @@ const plan = fileSeed({
   size: 3,
 });
 
+const photo = fileSeed({
+  id: "file-2",
+  mime: "image/jpeg",
+  name: "roof.jpg",
+  projectId: "p1",
+  size: 1200,
+});
+
 it.effect("files show the rows the server returns", () => {
-  const api = moneyTestApi({ files: [plan] });
+  const api = moneyTestApi({ files: [plan, photo] });
 
   return Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(FilesPage, {
@@ -75,7 +83,14 @@ it.effect("files show the rows the server returns", () => {
     });
 
     yield* play.expect(Locator.text("site-plan.pdf")).toExist();
+    yield* play.expect(Locator.text("PDF")).toExist();
+    yield* play.expect(Locator.text("roof.jpg")).toExist();
+    yield* play.expect(Locator.text("Photo")).toExist();
+    yield* play.expect(Locator.attr("id", "file-actions-file-1")).toExist();
+
+    yield* play.click(Locator.attr("id", "file-actions-file-1"));
     yield* play.expect(Locator.attr("id", "download-file-file-1")).toExist();
+    yield* play.expect(Locator.attr("id", "delete-file-file-1")).toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
@@ -146,6 +161,7 @@ it.effect("deleting a file asks first and then removes it", () => {
       tenantId: "tenant-1",
     });
 
+    yield* play.click(Locator.attr("id", "file-actions-file-1"));
     yield* play.click(Locator.attr("id", "delete-file-file-1"));
     yield* play.expect(Locator.text("Delete this file?")).toExist();
     yield* play.expect(Locator.text("site-plan.pdf")).toExist();
@@ -164,6 +180,7 @@ it.effect("downloading keeps the original filename", () => {
       tenantId: "tenant-1",
     });
 
+    yield* play.click(Locator.attr("id", "file-actions-file-1"));
     yield* play.click(Locator.attr("id", "download-file-file-1"));
     yield* play.expect(Locator.text("Download started.")).toExist();
 
@@ -173,6 +190,23 @@ it.effect("downloading keeps the original filename", () => {
 
     assert.strictEqual(downloads.length, 1);
     assert.strictEqual(downloads[0]?.name, "site-plan.pdf");
+  }).pipe(Effect.provide(makeLayer(api)));
+});
+
+it.effect("a file that cannot be deleted downloads from its button", () => {
+  const api = moneyTestApi({ files: [{ ...plan, canDelete: false }] });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(FilesPage, {
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.expect(Locator.attr("id", "download-file-file-1")).toExist();
+    yield* play.expect(Locator.attr("id", "file-actions-file-1")).toBeAbsent();
+
+    yield* play.click(Locator.attr("id", "download-file-file-1"));
+    yield* play.expect(Locator.text("Download started.")).toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 

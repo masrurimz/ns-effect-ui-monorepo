@@ -181,7 +181,7 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     compact,
     compactRows: options.compactRows,
     dueLabel: dueLabeller({ locale, now, timeZone }),
-    itemSize: options.compactRows ? 53 : 62,
+    itemSize: options.compactRows ? 53 : 79,
     justFinishedTaskId: options.justFinishedTaskId,
     renderAll: options.renderAll,
     selectedTaskId: options.selectedTaskId,

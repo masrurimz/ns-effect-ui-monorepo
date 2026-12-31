@@ -46,7 +46,13 @@ const twMerge = extendTailwindMerge({
             "tab-on",
             "place",
             "up",
-            "count"
+            "count",
+            "list-title",
+            "list-eyebrow",
+            "list-status",
+            "list-review",
+            "list-fact",
+            "list-section"
           ]
         }
       ]

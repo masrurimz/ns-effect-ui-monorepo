@@ -77,8 +77,21 @@ export const ScrollView = <Msg>(h: Html.H<Msg>, options: ScrollViewOptions) =>
     paddingTop: `${options.insetTop}px`,
   });
 
+const rowTitleLooks = {
+  done: "m-0 min-h-0 line-clamp-2 break-words text-list-title text-muted-foreground line-through",
+  open: "m-0 min-h-0 line-clamp-2 break-words text-list-title text-foreground",
+} as const;
+
+const rowDetailLooks = {
+  destructive: "m-0 min-h-0 break-words text-detail text-destructive",
+  muted: "m-0 min-h-0 break-words text-detail text-muted-foreground",
+} as const;
+
 export interface RowTextOptions {
   readonly detail: string | null;
+  readonly detailTone?: keyof typeof rowDetailLooks | undefined;
+  readonly done?: boolean | undefined;
+  readonly eyebrow?: string | undefined;
   readonly title: string;
 }
 
@@ -86,16 +99,17 @@ export const RowText = <Msg>(h: Html.H<Msg>, options: RowTextOptions) =>
   h.div
     .class("flex min-w-0 grow basis-32 flex-col text-start")
     .children(
+      options.eyebrow === undefined
+        ? null
+        : h.p
+            .class("m-0 text-list-eyebrow text-brand-soft-foreground")
+            .children(options.eyebrow),
       h.p
-        .class(
-          "m-0 min-h-0 break-words text-base leading-snug font-semibold text-foreground"
-        )
+        .class(rowTitleLooks[options.done === true ? "done" : "open"])
         .children(options.title),
       options.detail === null
         ? null
         : h.p
-            .class(
-              "m-0 min-h-0 break-words text-sm leading-5 text-muted-foreground"
-            )
+            .class(rowDetailLooks[options.detailTone ?? "muted"])
             .children(options.detail)
     );

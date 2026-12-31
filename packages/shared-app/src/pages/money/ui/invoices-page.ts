@@ -31,6 +31,7 @@ import {
   NotFoundBody,
   Page,
 } from "../../../shared/ui/blocks/index.ts";
+import { invoicesList } from "./invoices-list.ts";
 import {
   filterInvoices,
   invoiceFilterDefinitions,
@@ -38,9 +39,9 @@ import {
   invoicesFilterEmpty,
   invoicesFilters,
   invoicesForm,
-  invoicesList,
 } from "./invoices-parts.ts";
 import {
+  automaticInvoiceReview,
   invoiceFormDirty,
   InvoicesPageMessageSchema,
   InvoicesPageModelSchema,
@@ -48,7 +49,7 @@ import {
   issuedOnOrToday,
   blankInvoiceForm,
 } from "./invoices-schema.ts";
-import type { InvoicesPageH } from "./invoices-schema.ts";
+import type { InvoiceReview, InvoicesPageH } from "./invoices-schema.ts";
 import { decisionErrorText, invoiceCreateErrorText } from "./money-helpers.ts";
 
 export const InvoicesPageEventsSchema = UiSchema.TaggedEnum({
@@ -103,6 +104,7 @@ export const InvoicesPageNoDeps = Html.component({
     discardOpen: false,
     leaving: null,
     noteOpen: false,
+    review: automaticInvoiceReview,
     saving: false,
   }),
 }).make({
@@ -123,6 +125,7 @@ export const InvoicesPageNoDeps = Html.component({
       supplierOpen: false,
       supplierQuery: "",
     },
+    review: automaticInvoiceReview,
     saving: false,
   }),
   subscriptions: ({ model }) => [
@@ -208,6 +211,7 @@ export const InvoicesPageNoDeps = Html.component({
         deciding: false,
         error: "",
         notice: "Invoice decision saved.",
+        review: automaticInvoiceReview,
       }),
     DiscardConfirmed: ($) => {
       const attempt = $.model.leaving;
@@ -290,6 +294,13 @@ export const InvoicesPageNoDeps = Html.component({
         picker: { ...$.model.picker, supplierOpen: false, supplierQuery: "" },
       }),
     RevealNote: ($) => $.evolve({ noteOpen: true }),
+    ReviewToggled: ($, { id, open }) => {
+      const review: InvoiceReview = open
+        ? { kind: "closed" }
+        : { id, kind: "chosen" };
+
+      return $.evolve({ review });
+    },
     RequestedHome: ($) => $.emit(InvoicesPageEventsSchema.RequestedHome()),
     RequestedOpenSupplier: ($) =>
       $.evolve({ picker: { ...$.model.picker, supplierOpen: true } }),
@@ -399,7 +410,12 @@ export const InvoicesPageNoDeps = Html.component({
 
       return filtered.length === 0
         ? invoicesFilterEmpty(h)
-        : invoicesList(h, model, filtered, device.timeZone);
+        : invoicesList(h, model, {
+            filtered,
+            phone,
+            summary,
+            timeZone: device.timeZone,
+          });
     };
 
     const hasFilters = Arr.some(

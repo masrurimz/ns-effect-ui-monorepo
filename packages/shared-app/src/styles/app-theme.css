@@ -176,6 +176,7 @@
   --destructive-foreground: #ffffff;
   --success: #18794e;
   --warning: #ffc53d;
+  --warning-foreground: #92400e;
   --shadow-color: #18181a;
   --shadow-float:
     0 0 0 0.5px rgb(20 24 22 / 0.12), 0 2px 6px rgb(20 24 22 / 0.08),
@@ -189,6 +190,7 @@
   --destructive-foreground: #2a0808;
   --success: #30a46c;
   --warning: #ffc53d;
+  --warning-foreground: #ffc53d;
   --shadow-color: #000000;
   --shadow-float:
     0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.35),
@@ -285,6 +287,24 @@
   --text-body--line-height: 20px;
   --text-detail: 13px;
   --text-detail--line-height: 18px;
+  --text-list-title: 15.5px;
+  --text-list-title--line-height: 20px;
+  --text-list-title--font-weight: 600;
+  --text-list-eyebrow: 12px;
+  --text-list-eyebrow--line-height: 16px;
+  --text-list-eyebrow--font-weight: 600;
+  --text-list-status: 12.5px;
+  --text-list-status--line-height: 18px;
+  --text-list-status--font-weight: 500;
+  --text-list-review: 14px;
+  --text-list-review--line-height: 20px;
+  --text-list-review--font-weight: 600;
+  --text-list-fact: 13px;
+  --text-list-fact--line-height: 18px;
+  --text-list-fact--font-weight: 600;
+  --text-list-section: 13px;
+  --text-list-section--line-height: 18px;
+  --text-list-section--font-weight: 600;
   --text-caption: 11px;
   --text-caption--line-height: 14px;
   --text-caption--font-weight: 600;
@@ -364,6 +384,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-lit: var(--lit);

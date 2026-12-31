@@ -96,6 +96,7 @@ export const ProjectFilesPageNoDeps = Html.component({
     confirmingDeleteId: null,
     deleting: false,
     downloadingId: "",
+    menuFileId: "",
     stagedFile: null,
     uploading: false,
   }),
@@ -105,6 +106,7 @@ export const ProjectFilesPageNoDeps = Html.component({
     deleting: false,
     downloadingId: "",
     error: "",
+    menuFileId: "",
     notice: "",
     stagedFile: null,
     uploading: false,
@@ -112,7 +114,9 @@ export const ProjectFilesPageNoDeps = Html.component({
   update: {
     CancelDelete: ($) => $.evolve({ confirmingDeleteId: null }),
     DeleteClicked: ($, { id }) =>
-      $.evolve({ confirmingDeleteId: id, error: "" }),
+      $.evolve({ confirmingDeleteId: id, error: "", menuFileId: "" }),
+    FileMenuRequestedClose: ($) => $.evolve({ menuFileId: "" }),
+    FileMenuRequestedOpen: ($, { id }) => $.evolve({ menuFileId: id }),
     DeleteConfirmed: ($) => {
       const id = $.model.confirmingDeleteId;
 
@@ -151,7 +155,7 @@ export const ProjectFilesPageNoDeps = Html.component({
         error: "Could not download that file. Try again.",
       }),
     DownloadClicked: ($, { id }) =>
-      $.evolve({ downloadingId: id, error: "" }).run(
+      $.evolve({ downloadingId: id, error: "", menuFileId: "" }).run(
         DownloadFile.make({ id }).pipe(
           Command.match({
             onFailure: () => ProjectFilesPageMessageSchema.DownloadFailed(),

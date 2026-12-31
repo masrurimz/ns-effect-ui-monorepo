@@ -11,6 +11,8 @@ export const ProjectFilesPageMessageSchema = UiSchema.TaggedEnum({
   Downloaded: { id: Schema.String },
   DownloadFailed: {},
   DownloadClicked: { id: Schema.String },
+  FileMenuRequestedClose: {},
+  FileMenuRequestedOpen: { id: Schema.String },
   PickedFiles: { files: Schema.Array(Schema.instanceOf(File)) },
   RejectedFiles: { reason: Schema.String },
   RequestedHome: {},
@@ -39,6 +41,7 @@ export const ProjectFilesPageModelSchema = Schema.Struct({
   deleting: Schema.Boolean,
   downloadingId: Schema.String,
   error: Schema.String,
+  menuFileId: Schema.String,
   notice: Schema.String,
   stagedFile: Schema.NullOr(
     Schema.Struct({

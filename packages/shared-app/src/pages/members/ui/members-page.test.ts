@@ -195,7 +195,8 @@ it.effect("invites go to the default place until another is picked", () => {
   return Effect.gen(function* run() {
     const play = yield* HtmlPlay.make(MembersPage, { section: "invites" });
 
-    yield* play.expect(Locator.text("Member · Kopi Senja")).toExist();
+    yield* play.expect(Locator.text("pending@example.com")).toExist();
+    yield* play.expect(Locator.text("Kopi Senja")).toExist();
     yield* play.type(emailField, "one@example.com");
     yield* play.click(sendInvite);
     yield* play.expect(Locator.text("Invite sent.")).toExist();
@@ -248,6 +249,8 @@ it.effect("people shows the member list without the invite form", () =>
   Effect.gen(function* run() {
     const play = yield* HtmlPlay.make(MembersPage, { section: "people" });
 
+    yield* play.expect(Locator.text("Owner")).toExist();
+    yield* play.expect(Locator.text("Chair")).toExist();
     yield* play.expect(Locator.text("owner@example.com")).toExist();
     yield* play.expect(Locator.text("Waiting")).toBeAbsent();
     yield* play.expect(byId("send-invite-btn")).toBeAbsent();

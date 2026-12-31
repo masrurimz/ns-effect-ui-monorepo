@@ -39,7 +39,7 @@ import { MoneySummaryPageNoDeps } from "./money-summary-page.ts";
 
 const InvoicesPage = Component.provide(InvoicesPageNoDeps, [Device]);
 
-const makeLayer = (api: MoneyTestApi) =>
+const makeLayer = (api: MoneyTestApi, width = 1440) =>
   Layer.mergeAll(
     testKeyboard().layer,
     testViewport({
@@ -47,7 +47,7 @@ const makeLayer = (api: MoneyTestApi) =>
       isNative: false,
       pointerCoarse: false,
       tracksScroll: true,
-      width: 1440,
+      width,
     }).layer,
     Insets.layerTest,
     RetryMoneySummary.layer,
@@ -313,6 +313,219 @@ it.effect("invoices show decide buttons only when the server allows", () => {
     yield* play.expect(Locator.attr("id", "reject-invoice-inv-2")).toBeAbsent();
   }).pipe(Effect.provide(makeLayer(api)));
 });
+
+const phoneReviewSeeds = () => [
+  waitingInvoice({
+    amount: 12_400_000,
+    id: "inv-1",
+    projectId: "p1",
+    supplier: "Alpha Build",
+  }),
+  waitingInvoice({
+    amount: 2_500_000,
+    id: "inv-2",
+    projectId: "p1",
+    supplier: "Beta Build",
+  }),
+];
+
+it.effect("phone invoices open the first waiting row by default", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    invoices: phoneReviewSeeds(),
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.expect(Locator.text("Waiting for you")).toExist();
+    yield* play.expect(Locator.attr("id", "approve-invoice-inv-1")).toExist();
+    yield* play.expect(Locator.attr("id", "reject-invoice-inv-1")).toExist();
+    yield* play
+      .expect(Locator.attr("id", "approve-invoice-inv-2"))
+      .toBeAbsent();
+    yield* play.expect(Locator.text("Review")).toExist();
+    yield* play.expect(Locator.text("Left in budget after this")).toExist();
+    yield* play.expect(Locator.text("IDR 227.600.000")).toExist();
+  }).pipe(Effect.provide(makeLayer(api, 390)));
+});
+
+it.effect("phone invoices switch and close the open review row", () => {
+  const api = moneyTestApi({ invoices: phoneReviewSeeds() });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.expect(Locator.attr("id", "approve-invoice-inv-1")).toExist();
+    yield* play.expect(Locator.text("Left in budget after this")).toBeAbsent();
+
+    yield* play.click(Locator.attr("id", "review-invoice-inv-2"));
+    yield* play.expect(Locator.attr("id", "approve-invoice-inv-2")).toExist();
+    yield* play
+      .expect(Locator.attr("id", "approve-invoice-inv-1"))
+      .toBeAbsent();
+
+    yield* play.click(Locator.attr("id", "review-invoice-inv-2"));
+    yield* play
+      .expect(Locator.attr("id", "approve-invoice-inv-2"))
+      .toBeAbsent();
+    yield* play.expect(Locator.text("Review")).toExist();
+  }).pipe(Effect.provide(makeLayer(api, 390)));
+});
+
+it.effect("phone invoices open the next waiting row after a decision", () => {
+  const api = moneyTestApi({ invoices: phoneReviewSeeds() });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.click(Locator.attr("id", "approve-invoice-inv-1"));
+    yield* play.expect(Locator.text("Approve this invoice?")).toExist();
+    yield* play.click(Locator.attr("id", "confirm-approve-invoice-inv-1-btn"));
+    yield* play.expect(Locator.text("Invoice decision saved.")).toExist();
+    yield* play.expect(Locator.attr("id", "approve-invoice-inv-2")).toExist();
+    yield* play
+      .expect(Locator.attr("id", "approve-invoice-inv-1"))
+      .toBeAbsent();
+    yield* play.expect(Locator.text("Approved")).toExist();
+  }).pipe(Effect.provide(makeLayer(api, 390)));
+});
+
+it.effect("phone invoices warn when approving goes over budget", () => {
+  const api = moneyTestApi({
+    budget: 10_000_000,
+    invoices: [
+      waitingInvoice({
+        amount: 2_500_000,
+        id: "inv-1",
+        projectId: "p1",
+        supplier: "Alpha Build",
+      }),
+      invoiceSeed({
+        amount: 9_000_000,
+        id: "inv-2",
+        projectId: "p1",
+        status: "approved",
+        supplier: "Beta Build",
+      }),
+    ],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.expect(Locator.text("Over budget after this")).toExist();
+    yield* play.expect(Locator.text("IDR 1.500.000")).toExist();
+    yield* play.expect(Locator.text("Left in budget after this")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(api, 390)));
+});
+
+it.effect(
+  "phone invoices hide review and decisions from people who cannot decide",
+  () => {
+    const api = moneyTestApi({
+      budget: 240_000_000,
+      invoices: [
+        invoiceSeed({
+          canDecide: false,
+          id: "inv-1",
+          projectId: "p1",
+          status: "waiting",
+          supplier: "Beta Build",
+        }),
+      ],
+    });
+
+    return Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(InvoicesPage, {
+        adding: false,
+        projectId: "p1",
+        tenantId: "tenant-1",
+      });
+
+      yield* play.expect(Locator.text("Waiting for approval")).toExist();
+      yield* play.expect(Locator.text("Review")).toBeAbsent();
+      yield* play
+        .expect(Locator.attr("id", "approve-invoice-inv-1"))
+        .toBeAbsent();
+      yield* play
+        .expect(Locator.attr("id", "reject-invoice-inv-1"))
+        .toBeAbsent();
+    }).pipe(Effect.provide(makeLayer(api, 390)));
+  }
+);
+
+it.effect(
+  "desktop invoices show both decision buttons and decided names without a panel",
+  () => {
+    const api = moneyTestApi({
+      budget: 240_000_000,
+      invoices: [
+        waitingInvoice({
+          id: "inv-1",
+          projectId: "p1",
+          supplier: "Alpha Build",
+        }),
+        invoiceSeed({
+          amount: 8_900_000,
+          category: "labour",
+          decidedAt: DateTime.makeUnsafe("2026-12-24T12:00:00Z"),
+          decidedBy: "Dewi",
+          id: "inv-2",
+          projectId: "p1",
+          status: "approved",
+          supplier: "Listrik Mandiri",
+        }),
+        invoiceSeed({
+          amount: 2_150_000,
+          decidedAt: DateTime.makeUnsafe("2026-12-24T12:00:00Z"),
+          decidedBy: null,
+          id: "inv-3",
+          projectId: "p1",
+          status: "rejected",
+          supplier: "Granito Jaya",
+        }),
+      ],
+    });
+
+    return Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(InvoicesPage, {
+        adding: false,
+        projectId: "p1",
+        tenantId: "tenant-1",
+      });
+
+      yield* play.expect(Locator.text("Waiting for you")).toExist();
+      yield* play.expect(Locator.text("Decided")).toExist();
+      yield* play.expect(Locator.attr("id", "approve-invoice-inv-1")).toExist();
+      yield* play.expect(Locator.attr("id", "reject-invoice-inv-1")).toExist();
+      yield* play.expect(Locator.text("Review")).toBeAbsent();
+      yield* play
+        .expect(Locator.text("Left in budget after this"))
+        .toBeAbsent();
+      yield* play.expect(Locator.text("By Dewi, 24 Dec")).toExist();
+      yield* play.expect(Locator.text("Decided 24 Dec")).toExist();
+      yield* play.expect(Locator.text("Approved")).toExist();
+      yield* play.expect(Locator.text("Rejected")).toExist();
+    }).pipe(Effect.provide(makeLayer(api)));
+  }
+);
 
 it.effect("invoices show a loading shape", () => {
   const api = moneyTestApi({ holdInvoices: true });

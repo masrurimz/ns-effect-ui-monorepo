@@ -10,7 +10,11 @@ import { Button } from "#ui/button";
 import { CheckboxIndicator, CheckboxRoot } from "#ui/checkbox";
 import { Separator } from "#ui/separator";
 
-import { LucideIcon, priorityLabel } from "../../../shared/ui/blocks/index.ts";
+import {
+  LucideIcon,
+  RowText,
+  priorityLabel,
+} from "../../../shared/ui/blocks/index.ts";
 import type { DueGroup, DueLabel, ViewTasks } from "./task-groups.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
@@ -27,50 +31,14 @@ export interface TaskListOptions {
 
 const doneDotIndexes = [0, 1, 2, 3, 4, 5] as const;
 
-const TaskMeta = (h: Html.H<TasksPageMessage>, task: Task) => {
-  const tag = Str.trim(task.tag);
-  const showPriority = task.priority !== "normal";
-
-  if (!showPriority && tag === "") {
-    return null;
-  }
-
-  return h.p
-    .class("m-0 text-detail wrap-anywhere text-muted-foreground")
-    .children(
-      showPriority ? h.span.children(priorityLabel[task.priority]) : null,
-      showPriority && tag !== "" ? " · " : null,
-      tag
-    );
-};
-
-const dueLooks = {
-  hover:
-    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none data-[overdue=true]:text-destructive",
-  touch:
-    "m-0 shrink-0 text-end text-detail whitespace-nowrap text-muted-foreground tabular-nums data-[overdue=true]:text-destructive",
+const statusLooks = {
+  high: "text-destructive",
+  low: "text-muted-foreground",
 } as const;
-
-const TaskDue = (
-  h: Html.H<TasksPageMessage>,
-  task: Task,
-  label: DueLabel,
-  options: { readonly overdue: boolean; readonly touch: boolean }
-) =>
-  h.p
-    .attr("data-overdue", String(options.overdue && !task.done))
-    .class(dueLooks[options.touch ? "touch" : "hover"])
-    .children(
-      h.span.class("sr-only").children("Due "),
-      label.day === null
-        ? null
-        : h.span.children(label.time === "" ? label.day : `${label.day}, `),
-      label.time === "" ? null : h.span.children(label.time)
-    );
 
 const deleteLooks = {
   hover:
-    "absolute inset-y-0 end-4 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
+    "absolute inset-y-0 end-3.5 flex items-center opacity-0 transition-opacity duration-fast group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
   touch: "flex shrink-0 items-center",
 } as const;
 
@@ -78,7 +46,7 @@ const rowLooks = {
   compact:
     "group/row relative flex min-w-0 flex-row items-center gap-3 px-4 py-1",
   regular:
-    "group/row relative flex min-h-15.5 min-w-0 flex-row items-center gap-3 px-4 py-2.5",
+    "group/row relative flex min-w-0 flex-row items-center gap-3 px-3.5 py-3",
 } as const;
 
 const TaskRow = (
@@ -99,6 +67,21 @@ const TaskRow = (
     task.dueAt === null || task.dueAt === undefined
       ? null
       : dueLabel(task.dueAt);
+
+  const dueText =
+    due === null
+      ? ""
+      : Arr.join(
+          Arr.filter([due.day ?? "", due.time], (part) => part !== ""),
+          ", "
+        );
+
+  const detail = dueText === "" ? null : dueText;
+
+  const tag = Str.trim(task.tag);
+  const eyebrow = tag === "" || compactRows ? undefined : tag;
+
+  const isOverdue = overdue && !task.done;
 
   const deleteButton = Button(h, {
     onPress: TasksPageMessageSchema.DeletedTask({
@@ -151,20 +134,24 @@ const TaskRow = (
         variant: "bare",
       })
         .attr("aria-label", task.title)
+        .attr("data-done", String(task.done))
+        .attr("data-overdue", String(isOverdue))
         .children(
-          h.div
-            .class("flex min-w-0 flex-1 flex-col text-start")
-            .children(
-              h.p
-                .attr("data-done", String(task.done))
-                .class(
-                  "m-0 break-words text-row-title text-foreground data-[done=true]:text-muted-foreground data-[done=true]:line-through"
-                )
-                .children(task.title),
-              TaskMeta(h, task)
-            )
+          RowText(h, {
+            detail,
+            detailTone: isOverdue ? "destructive" : "muted",
+            done: task.done,
+            eyebrow,
+            title: task.title,
+          })
         ),
-      due === null ? null : TaskDue(h, task, due, { overdue, touch: compact }),
+      task.priority === "normal"
+        ? null
+        : h.p
+            .class(
+              `m-0 shrink-0 text-end text-list-status tabular-nums ${statusLooks[task.priority]}${compact ? "" : " transition-transform duration-fast group-focus-within/row:-translate-x-10 group-hover/row:-translate-x-10 motion-reduce:transition-none"}`
+            )
+            .children(priorityLabel[task.priority]),
       h.span
         .class(deleteLooks[compact ? "touch" : "hover"])
         .children(deleteButton)
@@ -172,7 +159,7 @@ const TaskRow = (
 };
 
 const separatorLooks = {
-  task: "ms-13.5",
+  task: "ms-13",
 } as const;
 
 const RowSeparator = (
