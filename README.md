@@ -29,3 +29,13 @@ Address options from round 4 on: `?os=apple|android|windows|linux`, `?side=close
 ## Wireframes
 
 `wireframes/collapsed-sidebar/` holds four ideas for the closed sidebar on a nested page, drawn after round 6 (tag `collapsed-wireframes`). Open `wire.html`.
+
+## Forms
+
+`forms/` holds the form design boards. Rebuild them with `bun forms/build.ts <path to ns-effect-ui>`. It writes `forms/index.html` and `forms/pictures/`.
+
+- `0-original-and-today.png`: the round 8 prototype next to the live app on 2026-12-31.
+- `1-new-task.png`: three takes on New task.
+- `2-other-forms.png`: the recommended take on Add invoice, New project, Task and errors.
+- `3-missing-forms.png`: forms the app does not have yet.
+- `4-desktop.png`: the same forms on a wide screen.
