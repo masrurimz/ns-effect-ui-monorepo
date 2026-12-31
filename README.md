@@ -53,3 +53,5 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 5 boards (`bun forms/round-5.ts`): density, helper text and grouped inputs, richer selectors.
 
 - Round 6 boards (`bun forms/round-6.ts`): Samsung One UI ideas, rows near the thumb, sideways phone, folded phone, tablet pop-up.
+
+- Round 7 boards (`bun forms/round-7.ts`): big field that looks typeable, the real Alkhidmah Digital profile, booking and maktab place forms, lists, dense desktop.
