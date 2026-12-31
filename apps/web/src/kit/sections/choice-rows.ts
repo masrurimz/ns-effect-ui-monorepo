@@ -282,6 +282,7 @@ export const ChoiceRowsSection = Html.component({
                 look: "row",
                 onCommit: ignored,
                 onDraftDate: ignored,
+                onDraftDateTime: ignored,
                 onDraftMonth: ignored,
                 onDraftTime: ignored,
                 onOpenChange: ignored,

@@ -79,7 +79,6 @@ export const detailFields = (
     draftTime: model.due.time,
     id: "detail-due-date-picker",
     insetBottom: props.insetBottom,
-    keyboardHeight: props.keyboardHeight,
     locale: props.locale,
     locked,
     onCommit: (value) =>
@@ -90,6 +89,8 @@ export const detailFields = (
       }),
     onDayPicked: () => TaskDetailMessageSchema.PickedDueDay(),
     onDraftDate: (date) => TaskDetailMessageSchema.DueDraftDate({ date }),
+    onDraftDateTime: (date, time) =>
+      TaskDetailMessageSchema.DueDraftDateTime({ date, time }),
     onDraftMonth: (month) => TaskDetailMessageSchema.DueDraftMonth({ month }),
     onDraftTime: (time) => TaskDetailMessageSchema.DueDraftTime({ time }),
     onOpenChange: (open) =>

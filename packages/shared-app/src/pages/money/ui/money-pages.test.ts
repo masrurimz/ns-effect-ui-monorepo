@@ -106,8 +106,22 @@ const currentDayLabel = (day: number): string => {
 };
 
 const issuedTrigger = HtmlLocator.role("button", {
-  name: /^(?:Today, \d{1,2} \w{3}|\w{3} \d{1,2} \w{3} \d{4})$/u,
+  name: /^Issued on (?:Today, \d{1,2} \w{3}|\w{3} \d{1,2} \w{3} \d{4})$/u,
 });
+
+const yesterdayTrigger = (): RegExp => {
+  const yesterday = DateTime.add(DateTime.nowUnsafe(), { days: -1 });
+
+  const shown = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+    weekday: "short",
+    year: "numeric",
+  }).format(DateTime.toDateUtc(yesterday));
+
+  return new RegExp(Str.replace(shown, ",", ""), "u");
+};
 
 const pickIssuedDay = (play: Play) =>
   Effect.gen(function* pickDay() {
@@ -810,6 +824,31 @@ it.effect("the invoice date is picked from the calendar and kept", () => {
     });
 
     yield* pickIssuedDay(play);
+    yield* play.click(Locator.attr("id", "submit-invoice-btn"));
+    yield* play.expect(Locator.text("Pick the issue date")).toBeAbsent();
+    yield* play.expect(Locator.text("Enter the amount")).toExist();
+  }).pipe(Effect.provide(makeLayer(api)));
+});
+
+it.effect("yesterday's quick pick sets the invoice date", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    canCreateInvoice: true,
+    invoices: [],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.click(issuedTrigger);
+    yield* play.click(HtmlLocator.role("button", { name: "Yesterday" }));
+    yield* play
+      .expect(HtmlLocator.role("button", { name: yesterdayTrigger() }))
+      .toExist();
     yield* play.click(Locator.attr("id", "submit-invoice-btn"));
     yield* play.expect(Locator.text("Pick the issue date")).toBeAbsent();
     yield* play.expect(Locator.text("Enter the amount")).toExist();

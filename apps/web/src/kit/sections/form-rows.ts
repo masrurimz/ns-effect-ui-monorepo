@@ -1,6 +1,7 @@
 import {
   AddRowButton,
   DateRow,
+  dueQuickPicks,
   FormCard,
   FormPair,
   FormRowFrame,
@@ -107,6 +108,8 @@ export const FormRowsSection = Html.component({
 
     const specimenOpen = (open: boolean) =>
       FormRowsMessage.SpecimenChanged({ value: String(open) });
+
+    const galleryPicks = dueQuickPicks("2026-12-15");
 
     return h.div.class("flex min-w-0 flex-col gap-6").children(
       Button(h, {
@@ -291,6 +294,7 @@ export const FormRowsSection = Html.component({
                 onOpenChange: (open) => FormRowsMessage.DateOpen({ open }),
                 open: model.dateOpen,
                 optional: true,
+                picks: galleryPicks,
                 surface,
                 value: model.dateValue,
               }),
@@ -307,6 +311,7 @@ export const FormRowsSection = Html.component({
                 onOpenChange: specimenOpen,
                 open: false,
                 optional: true,
+                picks: galleryPicks,
                 surface,
                 value: "",
               }),
@@ -323,6 +328,7 @@ export const FormRowsSection = Html.component({
                   FormRowsMessage.SpecimenChanged({ value: month }),
                 onOpenChange: specimenOpen,
                 open: false,
+                picks: galleryPicks,
                 surface,
                 value: model.dateValue,
               }),
@@ -339,6 +345,7 @@ export const FormRowsSection = Html.component({
                   FormRowsMessage.SpecimenChanged({ value: month }),
                 onOpenChange: specimenOpen,
                 open: false,
+                picks: galleryPicks,
                 surface,
                 value: "2026-12-31",
               }),
@@ -392,6 +399,7 @@ export const FormRowsSection = Html.component({
                       FormRowsMessage.SpecimenChanged({ value: month }),
                     onOpenChange: specimenOpen,
                     open: false,
+                    picks: galleryPicks,
                     surface,
                     value: model.dateValue,
                   }),
@@ -410,6 +418,7 @@ export const FormRowsSection = Html.component({
                     onOpenChange: specimenOpen,
                     open: false,
                     optional: true,
+                    picks: galleryPicks,
                     surface,
                     value: "",
                   }),

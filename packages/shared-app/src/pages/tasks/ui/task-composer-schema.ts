@@ -83,6 +83,10 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
   UpdatedDraftNotes: { value: Schema.String },
   UpdatedFormTitle: { value: Schema.String },
   UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
+  UpdatedDueDraftDateTime: {
+    date: Schema.DateTimeUtc,
+    time: TimeOfDay,
+  },
   UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
   UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
   UpdatedTagQuery: { value: Schema.String },

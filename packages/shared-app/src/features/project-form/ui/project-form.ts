@@ -1,4 +1,5 @@
 import { HueSchema } from "@ns-effect-ui/domain";
+import { DateTime } from "effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -14,6 +15,8 @@ import {
   compactInputFor,
   DateRow,
   DiscardDialog,
+  dueDraftForValue,
+  endQuickPicks,
   FormActions,
   FormActionsSpacer,
   FormCard,
@@ -25,6 +28,7 @@ import {
   HuePicker,
   MoneyRow,
   pickerSurface,
+  startQuickPicks,
   TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 
@@ -348,6 +352,10 @@ export const ProjectForm = Html.component({
     const surface = pickerSurface(compactInputFor(device));
     const placement = formPlacementFor(device);
 
+    const today = DateTime.formatIsoDateUtc(
+      dueDraftForValue(null, device.timeZone, DateTime.nowUnsafe()).month
+    );
+
     const errorOf = (name: typeof FieldNameSchema.Type) => {
       const field = fields[name];
 
@@ -373,6 +381,12 @@ export const ProjectForm = Html.component({
           ProjectFormMessageSchema.DateOpened({ name, open }),
         open: picker.open,
         optional: name === "endsOn",
+        picks:
+          name === "endsOn"
+            ? endQuickPicks(
+                fields.startsOn.value === "" ? today : fields.startsOn.value
+              )
+            : startQuickPicks(today),
         surface,
         value: fields[name].value,
       });

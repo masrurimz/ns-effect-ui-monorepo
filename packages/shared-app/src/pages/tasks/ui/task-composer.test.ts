@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TimeOfDay } from "effect/ui/kit";
 import { Locator, Story, TestHost } from "effect/ui/testing";
 
 import { Button } from "#ui/button";
@@ -292,5 +293,88 @@ it.effect("the Tomorrow shortcut sets tomorrow at the default time", () =>
       dueChoiceFor(story.model.draftDueAt, "UTC", now),
       "tomorrow"
     );
+  }).pipe(Effect.provide(testLayer))
+);
+
+const composerStory = () =>
+  Story.make(TaskComposer, {
+    failure: "",
+    insetBottom: 0,
+    keyboardHeight: 0,
+    locale: "en-US",
+    phoneComposer: false,
+    placement: "footer",
+    sheetEdgeToEdge: false,
+    submitting: false,
+    surface: "popover",
+    tagItems: [],
+    timeZone: "Asia/Jakarta",
+    workspaceName: "Studio Ruang",
+  });
+
+it.effect(
+  "opening the due picker seeds tomorrow 09:00 in Jakarta after nine",
+  () =>
+    Effect.gen(function* test() {
+      const story = yield* composerStory();
+      const now = DateTime.makeUnsafe("2026-12-25T10:00:00Z");
+
+      story.send(
+        TaskComposerMessageSchema.RequestedOpenDueDate({
+          now,
+          timeZone: "Asia/Jakarta",
+        })
+      );
+
+      assert.strictEqual(story.model.draftDueAt, null);
+      assert.strictEqual(
+        story.model.dueDraft.date?.epochMilliseconds,
+        DateTime.makeUnsafe("2026-12-26T00:00:00Z").epochMilliseconds
+      );
+      assert.strictEqual(story.model.dueDraft.time, "09:00");
+
+      story
+        .send(
+          TaskComposerMessageSchema.UpdatedDueDraftDateTime({
+            date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+            time: TimeOfDay.make("14:00"),
+          })
+        )
+        .send(
+          TaskComposerMessageSchema.CommittedDraftDueDate({
+            now,
+            timeZone: "Asia/Jakarta",
+            value: DateTime.makeUnsafe("2026-12-26T07:00:00Z"),
+          })
+        );
+
+      assert.strictEqual(
+        story.model.draftDueAt?.epochMilliseconds,
+        DateTime.makeUnsafe("2026-12-26T07:00:00Z").epochMilliseconds
+      );
+    }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("closing the due picker without Done keeps the due date empty", () =>
+  Effect.gen(function* test() {
+    const story = yield* composerStory();
+    const now = DateTime.makeUnsafe("2026-12-25T10:00:00Z");
+
+    story
+      .send(
+        TaskComposerMessageSchema.RequestedOpenDueDate({
+          now,
+          timeZone: "Asia/Jakarta",
+        })
+      )
+      .send(
+        TaskComposerMessageSchema.RequestedCloseDueDate({
+          now,
+          timeZone: "Asia/Jakarta",
+        })
+      );
+
+    assert.strictEqual(story.model.draftDueAt, null);
+    assert.strictEqual(story.model.dueOpen, false);
   }).pipe(Effect.provide(testLayer))
 );

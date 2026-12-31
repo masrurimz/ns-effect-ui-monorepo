@@ -18,6 +18,7 @@ import {
   FormCard,
   formPlacementFor,
   MoneyRow,
+  pastQuickPicks,
   PickerCombobox,
   pickerSurface,
   TextRow,
@@ -53,6 +54,8 @@ export const InvoiceForm = (
     Predicate.isTagged("Invalid")(field) ? field.errors[0] : undefined;
 
   const issuedOn = issuedOnOrToday(fields.issuedOn.value, device.timeZone);
+
+  const today = issuedOnOrToday("", device.timeZone);
 
   const errorLine = h.p
     .attr("role", "alert")
@@ -222,6 +225,7 @@ export const InvoiceForm = (
                   onOpenChange: (open) =>
                     InvoicesPageMessageSchema.IssuedOpenChanged({ open }),
                   open: model.picker.issuedOpen,
+                  picks: pastQuickPicks(today),
                   surface,
                   value: issuedOn,
                 }),

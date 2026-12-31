@@ -12,11 +12,13 @@ import { Button } from "#ui/button";
 
 import { PickerCombobox } from "./picker-combobox.ts";
 import { PickerDateTime } from "./picker-date-time.ts";
+import { formatDueAt } from "./picker-due.ts";
 import { PickerSelect } from "./picker-select.ts";
 
 const PickerFixtureMessage = UiSchema.TaggedEnum({
   DueCommitted: { value: Schema.NullOr(Schema.Finite) },
   DueDraftDate: { date: Schema.NullOr(Schema.String) },
+  DueDraftDateTime: { date: Schema.String, time: Schema.String },
   DueDraftMonth: { month: Schema.String },
   DueDraftTime: { time: Schema.NullOr(Schema.String) },
   DueDayPicked: {},
@@ -83,6 +85,8 @@ const Fixture = Html.component({
     DueCommitted: ($, { value }) =>
       $.evolve({ dueOpen: false, dueValue: value }),
     DueDraftDate: ($, { date }) => $.evolve({ draftDate: date }),
+    DueDraftDateTime: ($, { date, time }) =>
+      $.evolve({ draftDate: date, draftTime: time }),
     DueDraftMonth: ($, { month }) => $.evolve({ draftMonth: month }),
     DueDraftTime: ($, { time }) => $.evolve({ draftTime: time }),
     DueDayPicked: ($) => $.evolve({ dueOpen: false }),
@@ -105,7 +109,24 @@ const Fixture = Html.component({
   view: (h, model) => {
     const surface = model.phone ? "sheet" : "popover";
 
+    const dueText =
+      model.dueValue === null
+        ? "No due date"
+        : formatDueAt(
+            DateTime.makeUnsafe(model.dueValue),
+            "Asia/Jakarta",
+            "en-US"
+          );
+
     return h.div.children(
+      surface === "sheet"
+        ? Button(h, {
+            onPress: PickerFixtureMessage.DueOpen({ open: true }),
+            size: "touch",
+          })
+            .attr("aria-label", `Due date ${dueText}`)
+            .children(h.span.id("due-picker-value").children(dueText))
+        : null,
       Button(h, {
         onPress: PickerFixtureMessage.ToggledSurface(),
         size: "touch",
@@ -155,6 +176,11 @@ const Fixture = Html.component({
         onDraftDate: (date) =>
           PickerFixtureMessage.DueDraftDate({
             date: date === null ? null : DateTime.formatIsoDateUtc(date),
+          }),
+        onDraftDateTime: (date, time) =>
+          PickerFixtureMessage.DueDraftDateTime({
+            date: DateTime.formatIsoDateUtc(date),
+            time: String(time),
           }),
         onDraftMonth: (month) =>
           PickerFixtureMessage.DueDraftMonth({
@@ -404,7 +430,7 @@ it.effect("links the desktop date and time labels to their inputs", () =>
   }).pipe(Effect.provide(services))
 );
 
-it.effect("commits the sheet date with its time label linked", () =>
+it.effect("commits the sheet wheels with Done", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Fixture, {});
 
@@ -414,12 +440,84 @@ it.effect("commits the sheet date with its time label linked", () =>
 
     yield* play.expect(trigger).toExist();
     yield* play.click(trigger);
-    yield* play.expect(HtmlLocator.label("Due time")).toExist();
+    yield* play.expect(sheetDialog("Due date")).toExist();
     yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
     yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
     yield* play
       .expect(Locator.attr("id", "due-picker-value"))
       .toHaveText(/9:00/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect(
+  "saves the seeded default when Done is pressed on an empty sheet",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(Fixture, {});
+
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Due date No due date" })
+      );
+      yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
+      yield* play
+        .expect(Locator.attr("id", "due-picker-value"))
+        .toHaveText(/9:00/u);
+    }).pipe(Effect.provide(services))
+);
+
+it.effect("saves tomorrow at hour 14 from the wheels", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Due date No due date" })
+    );
+    yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
+    yield* play.click(
+      Locator.inside(
+        HtmlLocator.role("listbox", { name: "Hour" }),
+        HtmlLocator.role("option", { name: "14" })
+      )
+    );
+    yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
+    yield* play
+      .expect(Locator.attr("id", "due-picker-value"))
+      .toHaveText(/2:00 PM/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("clears the due date from the sheet with No due date", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Due date No due date" })
+    );
+    yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
+    yield* play.click(HtmlLocator.role("button", { name: /9:00 AM/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Due date Clear" }));
+    yield* play
+      .expect(Locator.attr("id", "due-picker-value"))
+      .toHaveText("No due date");
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("keeps the saved due date when the sheet closes without Done", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Due date No due date" })
+    );
+    yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
+    yield* play.click(HtmlLocator.role("button", { name: /9:00 AM/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Next week" }));
+    yield* play.fire(sheetDialog("Due date"), "cancel", {});
+    yield* play
+      .expect(Locator.attr("id", "due-picker-value"))
+      .toHaveText(/9:00 AM/u);
   }).pipe(Effect.provide(services))
 );
 

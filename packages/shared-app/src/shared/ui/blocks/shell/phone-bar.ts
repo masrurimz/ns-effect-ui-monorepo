@@ -364,7 +364,7 @@ export const PhoneBar = <Msg, Page = string>(
         .class(
           cn(
             "bar-glass pointer-events-none absolute inset-x-0 bottom-0 [view-transition-name:phonebar-glass]",
-            pill === null ? "-top-6" : "-top-16"
+            pill === null ? "-top-6" : "-top-2"
           )
         ),
       barRow,

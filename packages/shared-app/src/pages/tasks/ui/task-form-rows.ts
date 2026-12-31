@@ -129,12 +129,12 @@ export interface DueDateTimePickerOptions<Msg> {
   readonly edgeToEdge?: boolean | undefined;
   readonly id?: string | undefined;
   readonly insetBottom: number;
-  readonly keyboardHeight: number;
   readonly locale?: string | undefined;
   readonly locked?: boolean | undefined;
   readonly onCommit: (value: DateTime.Utc | null) => Msg;
   readonly onDayPicked?: (() => Msg) | undefined;
   readonly onDraftDate: (date: DateTime.Utc | null) => Msg;
+  readonly onDraftDateTime: (date: DateTime.Utc, time: TimeOfDayType) => Msg;
   readonly onDraftMonth: (month: DateTime.Utc) => Msg;
   readonly onDraftTime: (time: TimeOfDayType | null) => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
@@ -156,13 +156,13 @@ export const dueDateTimePicker = <Msg>(
     edgeToEdge: options.edgeToEdge,
     id: options.id,
     insetBottom: options.insetBottom,
-    keyboardHeight: options.keyboardHeight,
     label: "Due",
     locale: options.locale,
     locked: options.locked,
     onCommit: options.onCommit,
     onDayPicked: options.onDayPicked,
     onDraftDate: options.onDraftDate,
+    onDraftDateTime: options.onDraftDateTime,
     onDraftMonth: options.onDraftMonth,
     onDraftTime: options.onDraftTime,
     onOpenChange: options.onOpenChange,
@@ -317,7 +317,6 @@ export const composerFields = (
     edgeToEdge: props.sheetEdgeToEdge,
     id: "draft-due-date-picker",
     insetBottom: props.insetBottom,
-    keyboardHeight: props.keyboardHeight,
     locale: props.locale,
     onCommit: (value) =>
       TaskComposerMessageSchema.CommittedDraftDueDate({
@@ -328,6 +327,8 @@ export const composerFields = (
     onDayPicked: () => TaskComposerMessageSchema.PickedDueDraftDay(),
     onDraftDate: (date) =>
       TaskComposerMessageSchema.UpdatedDueDraftDate({ date }),
+    onDraftDateTime: (date, time) =>
+      TaskComposerMessageSchema.UpdatedDueDraftDateTime({ date, time }),
     onDraftMonth: (month) =>
       TaskComposerMessageSchema.UpdatedDueDraftMonth({ month }),
     onDraftTime: (time) =>

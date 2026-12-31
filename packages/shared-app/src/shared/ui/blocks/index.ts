@@ -37,7 +37,18 @@ export { PickerSelect } from "./picker-select.ts";
 
 export { PickerDateTime } from "./picker-date-time.ts";
 
-export { dueDraftForValue } from "./picker-due.ts";
+export { dueDraftForOpen, dueDraftForValue } from "./picker-due.ts";
+
+export { DateWheelsSheet, QuickPicks } from "./date-wheels.ts";
+
+export {
+  dueQuickPicks,
+  endQuickPicks,
+  pastQuickPicks,
+  startQuickPicks,
+} from "./date-wheels-model.ts";
+
+export type { IsoDate, QuickPick } from "./date-wheels-model.ts";
 
 export { LucideIcon } from "./lucide-icon.ts";
 

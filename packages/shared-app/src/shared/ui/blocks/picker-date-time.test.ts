@@ -1,14 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
 import { DateTime } from "effect";
-import * as Arr from "effect/Array";
 import { TimeOfDay } from "effect/ui/kit";
 
 import {
   commitDueDraft,
+  defaultDue,
   draftDateFromText,
   draftTimeFromText,
+  dueDraftForOpen,
   dueDraftForValue,
-  dueShortcuts,
   formatDueAt,
 } from "./picker-due.ts";
 
@@ -109,20 +109,62 @@ describe("dueDraftForValue", () => {
   });
 });
 
-describe("dueShortcuts", () => {
-  it("uses the Jakarta day after the UTC day boundary", () => {
-    const shortcuts = dueShortcuts(utc("2026-12-25T20:00:00Z"), "Asia/Jakarta");
+describe("dueDraftForOpen", () => {
+  it("seeds today 09:00 in Jakarta before nine", () => {
+    const draft = dueDraftForOpen(
+      null,
+      "Asia/Jakarta",
+      utc("2026-12-25T01:30:00Z")
+    );
 
-    expect(Arr.map(shortcuts, (shortcut) => shortcut.label)).toEqual([
-      "Today",
-      "Tomorrow",
-      "Next week",
-    ]);
-    expect(Arr.map(shortcuts, (shortcut) => epochOf(shortcut.date))).toEqual([
-      epochOf(utc("2026-12-26T00:00:00Z")),
-      epochOf(utc("2026-12-27T00:00:00Z")),
-      epochOf(utc("2027-01-02T00:00:00Z")),
-    ]);
+    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
+    expect(epochOf(draft.month)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
+    expect(draft.time).toBe("09:00");
+  });
+
+  it("seeds tomorrow 09:00 in Jakarta once nine has passed", () => {
+    const draft = dueDraftForOpen(
+      null,
+      "Asia/Jakarta",
+      utc("2026-12-25T03:00:00Z")
+    );
+
+    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-26T00:00:00Z")));
+    expect(draft.time).toBe("09:00");
+    expect(
+      epochOf(commitDueDraft(draft.date, draft.time, "Asia/Jakarta"))
+    ).toBe(epochOf(utc("2026-12-26T02:00:00Z")));
+  });
+
+  it("seeds tomorrow 09:00 across the Berlin spring-forward", () => {
+    const draft = dueDraftForOpen(
+      null,
+      "Europe/Berlin",
+      utc("2026-03-28T10:00:00Z")
+    );
+
+    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-03-29T00:00:00Z")));
+    expect(
+      epochOf(commitDueDraft(draft.date, draft.time, "Europe/Berlin"))
+    ).toBe(epochOf(utc("2026-03-29T07:00:00Z")));
+  });
+
+  it("keeps the wall date and time of an existing value", () => {
+    const draft = dueDraftForOpen(
+      utc("2026-12-25T07:00:00Z"),
+      "Asia/Jakarta",
+      utc("2026-12-25T03:00:00Z")
+    );
+
+    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
+    expect(draft.time).toBe("14:00");
+  });
+
+  it("defaults to today 09:00 before nine in the zone", () => {
+    const seeded = defaultDue("Europe/Berlin", utc("2026-03-29T06:30:00Z"));
+
+    expect(epochOf(seeded.date)).toBe(epochOf(utc("2026-03-29T00:00:00Z")));
+    expect(seeded.time).toBe("09:00");
   });
 });
 

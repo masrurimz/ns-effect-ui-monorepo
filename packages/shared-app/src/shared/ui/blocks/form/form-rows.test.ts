@@ -1,4 +1,5 @@
 import { it } from "@effect/vitest";
+import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -9,6 +10,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { Button } from "#ui/button";
 
+import { dueQuickPicks } from "../date-wheels-model.ts";
 import { DateRow } from "./date-row.ts";
 import { FormCard } from "./form-card.ts";
 import { MoneyRow } from "./money-row.ts";
@@ -117,7 +119,7 @@ const Fixture = Html.component({
           DateRow(h, {
             id: "due-input",
             label: "Due",
-            max: "2027-12-31",
+            max: "2028-12-31",
             min: "2026-01-01",
             month: model.dateMonth,
             onChange: (value) => FormRowsMessage.DateChanged({ value }),
@@ -126,6 +128,7 @@ const Fixture = Html.component({
             onOpenChange: (open) => FormRowsMessage.DateOpen({ open }),
             open: model.dateOpen,
             optional: true,
+            picks: dueQuickPicks("2026-12-15"),
             draft: model.dateDraft,
             surface,
             value: model.dateValue,
@@ -203,7 +206,10 @@ it.effect("picking a day in the sheet commits on Done", () =>
     yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
     yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
     yield* play.click(
-      HtmlLocator.role("button", { name: /December 20, 2026/u })
+      Locator.inside(
+        HtmlLocator.role("listbox", { name: "Day" }),
+        HtmlLocator.role("option", { name: "20" })
+      )
     );
     yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
     yield* play.expect(byId("harness-log")).toHaveText(/date:2026-12-20/u);
@@ -222,5 +228,91 @@ it.effect("clearing an optional date emits empty", () =>
     yield* play
       .expect(HtmlLocator.role("button", { name: /Pick a date/u }))
       .toExist();
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("picking a quick pick in the popover emits its date", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
+    yield* play.expect(byId("harness-log")).toHaveText(/date:2026-12-16/u);
+    yield* play
+      .expect(HtmlLocator.role("button", { name: /16 Dec 2026/u }))
+      .toExist();
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("the desktop month and year menus show February 2028", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
+    yield* play.change(HtmlLocator.role("combobox", { name: "Month" }), "2");
+    yield* play.change(HtmlLocator.role("combobox", { name: "Year" }), "2028");
+    yield* play
+      .expect(HtmlLocator.role("button", { name: /February 10, 2028/u }))
+      .toExist();
+    yield* play.click(
+      HtmlLocator.role("button", { name: /February 10, 2028/u })
+    );
+    yield* play.expect(byId("harness-log")).toHaveText(/date:2028-02-10/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("closing the sheet keeps the old value", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
+    yield* play.click(
+      Locator.inside(
+        HtmlLocator.role("listbox", { name: "Day" }),
+        HtmlLocator.role("option", { name: "20" })
+      )
+    );
+    yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+    yield* play.expect(byId("harness-log")).toHaveText(/date:2026-12-31/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("clearing in the sheet empties an optional date", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Due Clear" }));
+    yield* play.expect(byId("harness-log")).toHaveText(/date:\|/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("an empty sheet opens on today and Done saves it", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    const opened = Str.slice(
+      DateTime.toDateUtc(DateTime.nowUnsafe()).toISOString(),
+      0,
+      10
+    );
+
+    let expected = opened;
+
+    if (opened < "2026-01-01") {
+      expected = "2026-01-01";
+    } else if (opened > "2028-12-31") {
+      expected = "2028-12-31";
+    }
+
+    yield* play.click(HtmlLocator.role("button", { name: "Clear Due" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
+    yield* play.click(HtmlLocator.role("button", { name: /Pick a date/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
+    yield* play
+      .expect(byId("harness-log"))
+      .toHaveText(new RegExp(`date:${expected}\\|`, "u"));
   }).pipe(Effect.provide(services))
 );

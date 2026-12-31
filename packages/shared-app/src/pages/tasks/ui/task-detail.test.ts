@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TimeOfDay } from "effect/ui/kit";
 import { Locator, Story, TestHost } from "effect/ui/testing";
 
 import { ProjectsTag, UpdateTaskCommand } from "../../../shared/api/index.ts";
@@ -212,6 +213,87 @@ it.effect("clears the due date with null", () =>
     story.emitted(
       TaskDetailEventsSchema.Updated({ task: { ...baseTask, dueAt: null } })
     );
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect(
+  "opening the due picker seeds tomorrow 09:00 in Jakarta after nine",
+  () =>
+    Effect.gen(function* test() {
+      const story = yield* Story.make(
+        TaskDetail,
+        props({ ...baseTask, dueAt: null }, Jakarta)
+      );
+
+      const now = DateTime.makeUnsafe("2026-12-25T10:00:00Z");
+
+      story.send(
+        TaskDetailMessageSchema.ToggledDue({
+          now,
+          open: true,
+          timeZone: Jakarta,
+        })
+      );
+
+      assert.strictEqual(story.model.draftDueAt, null);
+      assert.strictEqual(
+        story.model.due.date?.epochMilliseconds,
+        DateTime.makeUnsafe("2026-12-26T00:00:00Z").epochMilliseconds
+      );
+      assert.strictEqual(story.model.due.time, "09:00");
+
+      story
+        .send(
+          TaskDetailMessageSchema.DueDraftDateTime({
+            date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+            time: TimeOfDay.make("14:00"),
+          })
+        )
+        .send(
+          TaskDetailMessageSchema.CommittedDue({
+            now,
+            timeZone: Jakarta,
+            value: DateTime.makeUnsafe("2026-12-26T07:00:00Z"),
+          })
+        );
+
+      assert.strictEqual(
+        story.model.draftDueAt?.epochMilliseconds,
+        DateTime.makeUnsafe("2026-12-26T07:00:00Z").epochMilliseconds
+      );
+    }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("closing the due picker without Done keeps the old due date", () =>
+  Effect.gen(function* test() {
+    const story = yield* Story.make(TaskDetail, props(baseTask, Jakarta));
+    const now = DateTime.makeUnsafe("2026-12-25T10:00:00Z");
+    const before = story.model.draftDueAt;
+
+    story
+      .send(
+        TaskDetailMessageSchema.ToggledDue({
+          now,
+          open: true,
+          timeZone: Jakarta,
+        })
+      )
+      .send(
+        TaskDetailMessageSchema.DueDraftDateTime({
+          date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+          time: TimeOfDay.make("14:00"),
+        })
+      )
+      .send(
+        TaskDetailMessageSchema.ToggledDue({
+          now,
+          open: false,
+          timeZone: Jakarta,
+        })
+      );
+
+    assert.strictEqual(story.model.draftDueAt, before);
+    assert.strictEqual(story.model.dueOpen, false);
   }).pipe(Effect.provide(storyLayer))
 );
 

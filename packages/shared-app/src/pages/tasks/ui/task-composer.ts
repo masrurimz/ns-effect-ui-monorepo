@@ -19,6 +19,7 @@ import { TriggerHaptic } from "../../../shared/device/index.ts";
 import {
   DiscardDialog,
   FormActions,
+  dueDraftForOpen,
   dueDraftForValue,
   LucideIcon,
 } from "../../../shared/ui/blocks/index.ts";
@@ -142,7 +143,7 @@ export const TaskComposer = Html.component({
     },
     RequestedCloseTag: ($) => $.evolve({ tagOpen: false, tagQuery: "" }),
     RequestedOpenDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+      const draft = dueDraftForOpen($.model.draftDueAt, timeZone, now);
 
       return $.evolve({
         dueDraft: draft,
@@ -187,6 +188,8 @@ export const TaskComposer = Html.component({
           time: $.model.dueDraft.time,
         },
       }),
+    UpdatedDueDraftDateTime: ($, { date, time }) =>
+      $.evolve({ dueDraft: { date, month: date, time } }),
     UpdatedDueDraftMonth: ($, { month }) =>
       $.evolve({ dueDraft: { ...$.model.dueDraft, month } }),
     UpdatedDueDraftTime: ($, { time }) =>

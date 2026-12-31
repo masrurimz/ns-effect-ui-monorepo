@@ -92,25 +92,41 @@ export const dueDraftForValue = (
   };
 };
 
-export interface DueShortcut {
-  readonly date: DateTime.Utc;
-  readonly label: string;
-}
-
 const addWallDays = (date: DateTime.Utc, days: number): DateTime.Utc =>
   DateTime.makeUnsafe(date.epochMilliseconds + days * 86_400_000);
 
-export const dueShortcuts = (
-  now: DateTime.Utc,
-  timeZone: string
-): readonly DueShortcut[] => {
-  const today = wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone));
+export interface DueDefault {
+  readonly date: DateTime.Utc;
+  readonly time: TimeOfDayType;
+}
 
-  return [
-    { date: today, label: "Today" },
-    { date: addWallDays(today, 1), label: "Tomorrow" },
-    { date: addWallDays(today, 7), label: "Next week" },
-  ];
+export const defaultDue = (timeZone: string, now: DateTime.Utc): DueDefault => {
+  const zoned = DateTime.setZoneNamedUnsafe(now, timeZone);
+
+  const today = wallDateUtc(zoned);
+
+  const pastNine =
+    `${pad2(DateTime.getPart(zoned, "hour"))}:${pad2(DateTime.getPart(zoned, "minute"))}:${pad2(DateTime.getPart(zoned, "second"))}` >
+    "09:00:00";
+
+  return {
+    date: pastNine ? addWallDays(today, 1) : today,
+    time: defaultDueTime,
+  };
+};
+
+export const dueDraftForOpen = (
+  value: DateTime.Utc | null,
+  timeZone: string,
+  now: DateTime.Utc
+): DueDraft => {
+  if (value === null) {
+    const seeded = defaultDue(timeZone, now);
+
+    return { date: seeded.date, month: seeded.date, time: seeded.time };
+  }
+
+  return dueDraftForValue(value, timeZone, now);
 };
 
 export const commitDueDraft = (

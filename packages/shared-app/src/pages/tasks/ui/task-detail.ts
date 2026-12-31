@@ -17,6 +17,7 @@ import {
   FormActions,
   FormActionsSpacer,
   LucideIcon,
+  dueDraftForOpen,
   dueDraftForValue,
 } from "../../../shared/ui/blocks/index.ts";
 import { TaskComposerValidation } from "./task-composer.ts";
@@ -329,6 +330,8 @@ export const TaskDetail = Html.component({
       }),
     PickedDueDay: ($) => $.model,
     RevealedNotes: ($) => $.evolve({ notesOpen: true }),
+    DueDraftDateTime: ($, { date, time }) =>
+      $.evolve({ due: { date, month: date, time } }),
     DueDraftMonth: ($, { month }) =>
       $.evolve({ due: { ...$.model.due, month } }),
     DueDraftTime: ($, { time }) => $.evolve({ due: { ...$.model.due, time } }),
@@ -425,7 +428,9 @@ export const TaskDetail = Html.component({
       }),
     ToggledDue: ($, { now, open, timeZone }) =>
       $.evolve({
-        due: dueDraftForValue($.model.draftDueAt, timeZone, now),
+        due: open
+          ? dueDraftForOpen($.model.draftDueAt, timeZone, now)
+          : dueDraftForValue($.model.draftDueAt, timeZone, now),
         dueOpen: open,
       }),
   },

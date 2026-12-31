@@ -3,7 +3,7 @@ import { Component, Mount } from "effect/ui";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Swipe } from "effect/ui/kit";
-import { Check, ChevronDown, X } from "lucide";
+import { ChevronDown, X } from "lucide";
 
 import { Button } from "#ui/button";
 
@@ -164,29 +164,13 @@ export const SheetCloseButton = <Msg>(h: Html.H<Msg>, onClose: Msg) =>
       LucideIcon(h, { class: "size-5 shrink-0 text-muted-foreground", icon: X })
     );
 
-export interface SheetConfirmButtonOptions<Msg> {
-  readonly label: string;
-  readonly onClick: Msg;
-}
-
-export const SheetConfirmButton = <Msg>(
-  h: Html.H<Msg>,
-  options: SheetConfirmButtonOptions<Msg>
-) =>
-  Button(h, {
-    onPress: options.onClick,
-    size: "touch-icon",
-    variant: "default",
-  })
-    .attr("aria-label", options.label)
-    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: Check }));
-
 export interface SheetHeaderOptions<Msg> {
   readonly label: string;
   readonly onClose?: Msg | undefined;
   readonly trailing?:
     | Html.Element<Msg, never, Html.Events, HTMLButtonElement, "button">
     | undefined;
+  readonly value?: string | undefined;
 }
 
 export const SheetHeader = <Msg>(
@@ -206,7 +190,20 @@ export const SheetHeader = <Msg>(
       h.div
         .class("flex flex-row items-center justify-between gap-1 px-2.5")
         .children(
-          h.h2.class("min-w-0 flex-1 text-sheet-title").children(options.label),
+          options.value === undefined
+            ? h.h2
+                .class("min-w-0 flex-1 text-sheet-title")
+                .children(options.label)
+            : h.h2
+                .class("min-w-0 flex-1")
+                .children(
+                  h.span
+                    .class(
+                      "block text-xs leading-4 font-medium text-muted-foreground"
+                    )
+                    .children(options.label),
+                  h.span.class("block text-sheet-title").children(options.value)
+                ),
           h.div
             .class("flex shrink-0 items-center gap-1")
             .children(

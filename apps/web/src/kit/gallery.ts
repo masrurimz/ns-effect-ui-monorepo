@@ -17,6 +17,7 @@ import { Html } from "effect/ui/html";
 import { RadioGroup } from "effect/ui/kit";
 
 import { ChoiceRowsSection } from "./sections/choice-rows.ts";
+import { DatePickersSection } from "./sections/date-pickers.ts";
 import { FiltersSection } from "./sections/filters.ts";
 import { FormActionsSection } from "./sections/form-actions.ts";
 import { FormRowsSection } from "./sections/form-rows.ts";
@@ -32,6 +33,7 @@ const sectionIds = [
   "filters",
   "basics",
   "list-rows",
+  "date-pickers",
 ] as const;
 
 type SectionId = (typeof sectionIds)[number];
@@ -40,6 +42,7 @@ const SectionIdSchema = Schema.Literals(sectionIds);
 
 const sectionLabels: Readonly<Record<SectionId, string>> = {
   "choice-rows": "Choice rows",
+  "date-pickers": "Date pickers",
   "form-actions": "Form actions",
   "form-rows": "Form rows",
   basics: "Basics",
@@ -153,6 +156,10 @@ const sections = [
   {
     id: "list-rows",
     render: (h: Html.H<GalleryMessage>) => ListRowsSection(h, {}),
+  },
+  {
+    id: "date-pickers",
+    render: (h: Html.H<GalleryMessage>) => DatePickersSection(h, {}),
   },
 ] as const;
 

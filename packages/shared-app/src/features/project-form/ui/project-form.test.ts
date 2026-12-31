@@ -115,6 +115,22 @@ it.effect("an end date before the start is refused until it is fixed", () =>
   }).pipe(Effect.provide(services))
 );
 
+it.effect("the End quick picks count months from the Start", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Harness, {
+      draft: { ...blank, startsOn: "2026-12-15" },
+    });
+
+    yield* play.click(HtmlLocator.role("button", { name: /Pick a date/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "3 months" }));
+    yield* play
+      .expect(HtmlLocator.role("button", { name: /15 Mar 2027/u }))
+      .toExist();
+    yield* play.click(byRole("Save changes"));
+    yield* play.expect(byId("harness-submitted")).toHaveText("submitted 1");
+  }).pipe(Effect.provide(services))
+);
+
 it.effect("the budget is saved as the typed whole rupiah number", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Harness, {

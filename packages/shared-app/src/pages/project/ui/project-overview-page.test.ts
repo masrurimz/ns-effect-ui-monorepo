@@ -154,7 +154,12 @@ it.effect("an end date before the start is refused at its field", () => {
     });
 
     yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
-    yield* play.click(HtmlLocator.role("button", { name: /10, 2026/u }));
+    yield* play.click(
+      Locator.inside(
+        HtmlLocator.role("listbox", { name: "Day" }),
+        HtmlLocator.role("option", { name: "10" })
+      )
+    );
     yield* play.click(HtmlLocator.role("button", { name: "End Done" }));
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play

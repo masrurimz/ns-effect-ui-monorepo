@@ -216,6 +216,14 @@
   },
   {
     "do": "click",
+    "text": "Issued on"
+  },
+  {
+    "do": "click",
+    "text": "Yesterday"
+  },
+  {
+    "do": "click",
     "text": "Save"
   },
   {
@@ -230,6 +238,11 @@
     "do": "sql",
     "query": "SELECT status FROM invoices WHERE supplier = 'Toko Kita'",
     "equals": "waiting"
+  },
+  {
+    "do": "sql",
+    "query": "SELECT issued_on = ((now() AT TIME ZONE 'Asia/Jakarta')::date - 1) FROM invoices WHERE supplier = 'Toko Kita'",
+    "equals": "t"
   },
   {
     "do": "click",
