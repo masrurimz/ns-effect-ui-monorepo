@@ -432,6 +432,13 @@ const dr13 = (o: LC, act: string) => `<div class="dr13"><div class="g"><small cl
 const dAct = lcBtn("Reject", "q") + lcBtn("Approve", "s"); const st13 = (t: string, bad = false) => `<em class="${bad ? "bad" : ""}">${t}</em>`;
 const Dk = `<figure><figcaption class="pick"><b>Desktop</b>One line each. Buttons share a column, so nothing opens or jumps</figcaption><div class="ph1 plum dw13"><div class="hd7 l"><h2>Invoices</h2><p>IDR 25.900.000 waiting for you</p></div>${sec13("Waiting for you", "3")}${card(...inv13.map((o) => dr13(o, dAct)))}${sec13("Decided", "")}${card(dr13({ eb: "Labour", t: "Listrik Mandiri", sub: "By Dewi, 24 Dec", fig: "8.900.000" }, st13("Approved")), dr13({ eb: "Materials", t: "Toko Kita", sub: "By Dewi, 22 Dec", fig: "2.150.000" }, st13("Rejected", true)))}</div></figure>`;
 
+const pgB = (mk: (o: LC) => string) => pg13(sec13("Waiting for you", "3") + card(lc({ ...inv13[0]!, open: true, more: facts13, act: duo13 }), mk(inv13[1]!), mk(inv13[2]!)) + sec13("Decided", "") + card(...done13));
+const rev13 = (o: LC) => lc({ ...o, end: lcBtn("Review", "s") });
+const Mx0 = fig8("B before", "The arrow only says there is more", pgB((o) => lc({ ...o, end: chev13 })), false, "ls7 plum");
+const Mx1 = fig8("B1. Words", "Says it waits, but doesn't look tappable", pgB((o) => lc({ ...o, badge: "Needs approval", warn: true, end: chev13 })), false, "ls7 plum");
+const Mx2 = fig8("B2. Review button", "Looks tappable, and opens the row", pgB(rev13), true, "ls7 plum");
+const Mx3 = fig8("B3. Approve right there", "Fastest, but you skip the budget and Reject is hidden", pgB((o) => lc({ ...o, end: `<span class="bt13 s qa13">${i("Check")}</span>` })), false, "ls7 plum");
+const Mx4 = fig8("B2 in dark", "Same card, same order", pgB(rev13), false, "ls7 plum dkp13");
 const css = `@font-face{font-family:Roboto;src:url(../app-shell/roboto.woff2);font-weight:100 900}
 .apple{--r:23px;--c:12px;--m:22px}.android{--r:25px;--c:14px;--m:28px;font-family:Roboto}.windows{--r:8px;--c:5px;--m:8px;--a:5px}.linux{--r:12px;--c:8px;--m:15px;--a:9px;font-family:"Adwaita Sans"}@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900}
 *{box-sizing:border-box;margin:0}body{font:400 15px/20px Inter,sans-serif;background:#cfced4;width:max-content}
@@ -646,8 +653,9 @@ mark{margin-left:4px;background:var(--soft);color:var(--ons);border-radius:4px;p
 .nv13{position:absolute;z-index:4;left:0;right:0;bottom:46px;display:flex;justify-content:center;align-items:center;gap:10px}.pi13{display:flex;padding:4px;border-radius:99px;background:color-mix(in oklab,var(--card) 82%,transparent);box-shadow:0 6px 18px -8px #0006}.pi13 span{height:48px;min-width:64px;padding:0 6px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:14px;font-weight:500;color:var(--mf)}.pi13 .on{background:var(--soft);color:var(--ons);font-weight:650}.pi13 .i{width:20px;height:20px}
 .fa2{width:62px;height:58px;border-radius:26px;corner-shape:squircle;background:var(--b);color:var(--onb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-size:12.5px;line-height:16px}.fa2 .i{width:21px;height:21px}
 .ls7 .scrim{z-index:8}.ls7 .sh2{z-index:9}.lr13 .g>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.en13 em.warn{color:#8a4b00}.sh2>.ac13{margin:14px 6px 0}
+.qa13{width:44px;height:44px!important;padding:0!important}
 `;
-const boards: Record<string, string> = { "56-list-card": Lx0 + Lx1 + Lx2 + Lx3 + Lx4, "57-list-card-kit": Kx1 + Kx2 + Kx3 + Kx4 + Kx5 + Kx6, "58-list-card-desktop": Dk };
+const boards: Record<string, string> = { "56-list-card": Lx0 + Lx1 + Lx2 + Lx3 + Lx4, "57-list-card-kit": Kx1 + Kx2 + Kx3 + Kx4 + Kx5 + Kx6, "58-list-card-desktop": Dk, "59-list-card-signal": Mx0 + Mx1 + Mx2 + Mx3 + Mx4 };
 await Bun.write(`${dir}/round-13.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><title>Form design round 13</title><style>${css}</style>${Object.entries(boards).map(([k, v]) => `<div class="board ${k.startsWith("57") ? "kgrid13" : k.startsWith("54") ? "grid11" : k.startsWith("53") ? "grid12" : ""}" id="b${k}">${v}</div>`).join("")}</html>`);
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium" });
 const p = await b.newPage({ viewport: { width: 3800, height: 1000 }, deviceScaleFactor: 1.5 });
