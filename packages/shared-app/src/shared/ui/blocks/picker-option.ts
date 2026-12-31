@@ -47,6 +47,8 @@ export interface PickerOptionOptions<Msg> {
   /** A node at the start of the row, ahead of `icon` when both are given. */
   readonly leading?: View.Content<Msg> | undefined;
   readonly selected?: boolean | undefined;
+  /** The bottom-sheet row metrics: 34px tile, option title and detail text. */
+  readonly sheet?: boolean | undefined;
   readonly title: string;
   /** Count or short text at the end of the row, ahead of the tick. */
   readonly trailing?: string | undefined;
@@ -62,45 +64,66 @@ export const PickerOption = <Msg>(
   h: Html.H<Msg>,
   options: PickerOptionOptions<Msg>
 ) => {
+  const sheet = options.sheet === true;
+  const selected = options.selected === true;
+
   const description =
     options.description === undefined
       ? null
       : h.span
           .id(options.descriptionId ?? "")
-          .class("truncate text-detail leading-4.5 text-muted-foreground")
+          .class(
+            sheet
+              ? `truncate text-option-detail ${selected ? "text-brand-soft-foreground/85" : "text-muted-foreground"}`
+              : "truncate text-detail leading-4.5 text-muted-foreground"
+          )
           .children(options.description);
 
-  return h.div
-    .class("flex min-w-0 flex-1 items-center gap-3")
-    .children(
-      options.leading ??
-        (options.icon === undefined
+  let tile = options.leading ?? null;
+
+  if (tile === null && options.icon !== undefined) {
+    tile = sheet
+      ? h.span
+          .class(
+            `grid size-8.5 shrink-0 place-items-center rounded-option-tile ${selected ? "bg-card text-brand-soft-foreground" : "bg-track text-muted-foreground"}`
+          )
+          .children(
+            LucideIcon(h, { class: "size-4.5 shrink-0", icon: options.icon })
+          )
+      : IconTile(h, { icon: options.icon });
+  }
+
+  return h.div.class("flex min-w-0 flex-1 items-center gap-3").children(
+    tile,
+    h.span
+      .class("flex min-w-0 flex-1 flex-col text-start")
+      .children(
+        options.eyebrow === undefined
           ? null
-          : IconTile(h, { icon: options.icon })),
-      h.span
-        .class("flex min-w-0 flex-1 flex-col text-start")
-        .children(
-          options.eyebrow === undefined
-            ? null
-            : h.span
-                .class(
-                  "min-h-0 truncate text-xs leading-4 text-muted-foreground"
-                )
-                .children(options.eyebrow),
-          h.span
-            .class("min-h-0 truncate text-row-title leading-5 font-medium")
-            .children(options.title),
-          description
-        ),
-      options.trailing === undefined
-        ? null
-        : h.span
-            .class("shrink-0 text-detail leading-4.5 text-muted-foreground")
-            .children(options.trailing),
-      options.selected === true
-        ? LucideIcon(h, { class: "size-4 shrink-0", icon: Check })
-        : null
-    );
+          : h.span
+              .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
+              .children(options.eyebrow),
+        h.span
+          .class(
+            sheet
+              ? "min-h-0 truncate text-option-title"
+              : "min-h-0 truncate text-row-title leading-5 font-medium"
+          )
+          .children(options.title),
+        description
+      ),
+    options.trailing === undefined
+      ? null
+      : h.span
+          .class("shrink-0 text-detail leading-4.5 text-muted-foreground")
+          .children(options.trailing),
+    selected
+      ? LucideIcon(h, {
+          class: sheet ? "size-[18px] shrink-0" : "size-4 shrink-0",
+          icon: Check,
+        })
+      : null
+  );
 };
 
 export interface PickerOptionRun<Item> {

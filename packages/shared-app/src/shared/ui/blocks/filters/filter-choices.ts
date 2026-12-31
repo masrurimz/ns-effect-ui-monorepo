@@ -29,7 +29,7 @@ export interface FilterChoicesOptions<Msg> {
   readonly onQuery?: ((text: string) => Msg | undefined) | undefined;
   readonly onDrill?: ((option: FilterOption) => Msg) | undefined;
   readonly onRetry?: Msg | undefined;
-  readonly searchTone?: "field" | "soft" | undefined;
+  readonly searchTone?: "field" | "soft" | "sheet" | undefined;
 }
 
 export const highlightedLabel = <Msg>(
@@ -122,14 +122,29 @@ export const FilterChoices = <Msg>(
           })
         );
 
+  let searchGroupSize: "touch" | "filter-search" | "sheet-search" = "touch";
+
+  if (options.searchTone === "soft") {
+    searchGroupSize = "filter-search";
+  } else if (options.searchTone === "sheet") {
+    searchGroupSize = "sheet-search";
+  }
+
+  const sheetTone = options.searchTone === "sheet";
+
   const searchBox =
     !needsSearch || options.onQuery === undefined
       ? null
       : InputGroup(h, {
-          size: options.searchTone === "soft" ? "filter-search" : "touch",
+          size: searchGroupSize,
         }).children(
-          InputIcon(h).children(
-            LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
+          InputIcon(h, {
+            class: sheetTone ? "ms-3.5 me-2.5 [&_svg]:size-[18px]" : undefined,
+          }).children(
+            LucideIcon(h, {
+              class: sheetTone ? "size-[18px] shrink-0" : "size-4 shrink-0",
+              icon: Search,
+            })
           ),
           Input(h, {
             onUpdate: ({ value }) => options.onQuery?.(value),

@@ -46,20 +46,20 @@ export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts,
       "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
       "has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:focus-within:ring-destructive/20",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
-      options.size === "touch" ? touchGroup : options.size === "bare" ? bareGroup : options.size === "sheet-search" ? "h-11 min-h-11 w-full rounded-[12px] border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-0" : undefined,
+      options.size === "touch" ? touchGroup : options.size === "bare" ? bareGroup : options.size === "sheet-search" ? "h-11.5 min-h-11.5 w-full rounded-search border-transparent bg-background pe-3.5 shadow-none focus-within:border-transparent focus-within:ring-1 focus-within:ring-ring/60" : undefined,
       options.class
     ))
   )
 
 /** The text input. Chain `.attr("placeholder", ...)` and an `aria-label` when there is no label. */
-export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | "bare" | undefined } = {}) =>
+export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | "bare" | "sheet-search" | undefined } = {}) =>
   combobox.input(
     h.input.class(cn(
       "h-9 min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none",
       "placeholder:text-muted-foreground disabled:cursor-not-allowed",
       "group-data-[slot=combobox-chips]/chips:h-6 group-data-[slot=combobox-chips]/chips:min-w-16",
       "group-data-[slot=combobox-chips]/chips:px-1",
-      options.size === "touch" ? touchInput : options.size === "bare" ? bareInput : undefined,
+      options.size === "touch" ? touchInput : options.size === "bare" ? bareInput : options.size === "sheet-search" ? "h-full px-0 text-base leading-5" : undefined,
       options.class
     ))
   )
@@ -172,23 +172,23 @@ export const ComboboxSearchInput = <Msg>(
     )
 
 /** The scrolling list of options. */
-export const ComboboxList = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
+export const ComboboxList = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "sheet" | undefined } = {}) =>
   combobox.list(
-    h.div.class(cn("min-h-0 flex-1 scroll-py-1.5 overflow-y-auto p-1.5 outline-none data-[empty]:p-0", options.class))
+    h.div.class(cn("min-h-0 flex-1 scroll-py-1.5 overflow-y-auto p-1.5 outline-none data-[empty]:p-0", options.size === "sheet" ? "p-0" : undefined, options.class))
   )
 
 /** One option. Put its label and a `ComboboxItemIndicator` inside. */
 export const ComboboxItem = <Msg>(
   h: Html.H<Msg>,
   combobox: ComboboxParts,
-  options: ClassOption & { readonly size?: "touch" | undefined; readonly value: string }
+  options: ClassOption & { readonly size?: "touch" | "sheet" | undefined; readonly value: string }
 ) =>
   combobox.item({
     element: h.div.class(cn(
       "flex min-h-7.5 cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1 leading-snug",
       "select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
       "data-[selected]:font-medium data-[disabled]:text-muted-foreground data-[disabled]:opacity-60",
-      options.size === "touch" ? touchItem : undefined,
+      options.size === "touch" ? touchItem : options.size === "sheet" ? "min-h-14 gap-3 rounded-option-row px-3 py-[9px] text-option-title data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground" : undefined,
       options.class
     )),
     value: options.value
@@ -218,10 +218,10 @@ export const ComboboxGroup = <Msg>(
 export const ComboboxGroupLabel = <Msg>(
   h: Html.H<Msg>,
   combobox: ComboboxParts,
-  options: ClassOption & { readonly group: string }
+  options: ClassOption & { readonly group: string; readonly size?: "sheet" | undefined }
 ) =>
   combobox.groupLabel({
-    element: h.div.class(cn("px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground", options.class)),
+    element: h.div.class(cn("px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground", options.size === "sheet" ? "px-3 pt-3 pb-1 text-label" : undefined, options.class)),
     group: options.group
   })
 

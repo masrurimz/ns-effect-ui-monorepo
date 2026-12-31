@@ -137,6 +137,7 @@ export const InvoiceForm = (
             FormCard(h, {
               children: [
                 PickerCombobox(h, {
+                  clearable: false,
                   error: fieldError(fields.supplier),
                   id: "invoice-supplier-combobox",
                   insetBottom: device.insetBottom,
@@ -174,6 +175,7 @@ export const InvoiceForm = (
                   open: model.picker.supplierOpen,
                   placeholder: "Pick or add a supplier",
                   query: model.picker.supplierQuery,
+                  searchPlaceholder: "Search or add a supplier",
                   surface,
                   value:
                     fields.supplier.value === "" ? null : fields.supplier.value,

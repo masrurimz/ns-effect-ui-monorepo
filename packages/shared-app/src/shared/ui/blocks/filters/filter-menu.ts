@@ -239,14 +239,15 @@ export const Filters = Html.component({
             ? null
             : h.span
                 .key(`group-${heading}`)
-                .class("px-4 pt-2 pb-0.5 text-xs text-muted-foreground")
+                .class("px-3 pt-3 pb-1 text-label text-muted-foreground")
                 .children(heading),
           Button(h, {
             class: "w-full",
             onPress: FiltersMessage.DetailOpened({
               filterId: filter.id,
             }),
-            size: filter.parent === undefined ? "touch-row" : "touch-row-child",
+            size:
+              filter.parent === undefined ? "sheet-option" : "touch-row-child",
             variant: "surface",
           })
             .key(filter.id)
@@ -283,6 +284,7 @@ export const Filters = Html.component({
             header,
             model.detail && active !== undefined
               ? FilterChoices(h, {
+                  searchTone: "sheet",
                   filter: active,
                   onDrill: (option) =>
                     FiltersMessage.Drilled({ value: option.value }),

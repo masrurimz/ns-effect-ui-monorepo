@@ -97,7 +97,7 @@ export const pickerSurface = (input: PickerCompactInput): PickerSurfaceKind =>
 const looks = {
   edge: "ep-sheet -mx-4 rounded-t-sheet bg-popover px-4 pt-2 text-popover-foreground shadow-float",
   inset:
-    "ep-sheet mx-auto w-[min(640px,calc(100%-1rem))] max-w-[640px] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-sheet border border-border bg-popover px-3 pt-2 pb-5 text-popover-foreground shadow-float",
+    "ep-sheet bottom-0 left-0 right-0 mx-auto w-full max-w-[640px] max-h-[100dvh] overflow-y-auto rounded-t-sheet-top bg-popover px-3 pt-2.5 text-popover-foreground",
 } as const;
 
 export interface SheetDialogOptions<Msg> {
@@ -126,7 +126,7 @@ export const SheetDialog = <Msg>(
     .attr("aria-label", options.label)
     .attr("closedby", "any")
     .attr("data-presentation", "sheet")
-    .attr("data-corner-radius", options.edgeToEdge === true ? "28" : "32")
+    .attr("data-corner-radius", "28")
     .modal(options.open)
     .class(looks[options.edgeToEdge === true ? "edge" : "inset"])
     .style(
@@ -136,7 +136,7 @@ export const SheetDialog = <Msg>(
             paddingBottom: `${32 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
           }
         : {
-            paddingBottom: `${20 + (options.keyboardHeight ?? 0)}px`,
+            paddingBottom: `${22 + (options.insetBottom ?? 0) + (options.keyboardHeight ?? 0)}px`,
           }
     )
     .on("cancel", options.onCancel);
@@ -153,9 +153,16 @@ export const SheetDialog = <Msg>(
 };
 
 export const SheetCloseButton = <Msg>(h: Html.H<Msg>, onClose: Msg) =>
-  Button(h, { onPress: onClose, size: "touch-icon", variant: "ghost" })
+  Button(h, {
+    class: "-my-2.5",
+    onPress: onClose,
+    size: "touch-icon",
+    variant: "muted",
+  })
     .attr("aria-label", "Close")
-    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: X }));
+    .children(
+      LucideIcon(h, { class: "size-5 shrink-0 text-muted-foreground", icon: X })
+    );
 
 export interface SheetConfirmButtonOptions<Msg> {
   readonly label: string;
@@ -190,18 +197,16 @@ export const SheetHeader = <Msg>(
     .class("mb-3")
     .children(
       h.div
-        .class("flex justify-center py-1")
+        .class("mb-2 flex justify-center")
         .children(
           h.span
-            .class("bg-border block h-1 w-9 shrink-0 rounded-full")
+            .class("bg-border block h-1 w-9.5 shrink-0 rounded-full")
             .attr("aria-hidden", "true")
         ),
       h.div
-        .class("flex min-h-12 flex-row items-center justify-between gap-1")
+        .class("flex flex-row items-center justify-between gap-1 px-2.5")
         .children(
-          h.h2
-            .class("min-w-0 flex-1 text-lg leading-6 font-semibold")
-            .children(options.label),
+          h.h2.class("min-w-0 flex-1 text-sheet-title").children(options.label),
           h.div
             .class("flex shrink-0 items-center gap-1")
             .children(

@@ -39,6 +39,8 @@ export interface SheetComboboxOptions<Msg> {
   readonly open: boolean;
   readonly placeholder?: string | undefined;
   readonly query: string;
+  /** The search placeholder when it reads differently from the accessible name. */
+  readonly searchPlaceholder?: string | undefined;
   readonly searchLabel: string;
   readonly useRowLabel?: ((query: string) => string) | undefined;
   readonly value: string | null;
@@ -74,7 +76,20 @@ export const SheetCombobox = <Msg>(
         }
       : null;
 
-  const filtered = freeEntry === null ? matches : [...matches, freeEntry];
+  const pickedMissing: SheetComboboxItem<Msg> | null =
+    folded === "" &&
+    options.value !== null &&
+    !Arr.some(options.items, (item) => item.value === options.value)
+      ? { label: options.value, value: options.value }
+      : null;
+
+  let filtered = matches;
+
+  if (pickedMissing !== null) {
+    filtered = [pickedMissing, ...matches];
+  } else if (freeEntry !== null) {
+    filtered = [...matches, freeEntry];
+  }
 
   const baseId = comboboxId;
 
@@ -118,6 +133,7 @@ export const SheetCombobox = <Msg>(
     view: (combobox) => {
       const list = ComboboxList(h, combobox, {
         class: "max-h-68 flex-col gap-1",
+        size: "sheet",
       }).children(
         Arr.flatMap(pickerOptionRuns(filtered), (run) => {
           const entries = Arr.map(run.items, (item) => {
@@ -132,7 +148,7 @@ export const SheetCombobox = <Msg>(
             const selected = !isFreeEntry && item.value === options.value;
 
             return ComboboxItem(h, combobox, {
-              size: "touch",
+              size: "sheet",
               value: item.value,
             })
               .key(item.value)
@@ -157,6 +173,7 @@ export const SheetCombobox = <Msg>(
                           class: "text-muted-foreground size-4 shrink-0",
                           icon: Plus,
                         }),
+                        sheet: true,
                         title: item.label,
                       }
                     : {
@@ -169,6 +186,7 @@ export const SheetCombobox = <Msg>(
                         icon: item.icon,
                         leading: item.leading,
                         selected,
+                        sheet: true,
                         title: item.label,
                         trailing: item.trailing,
                       }
@@ -182,6 +200,7 @@ export const SheetCombobox = <Msg>(
                 ComboboxGroup(h, combobox, { group: run.group }).children(
                   ComboboxGroupLabel(h, combobox, {
                     group: run.group,
+                    size: "sheet",
                   }).children(run.group),
                   ...entries
                 ),
@@ -193,18 +212,20 @@ export const SheetCombobox = <Msg>(
         size: "sheet-search",
       }).children(
         h.span
-          .class("ms-3 inline-flex shrink-0 text-muted-foreground")
+          .class("ms-3.5 me-2.5 inline-flex shrink-0 text-muted-foreground")
           .attr("aria-hidden", "true")
-          .children(LucideIcon(h, { class: "size-4 shrink-0", icon: Search })),
+          .children(
+            LucideIcon(h, { class: "size-[18px] shrink-0", icon: Search })
+          ),
         ComboboxInput(h, combobox, {
-          size: "touch",
+          size: "sheet-search",
         })
           .attr("aria-label", options.searchLabel)
-          .attr("placeholder", options.searchLabel)
+          .attr("placeholder", options.searchPlaceholder ?? options.searchLabel)
           .on("focus", options.onOpenChange(true))
       );
 
-      return h.div.class("flex flex-col gap-2").children(control, list);
+      return h.div.class("flex flex-col gap-1.5").children(control, list);
     },
   });
 };

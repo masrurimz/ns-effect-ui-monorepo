@@ -7,6 +7,10 @@
   --radius-xl: calc(var(--radius) + 5px);
   --radius-modal: calc(var(--radius) * 2);
   --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
+  --radius-sheet-top: 28px;
+  --radius-search: 14px;
+  --radius-option-row: 15px;
+  --radius-option-tile: 11px;
   --radius-panel: calc(var(--radius) + 4px);
   --radius-card: 20px;
   --radius-action: 18px;
@@ -223,6 +227,10 @@
   --color-scrim: var(--scrim);
   --radius-modal: var(--radius-modal);
   --radius-sheet: var(--radius-sheet);
+  --radius-sheet-top: var(--radius-sheet-top);
+  --radius-search: var(--radius-search);
+  --radius-option-row: var(--radius-option-row);
+  --radius-option-tile: var(--radius-option-tile);
   --transition-duration-fast: var(--motion-fast);
   --transition-duration-slow: var(--motion-slow);
   --transition-duration-scrim: var(--motion-scrim);
@@ -265,6 +273,14 @@
   --text-row-title: 15px;
   --text-row-title--line-height: 20px;
   --text-row-title--font-weight: 600;
+  --text-sheet-title: 17px;
+  --text-sheet-title--line-height: 24px;
+  --text-sheet-title--font-weight: 700;
+  --text-option-title: 15.5px;
+  --text-option-title--line-height: 20px;
+  --text-option-title--font-weight: 600;
+  --text-option-detail: 13px;
+  --text-option-detail--line-height: 17px;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-detail: 13px;

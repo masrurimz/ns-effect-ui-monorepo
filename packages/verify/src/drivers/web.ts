@@ -201,7 +201,7 @@ export const createWebDriver = async ({
 
       const viewportWidth = page.viewportSize()?.width ?? 0;
 
-      const want = Math.min(viewportWidth - 16, 640);
+      const want = Math.min(viewportWidth, 640);
 
       if (
         box === null ||

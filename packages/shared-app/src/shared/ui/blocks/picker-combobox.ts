@@ -49,6 +49,8 @@ export type PickerComboboxItem<Msg = never> = {
 } & PickerOptionFields<Msg>;
 
 export interface PickerComboboxOptions<Msg> extends PickerRowOptions<Msg> {
+  /** Whether the sheet offers Clear for the picked value. Defaults to true. */
+  readonly clearable?: boolean | undefined;
   readonly edgeToEdge?: boolean | undefined;
   readonly id?: string | undefined;
   readonly insetBottom?: number | undefined;
@@ -56,6 +58,8 @@ export interface PickerComboboxOptions<Msg> extends PickerRowOptions<Msg> {
   readonly keyboardHeight?: number | undefined;
   /** The search placeholder, when "Search {label}s" reads wrong. */
   readonly searchLabel?: string | undefined;
+  /** The words the search box itself shows, when they differ from its name. */
+  readonly searchPlaceholder?: string | undefined;
   readonly label: string;
   readonly onInputValue: (value: string) => Msg;
   readonly onCleared: () => Msg;
@@ -141,9 +145,10 @@ const PickerComboboxSheet = <Msg>(
           label: options.label,
           onClose: options.onOpenChange(false),
           trailing:
-            options.value === null
+            options.value === null || options.clearable === false
               ? undefined
               : Button(h, {
+                  class: "-my-2.5",
                   onPress: options.onCleared(),
                   size: "touch",
                   variant: "ghost",
@@ -163,6 +168,7 @@ const PickerComboboxSheet = <Msg>(
           placeholder: options.placeholder,
           query: options.query,
           searchLabel: options.searchLabel ?? searchLabelFor(options.label),
+          searchPlaceholder: options.searchPlaceholder,
           useRowLabel: (query) => newLabelFor(options.label, query),
           value: options.value,
         })
@@ -195,6 +201,11 @@ const PickerComboboxPopover = <Msg>(
   const row = options.look === "row";
 
   const baseId = options.id ?? "picker-combobox";
+
+  const searchPlaceholderText =
+    options.searchPlaceholder ??
+    options.searchLabel ??
+    searchLabelFor(options.label);
 
   const queryText = options.open ? options.query : (options.value ?? "");
 
@@ -358,7 +369,7 @@ const PickerComboboxPopover = <Msg>(
           .attr(
             "placeholder",
             options.open && trimmedQuery === ""
-              ? (options.searchLabel ?? searchLabelFor(options.label))
+              ? searchPlaceholderText
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),

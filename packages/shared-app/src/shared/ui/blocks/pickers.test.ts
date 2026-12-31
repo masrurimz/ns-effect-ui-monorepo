@@ -256,6 +256,31 @@ it.effect(
     }).pipe(Effect.provide(services))
 );
 
+it.effect(
+  "shows a picked tag that is not in the list when the sheet reopens",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(Fixture, {});
+
+      const input = HtmlLocator.role("combobox", { name: "Search tags" });
+
+      yield* play.click(HtmlLocator.role("button", { name: "Tag No tag" }));
+      yield* play.type(input, "garden");
+      yield* play.expect(optionIn("Add “garden” as a new tag")).toExist();
+      yield* play.keydown(input, "ArrowDown");
+      yield* play.keydown(input, "Enter");
+      yield* play
+        .expect(HtmlLocator.role("button", { name: "Tag garden" }))
+        .toExist();
+
+      yield* play.click(HtmlLocator.role("button", { name: "Tag garden" }));
+      yield* play.expect(optionIn("Tag garden")).toExist();
+      yield* play
+        .expect(optionIn("Tag garden"))
+        .toHaveAttribute("aria-selected", "true");
+    }).pipe(Effect.provide(services))
+);
+
 it.effect("closes the tag sheet on Escape without clearing the tag", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Fixture, {});

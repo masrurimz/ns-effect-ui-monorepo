@@ -30,6 +30,7 @@ const variants = {
   muted: "text-muted-foreground hover:bg-accent hover:text-foreground",
   bare: "justify-start gap-3 text-left whitespace-normal active:scale-100",
   option: "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal hover:bg-accent active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
+  "option-sheet": "w-full justify-start gap-3 rounded-option-row text-left font-normal whitespace-normal hover:bg-accent active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-brand-soft aria-[current]:text-brand-soft-foreground aria-selected:bg-brand-soft aria-selected:text-brand-soft-foreground data-[selected]:bg-brand-soft data-[selected]:text-brand-soft-foreground",
   "option-destructive": "w-full justify-start gap-3 rounded-sm text-left font-normal whitespace-normal text-destructive hover:bg-destructive/10 active:scale-100 focus-visible:-outline-offset-2 aria-[current]:bg-destructive/10 aria-selected:bg-destructive/10 data-[selected]:bg-destructive/10"
 } as const
 
@@ -62,6 +63,7 @@ const sizes = {
   "bare-tile": "h-auto justify-center px-0",
   "tree-toggle": "h-9.5 w-8.5 rounded-md px-0 [&_svg]:size-3.75",
   "tree-toggle-touch": "size-11 rounded-md px-0 [&_svg]:size-5",
+  "sheet-option": "h-auto min-h-14 px-3 py-[9px] text-base leading-snug [&_svg]:size-5",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   "touch-row-child": "h-auto min-h-15 px-4 py-2 ps-10 text-base leading-snug [&_svg]:size-5",
   "panel-back": "h-7 min-h-11 justify-start rounded-sm px-0 text-xs",

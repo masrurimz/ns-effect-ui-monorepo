@@ -157,9 +157,7 @@ export const PickerSelect = <Msg>(
               run.group === null
                 ? null
                 : h.div
-                    .class(
-                      "px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
-                    )
+                    .class("px-3 pt-3 pb-1 text-label text-muted-foreground")
                     .children(run.group),
               ...Arr.map(run.items, (item) => {
                 const selected = item.value === options.value;
@@ -167,8 +165,8 @@ export const PickerSelect = <Msg>(
                 return Button(h, {
                   onPress: options.onPicked(item.value),
                   props: { disabled: item.disabled ?? false },
-                  size: "touch-row",
-                  variant: "option",
+                  size: "sheet-option",
+                  variant: "option-sheet",
                 })
                   .key(item.value)
                   .attr("aria-current", selected ? "true" : undefined)
@@ -190,6 +188,7 @@ export const PickerSelect = <Msg>(
                       icon: item.icon,
                       leading: item.leading,
                       selected,
+                      sheet: true,
                       title: item.label,
                       trailing: item.trailing,
                     })
