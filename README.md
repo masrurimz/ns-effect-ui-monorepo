@@ -49,3 +49,5 @@ Round 2 is `bun forms/round-2.ts <path to ns-effect-ui>`. It writes `forms/round
 Round 13, `bun forms/round-3.ts`: big first value plus one card of labelled fields, three mixes, every form, tablet and desktop.
 
 Round 14, `bun forms/round-4.ts`: approved direction A with the floating button, every field state, whole-form states, four system looks.
+
+- Round 5 boards (`bun forms/round-5.ts`): density, helper text and grouped inputs, richer selectors.
