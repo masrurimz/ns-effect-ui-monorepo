@@ -171,7 +171,7 @@ export const Filters = Html.component({
       Button(h, {
         onPress: phonePress ? FiltersMessage.Opened() : undefined,
         size: "filter-trigger",
-        variant: "brand",
+        variant: phonePress && count > 0 ? "brand-solid" : "brand",
       })
         .attr(
           "aria-label",
