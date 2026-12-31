@@ -26,6 +26,8 @@ import {
   AuthFailureReasonSchema,
 } from "../../../shared/auth/index.ts";
 import {
+  FormActions,
+  FormCard,
   GroupedSeparator,
   IconTile,
   LucideIcon,
@@ -285,77 +287,91 @@ export const SecuritySignInPageNoDeps = Html.component({
                   h.form.id("change-password-form").class("flex flex-col gap-4")
                 )
                 .children(
-                  AuthPasswordField(h, {
-                    autocomplete: "current-password",
-                    field: fields.current,
-                    id: "current-password-input",
-                    label: "Current password",
-                    name: "currentPassword",
-                    onInput: (value) =>
-                      SecuritySignInMessageSchema.ChangedField({
-                        name: "current",
-                        value: Redacted.make(value),
-                      }),
-                    onToggleVisibility:
-                      SecuritySignInMessageSchema.ToggleCurrentPasswordVisibility(),
-                    placeholder: "Current password",
-                    showLengthHint: false,
-                    showPassword: model.showCurrentPassword,
-                    value: fields.current.value,
+                  FormCard(h, {
+                    children: [
+                      h.div.class("px-4 py-3").children(
+                        AuthPasswordField(h, {
+                          autocomplete: "current-password",
+                          field: fields.current,
+                          id: "current-password-input",
+                          label: "Current password",
+                          name: "currentPassword",
+                          onInput: (value) =>
+                            SecuritySignInMessageSchema.ChangedField({
+                              name: "current",
+                              value: Redacted.make(value),
+                            }),
+                          onToggleVisibility:
+                            SecuritySignInMessageSchema.ToggleCurrentPasswordVisibility(),
+                          placeholder: "Current password",
+                          showLengthHint: false,
+                          showPassword: model.showCurrentPassword,
+                          value: fields.current.value,
+                        })
+                      ),
+                      h.div.class("px-4 py-3").children(
+                        AuthPasswordField(h, {
+                          autocomplete: "new-password",
+                          field: fields.new,
+                          id: "new-password-input",
+                          label: "New password",
+                          name: "newPassword",
+                          onInput: (value) =>
+                            SecuritySignInMessageSchema.ChangedField({
+                              name: "new",
+                              value: Redacted.make(value),
+                            }),
+                          onToggleVisibility:
+                            SecuritySignInMessageSchema.ToggleNewPasswordVisibility(),
+                          placeholder: "New password",
+                          showLengthHint: true,
+                          showPassword: model.showNewPassword,
+                          value: fields.new.value,
+                        })
+                      ),
+                      h.div.class("px-4 py-3").children(
+                        AuthPasswordField(h, {
+                          autocomplete: "new-password",
+                          field: fields.confirm,
+                          id: "confirm-password-input",
+                          label: "Confirm new password",
+                          name: "confirmPassword",
+                          onInput: (value) =>
+                            SecuritySignInMessageSchema.ChangedField({
+                              name: "confirm",
+                              value: Redacted.make(value),
+                            }),
+                          onToggleVisibility:
+                            SecuritySignInMessageSchema.ToggleConfirmPasswordVisibility(),
+                          placeholder: "Confirm new password",
+                          showLengthHint: false,
+                          showPassword: model.showConfirmPassword,
+                          value: fields.confirm.value,
+                        })
+                      ),
+                    ],
                   }),
-                  AuthPasswordField(h, {
-                    autocomplete: "new-password",
-                    field: fields.new,
-                    id: "new-password-input",
-                    label: "New password",
-                    name: "newPassword",
-                    onInput: (value) =>
-                      SecuritySignInMessageSchema.ChangedField({
-                        name: "new",
-                        value: Redacted.make(value),
-                      }),
-                    onToggleVisibility:
-                      SecuritySignInMessageSchema.ToggleNewPasswordVisibility(),
-                    placeholder: "New password",
-                    showLengthHint: true,
-                    showPassword: model.showNewPassword,
-                    value: fields.new.value,
-                  }),
-                  AuthPasswordField(h, {
-                    autocomplete: "new-password",
-                    field: fields.confirm,
-                    id: "confirm-password-input",
-                    label: "Confirm new password",
-                    name: "confirmPassword",
-                    onInput: (value) =>
-                      SecuritySignInMessageSchema.ChangedField({
-                        name: "confirm",
-                        value: Redacted.make(value),
-                      }),
-                    onToggleVisibility:
-                      SecuritySignInMessageSchema.ToggleConfirmPasswordVisibility(),
-                    placeholder: "Confirm new password",
-                    showLengthHint: false,
-                    showPassword: model.showConfirmPassword,
-                    value: fields.confirm.value,
-                  }),
-                  h.div.class("flex flex-wrap gap-2").children(
-                    Button(h, {
-                      loading: model.saving,
-                      props: { type: "submit" },
-                      size: "touch",
-                    })
-                      .id("change-password-btn")
-                      .children("Change password"),
-                    Button(h, {
-                      onPress: SecuritySignInMessageSchema.CancelPasswordEdit(),
-                      props: { type: "button" },
-                      size: "touch",
-                      variant: "secondary",
-                    })
-                      .id("cancel-password-edit-btn")
-                      .children("Cancel")
-                  )
+                  h.div
+                    .class("flex flex-row items-center justify-end gap-2")
+                    .children(
+                      Button(h, {
+                        onPress:
+                          SecuritySignInMessageSchema.CancelPasswordEdit(),
+                        props: { type: "button" },
+                        size: "touch",
+                        variant: "secondary",
+                      })
+                        .id("cancel-password-edit-btn")
+                        .children("Cancel"),
+                      FormActions(h, {
+                        placement: "footer",
+                        submit: {
+                          busy: model.saving,
+                          id: "change-password-btn",
+                          label: "Change password",
+                        },
+                      })
+                    )
                 ),
           })
         : null;
@@ -421,10 +437,11 @@ export const SecuritySignInPageNoDeps = Html.component({
                 RowText(h, { detail: user.email, title: "Email code" }),
                 Badge(h, { variant: "success" }).children("On")
               ),
-            GroupedSeparator(h),
-            passwordEditor ?? passwordRowView
+            passwordEditor === null ? GroupedSeparator(h) : null,
+            passwordEditor === null ? passwordRowView : null
           )
         : null,
+      passwordEditor,
       loaded && !hasPassword
         ? h.div.class("flex flex-wrap gap-2").children(
             Button(h, {

@@ -1,9 +1,11 @@
 import { assert, it } from "@effect/vitest";
+import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Component, UiSchema } from "effect/ui";
+import * as Str from "effect/String";
+import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -23,6 +25,7 @@ import {
   testKeyboard,
   testViewport,
 } from "../../../shared/device/index.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import {
   invoiceSeed,
   moneyClientLayer,
@@ -55,7 +58,8 @@ const makeLayer = (api: MoneyTestApi) =>
     DecideInvoiceCommand.layer
   ).pipe(
     Layer.provide(moneyClientLayer(api.layer)),
-    Layer.provideMerge(TestHost.layer())
+    Layer.provideMerge(TestHost.layer()),
+    Layer.provideMerge(Router.memory({ routes: AppRoute, url: "/" }))
   );
 
 const waitingInvoice = (overrides: Parameters<typeof invoiceSeed>[0]) =>
@@ -73,17 +77,50 @@ const withProjectsLog = (api: MoneyTestApi, projectsLog: string[]) =>
     )
   );
 
-const pickCategory = (
-  play: Pick<HtmlPlay.HtmlPlay<unknown, never, never>, "keydown">
-) =>
-  Effect.gen(function* pick() {
-    yield* play.keydown(
-      HtmlLocator.role("combobox", { name: "Category" }),
-      "ArrowDown"
+type Play = Pick<HtmlPlay.HtmlPlay<unknown, never, never>, "click" | "type">;
+
+const pickCategory = (play: Play) =>
+  play.click(HtmlLocator.role("radio", { name: "Materials" }));
+
+const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const currentDayLabel = (day: number): string => {
+  const iso = DateTime.toDateUtc(DateTime.nowUnsafe()).toISOString();
+  const month = Number(Str.slice(iso, 5, 7));
+  const year = Str.slice(iso, 0, 4);
+
+  return `${monthNames[month - 1]} ${day}, ${year}`;
+};
+
+const issuedTrigger = HtmlLocator.role("button", {
+  name: /^\w{3} \d{1,2} \w{3} \d{4}$/u,
+});
+
+const pickIssuedDay = (play: Play) =>
+  Effect.gen(function* pickDay() {
+    yield* play.click(issuedTrigger);
+    yield* play.click(
+      HtmlLocator.role("button", { name: new RegExp(currentDayLabel(15), "u") })
     );
-    yield* play.keydown(HtmlLocator.role("listbox"), "ArrowDown");
-    yield* play.keydown(HtmlLocator.role("listbox"), "Enter");
   });
+
+const filtersTrigger = Locator.and(
+  HtmlLocator.role("button", { name: /^Filters/u }),
+  Locator.attr("aria-haspopup", "dialog")
+);
 
 const ProjectsWatcherNoDeps = Html.component({
   message: UiSchema.TaggedEnum({}),
@@ -536,8 +573,8 @@ it.effect(
         HtmlLocator.role("option", { name: "Supplier Toko Bangunan Jaya" })
       );
       yield* pickCategory(play);
-      yield* play.type(HtmlLocator.label("Amount (IDR)"), "500000");
-      yield* play.type(HtmlLocator.label("Issued on"), "2026-01-15");
+      yield* play.type(HtmlLocator.label("Amount"), "500000");
+      yield* pickIssuedDay(play);
       yield* play.click(Locator.attr("id", "submit-invoice-btn"));
       yield* TestHost.settle;
       assert.strictEqual(projectsLog.length, 2);
@@ -545,29 +582,26 @@ it.effect(
   }
 );
 
-it.effect(
-  "the invoice date is a plain date field that keeps the typed day",
-  () => {
-    const api = moneyTestApi({
-      budget: 240_000_000,
-      canCreateInvoice: true,
-      invoices: [],
+it.effect("the invoice date is picked from the calendar and kept", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    canCreateInvoice: true,
+    invoices: [],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
+      projectId: "p1",
+      tenantId: "tenant-1",
     });
 
-    return Effect.gen(function* test() {
-      const play = yield* HtmlPlay.make(InvoicesPage, {
-        adding: true,
-        projectId: "p1",
-        tenantId: "tenant-1",
-      });
-
-      yield* play.type(HtmlLocator.label("Issued on"), "2026-01-15");
-      yield* play.click(Locator.attr("id", "submit-invoice-btn"));
-      yield* play.expect(Locator.text("Pick the issue date")).toBeAbsent();
-      yield* play.expect(Locator.text("Enter the amount")).toExist();
-    }).pipe(Effect.provide(makeLayer(api)));
-  }
-);
+    yield* pickIssuedDay(play);
+    yield* play.click(Locator.attr("id", "submit-invoice-btn"));
+    yield* play.expect(Locator.text("Pick the issue date")).toBeAbsent();
+    yield* play.expect(Locator.text("Enter the amount")).toExist();
+  }).pipe(Effect.provide(makeLayer(api)));
+});
 
 it.effect("submitting with no category names the missing category", () => {
   const api = moneyTestApi({
@@ -584,14 +618,7 @@ it.effect("submitting with no category names the missing category", () => {
     });
 
     yield* play.click(Locator.attr("id", "submit-invoice-btn"));
-    yield* play
-      .expect(
-        Locator.and(
-          Locator.attr("role", "alert"),
-          Locator.text("Pick a category")
-        )
-      )
-      .toExist();
+    yield* play.expect(Locator.text("Pick a category")).toExist();
     yield* play.expect(Locator.text("Enter the amount")).toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
@@ -783,7 +810,66 @@ it.effect("reports hide money from people without access", () => {
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
-it.effect("the status filter opens and narrows the list", () =>
+const filterSeeds = () => [
+  invoiceSeed({
+    category: "materials",
+    id: "inv-1",
+    projectId: "p1",
+    status: "waiting",
+    supplier: "Alpha Build",
+  }),
+  invoiceSeed({
+    category: "labour",
+    id: "inv-2",
+    projectId: "p1",
+    status: "approved",
+    supplier: "Alpha Build",
+  }),
+  invoiceSeed({
+    category: "labour",
+    id: "inv-3",
+    projectId: "p1",
+    status: "waiting",
+    supplier: "Beta Build",
+  }),
+  invoiceSeed({
+    category: "materials",
+    id: "inv-4",
+    projectId: "p1",
+    status: "approved",
+    supplier: "Beta Build",
+  }),
+];
+
+it.effect(
+  "combined status, category and supplier filters narrow the list",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(InvoicesPage, {
+        adding: false,
+        projectId: "p1",
+        tenantId: "tenant-1",
+      });
+
+      yield* play.expect(Locator.text("4 results")).toExist();
+      yield* play.click(filtersTrigger);
+      yield* play.click(HtmlLocator.role("button", { name: "Status" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Waiting" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Category" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Labour" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Supplier" }));
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Beta Build" }));
+      yield* play.click(filtersTrigger);
+
+      yield* play.expect(Locator.text("1 result")).toExist();
+      yield* play.expect(Locator.text("Beta Build")).toExist();
+      yield* play.expect(Locator.text("Alpha Build")).toBeAbsent();
+    }).pipe(
+      Effect.provide(makeLayer(moneyTestApi({ invoices: filterSeeds() })))
+    )
+);
+
+it.effect("clearing one applied token restores its matches", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(InvoicesPage, {
       adding: false,
@@ -791,34 +877,132 @@ it.effect("the status filter opens and narrows the list", () =>
       tenantId: "tenant-1",
     });
 
-    yield* play.expect(Locator.text("Beta Build")).toExist();
-    yield* play.keydown(
-      HtmlLocator.role("combobox", { name: "Filter by status" }),
-      "ArrowDown"
-    );
-    yield* play.keydown(HtmlLocator.role("listbox"), "ArrowDown");
-    yield* play.keydown(HtmlLocator.role("listbox"), "Enter");
+    yield* play.click(filtersTrigger);
+    yield* play.click(HtmlLocator.role("button", { name: "Status" }));
+    yield* play.click(HtmlLocator.role("checkbox", { name: "Waiting" }));
+    yield* play.click(filtersTrigger);
+    yield* play.expect(Locator.text("2 results")).toExist();
     yield* play.expect(Locator.text("Alpha Build")).toExist();
-    yield* play.expect(Locator.text("Beta Build")).toBeAbsent();
-  }).pipe(
-    Effect.provide(
-      makeLayer(
-        moneyTestApi({
-          invoices: [
-            waitingInvoice({
-              id: "inv-1",
-              projectId: "p1",
-              supplier: "Alpha Build",
-            }),
-            invoiceSeed({
-              id: "inv-2",
-              projectId: "p1",
-              status: "approved",
-              supplier: "Beta Build",
-            }),
-          ],
-        })
-      )
-    )
-  )
+
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Remove Status Waiting" })
+    );
+    yield* play.expect(Locator.text("4 results")).toExist();
+    yield* play.expect(Locator.text("Beta Build")).toExist();
+  }).pipe(Effect.provide(makeLayer(moneyTestApi({ invoices: filterSeeds() }))))
 );
+
+it.effect("a filter combination with no matches offers to clear filters", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: false,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.click(filtersTrigger);
+    yield* play.click(HtmlLocator.role("button", { name: "Status" }));
+    yield* play.click(HtmlLocator.role("checkbox", { name: "Waiting" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Category" }));
+    yield* play.click(HtmlLocator.role("checkbox", { name: "Materials" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Supplier" }));
+    yield* play.click(HtmlLocator.role("checkbox", { name: "Beta Build" }));
+    yield* play.click(filtersTrigger);
+
+    yield* play.expect(Locator.text("0 results")).toExist();
+    yield* play
+      .expect(Locator.text("No invoices match these filters"))
+      .toExist();
+    yield* play.click(Locator.attr("id", "clear-invoice-filters-btn"));
+    yield* play.expect(Locator.text("4 results")).toExist();
+    yield* play.expect(Locator.text("Alpha Build")).toExist();
+    yield* play.expect(Locator.text("Beta Build")).toExist();
+  }).pipe(Effect.provide(makeLayer(moneyTestApi({ invoices: filterSeeds() }))))
+);
+
+it.effect("cancelling a changed invoice form asks before discarding", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    canCreateInvoice: true,
+    invoices: [],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.type(HtmlLocator.label("Amount"), "5000");
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toExist();
+
+    yield* play.click(Locator.attr("id", "cancel-discard-invoice-btn"));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toExist();
+    yield* play.click(Locator.attr("id", "confirm-discard-invoice-btn"));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(api)));
+});
+
+it.effect("cancelling a clean invoice form asks for nothing", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    canCreateInvoice: true,
+    invoices: [],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.expect(issuedTrigger).toExist();
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(api)));
+});
+
+it.effect("a saved invoice form asks for nothing on cancel", () => {
+  const api = moneyTestApi({
+    budget: 240_000_000,
+    canCreateInvoice: true,
+    invoices: [
+      invoiceSeed({
+        id: "inv-0",
+        projectId: "p1",
+        supplier: "Toko Bangunan Jaya",
+      }),
+    ],
+  });
+
+  return Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(InvoicesPage, {
+      adding: true,
+      projectId: "p1",
+      tenantId: "tenant-1",
+    });
+
+    yield* play.type(HtmlLocator.label("Supplier"), "Toko Bangunan Jaya");
+    yield* play.click(
+      HtmlLocator.role("option", { name: "Supplier Toko Bangunan Jaya" })
+    );
+    yield* pickCategory(play);
+    yield* play.type(HtmlLocator.label("Amount"), "500000");
+    yield* pickIssuedDay(play);
+    yield* play.click(Locator.attr("id", "submit-invoice-btn"));
+    yield* TestHost.settle;
+
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(api)));
+});

@@ -45,12 +45,12 @@
   },
   {
     "do": "fill",
-    "label": "Note",
+    "label": "Note (optional)",
     "value": "House renovation"
   },
   {
     "do": "click",
-    "text": "Create project"
+    "text": "Create"
   },
   {
     "do": "expect",
@@ -79,12 +79,12 @@
   },
   {
     "do": "fill",
-    "label": "Note",
+    "label": "Note (optional)",
     "value": "Roof first"
   },
   {
     "do": "click",
-    "text": "Save changes"
+    "text": "Save"
   },
   {
     "do": "expect",
@@ -203,25 +203,16 @@
   },
   {
     "do": "click",
-    "label": "Category"
-  },
-  {
-    "do": "click",
-    "label": "Category Materials"
+    "text": "Materials"
   },
   {
     "do": "fill",
-    "label": "Amount (IDR)",
+    "label": "Amount",
     "value": "1500000"
   },
   {
-    "do": "fill",
-    "label": "Issued on",
-    "value": "2026-12-30"
-  },
-  {
     "do": "click",
-    "text": "Save invoice"
+    "text": "Save"
   },
   {
     "do": "expect",

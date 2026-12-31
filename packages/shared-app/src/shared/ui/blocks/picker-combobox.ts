@@ -329,7 +329,9 @@ const PickerComboboxPopover = <Msg>(
       );
 
       const popup = ComboboxPopup(h, combobox).children(
-        ComboboxEmpty(h, combobox).children("No matching tag"),
+        ComboboxEmpty(h, combobox).children(
+          options.items.length === 0 ? "Nothing here yet" : "No matches"
+        ),
         list
       );
 

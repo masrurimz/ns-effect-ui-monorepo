@@ -15,7 +15,6 @@ import { Filters } from "./filter-menu.ts";
 import type { FilterDefinition } from "./filter-model.ts";
 
 const FixtureMessage = UiSchema.TaggedEnum({
-  BarPressed: {},
   Changed: {
     value: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   },
@@ -128,7 +127,6 @@ const Fixture = Html.component({
     value: { status: ["registered"] },
   }),
   update: {
-    BarPressed: ($) => $.evolve({}),
     Changed: ($, { value }) =>
       $.evolve({ changes: (changes) => changes + 1, value }),
     Retried: ($, { filterId }) => $.evolve({ retried: filterId }),
@@ -145,7 +143,6 @@ const Fixture = Html.component({
       FilterBar(h, {
         definitions,
         onChange: (value) => FixtureMessage.Changed({ value }),
-        onOpen: FixtureMessage.BarPressed(),
         value: model.value,
       }),
       h.div
@@ -241,12 +238,12 @@ it.effect("the phone sheet applies choices together on Show only", () =>
       .expect(appliedStatusInert)
       .toHaveText("changes 0 value status=registered");
 
-    yield* play.click(HtmlLocator.role("button", { name: "Show 3 results" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Show results" }));
     yield* play
       .expect(appliedStatus)
       .toHaveText("changes 1 value status=pending");
     yield* play
-      .expect(HtmlLocator.role("button", { name: "Show 3 results" }))
+      .expect(HtmlLocator.role("button", { name: "Show results" }))
       .toBeAbsent();
 
     yield* play.click(filtersTrigger);

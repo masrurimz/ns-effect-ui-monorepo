@@ -245,9 +245,10 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
           yield* play.click(byId("new-task-btn"));
           yield* play.click(byId("draft-due-date-picker"));
           yield* play.click(Locator.text("Tomorrow"));
-          yield* play.click(Locator.attr("aria-label", "Due date Done"));
+          yield* play.click(Locator.attr("aria-label", "Due Done"));
           yield* play.expect(byId("draft-due-date-picker")).toHaveText(/9:00/u);
           yield* play.click(Locator.attr("aria-label", "Up to Tasks"));
+          yield* play.click(HtmlLocator.role("button", { name: "Discard" }));
           yield* play.expect(byId("new-task-btn")).toExist();
           yield* play.click(byId("new-task-btn"));
           yield* play

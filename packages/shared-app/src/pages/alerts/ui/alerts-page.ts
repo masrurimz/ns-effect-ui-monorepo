@@ -19,7 +19,6 @@ import {
   EmptyTitle,
 } from "#ui/empty";
 import { Skeleton } from "#ui/skeleton";
-import { Switch } from "#ui/switch";
 
 import {
   AlertsQuery,
@@ -28,10 +27,12 @@ import {
 } from "../../../shared/api/index.ts";
 import { AppRoute } from "../../../shared/routes/index.ts";
 import {
+  FormCard,
   GroupedSeparator,
   LucideIcon,
   Page,
   RowText,
+  SwitchRow,
 } from "../../../shared/ui/blocks/index.ts";
 
 export const AlertsPageModelSchema = Schema.Struct({
@@ -263,37 +264,20 @@ export const AlertsPageNoDeps = Html.component({
           )
         : null,
       loaded && prefs !== null
-        ? Card(h, { size: "list" }).children(
-            Arr.flatMap(prefOrder, (kind, index) => [
-              index === 0 ? null : GroupedSeparator(h),
-              h.div
-                .class(
-                  "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-                )
-                .children(
-                  RowText(h, {
-                    detail: prefDetails[kind],
-                    title: prefLabels[kind],
-                  }),
-                  h.div.class("flex min-h-11 shrink-0 items-center").children(
-                    Switch(h, {
-                      onToggle: ({ checked }) =>
-                        AlertsPageMessageSchema.ToggledPref({
-                          checked,
-                          kind,
-                        }),
-                      props: {
-                        checked: prefs[kind],
-                        disabled: model.pendingKind !== null,
-                        name: `alert-pref-${kind}`,
-                      },
-                    })
-                      .id(`switch-alert-${kind}`)
-                      .attr("aria-label", prefLabels[kind])
-                  )
-                ),
-            ])
-          )
+        ? FormCard(h, {
+            children: Arr.map(prefOrder, (kind) =>
+              SwitchRow(h, {
+                checked: prefs[kind],
+                description: prefDetails[kind],
+                disabled: model.pendingKind !== null,
+                id: `switch-alert-${kind}`,
+                label: prefLabels[kind],
+                name: `alert-pref-${kind}`,
+                onToggle: (checked) =>
+                  AlertsPageMessageSchema.ToggledPref({ checked, kind }),
+              })
+            ),
+          })
         : null,
       loaded && prefs !== null
         ? h.div.class("flex min-w-0 flex-col gap-5.5").children(

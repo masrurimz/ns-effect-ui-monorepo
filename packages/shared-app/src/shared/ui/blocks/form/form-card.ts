@@ -67,6 +67,7 @@ export const FormPair = <Msg>(h: Html.H<Msg>, options: FormPairOptions<Msg>) =>
           .class(
             cn(
               "min-w-0 min-[360px]:flex-1",
+              index === 0 ? "rounded-ss-[inherit]" : "rounded-se-[inherit]",
               index > 0 &&
                 "border-border border-t min-[360px]:border-s min-[360px]:border-t-0"
             )

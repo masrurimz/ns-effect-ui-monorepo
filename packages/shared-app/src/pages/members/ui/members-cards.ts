@@ -12,6 +12,9 @@ import { Skeleton } from "#ui/skeleton";
 
 import {
   ConfirmDialog,
+  FormActions,
+  FormActionsSpacer,
+  FormCard,
   GroupedSeparator,
   LucideIcon,
   PersonAvatar,
@@ -19,7 +22,7 @@ import {
   roleLabel,
   RowText,
   SectionTitle,
-  TextField,
+  TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
 import { InviteValidation, MembersMessageSchema } from "./members-schema.ts";
@@ -47,6 +50,12 @@ interface MembersInviteOptions {
   readonly surface: PickerSurfaceKind;
 }
 
+const roleDescriptions: Readonly<Record<InviteRole, string>> = {
+  chair: "Runs the workspace, including its settings and roles",
+  member: "Adds tasks and finishes their own",
+  officer: "Helps run projects and can invite members",
+};
+
 export const InviteFormCard = (
   h: Html.H<MembersPageMessage>,
   options: MembersInviteOptions
@@ -55,77 +64,96 @@ export const InviteFormCard = (
   const { fields } = InviteValidation.validate(model.form);
   const { email } = fields;
 
-  return Card(h, { size: "list" }).children(
-    Form(h, {
-      onEmit: { Submitted: () => MembersMessageSchema.ClickedInvite() },
-      view: (form) =>
-        form.root(h.form.class("flex flex-col gap-4 p-4")).children(
-          TextField(h, {
-            autocomplete: "email",
-            error: Predicate.isTagged("Invalid")(email)
-              ? email.errors[0]
-              : undefined,
-            id: "invite-email-input",
-            inputType: "email",
-            label: "Email",
-            name: "email",
-            onInput: (value) => MembersMessageSchema.EmailUpdated({ value }),
-            placeholder: "person@example.com",
-            value: email.value,
-          }),
-          options.sections.showPlace
-            ? PickerSelect(h, {
-                id: "invite-place-select",
-                insetBottom: options.insetBottom,
-                items: Arr.map(options.places, (place) => ({
-                  label: place.name,
-                  value: place.orgId,
-                })),
-                key: "invite-place",
-                keyboardHeight: options.keyboardHeight,
-                label: "Invite to",
-                onOpenChange: (open) =>
-                  open
-                    ? MembersMessageSchema.RequestedOpenPlace()
-                    : MembersMessageSchema.RequestedClosePlace(),
-                onPicked: (value) =>
-                  MembersMessageSchema.PlacePicked({ value }),
-                open: model.placeOpen,
-                placeholder: "Select place",
-                surface,
-                value: options.placeId,
-              })
-            : null,
-          PickerSelect(h, {
-            id: "invite-role-select",
-            key: "invite-role",
-            insetBottom: options.insetBottom,
-            items: Arr.map(roles, (role) => ({
-              label: roleLabel(role),
-              value: role,
-            })),
-            keyboardHeight: options.keyboardHeight,
-            label: "Role",
-            onOpenChange: (open) =>
-              open
-                ? MembersMessageSchema.RequestedOpenRole()
-                : MembersMessageSchema.RequestedCloseRole(),
-            onPicked: (value) => MembersMessageSchema.RolePicked({ value }),
-            open: model.roleOpen,
-            placeholder: "Select role",
-            surface,
-            value: roleKey,
-          }),
-          Button(h, {
-            class: "w-full",
-            props: { disabled: model.sending, type: "submit" },
-            size: "touch-lg",
-          })
-            .id("send-invite-btn")
-            .children(model.sending ? "Sending…" : "Send invite")
-        ),
-    })
-  );
+  return Form(h, {
+    onEmit: { Submitted: () => MembersMessageSchema.ClickedInvite() },
+    view: (form) =>
+      form.root(h.form.class("flex flex-col gap-4")).children(
+        FormCard(h, {
+          children: [
+            TextRow(h, {
+              autocomplete: "email",
+              error: Predicate.isTagged("Invalid")(email)
+                ? email.errors[0]
+                : undefined,
+              id: "invite-email-input",
+              inputType: "email",
+              label: "Email",
+              name: "email",
+              onInput: (value) => MembersMessageSchema.EmailUpdated({ value }),
+              placeholder: "person@example.com",
+              size: "hero",
+              value: email.value,
+            }),
+          ],
+        }),
+        FormCard(h, {
+          children: [
+            ...(options.sections.showPlace
+              ? [
+                  PickerSelect(h, {
+                    id: "invite-place-select",
+                    insetBottom: options.insetBottom,
+                    items: Arr.map(options.places, (place) => ({
+                      label: place.name,
+                      value: place.orgId,
+                    })),
+                    key: "invite-place",
+                    keyboardHeight: options.keyboardHeight,
+                    label: "Invite to",
+                    look: "row",
+                    onOpenChange: (open) =>
+                      open
+                        ? MembersMessageSchema.RequestedOpenPlace()
+                        : MembersMessageSchema.RequestedClosePlace(),
+                    onPicked: (value) =>
+                      MembersMessageSchema.PlacePicked({ value }),
+                    open: model.placeOpen,
+                    placeholder: "Select place",
+                    surface,
+                    value: options.placeId,
+                  }),
+                ]
+              : []),
+            PickerSelect(h, {
+              id: "invite-role-select",
+              insetBottom: options.insetBottom,
+              items: Arr.map(roles, (role) => ({
+                description: roleDescriptions[role],
+                label: roleLabel(role),
+                value: role,
+              })),
+              key: "invite-role",
+              keyboardHeight: options.keyboardHeight,
+              label: "Role",
+              look: "row",
+              onOpenChange: (open) =>
+                open
+                  ? MembersMessageSchema.RequestedOpenRole()
+                  : MembersMessageSchema.RequestedCloseRole(),
+              onPicked: (value) => MembersMessageSchema.RolePicked({ value }),
+              open: model.roleOpen,
+              placeholder: "Select role",
+              surface,
+              value: roleKey,
+            }),
+          ],
+        }),
+        FormActionsSpacer(h, {
+          insetBottom: options.insetBottom,
+          keyboardHeight: options.keyboardHeight,
+          placement: "footer",
+        }),
+        FormActions(h, {
+          placement: "footer",
+          submit: {
+            busy: model.sending,
+            busyLabel: "Sending…",
+            id: "send-invite-btn",
+            label: "Send invite",
+          },
+        })
+      ),
+  });
 };
 
 export const MembersCard = (

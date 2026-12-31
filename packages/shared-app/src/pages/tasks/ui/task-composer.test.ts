@@ -3,7 +3,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { UiSchema } from "effect/ui";
+import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, Story, TestHost } from "effect/ui/testing";
@@ -11,6 +11,7 @@ import { Locator, Story, TestHost } from "effect/ui/testing";
 import { Button } from "#ui/button";
 
 import { Preferences, TriggerHaptic } from "../../../shared/device/index.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import {
   TaskComposer,
   TaskComposerEventsSchema,
@@ -66,6 +67,7 @@ const Fixture = Html.component({
           keyboardHeight: 0,
           locale: "en-US",
           phoneComposer: model.phone,
+          placement: model.phone ? "phone" : "footer",
           sheetEdgeToEdge: false,
           submitting: false,
           surface: "popover",
@@ -95,9 +97,12 @@ const services = TriggerHaptic.layer.pipe(
   )
 );
 
-const testLayer = services.pipe(Layer.provideMerge(TestHost.layer()));
+const testLayer = services.pipe(
+  Layer.provideMerge(TestHost.layer()),
+  Layer.provideMerge(Router.memory({ routes: AppRoute, url: "/" }))
+);
 
-const createButton = HtmlLocator.role("button", { name: "Create task" });
+const createButton = HtmlLocator.role("button", { name: "Create" });
 
 it.effect("shows the title error next to the field on a blank submit", () =>
   Effect.gen(function* test() {
@@ -135,19 +140,61 @@ it.effect("shows a failed create inside the phone composer", () =>
 );
 
 it.effect(
-  "keeps the draft and open picker across phone and dialog layouts",
+  "keeps the draft and picked priority across phone and dialog layouts",
   () =>
     Effect.gen(function* test() {
       const play = yield* HtmlPlay.make(Fixture, {});
 
       yield* play.type(HtmlLocator.label("Title"), "Keep me rotating");
-      yield* play.click(Locator.attr("id", "draft-priority-select"));
-      yield* play.expect(Locator.text("High")).toExist();
+      yield* play.click(HtmlLocator.role("radio", { name: "High" }));
+      yield* play
+        .expect(HtmlLocator.role("radio", { name: "High" }))
+        .toBeChecked();
       yield* play.click(Locator.attr("id", "toggle-layout-btn"));
-      yield* play.expect(Locator.text("High")).toExist();
+      yield* play
+        .expect(HtmlLocator.role("radio", { name: "High" }))
+        .toBeChecked();
       yield* play.click(createButton);
       yield* play.expect(Locator.text("Keep me rotating")).toExist();
     }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("closing a clean composer asks nothing", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+    yield* play.expect(Locator.text("failed:closed")).toExist();
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("closing a dirty composer asks, and keeping editing stays", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.type(HtmlLocator.label("Title"), "Unsaved draft");
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toExist();
+
+    yield* play.click(HtmlLocator.role("button", { name: "Keep editing" }));
+    yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+    yield* play.expect(HtmlLocator.label("Title")).toHaveValue("Unsaved draft");
+    yield* play.expect(Locator.text("failed:closed")).toBeAbsent();
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("discarding a dirty composer closes it", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.type(HtmlLocator.label("Title"), "Unsaved draft");
+    yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+    yield* play.expect(Locator.text("Discard changes?")).toExist();
+
+    yield* play.click(HtmlLocator.role("button", { name: "Discard" }));
+    yield* play.expect(Locator.text("failed:closed")).toExist();
+  }).pipe(Effect.provide(testLayer))
 );
 
 it.effect("does not emit a draft for a blank title in a story", () =>
@@ -158,6 +205,7 @@ it.effect("does not emit a draft for a blank title in a story", () =>
       keyboardHeight: 0,
       locale: "en-US",
       phoneComposer: false,
+      placement: "footer",
       sheetEdgeToEdge: false,
       submitting: false,
       surface: "popover",
@@ -173,6 +221,7 @@ it.effect("does not emit a draft for a blank title in a story", () =>
       story.emitted(
         TaskComposerEventsSchema.SubmittedDraft({
           dueAt: null,
+          notes: "",
           priority: "normal",
           tag: "General",
           title: "",

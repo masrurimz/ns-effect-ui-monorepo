@@ -2,7 +2,8 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
-import { Command, UiSchema } from "effect/ui";
+import * as Str from "effect/String";
+import { Command, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Plus } from "lucide";
 
@@ -30,16 +31,20 @@ import {
   Page,
 } from "../../../shared/ui/blocks/index.ts";
 import {
+  filterInvoices,
+  invoiceFilterDefinitions,
   invoicesEmpty,
   invoicesFilterEmpty,
-  invoicesFilterSelect,
+  invoicesFilters,
   invoicesForm,
   invoicesList,
 } from "./invoices-parts.ts";
 import {
+  invoiceFormDirty,
   InvoicesPageMessageSchema,
   InvoicesPageModelSchema,
   InvoiceFormValidation,
+  issuedOnOrToday,
   blankInvoiceForm,
 } from "./invoices-schema.ts";
 import type { InvoicesPageH } from "./invoices-schema.ts";
@@ -91,29 +96,71 @@ export const InvoicesPageNoDeps = Html.component({
     },
   },
   reads: { device: Device },
-  restore: (model) => ({ ...model, deciding: false, saving: false }),
+  restore: (model) => ({
+    ...model,
+    deciding: false,
+    discardOpen: false,
+    leaving: null,
+    saving: false,
+  }),
 }).make({
   init: () => ({
     deciding: false,
+    discardOpen: false,
     error: "",
-    filter: "all" as const,
+    filters: {},
     form: blankInvoiceForm,
+    leaving: null,
     notice: "",
     pendingDecision: null,
     picker: {
-      categoryOpen: false,
-      filterOpen: false,
+      issuedDraft: null,
+      issuedMonth: "",
+      issuedOpen: false,
       supplierOpen: false,
       supplierQuery: "",
     },
     saving: false,
   }),
+  subscriptions: ({ model }) => [
+    invoiceFormDirty(model.form) &&
+      !model.saving &&
+      Router.blocked("invoice-form", (attempt) =>
+        InvoicesPageMessageSchema.Leaving({ attempt })
+      ),
+  ],
   update: {
     CancelDecision: ($) => $.evolve({ pendingDecision: null }),
-    ChangedField: ($, { name, value }) =>
-      $.evolve({
-        form: InvoiceFormValidation.change($.model.form, name, value),
-      }),
+    CancelPressed: ($) =>
+      invoiceFormDirty($.model.form)
+        ? $.evolve({ discardOpen: true })
+        : $.evolve({
+            discardOpen: false,
+            error: "",
+            form: blankInvoiceForm,
+            leaving: null,
+          }).emit(InvoicesPageEventsSchema.ClosedForm()),
+    ChangedField: ($, { name, value }) => {
+      const form = InvoiceFormValidation.change($.model.form, name, value);
+
+      if (name !== "issuedOn") {
+        return $.evolve({ form });
+      }
+
+      return $.evolve({
+        form,
+        picker: {
+          ...$.model.picker,
+          issuedDraft: value === "" ? null : value,
+          issuedMonth:
+            value === ""
+              ? $.model.picker.issuedMonth
+              : `${Str.slice(value, 0, 7)}-01`,
+          issuedOpen: false,
+        },
+      });
+    },
+    ClearedFilters: ($) => $.evolve({ filters: {} }),
     DecisionClicked: ($, { decision, id }) =>
       $.evolve({
         pendingDecision: { decision, id, projectId: $.props.projectId },
@@ -159,17 +206,33 @@ export const InvoicesPageNoDeps = Html.component({
         error: "",
         notice: "Invoice decision saved.",
       }),
-    FilterPicked: ($, { value }) =>
-      $.evolve({
-        filter: value,
-        picker: { ...$.model.picker, filterOpen: false },
-      }),
-    FilterToggled: ($, { open }) =>
-      $.evolve({ picker: { ...$.model.picker, filterOpen: open } }),
-    InvoiceCreated: ($) =>
-      $.evolve({
+    DiscardConfirmed: ($) => {
+      const attempt = $.model.leaving;
+
+      if (attempt !== null) {
+        return $.evolve({
+          discardOpen: false,
+          error: "",
+          form: blankInvoiceForm,
+          leaving: null,
+        }).run(Router.Retry.make({ attempt }).pipe(Command.asNoop));
+      }
+
+      return $.evolve({
+        discardOpen: false,
         error: "",
         form: blankInvoiceForm,
+        leaving: null,
+      }).emit(InvoicesPageEventsSchema.ClosedForm());
+    },
+    DiscardKept: ($) => $.evolve({ discardOpen: false, leaving: null }),
+    FiltersChanged: ($, { value }) => $.evolve({ filters: value }),
+    InvoiceCreated: ($) =>
+      $.evolve({
+        discardOpen: false,
+        error: "",
+        form: blankInvoiceForm,
+        leaving: null,
         notice: "Invoice added.",
         saving: false,
       }).emit(InvoicesPageEventsSchema.ClosedForm()),
@@ -178,17 +241,35 @@ export const InvoicesPageNoDeps = Html.component({
         error: reason,
         saving: false,
       }),
+    IssuedDraftChanged: ($, { value }) =>
+      $.evolve({ picker: { ...$.model.picker, issuedDraft: value } }),
+    IssuedMonthChanged: ($, { month }) =>
+      $.evolve({ picker: { ...$.model.picker, issuedMonth: month } }),
+    IssuedOpenChanged: ($, { open }) => {
+      if (!open) {
+        return $.evolve({
+          picker: { ...$.model.picker, issuedOpen: false },
+        });
+      }
+
+      const current = issuedOnOrToday(
+        InvoiceFormValidation.validate($.model.form).fields.issuedOn.value,
+        $.reads.device.timeZone
+      );
+
+      return $.evolve({
+        picker: {
+          ...$.model.picker,
+          issuedDraft: current,
+          issuedMonth: `${Str.slice(current, 0, 7)}-01`,
+          issuedOpen: true,
+        },
+      });
+    },
+    Leaving: ($, { attempt }) =>
+      $.evolve({ discardOpen: true, leaving: attempt }),
     LeftField: ($, { name }) =>
       $.evolve({ form: InvoiceFormValidation.blur($.model.form, name) }),
-    OpenedCloseAdd: ($) =>
-      $.evolve({ error: "", form: blankInvoiceForm }).emit(
-        InvoicesPageEventsSchema.ClosedForm()
-      ),
-    PickedCategory: ($, { value }) =>
-      $.evolve({
-        picker: { ...$.model.picker, categoryOpen: false },
-        form: InvoiceFormValidation.change($.model.form, "category", value),
-      }),
     PickedSupplier: ($, { value }) =>
       $.evolve({
         form: InvoiceFormValidation.change($.model.form, "supplier", value),
@@ -198,15 +279,11 @@ export const InvoicesPageNoDeps = Html.component({
           supplierQuery: "",
         },
       }),
-    RequestedCloseCategory: ($) =>
-      $.evolve({ picker: { ...$.model.picker, categoryOpen: false } }),
     RequestedCloseSupplier: ($) =>
       $.evolve({
         picker: { ...$.model.picker, supplierOpen: false, supplierQuery: "" },
       }),
     RequestedHome: ($) => $.emit(InvoicesPageEventsSchema.RequestedHome()),
-    RequestedOpenCategory: ($) =>
-      $.evolve({ picker: { ...$.model.picker, categoryOpen: true } }),
     RequestedOpenSupplier: ($) =>
       $.evolve({ picker: { ...$.model.picker, supplierOpen: true } }),
     Retried: ($) => $.run(RetryInvoices.make({})),
@@ -230,7 +307,7 @@ export const InvoicesPageNoDeps = Html.component({
           amount: Number(amount),
           category,
           description,
-          issuedOn,
+          issuedOn: issuedOnOrToday(issuedOn, $.reads.device.timeZone),
           projectId: $.props.projectId,
           supplier,
         }).pipe(
@@ -300,12 +377,11 @@ export const InvoicesPageNoDeps = Html.component({
 
     const forYou = Arr.filter(invoices, (invoice) => invoice.canDecide).length;
 
-    const statuses = Arr.dedupe(Arr.map(invoices, (invoice) => invoice.status));
+    const definitions = invoiceFilterDefinitions(invoices);
 
-    const filtered =
-      model.filter === "all"
-        ? invoices
-        : Arr.filter(invoices, (invoice) => invoice.status === model.filter);
+    const filtered = filterInvoices(invoices, model.filters);
+
+    const resultText = `${filtered.length} ${filtered.length === 1 ? "result" : "results"}`;
 
     const list = () => {
       if (invoices.length === 0) {
@@ -340,10 +416,16 @@ export const InvoicesPageNoDeps = Html.component({
         .attr("role", "status")
         .class("m-0 text-sm text-muted-foreground empty:hidden")
         .children(model.notice === "" ? null : model.notice),
-      statuses.length > 1
+      invoices.length > 0
         ? h.div
-            .class("flex flex-row")
-            .children(invoicesFilterSelect(h, model, device))
+            .class("flex flex-col gap-2")
+            .children(
+              invoicesFilters(h, model, { definitions, device, resultText }),
+              h.p
+                .attr("role", "status")
+                .class("m-0 text-sm text-muted-foreground")
+                .children(resultText)
+            )
         : null,
       AsyncResult.match(invoicesResult, {
         onFailure: () =>

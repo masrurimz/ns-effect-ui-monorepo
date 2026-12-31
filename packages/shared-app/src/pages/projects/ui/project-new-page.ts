@@ -92,7 +92,7 @@ export const ProjectNewPageNoDeps = Html.component({
           failure: model.failure,
           saving: model.saving,
           showBudget: true,
-          submitLabel: "Create project",
+          submitLabel: "Create",
         },
       })
     );

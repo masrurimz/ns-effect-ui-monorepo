@@ -3,23 +3,25 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { UiSchema, Validation } from "effect/ui";
+import { Command, Router, UiSchema, Validation } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Field, Form, NumberField } from "effect/ui/kit";
+import { Form } from "effect/ui/kit";
 
-import { Button } from "#ui/button";
-import { Card } from "#ui/card";
-import { FieldError, FieldLabel, FieldRoot } from "#ui/field";
+import { Device } from "../../../shared/device/index.ts";
 import {
-  NumberFieldDecrement,
-  NumberFieldGroup,
-  NumberFieldIncrement,
-  NumberFieldInput,
-  NumberFieldRoot,
-} from "#ui/number-field";
-import { Textarea } from "#ui/textarea";
-
-import { HuePicker, TextField } from "../../../shared/ui/blocks/index.ts";
+  compactInputFor,
+  DateRow,
+  DiscardDialog,
+  FormActions,
+  FormActionsSpacer,
+  FormCard,
+  formPlacementFor,
+  FormPair,
+  HuePicker,
+  MoneyRow,
+  pickerSurface,
+  TextRow,
+} from "../../../shared/ui/blocks/index.ts";
 
 export const ProjectDraftSchema = Schema.Struct({
   budget: Schema.NullOr(Schema.Finite),
@@ -64,11 +66,30 @@ const ProjectValidation = Validation.make({
 });
 
 const FieldNameSchema = Schema.Literals(["endsOn", "name", "note", "startsOn"]);
+const DateFieldSchema = Schema.Literals(["endsOn", "startsOn"]);
+
+const DatePickerSchema = Schema.Struct({
+  draft: Schema.NullOr(Schema.String),
+  month: Schema.String,
+  open: Schema.Boolean,
+});
+
+type DatePicker = typeof DatePickerSchema.Type;
 
 const ProjectFormMessageSchema = UiSchema.TaggedEnum({
   ChangedBudget: { value: Schema.NullOr(Schema.Finite) },
   ChangedField: { name: FieldNameSchema, value: Schema.String },
   ClickedCancel: {},
+  DateDraftChanged: {
+    name: DateFieldSchema,
+    value: Schema.NullOr(Schema.String),
+  },
+  DateMonthChanged: { month: Schema.String, name: DateFieldSchema },
+  DateOpened: { name: DateFieldSchema, open: Schema.Boolean },
+  DatePicked: { name: DateFieldSchema, value: Schema.String },
+  DiscardConfirmed: {},
+  KeepEditing: {},
+  Leaving: { attempt: Router.Attempt },
   PickedHue: { hue: HueSchema },
   Submitted: {},
 });
@@ -81,13 +102,59 @@ const ProjectFormEventsSchema = UiSchema.TaggedEnum({
 const dateOrNull = (value: string): string | null =>
   value === "" ? null : value;
 
+const monthOf = (value: string): string => `${Str.slice(value, 0, 7)}-01`;
+
+const datePickerInit = (value: string | null): DatePicker => ({
+  draft: null,
+  month: value === null || value === "" ? "" : monthOf(value),
+  open: false,
+});
+
+interface FieldValues {
+  readonly endsOn: string;
+  readonly name: string;
+  readonly note: string;
+  readonly startsOn: string;
+}
+
+const fieldValues = (
+  form: typeof ProjectValidation.State.Type
+): FieldValues => {
+  const { fields } = ProjectValidation.validate(form);
+
+  return {
+    endsOn: fields.endsOn.value,
+    name: fields.name.value,
+    note: fields.note.value,
+    startsOn: fields.startsOn.value,
+  };
+};
+
+const isDirty = (
+  draft: ProjectDraft,
+  values: FieldValues,
+  budget: number | null,
+  hue: ProjectDraft["hue"]
+): boolean =>
+  values.name !== draft.name ||
+  values.note !== draft.note ||
+  values.startsOn !== (draft.startsOn ?? "") ||
+  values.endsOn !== (draft.endsOn ?? "") ||
+  budget !== draft.budget ||
+  hue !== draft.hue;
+
 export const ProjectForm = Html.component({
   events: ProjectFormEventsSchema,
   message: ProjectFormMessageSchema,
   model: Schema.Struct({
     budget: Schema.NullOr(Schema.Finite),
+    dirty: Schema.Boolean,
+    discardOpen: Schema.Boolean,
+    endPicker: DatePickerSchema,
     form: ProjectValidation.State,
     hue: Schema.NullOr(HueSchema),
+    leaving: Schema.NullOr(Router.Attempt),
+    startPicker: DatePickerSchema,
   }),
   name: "ProjectForm",
   props: Schema.Struct({
@@ -97,9 +164,13 @@ export const ProjectForm = Html.component({
     showBudget: Schema.Boolean,
     submitLabel: Schema.String,
   }),
+  reads: { device: Device },
 }).make({
   init: ({ props: { draft } }) => ({
     budget: draft.budget,
+    dirty: false,
+    discardOpen: false,
+    endPicker: datePickerInit(draft.endsOn),
     form: ProjectValidation.init({
       endsOn: draft.endsOn ?? "",
       name: draft.name,
@@ -107,13 +178,122 @@ export const ProjectForm = Html.component({
       startsOn: draft.startsOn ?? "",
     }),
     hue: draft.hue,
+    leaving: null,
+    startPicker: datePickerInit(draft.startsOn),
   }),
+  subscriptions: ({ model, props }) =>
+    model.dirty && !props.saving
+      ? [
+          Router.blocked("project-form", (attempt) =>
+            ProjectFormMessageSchema.Leaving({ attempt })
+          ),
+        ]
+      : [],
   update: {
-    ChangedBudget: ($, { value }) => $.evolve({ budget: value }),
-    ChangedField: ($, { name, value }) =>
-      $.evolve({ form: ProjectValidation.change(name, value) }),
-    ClickedCancel: ($) => $.emit(ProjectFormEventsSchema.Cancelled()),
-    PickedHue: ($, { hue }) => $.evolve({ hue }),
+    ChangedBudget: ($, { value }) =>
+      $.evolve({
+        budget: value,
+        dirty: isDirty(
+          $.props.draft,
+          fieldValues($.model.form),
+          value,
+          $.model.hue
+        ),
+      }),
+    ChangedField: ($, { name, value }) => {
+      const form = ProjectValidation.change($.model.form, name, value);
+
+      return $.evolve({
+        dirty: isDirty(
+          $.props.draft,
+          fieldValues(form),
+          $.model.budget,
+          $.model.hue
+        ),
+        form,
+      });
+    },
+    ClickedCancel: ($) =>
+      $.model.dirty
+        ? $.evolve({ discardOpen: true })
+        : $.emit(ProjectFormEventsSchema.Cancelled()),
+    DateDraftChanged: ($, { name, value }) =>
+      name === "endsOn"
+        ? $.evolve({
+            endPicker: { ...$.model.endPicker, draft: value },
+          })
+        : $.evolve({
+            startPicker: { ...$.model.startPicker, draft: value },
+          }),
+    DateMonthChanged: ($, { month, name }) =>
+      name === "endsOn"
+        ? $.evolve({ endPicker: { ...$.model.endPicker, month } })
+        : $.evolve({ startPicker: { ...$.model.startPicker, month } }),
+    DateOpened: ($, { name, open }) => {
+      const current = fieldValues($.model.form)[name];
+
+      const picker =
+        name === "endsOn" ? $.model.endPicker : $.model.startPicker;
+
+      const next: DatePicker = open
+        ? {
+            draft: current === "" ? null : current,
+            month: current === "" ? picker.month : monthOf(current),
+            open,
+          }
+        : { ...picker, open };
+
+      return name === "endsOn"
+        ? $.evolve({ endPicker: next })
+        : $.evolve({ startPicker: next });
+    },
+    DatePicked: ($, { name, value }) => {
+      const form = ProjectValidation.change($.model.form, name, value);
+
+      const picker =
+        name === "endsOn" ? $.model.endPicker : $.model.startPicker;
+
+      const next: DatePicker = {
+        draft: value === "" ? null : value,
+        month: value === "" ? picker.month : monthOf(value),
+        open: false,
+      };
+
+      const dirty = isDirty(
+        $.props.draft,
+        fieldValues(form),
+        $.model.budget,
+        $.model.hue
+      );
+
+      return name === "endsOn"
+        ? $.evolve({ dirty, endPicker: next, form })
+        : $.evolve({ dirty, form, startPicker: next });
+    },
+    DiscardConfirmed: ($) => {
+      const attempt = $.model.leaving;
+
+      return attempt === null
+        ? $.evolve({ dirty: false, discardOpen: false }).emit(
+            ProjectFormEventsSchema.Cancelled()
+          )
+        : $.evolve({ dirty: false, discardOpen: false, leaving: null }).run(
+            Router.Retry.make({ attempt }).pipe(Command.asNoop)
+          );
+    },
+    KeepEditing: ($) => $.evolve({ discardOpen: false, leaving: null }),
+    Leaving: ($, { attempt }) =>
+      $.evolve({ discardOpen: true, leaving: attempt }),
+    PickedHue: ($, { hue }) =>
+      $.evolve({
+        dirty: isDirty(
+          $.props.draft,
+          fieldValues($.model.form),
+          $.model.budget,
+          hue
+        ),
+        hue,
+      }),
     Submitted: ($) => {
       const form = ProjectValidation.submit($.model.form);
 
@@ -122,7 +302,12 @@ export const ProjectForm = Html.component({
         onSome: (value) =>
           $.props.saving
             ? $.evolve({ form })
-            : $.evolve({ form }).emit(
+            : $.evolve({
+                dirty: false,
+                discardOpen: false,
+                form,
+                leaving: null,
+              }).emit(
                 ProjectFormEventsSchema.Submitted({
                   draft: {
                     budget: $.model.budget,
@@ -140,90 +325,64 @@ export const ProjectForm = Html.component({
   view: (h, model) => {
     const { fields } = ProjectValidation.validate(model.form);
 
+    const { device } = h.reads;
+    const surface = pickerSurface(compactInputFor(device));
+    const placement = formPlacementFor(device);
+
     const errorOf = (name: typeof FieldNameSchema.Type) => {
       const field = fields[name];
 
       return Predicate.isTagged("Invalid")(field) ? field.errors[0] : undefined;
     };
 
-    const text = (
-      name: "endsOn" | "name" | "startsOn",
-      label: string,
-      inputType: "date" | "text"
-    ) =>
-      TextField(h, {
+    const dateRow = (name: "endsOn" | "startsOn", label: string) => {
+      const picker = name === "endsOn" ? model.endPicker : model.startPicker;
+
+      return DateRow(h, {
+        draft: picker.draft,
         error: errorOf(name),
         id: `project-${name}`,
-        inputType,
         label,
-        name,
-        onInput: (value) =>
-          ProjectFormMessageSchema.ChangedField({ name, value }),
+        month: picker.month,
+        onChange: (value) =>
+          ProjectFormMessageSchema.DatePicked({ name, value }),
+        onDraftChange: (value) =>
+          ProjectFormMessageSchema.DateDraftChanged({ name, value }),
+        onMonthChange: (month) =>
+          ProjectFormMessageSchema.DateMonthChanged({ month, name }),
+        onOpenChange: (open) =>
+          ProjectFormMessageSchema.DateOpened({ name, open }),
+        open: picker.open,
+        optional: true,
+        surface,
         value: fields[name].value,
       });
-
-    const budget = Field(h, {
-      key: "project-budget",
-      props: { id: "project-budget" },
-      view: (field) =>
-        FieldRoot(h, field).children(
-          FieldLabel(h, field).children("Budget (IDR)"),
-          NumberField(h, {
-            onEmit: {
-              Committed: (): undefined => undefined,
-              Updated: ({ value }) =>
-                ProjectFormMessageSchema.ChangedBudget({ value }),
-            },
-            props: { min: 0, value: model.budget },
-            view: (numberField) =>
-              NumberFieldRoot(h, numberField, { class: "w-full" }).children(
-                NumberFieldGroup(h, numberField, { size: "touch" }).children(
-                  NumberFieldDecrement(h, numberField),
-                  NumberFieldInput(h, numberField).attr(
-                    "aria-label",
-                    "Budget (IDR)"
-                  ),
-                  NumberFieldIncrement(h, numberField)
-                )
-              ),
-          })
-        ),
-    });
-
-    const note = Field(h, {
-      key: "project-note",
-      props: { id: "project-note", invalid: errorOf("note") !== undefined },
-      view: (field) =>
-        FieldRoot(h, field).children(
-          FieldLabel(h, field).children("Note"),
-          field
-            .control(Textarea(h, { size: "default" }))
-            .value(fields.note.value)
-            .on("input", ({ value }) =>
-              ProjectFormMessageSchema.ChangedField({ name: "note", value })
-            ),
-          errorOf("note") === undefined
-            ? null
-            : FieldError(h, field)?.children(errorOf("note") ?? "")
-        ),
-    });
+    };
 
     return Form(h, {
       onEmit: { Submitted: () => ProjectFormMessageSchema.Submitted() },
       view: (form) =>
         form.root(h.form.class("flex flex-col gap-4")).children(
-          Card(h, { size: "list" }).children(
-            h.div.class("flex flex-col gap-4 p-4").children(
-              text("name", "Name", "text"),
-              note,
-              h.props.showBudget ? budget : null,
-              h.div
-                .class("grid grid-cols-1 gap-4 min-[600px]:grid-cols-2")
-                .children(
-                  text("startsOn", "Start date", "date"),
-                  text("endsOn", "End date", "date")
-                ),
-              h.div.class("flex flex-col gap-1.5").children(
+          FormCard(h, {
+            children: [
+              TextRow(h, {
+                error: errorOf("name"),
+                id: "project-name",
+                label: "Name",
+                name: "name",
+                onInput: (value) =>
+                  ProjectFormMessageSchema.ChangedField({
+                    name: "name",
+                    value,
+                  }),
+                size: "hero",
+                value: fields.name.value,
+              }),
+            ],
+          }),
+          FormCard(h, {
+            children: [
+              h.div.class("flex flex-col gap-1.5 px-4 py-3").children(
                 h.p.class("m-0 text-sm font-semibold").children("Colour"),
                 HuePicker(h, {
                   label: "Colour",
@@ -233,29 +392,79 @@ export const ProjectForm = Html.component({
                   shapeOf: fields.name.value,
                   value: model.hue,
                 })
-              )
-            )
-          ),
+              ),
+            ],
+          }),
+          FormCard(h, {
+            children: [
+              FormPair(h, {
+                children: [
+                  dateRow("startsOn", "Start date"),
+                  dateRow("endsOn", "End date"),
+                ],
+              }),
+              ...(h.props.showBudget
+                ? [
+                    MoneyRow(h, {
+                      id: "project-budget",
+                      label: "Budget",
+                      name: "budget",
+                      onInput: (value) =>
+                        ProjectFormMessageSchema.ChangedBudget({
+                          value: value === "" ? null : Number(value),
+                        }),
+                      optional: true,
+                      value: model.budget === null ? "" : String(model.budget),
+                    }),
+                  ]
+                : []),
+              TextRow(h, {
+                error: errorOf("note"),
+                id: "project-note",
+                label: "Note",
+                multiline: true,
+                name: "note",
+                onInput: (value) =>
+                  ProjectFormMessageSchema.ChangedField({
+                    name: "note",
+                    value,
+                  }),
+                optional: true,
+                value: fields.note.value,
+              }),
+            ],
+          }),
           h.props.failure === ""
             ? null
             : h.p
                 .attr("role", "alert")
                 .class("m-0 text-sm text-destructive")
                 .children(h.props.failure),
-          h.div.class("flex flex-row justify-end gap-2").children(
-            Button(h, {
+          FormActionsSpacer(h, {
+            insetBottom: device.insetBottom,
+            keyboardHeight: device.keyboardHeight,
+            placement,
+          }),
+          FormActions(h, {
+            cancel: {
+              label: "Cancel",
               onPress: ProjectFormMessageSchema.ClickedCancel(),
-              size: "touch",
-              variant: "secondary",
-            }).children("Cancel"),
-            Button(h, {
-              loading: h.props.saving,
-              props: { type: "submit" },
-              size: "touch",
-            })
-              .id("submit-project-btn")
-              .children(h.props.submitLabel)
-          )
+            },
+            insetBottom: device.insetBottom,
+            keyboardHeight: device.keyboardHeight,
+            placement,
+            submit: {
+              busy: h.props.saving,
+              id: "submit-project-btn",
+              label: h.props.submitLabel,
+            },
+          }),
+          DiscardDialog(h, {
+            id: "project-discard",
+            onDiscard: ProjectFormMessageSchema.DiscardConfirmed(),
+            onKeepEditing: ProjectFormMessageSchema.KeepEditing(),
+            open: model.discardOpen,
+          })
         ),
     });
   },

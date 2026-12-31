@@ -1,7 +1,10 @@
+import { DateTime } from "effect";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { UiSchema, Validation } from "effect/ui";
+import { Router, UiSchema, Validation } from "effect/ui";
 import type { Html } from "effect/ui/html";
+
+import { dueDraftForValue } from "../../../shared/ui/blocks/index.ts";
 
 export const InvoiceFieldNameSchema = Schema.Literals([
   "amount",
@@ -35,9 +38,17 @@ export const InvoiceFormValidation = Validation.make({
       ],
     ],
   },
-  issuedOn: { required: "Pick the issue date" },
+  issuedOn: {},
   supplier: { required: "Pick a supplier" },
 });
+
+/** The day an invoice is issued. An unpicked date means today in `timeZone`. */
+export const issuedOnOrToday = (issuedOn: string, timeZone: string): string =>
+  issuedOn === ""
+    ? DateTime.formatIsoDateUtc(
+        dueDraftForValue(null, timeZone, DateTime.nowUnsafe()).month
+      )
+    : issuedOn;
 
 export const blankInvoiceForm = InvoiceFormValidation.init({
   amount: "",
@@ -47,39 +58,53 @@ export const blankInvoiceForm = InvoiceFormValidation.init({
   supplier: "",
 });
 
-export const InvoicesFilterSchema = Schema.Literals([
-  "all",
-  "waiting",
-  "approved",
-  "rejected",
-]);
+/** True once any field differs from the blank form. */
+export const invoiceFormDirty = (form: typeof blankInvoiceForm): boolean => {
+  const { fields } = InvoiceFormValidation.validate(form);
+
+  return (
+    fields.amount.value !== "" ||
+    fields.category.value !== "" ||
+    fields.description.value !== "" ||
+    fields.issuedOn.value !== "" ||
+    fields.supplier.value !== ""
+  );
+};
+
+export const InvoiceFilterValueSchema = Schema.Record(
+  Schema.String,
+  Schema.Array(Schema.String)
+);
 
 export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
   CancelDecision: {},
+  CancelPressed: {},
   ChangedField: { name: InvoiceFieldNameSchema, value: Schema.String },
+  ClearedFilters: {},
   DecisionClicked: {
     decision: Schema.Literals(["approved", "rejected"]),
     id: Schema.String,
   },
+  DecisionConfirmed: {},
   DecisionFailed: { reason: Schema.String },
   DecisionSucceeded: {},
-  DecisionConfirmed: {},
+  DiscardConfirmed: {},
+  DiscardKept: {},
+  FiltersChanged: { value: InvoiceFilterValueSchema },
+  InvoiceCreated: {},
+  InvoiceFailed: { reason: Schema.String },
+  IssuedDraftChanged: { value: Schema.NullOr(Schema.String) },
+  IssuedMonthChanged: { month: Schema.String },
+  IssuedOpenChanged: { open: Schema.Boolean },
+  Leaving: { attempt: Router.Attempt },
   LeftField: { name: InvoiceFieldNameSchema },
-  OpenedCloseAdd: {},
-  PickedCategory: { value: Schema.String },
   PickedSupplier: { value: Schema.String },
-  RequestedCloseCategory: {},
   RequestedCloseSupplier: {},
   RequestedHome: {},
-  RequestedOpenCategory: {},
   RequestedOpenSupplier: {},
   Retried: {},
   SubmittedInvoice: {},
   UpdatedSupplierQuery: { value: Schema.String },
-  FilterToggled: { open: Schema.Boolean },
-  FilterPicked: { value: InvoicesFilterSchema },
-  InvoiceCreated: {},
-  InvoiceFailed: { reason: Schema.String },
 });
 
 export type InvoicesPageMessage = typeof InvoicesPageMessageSchema.Type;
@@ -88,9 +113,11 @@ export type InvoicesPageH = Html.H<InvoicesPageMessage>;
 
 export const InvoicesPageModelSchema = Schema.Struct({
   deciding: Schema.Boolean,
+  discardOpen: Schema.Boolean,
   error: Schema.String,
-  filter: InvoicesFilterSchema,
+  filters: InvoiceFilterValueSchema,
   form: InvoiceFormValidation.State,
+  leaving: Schema.NullOr(Router.Attempt),
   notice: Schema.String,
   pendingDecision: Schema.NullOr(
     Schema.Struct({
@@ -100,8 +127,9 @@ export const InvoicesPageModelSchema = Schema.Struct({
     })
   ),
   picker: Schema.Struct({
-    categoryOpen: Schema.Boolean,
-    filterOpen: Schema.Boolean,
+    issuedDraft: Schema.NullOr(Schema.String),
+    issuedMonth: Schema.String,
+    issuedOpen: Schema.Boolean,
     supplierOpen: Schema.Boolean,
     supplierQuery: Schema.String,
   }),

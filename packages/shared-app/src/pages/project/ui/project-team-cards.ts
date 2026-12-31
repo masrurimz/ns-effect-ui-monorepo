@@ -20,7 +20,7 @@ import {
   roleLabel,
   RowText,
   SectionTitle,
-  TextField,
+  TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 import {
   ProjectTeamPageMessageSchema,
@@ -64,6 +64,7 @@ const rolePicker = (
     key: options.id,
     keyboardHeight: options.device.keyboardHeight,
     label: options.label,
+    look: options.compact ? undefined : "row",
     onOpenChange: (open) =>
       ProjectTeamPageMessageSchema.PickerOpenChanged({ id: options.id, open }),
     onPicked: options.onPicked,
@@ -190,7 +191,7 @@ export const TeamInviteCard = (h: H, options: TeamOptions) => {
         },
         view: (form) =>
           form.root(h.form.class("flex flex-col gap-4 p-4")).children(
-            TextField(h, {
+            TextRow(h, {
               autocomplete: "email",
               error: Predicate.isTagged("Invalid")(email)
                 ? email.errors[0]

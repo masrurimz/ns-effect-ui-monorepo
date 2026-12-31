@@ -542,7 +542,7 @@
     background: transparent;
     border: 0;
     color: inherit;
-    inset: auto;
+    top: auto;
     margin: 0;
     max-height: none;
     max-width: none;

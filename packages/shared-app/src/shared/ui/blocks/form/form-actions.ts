@@ -231,7 +231,7 @@ export const FormActions = <Msg>(
     .class(
       keyboardOpen
         ? "form-actions-popover start-0 end-0 bottom-[var(--form-actions-keyboard-bottom)] flex w-full"
-        : "form-actions-popover bottom-[calc(var(--form-action-bottom)+var(--form-actions-inset-bottom))] end-[var(--form-action-right)] flex items-end justify-end"
+        : "form-actions-popover bottom-[calc(var(--form-action-bottom)+var(--form-actions-inset-bottom))] start-auto end-[var(--form-action-right)] flex items-end justify-end"
     )
     .style(
       keyboardOpen

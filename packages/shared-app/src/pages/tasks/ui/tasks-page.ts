@@ -22,6 +22,7 @@ import {
 } from "../../../shared/device/index.ts";
 import {
   compactInputFor,
+  formPlacementFor,
   isCompact,
   pickerSurface,
   ScrollView,
@@ -141,11 +142,17 @@ export const TasksPageNoDeps = Html.component({
         : $.emit(TasksPageEventsSchema.DeletedTask({ id, title })),
     RequestedCloseComposer: ($) =>
       $.emit(TasksPageEventsSchema.RequestedCloseComposer()),
-    SubmittedDraft: ($, { dueAt, priority, tag, title }) =>
+    SubmittedDraft: ($, { dueAt, notes, priority, tag, title }) =>
       $.model.creating
         ? $.model
         : $.evolve({ creating: true }).run(
-            CreateTaskCommand.make({ dueAt, priority, tag, title }).pipe(
+            CreateTaskCommand.make({
+              dueAt,
+              notes,
+              priority,
+              tag,
+              title,
+            }).pipe(
               Command.match({
                 onFailure: () =>
                   TasksPageMessageSchema.FailedTask({
@@ -242,9 +249,10 @@ export const TasksPageNoDeps = Html.component({
               TasksPageEventsSchema.FailedTask({ reason }),
             RequestedCloseComposer: () =>
               TasksPageEventsSchema.RequestedCloseComposer(),
-            SubmittedDraft: ({ dueAt, priority, tag, title }) =>
+            SubmittedDraft: ({ dueAt, notes, priority, tag, title }) =>
               TasksPageMessageSchema.SubmittedDraft({
                 dueAt,
+                notes,
                 priority,
                 tag,
                 title,
@@ -256,6 +264,7 @@ export const TasksPageNoDeps = Html.component({
             keyboardHeight: device.keyboardVisible ? device.keyboardHeight : 0,
             locale,
             phoneComposer,
+            placement: formPlacementFor(device),
             sheetEdgeToEdge: device.viewportNative,
             submitting: model.creating,
             surface,
@@ -292,6 +301,7 @@ export const TasksPageNoDeps = Html.component({
                 : 0,
               locale,
               panel: wideDetail,
+              placement: wideDetail ? "footer" : formPlacementFor(device),
               selected: selectedTask,
               selectedTaskId,
               surface,

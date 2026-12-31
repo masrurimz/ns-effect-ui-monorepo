@@ -88,7 +88,7 @@ export const FormRowFrame = <Msg>(
   return h.div
     .class(
       cn(
-        "group/row text-foreground relative flex min-w-0 flex-col justify-center px-3.5",
+        "group/row text-foreground relative flex min-w-0 flex-col justify-center rounded-[inherit] px-3.5",
         "duration-fast focus-within:ring-brand transition-[box-shadow] focus-within:ring-2 focus-within:ring-inset",
         frameSizes[size],
         options.locked === true && "bg-muted/60"

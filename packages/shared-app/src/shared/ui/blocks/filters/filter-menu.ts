@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -161,7 +162,8 @@ export const Filters = Html.component({
     const applied = surface === "phone" ? model.draft : h.props.value;
     const visible = visibleFilters(definitions, applied);
     const active = activeFilter(definitions, applied, model.activeId);
-    const count = activeCount(definitions, applied);
+    const count = activeCount(definitions, h.props.value);
+    const draftChanged = !Equal.equals(applied, h.props.value);
     const resultText = h.props.resultText ?? "";
     const searched = searchFilters(visible, model.filterSearch);
 
@@ -317,7 +319,9 @@ export const Filters = Html.component({
               onPress: FiltersMessage.Shown(),
               size: "touch-lg",
             }).children(
-              resultText === "" ? "Show results" : `Show ${resultText}`
+              draftChanged || resultText === ""
+                ? "Show results"
+                : `Show ${resultText}`
             )
           )
         )
@@ -331,7 +335,7 @@ export const Filters = Html.component({
         RequestedOpen: () => FiltersMessage.Opened(),
         Settled: () => FiltersMessage.Noop(),
       },
-      props: { open: model.open, sideOffset: 8 },
+      props: { align: "start", open: model.open, sideOffset: 8 },
       view: (popover) => {
         const leftRows = Arr.flatMap(searched, (filter, index) => {
           const heading = groupHeading(searched, index, filter);

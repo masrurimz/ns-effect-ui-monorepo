@@ -182,9 +182,32 @@ const pageProblems = async (page: Page): Promise<readonly string[]> =>
       }
     };
 
+    const misplacedFormButton = (): void => {
+      const actions = document.querySelector(
+        "[data-form-actions]:popover-open"
+      );
+
+      if (actions === null) {
+        return;
+      }
+
+      const rect = actions.getBoundingClientRect();
+
+      if (
+        rect.right < innerWidth - 40 ||
+        rect.right > innerWidth ||
+        rect.bottom < innerHeight - 60 ||
+        rect.bottom > innerHeight
+      ) {
+        problems.push("form button is not at the bottom right");
+      }
+    };
+
     cutText();
 
     covered();
+
+    misplacedFormButton();
 
     return problems;
   });
@@ -464,7 +487,7 @@ try {
 
   await page.getByLabel("Name", { exact: true }).fill("Sweep project");
 
-  await page.getByText("Create project", { exact: true }).click();
+  await page.getByText("Create", { exact: true }).click();
 
   await page.waitForURL(/\/projects\/[^/]+\/overview/u);
 

@@ -57,9 +57,9 @@ const sizes = {
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
   "touch-row-child": "h-auto min-h-15 px-4 py-2 ps-10 text-base leading-snug [&_svg]:size-5",
   "panel-back": "h-7 min-h-11 justify-start rounded-sm px-0 text-xs",
-  "row-trigger": "h-auto min-h-11 w-full min-w-0 justify-between gap-2 px-0 text-start whitespace-normal active:scale-100",
-  "date-trigger": "h-auto w-full min-w-0 rounded-sm px-0 text-start text-base font-semibold",
-  "date-trigger-hero": "h-auto w-full min-w-0 rounded-sm px-0 text-start text-hero font-semibold",
+  "row-trigger": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto min-h-11 w-full min-w-0 justify-between gap-2 px-0 text-start whitespace-normal active:scale-100",
+  "date-trigger": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto w-full min-w-0 rounded-sm px-0 text-start text-base font-semibold",
+  "date-trigger-hero": "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none h-auto w-full min-w-0 rounded-sm px-0 text-start text-hero font-semibold",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
   "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"
 } as const

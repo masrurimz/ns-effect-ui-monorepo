@@ -27,7 +27,7 @@
   { "do": "click", "label": "New task details" },
   { "do": "expect", "text": "New task" },
   { "do": "fill", "label": "Title", "value": "Account A task" },
-  { "do": "click", "text": "Create task" },
+  { "do": "click", "text": "Create" },
   { "do": "expect", "text": "Account A task" },
   { "do": "click", "label": "Account" },
   { "do": "expect", "text": "Confirm your email", "gone": true },

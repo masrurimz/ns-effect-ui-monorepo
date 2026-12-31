@@ -5,7 +5,7 @@ import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, UiSchema, Validation } from "effect/ui";
+import { Command, Router, UiSchema, Validation } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
 
@@ -18,13 +18,18 @@ import {
   RetryWorkspaceView,
   WorkspaceViewQuery,
 } from "../../../shared/api/index.ts";
+import { Device } from "../../../shared/device/index.ts";
 import {
+  DiscardDialog,
+  FormActions,
+  FormCard,
+  FormSection,
   GroupedSeparator,
   hueLabels,
   HuePicker,
   Page,
   RowText,
-  TextField,
+  TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 
 export const WorkspaceSettingsValidation = Validation.make({
@@ -66,21 +71,49 @@ const ReadOnlyFacts = (
   );
 
 export const WorkspaceSettingsPageModelSchema = Schema.Struct({
+  dirty: Schema.Boolean,
+  discardOpen: Schema.Boolean,
   error: Schema.String,
   form: WorkspaceSettingsValidation.State,
   hue: Schema.NullOr(HueSchema),
+  leaving: Schema.NullOr(Router.Attempt),
   notice: Schema.String,
   saving: Schema.Boolean,
 });
 
 export const WorkspaceSettingsPageMessageSchema = UiSchema.TaggedEnum({
   ChangedName: { value: Schema.String },
+  ClickedCancel: {},
+  DiscardConfirmed: {},
   HuePicked: { hue: Schema.NullOr(HueSchema) },
+  KeepEditing: {},
+  Leaving: { attempt: Router.Attempt },
   Retried: {},
   SaveFailed: { message: Schema.String },
   SaveSucceeded: { hue: Schema.NullOr(HueSchema), name: Schema.String },
   Submitted: {},
 });
+
+interface SavedWorkspace {
+  readonly hue: Hue | null;
+  readonly name: string;
+}
+
+const isDirty = (
+  form: typeof WorkspaceSettingsValidation.State.Type,
+  hue: Hue | null,
+  saved: SavedWorkspace | null
+): boolean => {
+  if (saved === null) {
+    return false;
+  }
+
+  const name = form.edited.includes("name")
+    ? WorkspaceSettingsValidation.validate(form).fields.name.value
+    : saved.name;
+
+  return name !== saved.name || (hue ?? saved.hue) !== saved.hue;
+};
 
 export type WorkspaceSettingsPageMessage =
   typeof WorkspaceSettingsPageMessageSchema.Type;
@@ -101,21 +134,87 @@ export const WorkspaceSettingsPageNoDeps = Html.component({
       query: WorkspaceViewQuery,
     },
   },
-  restore: (model) => ({ ...model, saving: false }),
+  reads: { device: Device },
+  restore: (model) => ({
+    ...model,
+    discardOpen: false,
+    leaving: null,
+    saving: false,
+  }),
 }).make({
   init: () => ({
+    dirty: false,
+    discardOpen: false,
     error: "",
     form: blankForm,
     hue: null,
+    leaving: null,
     notice: "",
     saving: false,
   }),
+  subscriptions: ({ model }) =>
+    model.dirty && !model.saving
+      ? [
+          Router.blocked("workspace-settings", (attempt) =>
+            WorkspaceSettingsPageMessageSchema.Leaving({ attempt })
+          ),
+        ]
+      : [],
   update: {
-    ChangedName: ($, { value }) =>
-      $.evolve({
-        form: WorkspaceSettingsValidation.change($.model.form, "name", value),
-      }),
-    HuePicked: ($, { hue }) => $.evolve({ hue }),
+    ChangedName: ($, { value }) => {
+      const saved = AsyncResult.isSuccess($.queries.workspace)
+        ? $.queries.workspace.value
+        : null;
+
+      const form = WorkspaceSettingsValidation.change(
+        $.model.form,
+        "name",
+        value
+      );
+
+      return $.evolve({
+        dirty: isDirty(form, $.model.hue, saved),
+        form,
+      });
+    },
+    ClickedCancel: ($) =>
+      $.model.dirty ? $.evolve({ discardOpen: true }) : $.model,
+    DiscardConfirmed: ($) => {
+      const attempt = $.model.leaving;
+
+      const saved = AsyncResult.isSuccess($.queries.workspace)
+        ? $.queries.workspace.value
+        : null;
+
+      const reset = {
+        dirty: false,
+        discardOpen: false,
+        form: WorkspaceSettingsValidation.init({
+          name: saved?.name ?? "",
+        }),
+        hue: null,
+        leaving: null,
+      };
+
+      return attempt === null
+        ? $.evolve(reset)
+        : $.evolve(reset).run(
+            Router.Retry.make({ attempt }).pipe(Command.asNoop)
+          );
+    },
+    HuePicked: ($, { hue }) => {
+      const saved = AsyncResult.isSuccess($.queries.workspace)
+        ? $.queries.workspace.value
+        : null;
+
+      return $.evolve({
+        dirty: isDirty($.model.form, hue, saved),
+        hue,
+      });
+    },
+    KeepEditing: ($) => $.evolve({ discardOpen: false, leaving: null }),
+    Leaving: ($, { attempt }) =>
+      $.evolve({ discardOpen: true, leaving: attempt }),
     Retried: ($) => $.run(RetryWorkspaceView.make().pipe(Command.asNoop)),
     SaveFailed: ($, { message }) =>
       $.evolve({
@@ -124,9 +223,12 @@ export const WorkspaceSettingsPageNoDeps = Html.component({
       }),
     SaveSucceeded: ($, { hue, name }) =>
       $.evolve({
+        dirty: false,
+        discardOpen: false,
         error: "",
         form: WorkspaceSettingsValidation.init({ name }),
         hue,
+        leaving: null,
         notice: "Workspace saved.",
         saving: false,
       }),
@@ -246,48 +348,73 @@ export const WorkspaceSettingsPageNoDeps = Html.component({
                     .class("flex flex-col gap-5.5")
                 )
                 .children(
-                  TextField(h, {
-                    error: nameError,
-                    id: "workspace-name-input",
-                    label: "Workspace name",
-                    onInput: (value) =>
-                      WorkspaceSettingsPageMessageSchema.ChangedName({
-                        value,
+                  FormCard(h, {
+                    children: [
+                      TextRow(h, {
+                        error: nameError,
+                        id: "workspace-name-input",
+                        label: "Workspace name",
+                        name: "workspace-name",
+                        onInput: (value) =>
+                          WorkspaceSettingsPageMessageSchema.ChangedName({
+                            value,
+                          }),
+                        size: "hero",
+                        value: nameValue,
                       }),
-                    value: nameValue,
+                    ],
                   }),
-                  h.section.class("flex flex-col gap-2.5").children(
-                    h.h2
-                      .class("m-0 text-bar-title")
-                      .children(`Colour of ${workspace.name}`),
-                    Card(h, { size: "list" }).children(
-                      h.div.class("p-2").children(
-                        HuePicker(h, {
-                          label: `Colour of ${workspace.name}`,
-                          name: "workspace-hue",
-                          onPicked: (hue) =>
-                            WorkspaceSettingsPageMessageSchema.HuePicked({
-                              hue,
-                            }),
-                          shapeOf: workspace.name,
-                          value: selectedHue,
-                        })
-                      )
-                    ),
-                    h.p
-                      .class("m-0 text-sm text-muted-foreground")
-                      .children(
-                        `Everyone in ${workspace.name} sees this colour.`
-                      )
-                  ),
-                  Button(h, {
-                    loading: model.saving,
-                    onPress: WorkspaceSettingsPageMessageSchema.Submitted(),
-                    size: "touch-lg",
-                    variant: "default",
+                  FormSection(h, {
+                    children: [
+                      FormCard(h, {
+                        children: [
+                          h.div.class("px-4 py-3").children(
+                            HuePicker(h, {
+                              label: `Colour of ${workspace.name}`,
+                              name: "workspace-hue",
+                              onPicked: (hue) =>
+                                WorkspaceSettingsPageMessageSchema.HuePicked({
+                                  hue,
+                                }),
+                              shapeOf: workspace.name,
+                              value: selectedHue,
+                            })
+                          ),
+                        ],
+                      }),
+                      h.p
+                        .class("m-0 text-sm text-muted-foreground")
+                        .children(
+                          `Everyone in ${workspace.name} sees this colour.`
+                        ),
+                    ],
+                    title: `Colour of ${workspace.name}`,
+                  }),
+                  FormActions(h, {
+                    cancel: model.dirty
+                      ? {
+                          label: "Cancel",
+                          onPress:
+                            WorkspaceSettingsPageMessageSchema.ClickedCancel(),
+                        }
+                      : undefined,
+                    insetBottom: h.reads.device.insetBottom,
+                    keyboardHeight: h.reads.device.keyboardHeight,
+                    placement: "footer",
+                    submit: {
+                      busy: model.saving,
+                      id: "save-workspace-btn",
+                      label: "Save",
+                    },
+                  }),
+                  DiscardDialog(h, {
+                    id: "workspace-discard",
+                    onDiscard:
+                      WorkspaceSettingsPageMessageSchema.DiscardConfirmed(),
+                    onKeepEditing:
+                      WorkspaceSettingsPageMessageSchema.KeepEditing(),
+                    open: model.discardOpen,
                   })
-                    .id("save-workspace-btn")
-                    .children("Save workspace")
                 ),
           })
         : null,

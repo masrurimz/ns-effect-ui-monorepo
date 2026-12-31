@@ -5,7 +5,6 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 const FiltersSectionMessage = UiSchema.TaggedEnum({
-  BarPressed: {},
   Changed: {
     value: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   },
@@ -190,8 +189,6 @@ export const FiltersSection = Html.component({
     value: { status: ["registered"] },
   }),
   update: {
-    BarPressed: ($) =>
-      $.evolve({ note: "Open Filters below to change choices." }),
     Changed: ($, { value }) => $.evolve({ note: "", value }),
     Retried: ($, { filterId }) =>
       filterId === "source"
@@ -210,7 +207,6 @@ export const FiltersSection = Html.component({
       FilterBar(h, {
         definitions,
         onChange: (next) => FiltersSectionMessage.Changed({ value: next }),
-        onOpen: FiltersSectionMessage.BarPressed(),
         value,
       }),
       model.note === ""

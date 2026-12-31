@@ -150,6 +150,7 @@ layer(TestPostgres.layer, {
           Effect.gen(function* orgRead() {
             const one = yield* repo.createTask("org-owner", {
               ledgerPath: "orgone",
+              notes: "Bring the long ladder",
               orgId: "orgone",
               priority: "low",
               tag: "Core",
@@ -191,6 +192,7 @@ layer(TestPostgres.layer, {
               "task.read"
             );
 
+            expect(one.notes).toBe("Bring the long ladder");
             expect(yield* repo.listScoped(scope, "orgone")).toEqual([one]);
             expect(yield* repo.listScoped(scope, "orgtwo")).toEqual([two]);
             expect(yield* repo.listScoped(scope)).toHaveLength(2);

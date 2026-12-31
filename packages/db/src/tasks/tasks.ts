@@ -27,6 +27,7 @@ export interface TasksRepoService {
     ownerId: string,
     input: {
       readonly dueAt?: DateTime.Utc | null;
+      readonly notes?: string;
       readonly title: string;
       readonly tag: string;
       readonly priority: Priority;
@@ -238,6 +239,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
         ownerId: string,
         input: {
           readonly dueAt?: DateTime.Utc | null;
+          readonly notes?: string;
           readonly title: string;
           readonly tag: string;
           readonly priority: Priority;
@@ -262,7 +264,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
           done: false,
           dueAt: input.dueAt ?? null,
           id: yield* random.uuidV7(),
-          notes: "",
+          notes: input.notes ?? "",
           orgId: input.orgId,
           priority: input.priority,
           startedAt: null,
@@ -281,6 +283,7 @@ export class TasksRepo extends Context.Service<TasksRepo, TasksRepoService>()(
                 : DateTime.toDateUtc(task.dueAt),
             id: task.id,
             ledgerPath: input.ledgerPath,
+            notes: task.notes,
             orgId: input.orgId,
             ownerId,
             priority: task.priority,

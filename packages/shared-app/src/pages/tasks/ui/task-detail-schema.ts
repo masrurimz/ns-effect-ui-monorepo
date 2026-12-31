@@ -1,7 +1,7 @@
 import { PrioritySchema, TaskStageSchema } from "@ns-effect-ui/domain";
 import type { DateTime } from "effect";
 import * as Schema from "effect/Schema";
-import { UiSchema } from "effect/ui";
+import { Router, UiSchema } from "effect/ui";
 import { TimeOfDay } from "effect/ui/kit";
 
 import { TaskComposerValidation } from "./task-composer.ts";
@@ -26,6 +26,7 @@ export const TaskDetailPropsSchema = Schema.Struct({
   keyboardHeight: Schema.Finite,
   locale: Schema.UndefinedOr(Schema.String),
   panel: Schema.Boolean,
+  placement: Schema.Literals(["phone", "footer"]),
   selected: Schema.NullOr(TaskDetailSelectedSchema),
   selectedTaskId: Schema.String,
   surface: Schema.Literals(["popover", "sheet"]),
@@ -40,6 +41,12 @@ const DueDraftSchema = Schema.Struct({
 });
 
 export const TaskDetailModelSchema = Schema.Struct({
+  discard: Schema.NullOr(
+    Schema.Union([
+      Schema.Struct({ close: Schema.Literal(true) }),
+      Router.Attempt,
+    ])
+  ),
   due: DueDraftSchema,
   dueOpen: Schema.Boolean,
   draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
@@ -49,13 +56,14 @@ export const TaskDetailModelSchema = Schema.Struct({
   draftTag: Schema.String,
   error: Schema.String,
   form: TaskComposerValidation.State,
-  priorityOpen: Schema.Boolean,
   saving: Schema.Boolean,
-  stageOpen: Schema.Boolean,
 });
 
 export const TaskDetailMessageSchema = UiSchema.TaggedEnum({
   ClosedDetail: {},
+  DiscardConfirmed: {},
+  DiscardKept: {},
+  Leaving: { attempt: Router.Attempt },
   CommittedDue: {
     now: Schema.DateTimeUtc,
     timeZone: Schema.String,
@@ -82,8 +90,6 @@ export const TaskDetailMessageSchema = UiSchema.TaggedEnum({
     open: Schema.Boolean,
     timeZone: Schema.String,
   },
-  ToggledPriority: { open: Schema.Boolean },
-  ToggledStage: { open: Schema.Boolean },
 });
 
 export const TaskDetailEventsSchema = UiSchema.TaggedEnum({

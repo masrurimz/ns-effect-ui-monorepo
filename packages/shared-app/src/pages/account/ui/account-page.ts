@@ -7,7 +7,6 @@ import { Check, LogOut, MailWarning } from "lucide";
 
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
-import { Switch } from "#ui/switch";
 
 import { ResendVerification } from "../../../features/resend-verification/index.ts";
 import { WorkspacesQuery } from "../../../shared/api/index.ts";
@@ -20,12 +19,14 @@ import {
   UpdatePreferences,
 } from "../../../shared/device/index.ts";
 import {
+  FormCard,
   GroupedSeparator,
   initialsFor,
   LucideIcon,
   Page,
   roleLabel,
   RowText,
+  SwitchRow,
 } from "../../../shared/ui/blocks/index.ts";
 
 export const AccountPageModelSchema = Schema.Struct({
@@ -57,32 +58,6 @@ export const AccountMessageSchema = UiSchema.TaggedEnum({
 });
 
 export type AccountPageMessage = typeof AccountMessageSchema.Type;
-
-const SettingRow = (
-  h: Html.H<AccountPageMessage>,
-  options: {
-    readonly checked: boolean;
-    readonly detail: string;
-    readonly id: string;
-    readonly onToggle: (checked: boolean) => AccountPageMessage;
-    readonly title: string;
-  }
-) =>
-  h.div
-    .class(
-      "flex min-h-15 min-w-0 flex-row flex-wrap items-center gap-3 px-4 py-2"
-    )
-    .children(
-      RowText(h, { detail: options.detail, title: options.title }),
-      h.div.class("flex min-h-11 shrink-0 items-center").children(
-        Switch(h, {
-          onToggle: ({ checked }) => options.onToggle(checked),
-          props: { checked: options.checked, name: options.id },
-        })
-          .id(options.id)
-          .attr("aria-label", options.title)
-      )
-    );
 
 const ProfileCard = (
   h: Html.H<AccountPageMessage>,
@@ -277,27 +252,30 @@ export const AccountPageNoDeps = Html.component({
 
     if (section === "settings") {
       return Page(h, { title: "Settings" }).children(
-        Card(h, { size: "list" }).children(
-          vibrates
-            ? SettingRow(h, {
-                checked: h.reads.settings.haptics,
-                detail: "Vibrate when you tap",
-                id: "switch-haptics",
-                onToggle: (checked) =>
-                  AccountMessageSchema.ToggledHaptics({ checked }),
-                title: "Haptics",
-              })
-            : null,
-          vibrates ? GroupedSeparator(h) : null,
-          SettingRow(h, {
-            checked: h.reads.settings.compactList,
-            detail: "Show more tasks at once",
-            id: "switch-compact",
-            onToggle: (checked) =>
-              AccountMessageSchema.ToggledCompactMode({ checked }),
-            title: "Compact list",
-          })
-        )
+        FormCard(h, {
+          children: [
+            ...(vibrates
+              ? [
+                  SwitchRow(h, {
+                    checked: h.reads.settings.haptics,
+                    description: "Vibrate when you tap",
+                    id: "switch-haptics",
+                    label: "Haptics",
+                    onToggle: (checked) =>
+                      AccountMessageSchema.ToggledHaptics({ checked }),
+                  }),
+                ]
+              : []),
+            SwitchRow(h, {
+              checked: h.reads.settings.compactList,
+              description: "Show more tasks at once",
+              id: "switch-compact",
+              label: "Compact list",
+              onToggle: (checked) =>
+                AccountMessageSchema.ToggledCompactMode({ checked }),
+            }),
+          ],
+        })
       );
     }
 

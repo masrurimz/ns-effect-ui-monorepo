@@ -18,15 +18,18 @@ import {
 import type { DeviceModel } from "../../../shared/device/index.ts";
 import { formatIdr } from "../../../shared/lib/idr.ts";
 import {
-  compactInputFor,
   ConfirmDialog,
+  FilterBar,
+  Filters,
   formatDay,
   formatDueDate,
   GroupedSeparator,
   LucideIcon,
-  PickerSelect,
-  pickerSurface,
   RowText,
+} from "../../../shared/ui/blocks/index.ts";
+import type {
+  FilterDefinition,
+  FilterValue,
 } from "../../../shared/ui/blocks/index.ts";
 import { InvoiceForm } from "./invoice-form.ts";
 import {
@@ -35,7 +38,7 @@ import {
 } from "./invoices-schema.ts";
 import type { InvoicesPageH, InvoicesPageModel } from "./invoices-schema.ts";
 
-const statusLabel = (status: InvoiceSummary["status"]): string =>
+export const statusLabel = (status: InvoiceSummary["status"]): string =>
   Match.value(status).pipe(
     Match.when("waiting", () => "Waiting"),
     Match.when("approved", () => "Approved"),
@@ -51,7 +54,7 @@ const statusVariant = (
     Match.orElse(() => "default" as const)
   );
 
-const categoryLabel = (category: InvoiceSummary["category"]): string =>
+export const categoryLabel = (category: InvoiceSummary["category"]): string =>
   category === "materials" ? "Materials" : "Labour";
 
 const decisionDialog = (
@@ -179,45 +182,122 @@ export const invoicesList = (
 export const invoicesFilterEmpty = (h: InvoicesPageH) =>
   Empty(h, { size: "sm", variant: "outline" }).children(
     EmptyHeader(h).children(
-      EmptyTitle(h).children("No invoices match this filter"),
-      EmptyDescription(h).children("Try another status.")
+      EmptyTitle(h).children("No invoices match these filters"),
+      EmptyDescription(h).children("Try another status, category or supplier.")
+    ),
+    EmptyContent(h).children(
+      Button(h, {
+        onPress: InvoicesPageMessageSchema.ClearedFilters(),
+        size: "touch",
+        variant: "secondary",
+      })
+        .id("clear-invoice-filters-btn")
+        .children("Clear filters")
     )
   );
 
-const filterValueFor = (value: string): InvoicesPageModel["filter"] =>
-  Match.value(value).pipe(
-    Match.when("waiting", () => "waiting" as const),
-    Match.when("approved", () => "approved" as const),
-    Match.when("rejected", () => "rejected" as const),
-    Match.orElse(() => "all" as const)
+/** Filter definitions over the real invoice fields, from the loaded rows. */
+export const invoiceFilterDefinitions = (
+  invoices: readonly InvoiceSummary[]
+): readonly FilterDefinition[] => {
+  const statuses = Arr.dedupe(Arr.map(invoices, (invoice) => invoice.status));
+
+  const categories = Arr.dedupe(
+    Arr.map(invoices, (invoice) => invoice.category)
   );
 
-export const invoicesFilterSelect = (
+  const suppliers = Arr.dedupe(
+    Arr.map(invoices, (invoice) => invoice.supplier)
+  );
+
+  return [
+    {
+      id: "status",
+      kind: "one",
+      label: "Status",
+      options: Arr.map(statuses, (status) => ({
+        label: statusLabel(status),
+        value: status,
+      })),
+    },
+    {
+      id: "category",
+      kind: "one",
+      label: "Category",
+      options: Arr.map(categories, (category) => ({
+        label: categoryLabel(category),
+        value: category,
+      })),
+    },
+    {
+      id: "supplier",
+      kind: "many",
+      label: "Supplier",
+      options: Arr.map(suppliers, (supplier) => ({
+        label: supplier,
+        value: supplier,
+      })),
+      searchLabel: "suppliers",
+    },
+  ];
+};
+
+const matchesFilter = (
+  selected: readonly string[] | undefined,
+  field: string
+): boolean =>
+  selected === undefined || selected.length === 0 || selected.includes(field);
+
+/** Client-side filtering over the loaded invoices; filters combine. */
+export const filterInvoices = (
+  invoices: readonly InvoiceSummary[],
+  value: FilterValue
+): readonly InvoiceSummary[] =>
+  Arr.filter(
+    invoices,
+    (invoice) =>
+      matchesFilter(value.status, invoice.status) &&
+      matchesFilter(value.category, invoice.category) &&
+      matchesFilter(value.supplier, invoice.supplier)
+  );
+
+/** Every choice is already loaded, so nothing is fetched or retried. */
+const ignoreFilterEvent = (): undefined => undefined;
+
+export const invoicesFilters = (
   h: InvoicesPageH,
   model: InvoicesPageModel,
-  device: DeviceModel
+  options: {
+    readonly definitions: readonly FilterDefinition[];
+    readonly device: DeviceModel;
+    readonly resultText: string;
+  }
 ) =>
-  PickerSelect(h, {
-    compact: true,
-    id: "invoice-filter-select",
-    insetBottom: device.insetBottom,
-    items: [
-      { label: "All invoices", value: "all" },
-      { label: "Waiting", value: "waiting" },
-      { label: "Approved", value: "approved" },
-      { label: "Rejected", value: "rejected" },
-    ],
-    keyboardHeight: device.keyboardHeight,
-    label: "Filter by status",
-    onOpenChange: (open) => InvoicesPageMessageSchema.FilterToggled({ open }),
-    onPicked: (value) =>
-      InvoicesPageMessageSchema.FilterPicked({
-        value: filterValueFor(value),
-      }),
-    open: model.picker.filterOpen,
-    surface: pickerSurface(compactInputFor(device)),
-    value: model.filter,
-  });
+  h.div.class("flex min-w-0 flex-row items-center gap-2").children(
+    Filters(h, {
+      key: "invoice-filters",
+      onEmit: {
+        Changed: ({ value }) =>
+          InvoicesPageMessageSchema.FiltersChanged({ value }),
+        Retried: ignoreFilterEvent,
+        SearchedOptions: ignoreFilterEvent,
+      },
+      props: {
+        definitions: options.definitions,
+        resultText: options.resultText,
+        surface:
+          options.device.viewportNative || options.device.viewportWidth < 600
+            ? "phone"
+            : "desktop",
+        value: model.filters,
+      },
+    }),
+    FilterBar(h, {
+      definitions: options.definitions,
+      onChange: (value) => InvoicesPageMessageSchema.FiltersChanged({ value }),
+      value: model.filters,
+    })
+  );
 
 export const invoicesForm = (
   h: InvoicesPageH,
@@ -227,11 +307,9 @@ export const invoicesForm = (
     readonly suppliers: readonly string[];
   }
 ) =>
-  Card(h, { size: "list" }).children(
-    InvoiceForm(h, {
-      device: options.device,
-      fields: InvoiceFormValidation.validate(model.form).fields,
-      model,
-      suppliers: options.suppliers,
-    })
-  );
+  InvoiceForm(h, {
+    device: options.device,
+    fields: InvoiceFormValidation.validate(model.form).fields,
+    model,
+    suppliers: options.suppliers,
+  });

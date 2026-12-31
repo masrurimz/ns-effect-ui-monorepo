@@ -5,10 +5,12 @@ import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, Story, TestHost } from "effect/ui/testing";
 
 import { ProjectsTag, UpdateTaskCommand } from "../../../shared/api/index.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import { TaskDetailModelSchema } from "./task-detail-schema.ts";
 import {
   TaskDetail,
@@ -16,9 +18,10 @@ import {
   TaskDetailMessageSchema,
 } from "./task-detail.ts";
 
-const storyLayer = Layer.merge(
+const storyLayer = Layer.mergeAll(
   TestHost.layer(),
-  UpdateTaskCommand.toLayer(Effect.succeed(() => Effect.die("story")))
+  UpdateTaskCommand.toLayer(Effect.succeed(() => Effect.die("story"))),
+  Router.memory({ routes: AppRoute, url: "/" })
 );
 
 const seedAt = DateTime.makeUnsafe("2026-12-01T10:00:00Z");
@@ -43,6 +46,7 @@ const props = (selected: Task | null, timeZone = "UTC") => ({
   keyboardHeight: 0,
   locale: "en-US",
   panel: false,
+  placement: "footer" as const,
   selected,
   selectedTaskId: selected?.id ?? "missing",
   surface: "popover" as const,
@@ -277,19 +281,20 @@ it.effect("shows a refused save and keeps the draft", () =>
   }).pipe(Effect.provide(storyLayer))
 );
 
-it.effect("pressing Save changes sends the edit", () =>
+it.effect("pressing Save sends the edit", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(TaskDetail, props(baseTask));
 
+    yield* play.expect(Locator.attr("id", "save-task-btn")).toBeDisabled();
     yield* play.type(HtmlLocator.label("Title"), "New title");
-    yield* play.expect(Locator.text("Unsaved changes")).toExist();
+    yield* play.expect(Locator.attr("id", "save-task-btn")).toBeEnabled();
     yield* play.click(Locator.attr("id", "save-task-btn"));
 
     assert.strictEqual(play.root.model()?.draftNotes, "saved notes");
     assert.isFalse(play.root.model()?.saving ?? true);
   }).pipe(
     Effect.provide(
-      Layer.merge(
+      Layer.mergeAll(
         TestHost.layer(),
         UpdateTaskCommand.toLayer(
           Effect.succeed((args: UpdateTask) =>
@@ -299,7 +304,8 @@ it.effect("pressing Save changes sends the edit", () =>
               notes: "saved notes",
             })
           )
-        )
+        ),
+        Router.memory({ routes: AppRoute, url: "/" })
       )
     )
   )
@@ -381,9 +387,7 @@ it.effect("picking a day in the due picker keeps the pick", () =>
       )
     );
     yield* play.expect(Locator.attr("aria-label", "Choose due date")).toExist();
-    yield* play.click(
-      HtmlLocator.role("button", { name: "Due date and time Done" })
-    );
+    yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
     yield* play
       .expect(Locator.attr("id", "detail-due-date-picker-field-input"))
       .toHaveValue("12/25/2026");
@@ -399,5 +403,97 @@ it.effect("a person who cannot edit cannot save", () =>
 
     story.send(TaskDetailMessageSchema.SubmittedDetail());
     assert.strictEqual(story.pending.length, 0);
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("a read-only member sees the same rows locked, with no Save", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(TaskDetail, {
+      ...props({ ...baseTask, canEdit: false }),
+      placement: "footer" as const,
+    });
+
+    yield* play.expect(HtmlLocator.label("Title")).toHaveAttribute("readonly");
+    yield* play
+      .expect(HtmlLocator.role("radio", { name: "Normal" }))
+      .toBeDisabled();
+    yield* play
+      .expect(HtmlLocator.role("radio", { name: "To do" }))
+      .toBeDisabled();
+    yield* play.expect(Locator.attr("id", "save-task-btn")).toBeAbsent();
+    yield* play.expect(HtmlLocator.label("Title")).toHaveValue("Old title");
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("closing a clean detail asks nothing", () =>
+  Effect.gen(function* test() {
+    const story = yield* Story.make(TaskDetail, props(baseTask));
+
+    story.send(TaskDetailMessageSchema.ClosedDetail());
+
+    assert.strictEqual(story.model.discard, null);
+    story.emitted(TaskDetailEventsSchema.Closed());
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("closing a dirty detail asks before it closes", () =>
+  Effect.gen(function* test() {
+    const story = yield* Story.make(TaskDetail, props(baseTask));
+
+    story
+      .send(TaskDetailMessageSchema.UpdatedFormTitle({ value: "Draft" }))
+      .send(TaskDetailMessageSchema.ClosedDetail());
+
+    assert.isNotNull(story.model.discard);
+    assert.throws(() => {
+      story.emitted(TaskDetailEventsSchema.Closed());
+    });
+
+    story.send(TaskDetailMessageSchema.DiscardKept());
+
+    assert.strictEqual(story.model.discard, null);
+    assert.strictEqual(story.model.form.values.title, "Draft");
+    assert.throws(() => {
+      story.emitted(TaskDetailEventsSchema.Closed());
+    });
+
+    story
+      .send(TaskDetailMessageSchema.ClosedDetail())
+      .send(TaskDetailMessageSchema.DiscardConfirmed());
+
+    assert.strictEqual(story.model.discard, null);
+    story.emitted(TaskDetailEventsSchema.Closed());
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("closing after a save asks nothing", () =>
+  Effect.gen(function* test() {
+    const story = yield* Story.make(TaskDetail, props(baseTask));
+
+    story
+      .send(TaskDetailMessageSchema.UpdatedFormTitle({ value: "New title" }))
+      .send(TaskDetailMessageSchema.SubmittedDetail())
+      .expectExact(UpdateTaskCommand);
+
+    story.resolve(UpdateTaskCommand, {
+      ...baseTask,
+      title: "New title",
+    } satisfies Task);
+
+    story.emitted(
+      TaskDetailEventsSchema.Updated({
+        task: { ...baseTask, title: "New title" } satisfies Task,
+      })
+    );
+
+    story.props((current) => ({
+      ...current,
+      selected: { ...baseTask, title: "New title" },
+    }));
+
+    story.send(TaskDetailMessageSchema.ClosedDetail());
+
+    assert.strictEqual(story.model.discard, null);
+    story.emitted(TaskDetailEventsSchema.Closed());
   }).pipe(Effect.provide(storyLayer))
 );

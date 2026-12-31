@@ -1,9 +1,9 @@
 import { stageOf } from "@ns-effect-ui/domain";
 import type { Task, UpdateTask } from "@ns-effect-ui/domain";
-import { DateTime } from "effect";
+import { DateTime, Predicate } from "effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { Command } from "effect/ui";
+import { Command, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
 import { X } from "lucide";
@@ -13,11 +13,14 @@ import { FormRoot } from "#ui/form";
 
 import { UpdateTaskCommand } from "../../../shared/api/index.ts";
 import {
+  DiscardDialog,
+  FormActions,
+  FormActionsSpacer,
   LucideIcon,
   dueDraftForValue,
 } from "../../../shared/ui/blocks/index.ts";
 import { TaskComposerValidation } from "./task-composer.ts";
-import { detailFacts, detailFields } from "./task-detail-fields.ts";
+import { detailFields } from "./task-detail-fields.ts";
 import type { TaskDetailMessage } from "./task-detail-fields.ts";
 import {
   TaskDetailEventsSchema,
@@ -60,21 +63,35 @@ const initialModel = (
   timeZone: string
 ) => ({
   ...dueParts(selected, timeZone),
+  discard: null,
+  dueOpen: false,
   draftNotes: selected?.notes ?? "",
   draftPriority: selected?.priority ?? "normal",
   draftStage: selected === null ? "todo" : stageOf(selected),
   draftTag: selected?.tag ?? "",
-  dueOpen: false,
   error: "",
   form: TaskComposerValidation.init({ title: selected?.title ?? "" }),
-  priorityOpen: false,
   saving: false,
-  stageOpen: false,
 });
 
+type DetailModel = typeof TaskDetailModelSchema.Type;
+
+type DetailSelected = NonNullable<
+  (typeof TaskDetailPropsSchema.Type)["selected"]
+>;
+
+const detailDirty = (selected: DetailSelected, model: DetailModel): boolean =>
+  Str.trim(model.form.values.title) !== selected.title ||
+  model.draftNotes !== selected.notes ||
+  model.draftPriority !== selected.priority ||
+  model.draftStage !== stageOf(selected) ||
+  Str.trim(model.draftTag) !== selected.tag ||
+  (model.draftDueAt ?? null)?.epochMilliseconds !==
+    (selected.dueAt ?? null)?.epochMilliseconds;
+
 const partialUpdate = (
-  selected: NonNullable<(typeof TaskDetailPropsSchema.Type)["selected"]>,
-  model: typeof TaskDetailModelSchema.Type,
+  selected: DetailSelected,
+  model: DetailModel,
   title: string
 ): UpdateTask => {
   let update: UpdateTask = { id: selected.id };
@@ -124,18 +141,28 @@ const MissingTask = (h: Html.H<TaskDetailMessage>) =>
 
 const TaskContent = (
   h: Html.H<TaskDetailMessage>,
-  model: typeof TaskDetailModelSchema.Type,
+  model: DetailModel,
   props: typeof TaskDetailPropsSchema.Type,
   selected: Task
 ) => {
   const editable = selected.canEdit;
+  const dirty = editable && detailDirty(selected, model);
 
   const validated = TaskComposerValidation.validate(model.form);
   const titleField = validated.fields.title;
 
-  const fields = editable
-    ? detailFields(h, model, props, titleField)
-    : detailFacts(h, selected, props);
+  const fields = detailFields(
+    h,
+    model,
+    props,
+    {
+      error: Predicate.isTagged(titleField, "Invalid")
+        ? titleField.errors[0]
+        : undefined,
+      value: titleField.value,
+    },
+    editable
+  );
 
   const fact = (label: string, text: string) =>
     h.div
@@ -148,12 +175,7 @@ const TaskContent = (
       );
 
   return h.div.class("flex flex-col gap-5").children(
-    h.div.class("flex flex-row items-start justify-between gap-2").children(
-      h.h2
-        .class(
-          "m-0 min-w-0 flex-1 text-bar-title font-semibold text-foreground"
-        )
-        .children(selected.title),
+    h.div.class("flex flex-row items-start justify-end gap-2").children(
       Button(h, {
         class: "-me-2",
         onPress: TaskDetailMessageSchema.ClosedDetail(),
@@ -163,24 +185,49 @@ const TaskContent = (
         .attr("aria-label", "Close task")
         .children(LucideIcon(h, { class: "size-5 shrink-0", icon: X }))
     ),
-    editable
-      ? Form(h, {
-          onEmit: {
-            Submitted: () => TaskDetailMessageSchema.SubmittedDetail(),
-          },
-          view: (form) =>
-            FormRoot(h, form).children(
-              fields,
-              Button(h, {
-                loading: model.saving,
-                props: { type: "submit" },
-                size: "touch",
+    Form(h, {
+      onEmit: {
+        Submitted: () => TaskDetailMessageSchema.SubmittedDetail(),
+      },
+      view: (form) =>
+        FormRoot(h, form).children(
+          fields,
+          model.error === ""
+            ? null
+            : h.p
+                .id("detail-error")
+                .attr("role", "alert")
+                .class("m-0 text-sm text-destructive")
+                .children(model.error),
+          editable
+            ? FormActions(h, {
+                cancel:
+                  props.placement === "footer"
+                    ? {
+                        label: "Cancel",
+                        onPress: TaskDetailMessageSchema.ClosedDetail(),
+                      }
+                    : undefined,
+                insetBottom: props.insetBottom,
+                keyboardHeight: props.keyboardHeight,
+                placement: props.placement,
+                submit: {
+                  busy: model.saving,
+                  busyLabel: "Saving…",
+                  disabled: !dirty,
+                  id: "save-task-btn",
+                  label: "Save",
+                },
               })
-                .id("save-task-btn")
-                .children("Save changes")
-            ),
-        })
-      : fields,
+            : null,
+          DiscardDialog(h, {
+            id: "detail-discard",
+            onDiscard: TaskDetailMessageSchema.DiscardConfirmed(),
+            onKeepEditing: TaskDetailMessageSchema.DiscardKept(),
+            open: model.discard !== null,
+          })
+        ),
+    }),
     fact(
       "Created",
       formatDateTime(selected.createdAt, props.locale, props.timeZone)
@@ -191,36 +238,18 @@ const TaskContent = (
           "Started",
           formatDateTime(selected.startedAt, props.locale, props.timeZone)
         ),
-    model.error === ""
-      ? null
-      : h.p
-          .id("detail-error")
-          .attr("role", "alert")
-          .class("m-0 text-sm text-destructive")
-          .children(model.error),
-    h.p
-      .id("detail-unsaved")
-      .attr("role", "status")
-      .class("m-0 text-sm text-muted-foreground")
-      .children(
-        editable &&
-          (Str.trim(titleField.value) !== selected.title ||
-            model.draftNotes !== selected.notes ||
-            model.draftPriority !== selected.priority ||
-            model.draftStage !== stageOf(selected) ||
-            Str.trim(model.draftTag) !== selected.tag ||
-            (model.draftDueAt ?? null)?.epochMilliseconds !==
-              (selected.dueAt ?? null)?.epochMilliseconds)
-          ? "Unsaved changes"
-          : ""
-      ),
     selected.canDelete
       ? Button(h, {
           onPress: TaskDetailMessageSchema.RequestedDelete(),
           size: "touch",
           variant: "destructive",
         }).children("Delete task")
-      : null
+      : null,
+    FormActionsSpacer(h, {
+      insetBottom: props.insetBottom,
+      keyboardHeight: props.keyboardHeight,
+      placement: props.placement,
+    })
   );
 };
 
@@ -240,8 +269,52 @@ export const TaskDetail = Html.component({
       : TaskDetailMessageSchema.SelectedTaskChanged({
           selected: props.selected,
         }),
+  subscriptions: ({ model, props }) =>
+    props.selected !== null &&
+    props.selected.canEdit &&
+    !model.saving &&
+    detailDirty(props.selected, model)
+      ? [
+          Router.blocked("task-detail", (attempt) =>
+            TaskDetailMessageSchema.Leaving({ attempt })
+          ),
+        ]
+      : [],
   update: {
-    ClosedDetail: ($) => $.emit(TaskDetailEventsSchema.Closed()),
+    ClosedDetail: ($) => {
+      const { selected } = $.props;
+
+      if (selected === null) {
+        return $.emit(TaskDetailEventsSchema.Closed());
+      }
+
+      if ($.model.discard !== null) {
+        return $.model;
+      }
+
+      return detailDirty(selected, $.model)
+        ? $.evolve({ discard: { close: true } })
+        : $.emit(TaskDetailEventsSchema.Closed());
+    },
+    DiscardConfirmed: ($) => {
+      const { discard } = $.model;
+
+      if (discard === null) {
+        return $.model;
+      }
+
+      const saved = initialModel($.props.selected, $.props.timeZone);
+
+      if ("close" in discard) {
+        return $.set(saved).emit(TaskDetailEventsSchema.Closed());
+      }
+
+      return $.set(saved).run(
+        Router.Retry.make({ attempt: discard }).pipe(Command.asNoop)
+      );
+    },
+    DiscardKept: ($) => $.evolve({ discard: null }),
+    Leaving: ($, { attempt }) => $.evolve({ discard: attempt }),
     CommittedDue: ($, { now, timeZone, value }) =>
       $.evolve({
         draftDueAt: value,
@@ -270,31 +343,34 @@ export const TaskDetail = Html.component({
       const due = dueParts(task, $.props.timeZone);
 
       return $.evolve({
+        discard: null,
         draftDueAt: due.draftDueAt,
         draftNotes: task.notes,
         draftPriority: task.priority,
         draftStage: stageOf(task),
         draftTag: task.tag,
         due: due.due,
+        dueOpen: false,
         error: "",
         form: TaskComposerValidation.init({ title: task.title }),
         saving: false,
       }).emit(TaskDetailEventsSchema.Updated({ task }));
     },
     SelectedDraftPriority: ($, { priority }) =>
-      $.evolve({ draftPriority: priority, priorityOpen: false }),
-    SelectedDraftStage: ($, { stage }) =>
-      $.evolve({ draftStage: stage, stageOpen: false }),
+      $.evolve({ draftPriority: priority }),
+    SelectedDraftStage: ($, { stage }) => $.evolve({ draftStage: stage }),
     SelectedTaskChanged: ($, { selected }) => {
       const due = dueParts(selected, $.props.timeZone);
 
       return $.evolve({
+        discard: null,
         draftDueAt: due.draftDueAt,
         draftNotes: selected?.notes ?? "",
         draftPriority: selected?.priority ?? "normal",
         draftStage: selected === null ? "todo" : stageOf(selected),
         draftTag: selected?.tag ?? "",
         due: due.due,
+        dueOpen: false,
         error: "",
         form: TaskComposerValidation.init({ title: selected?.title ?? "" }),
         saving: false,
@@ -347,8 +423,6 @@ export const TaskDetail = Html.component({
         due: dueDraftForValue($.model.draftDueAt, timeZone, now),
         dueOpen: open,
       }),
-    ToggledPriority: ($, { open }) => $.evolve({ priorityOpen: open }),
-    ToggledStage: ($, { open }) => $.evolve({ stageOpen: open }),
   },
   view: (h, model) => {
     const { panel, selected, tasksState } = h.props;

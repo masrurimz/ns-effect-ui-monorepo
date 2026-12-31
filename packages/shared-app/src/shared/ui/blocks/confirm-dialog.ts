@@ -21,11 +21,12 @@ export interface ConfirmDialogOptions<Msg> {
   readonly id: string;
   readonly onCancel: Msg;
   readonly onConfirm: Msg;
-  readonly onOpen: Msg;
+  readonly onOpen?: Msg | undefined;
   readonly open: boolean;
   readonly saving: boolean;
   readonly title: string;
-  readonly trigger: ButtonElement<Msg>;
+  /** The button that opens it. Leave it out when a message opens the dialog. */
+  readonly trigger?: ButtonElement<Msg> | undefined;
 }
 
 export const ConfirmDialog = <Msg>(
@@ -42,7 +43,7 @@ export const ConfirmDialog = <Msg>(
     props: { open: options.open },
     view: (dialog) =>
       h.div.children(
-        dialog.trigger(options.trigger),
+        options.trigger === undefined ? null : dialog.trigger(options.trigger),
         dialog.portal(h.div)?.children(
           AlertDialogBackdrop(h, dialog),
           AlertDialogViewport(h, dialog).children(

@@ -37,7 +37,7 @@ import {
   RowText,
   stageLabel,
   stages,
-  TextField,
+  TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 
 const TitleValidation = Validation.make({
@@ -132,7 +132,7 @@ const addCard = (
       onEmit: { Submitted: () => ProjectBoardPageMessageSchema.AddSubmitted() },
       view: (form) =>
         form.root(h.form.class("flex flex-col gap-4 p-4")).children(
-          TextField(h, {
+          TextRow(h, {
             autofocus: true,
             error: Predicate.isTagged("Invalid")(title)
               ? title.errors[0]

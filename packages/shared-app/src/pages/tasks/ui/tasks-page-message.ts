@@ -13,6 +13,7 @@ export const TasksPageMessageSchema = UiSchema.TaggedEnum({
   RequestedCloseComposer: {},
   SubmittedDraft: {
     dueAt: Schema.NullOr(Schema.DateTimeUtc),
+    notes: Schema.String,
     priority: PrioritySchema,
     tag: Schema.String,
     title: Schema.String,

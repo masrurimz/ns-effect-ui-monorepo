@@ -114,7 +114,7 @@ const editBody = (
         failure: options.failure,
         saving: options.saving,
         showBudget: options.money !== null,
-        submitLabel: "Save changes",
+        submitLabel: "Save",
       },
     })
   );

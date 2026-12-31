@@ -131,12 +131,15 @@ const Fixture = Html.component({
         id: "fixture-discard",
         onDiscard: FixtureMessage.DiscardPressed(),
         onKeepEditing: FixtureMessage.KeepEditingPressed(),
-        onOpen: FixtureMessage.OpenDiscard(),
         open: model.discardOpen,
-        trigger: Button(h, { size: "touch", variant: "secondary" })
-          .id("discard-trigger")
-          .children("Discard draft"),
+      }),
+      Button(h, {
+        onPress: FixtureMessage.OpenDiscard(),
+        size: "touch",
+        variant: "secondary",
       })
+        .id("discard-trigger")
+        .children("Discard draft")
     );
   },
 });

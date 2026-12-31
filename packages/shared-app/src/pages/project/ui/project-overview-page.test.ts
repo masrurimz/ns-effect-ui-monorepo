@@ -4,7 +4,7 @@ import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Str from "effect/String";
-import { Component } from "effect/ui";
+import { Component, RouterStack } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
@@ -22,6 +22,7 @@ import {
   testKeyboard,
   testViewport,
 } from "../../../shared/device/index.ts";
+import { AppRoute } from "../../../shared/routes/index.ts";
 import { projectSeed, taskSeed } from "../../../shared/testing/index.ts";
 import { ProjectOverviewPageNoDeps } from "./project-overview-page.ts";
 
@@ -68,7 +69,8 @@ const makeLayer = (options: {
     ),
     testKeyboard().layer,
     testViewport().layer,
-    Insets.layerTest
+    Insets.layerTest,
+    RouterStack.layer({ routes: AppRoute })
   ).pipe(Layer.provideMerge(TestHost.layer()));
 };
 
@@ -151,13 +153,22 @@ it.effect("an end date before the start is refused at its field", () => {
       editing: true,
     });
 
-    yield* play.type(HtmlLocator.label("End date"), "2026-11-01");
+    yield* play.click(HtmlLocator.role("button", { name: /Thu 31 Dec 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: /10, 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "End date Done" }));
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play
       .expect(Locator.text("End on or after the start date"))
       .toExist();
     assert.deepStrictEqual(updates, []);
-  }).pipe(Effect.provide(makeLayer({ updates })));
+  }).pipe(
+    Effect.provide(
+      makeLayer({
+        can: { endsOn: "2026-12-31", startsOn: "2026-12-15" },
+        updates,
+      })
+    )
+  );
 });
 
 it.effect("overview says tasks are loading instead of nothing to do", () =>
@@ -187,7 +198,8 @@ it.effect("overview says tasks are loading instead of nothing to do", () =>
         ),
         testKeyboard().layer,
         testViewport().layer,
-        Insets.layerTest
+        Insets.layerTest,
+        RouterStack.layer({ routes: AppRoute })
       ).pipe(Layer.provideMerge(TestHost.layer()))
     )
   )
@@ -202,7 +214,10 @@ it.effect("a note over 5,000 characters says so at the field", () => {
       editing: true,
     });
 
-    yield* play.type(HtmlLocator.label("Note"), Str.repeat("x", 5001));
+    yield* play.type(
+      HtmlLocator.label("Note (optional)"),
+      Str.repeat("x", 5001)
+    );
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play.expect(Locator.text("Use 5000 characters or fewer")).toExist();
     assert.deepStrictEqual(updates, []);
