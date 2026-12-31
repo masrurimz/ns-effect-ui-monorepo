@@ -19,9 +19,9 @@
   --glass-blur: 22px;
   --glass-saturate: 1.7;
   --glass-rim: rgb(255 255 255 / 0.9);
-  --edge-reach: 76px;
-  --edge-blur-near: 3px;
-  --edge-blur: 10px;
+  --edge-reach: 56px;
+  --edge-blur-near: 1.5px;
+  --edge-blur: 4px;
   --edge-fade: 18px;
   --attention: #c2410c;
   --scrim: rgb(16 20 18 / 0.34);
