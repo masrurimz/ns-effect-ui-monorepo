@@ -67,3 +67,5 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 12 boards (`bun forms/round-12.ts`): split filter search, steps straight on the panel, Back joined to the floating button, real pill shape.
 
 - Round 13 boards (`bun forms/round-13.ts`): list card with eyebrow, figure and actions.
+
+- Round 14 boards (`bun forms/round-14.ts`): blur on the bottom bar only, date and time sheet.
