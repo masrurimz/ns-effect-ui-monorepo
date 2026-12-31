@@ -69,3 +69,5 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 13 boards (`bun forms/round-13.ts`): list card with eyebrow, figure and actions.
 
 - Round 14 boards (`bun forms/round-14.ts`): blur on the bottom bar only, date and time sheet.
+
+- Round 15 boards (`bun forms/round-15.ts`): blur halo centred on the pill, scrolling date sheet.
