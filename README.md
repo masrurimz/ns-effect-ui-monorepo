@@ -74,3 +74,4 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 16 boards (`bun forms/round-16.ts`): small rounded pill halo, date and time wheels with presets.
 - Round 17 board (`bun forms/round-17.ts`): one picker, the form chooses the wheels.
 - Round 18 boards (`bun forms/round-18.ts`): desktop date and time panel options and states.
+- Round 19 boards (`bun forms/round-19.ts`): desktop panel granularity, hour and minute columns.
