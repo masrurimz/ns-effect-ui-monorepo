@@ -51,3 +51,5 @@ Round 13, `bun forms/round-3.ts`: big first value plus one card of labelled fiel
 Round 14, `bun forms/round-4.ts`: approved direction A with the floating button, every field state, whole-form states, four system looks.
 
 - Round 5 boards (`bun forms/round-5.ts`): density, helper text and grouped inputs, richer selectors.
+
+- Round 6 boards (`bun forms/round-6.ts`): Samsung One UI ideas, rows near the thumb, sideways phone, folded phone, tablet pop-up.
