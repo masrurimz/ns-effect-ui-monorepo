@@ -439,6 +439,12 @@ const Mx1 = fig8("B1. Words", "Says it waits, but doesn't look tappable", pgB((o
 const Mx2 = fig8("B2. Review button", "Looks tappable, and opens the row", pgB(rev13), true, "ls7 plum");
 const Mx3 = fig8("B3. Approve right there", "Fastest, but you skip the budget and Reject is hidden", pgB((o) => lc({ ...o, end: `<span class="bt13 s qa13">${i("Check")}</span>` })), false, "ls7 plum");
 const Mx4 = fig8("B2 in dark", "Same card, same order", pgB(rev13), false, "ls7 plum dkp13");
+const lnk13 = (o: LC) => lc({ ...o, end: "", badge: `<span class="lk13">Review${i("ChevronDown")}</span>` });
+const Nx1 = fig8("B1. Words", "Clean, but reads like a note", pgB((o) => lc({ ...o, badge: "Needs approval", warn: true, end: chev13 })), false, "ls7 plum");
+const Nx2 = fig8("B4. Coloured link", "Clean like B1, names the action like B2", pgB(lnk13), true, "ls7 plum");
+const Nx3 = fig8("B5. Status chip", "Most common look, but a chip says state, not action", pgB((o) => lc({ ...o, badge: `<span class="cp13">Waiting</span>`, end: chev13 })), false, "ls7 plum");
+const Nx4 = fig8("B6. Unread dot", "Like mail. Calmest, but people must learn the dot", pgB((o) => lc({ ...o, lead: `<span class="dt13"></span>`, end: chev13 })), false, "ls7 plum");
+const Nx5 = fig8("B4 in dark", "Same card, same order", pgB(lnk13), false, "ls7 plum dkp13");
 const css = `@font-face{font-family:Roboto;src:url(../app-shell/roboto.woff2);font-weight:100 900}
 .apple{--r:23px;--c:12px;--m:22px}.android{--r:25px;--c:14px;--m:28px;font-family:Roboto}.windows{--r:8px;--c:5px;--m:8px;--a:5px}.linux{--r:12px;--c:8px;--m:15px;--a:9px;font-family:"Adwaita Sans"}@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900}
 *{box-sizing:border-box;margin:0}body{font:400 15px/20px Inter,sans-serif;background:#cfced4;width:max-content}
@@ -654,8 +660,11 @@ mark{margin-left:4px;background:var(--soft);color:var(--ons);border-radius:4px;p
 .fa2{width:62px;height:58px;border-radius:26px;corner-shape:squircle;background:var(--b);color:var(--onb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-size:12.5px;line-height:16px}.fa2 .i{width:21px;height:21px}
 .ls7 .scrim{z-index:8}.ls7 .sh2{z-index:9}.lr13 .g>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.en13 em.warn{color:#8a4b00}.sh2>.ac13{margin:14px 6px 0}
 .qa13{width:44px;height:44px!important;padding:0!important}
+.lk13{display:inline-flex;align-items:center;gap:3px;color:var(--b);font-size:14px;line-height:20px;font-weight:650;margin-right:-3px}.lk13 .i{width:16px;height:16px}
+.cp13{display:inline-block;margin-top:3px;padding:2px 9px;border-radius:99px;background:#fbe8cc;color:#7a4300;font-size:12px;line-height:17px;font-weight:600}
+.dt13{width:9px;height:9px;border-radius:9px;background:var(--b);flex:none;margin-right:-2px}
 `;
-const boards: Record<string, string> = { "56-list-card": Lx0 + Lx1 + Lx2 + Lx3 + Lx4, "57-list-card-kit": Kx1 + Kx2 + Kx3 + Kx4 + Kx5 + Kx6, "58-list-card-desktop": Dk, "59-list-card-signal": Mx0 + Mx1 + Mx2 + Mx3 + Mx4 };
+const boards: Record<string, string> = { "56-list-card": Lx0 + Lx1 + Lx2 + Lx3 + Lx4, "57-list-card-kit": Kx1 + Kx2 + Kx3 + Kx4 + Kx5 + Kx6, "58-list-card-desktop": Dk, "59-list-card-signal": Mx0 + Mx1 + Mx2 + Mx3 + Mx4, "60-list-card-between": Nx1 + Nx2 + Nx3 + Nx4 + Nx5 };
 await Bun.write(`${dir}/round-13.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><title>Form design round 13</title><style>${css}</style>${Object.entries(boards).map(([k, v]) => `<div class="board ${k.startsWith("57") ? "kgrid13" : k.startsWith("54") ? "grid11" : k.startsWith("53") ? "grid12" : ""}" id="b${k}">${v}</div>`).join("")}</html>`);
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium" });
 const p = await b.newPage({ viewport: { width: 3800, height: 1000 }, deviceScaleFactor: 1.5 });
