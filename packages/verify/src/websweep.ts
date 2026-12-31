@@ -79,7 +79,10 @@ const pageProblems = async (page: Page): Promise<readonly string[]> =>
       (layer) => layer.querySelector(controls) !== null
     );
 
-    const coverScope: ParentNode = popover ?? dialog ?? document.body;
+    const coverScope: ParentNode =
+      (dialog === null || dialog.contains(popover ?? null) ? popover : null) ??
+      dialog ??
+      document.body;
 
     const shown = (el: Element, within: ParentNode): boolean => {
       const rect = el.getBoundingClientRect();
