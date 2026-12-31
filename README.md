@@ -45,3 +45,5 @@ Round 2 is `bun forms/round-2.ts <path to ns-effect-ui>`. It writes `forms/round
 - `5-floating-button.png`: the floating main button over a slim bar, scrolled to the end, and with the keyboard open.
 - `6-compact-forms.png`: single-line rows on Add invoice, New project, Task and errors.
 - `7-form-types.png`: long form in sections, check and send, lines with a total, pick one thing.
+
+Round 13, `bun forms/round-3.ts`: big first value plus one card of labelled fields, three mixes, every form, tablet and desktop.
