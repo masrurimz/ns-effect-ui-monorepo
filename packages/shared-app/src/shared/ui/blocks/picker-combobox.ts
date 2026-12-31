@@ -60,6 +60,10 @@ export interface PickerComboboxOptions<Msg> extends PickerRowOptions<Msg> {
   readonly searchLabel?: string | undefined;
   /** The words the search box itself shows, when they differ from its name. */
   readonly searchPlaceholder?: string | undefined;
+  /** The icon and second line of a picked value that is not in `items` yet. */
+  readonly newItemFields?:
+    | ((value: string) => PickerOptionFields<Msg>)
+    | undefined;
   readonly label: string;
   readonly onInputValue: (value: string) => Msg;
   readonly onCleared: () => Msg;
@@ -169,6 +173,7 @@ const PickerComboboxSheet = <Msg>(
           query: options.query,
           searchLabel: options.searchLabel ?? searchLabelFor(options.label),
           searchPlaceholder: options.searchPlaceholder,
+          newItemFields: options.newItemFields,
           useRowLabel: (query) => newLabelFor(options.label, query),
           value: options.value,
         })

@@ -116,6 +116,7 @@ const Fixture = Html.component({
         id: "tag-combobox",
         items: tags,
         label: "Tag",
+        newItemFields: () => ({ description: "New tag" }),
         onCleared: () => PickerFixtureMessage.TagCleared(),
         onInputValue: (value) => PickerFixtureMessage.TagInput({ value }),
         onOpenChange: (open) => PickerFixtureMessage.TagOpen({ open }),
@@ -278,6 +279,7 @@ it.effect(
       yield* play
         .expect(optionIn("Tag garden"))
         .toHaveAttribute("aria-selected", "true");
+      yield* play.expect(Locator.text("New tag")).toExist();
     }).pipe(Effect.provide(services))
 );
 

@@ -37,6 +37,10 @@ export interface SheetComboboxOptions<Msg> {
   readonly onPicked: (value: string) => Msg;
   readonly onQuery: (value: string) => Msg;
   readonly open: boolean;
+  /** The icon and second line of a picked value that is not in `items`. */
+  readonly newItemFields?:
+    | ((value: string) => PickerOptionFields<Msg>)
+    | undefined;
   readonly placeholder?: string | undefined;
   readonly query: string;
   /** The search placeholder when it reads differently from the accessible name. */
@@ -80,7 +84,11 @@ export const SheetCombobox = <Msg>(
     folded === "" &&
     options.value !== null &&
     !Arr.some(options.items, (item) => item.value === options.value)
-      ? { label: options.value, value: options.value }
+      ? {
+          ...options.newItemFields?.(options.value),
+          label: options.value,
+          value: options.value,
+        }
       : null;
 
   let filtered = matches;

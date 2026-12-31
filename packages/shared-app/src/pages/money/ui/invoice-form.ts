@@ -150,6 +150,10 @@ export const InvoiceForm = (
                   keyboardHeight: device.keyboardHeight,
                   label: "Supplier",
                   look: "row",
+                  newItemFields: () => ({
+                    description: "New supplier",
+                    icon: fields.category.value === "labour" ? HardHat : Store,
+                  }),
                   onCleared: () =>
                     InvoicesPageMessageSchema.ChangedField({
                       name: "supplier",
