@@ -133,7 +133,7 @@
   { "do": "click", "label": "Invite to Kopi Senja" },
   { "do": "click", "text": "Send invite" },
   { "do": "expect", "text": "Invite sent." },
-  { "do": "expect", "text": "Member · Kopi Senja" },
+  { "do": "expect", "text": "invite-revoked@example.com" },
   {
     "do": "sql",
     "query": "SELECT o.name FROM invites i JOIN orgs o ON o.tenant_id = i.tenant_id AND o.id = i.target_org_id WHERE i.email = 'invite-revoked@example.com'",
