@@ -1,29 +1,36 @@
 import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
-import { Check, Plus } from "lucide";
+import { Plus } from "lucide";
 
 import {
+  ComboboxGroup,
+  ComboboxGroupLabel,
   ComboboxInput,
   ComboboxInputGroup,
   ComboboxItem,
-  ComboboxItemIndicator,
   ComboboxList,
 } from "#ui/combobox";
 
 import { LucideIcon } from "./lucide-icon.ts";
+import {
+  PickerOption,
+  pickerOptionDescriptionId,
+  pickerOptionKitItem,
+  pickerOptionRuns,
+} from "./picker-option.ts";
+import type { PickerOptionFields } from "./picker-option.ts";
 
-export interface SheetComboboxItem {
+export type SheetComboboxItem<Msg = never> = {
   readonly disabled?: boolean | undefined;
   readonly label: string;
   readonly value: string;
-}
+} & PickerOptionFields<Msg>;
 
 export interface SheetComboboxOptions<Msg> {
   readonly id?: string | undefined;
-  readonly items: readonly SheetComboboxItem[];
+  readonly items: readonly SheetComboboxItem<Msg>[];
   readonly label: string;
   readonly onInputValue: (value: string) => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
@@ -57,19 +64,19 @@ export const SheetCombobox = <Msg>(
           Str.includes(Str.toLowerCase(item.label), folded)
         );
 
-  const freeEntry =
+  const freeEntry: SheetComboboxItem<Msg> | null =
     options.useRowLabel !== undefined &&
     folded !== "" &&
     !Arr.some(options.items, (item) => Str.toLowerCase(item.label) === folded)
-      ? [
-          {
-            label: options.useRowLabel(trimmed),
-            value: trimmed,
-          },
-        ]
-      : [];
+      ? {
+          label: options.useRowLabel(trimmed),
+          value: trimmed,
+        }
+      : null;
 
-  const filtered = [...matches, ...freeEntry];
+  const filtered = freeEntry === null ? matches : [...matches, freeEntry];
+
+  const baseId = comboboxId;
 
   return Combobox(h, {
     key: comboboxId,
@@ -103,7 +110,7 @@ export const SheetCombobox = <Msg>(
       filter: "none",
       inline: true,
       inputValue,
-      items: filtered,
+      items: Arr.map(filtered, (item) => pickerOptionKitItem(item, true)),
       open: false,
       placeholder: options.placeholder,
       value: options.value,
@@ -112,67 +119,73 @@ export const SheetCombobox = <Msg>(
       const list = ComboboxList(h, combobox, {
         class: "max-h-68 flex-col gap-1",
       }).children(
-        Arr.map(filtered, (item) => {
-          const isFreeEntry =
-            options.useRowLabel !== undefined &&
-            item.value === trimmed &&
-            !Arr.some(
-              options.items,
-              (original) => original.value === item.value
-            );
+        Arr.flatMap(pickerOptionRuns(filtered), (run) => {
+          const entries = Arr.map(run.items, (item) => {
+            const isFreeEntry =
+              freeEntry !== null &&
+              item.value === freeEntry.value &&
+              !Arr.some(
+                options.items,
+                (original) => original.value === item.value
+              );
 
-          const at =
-            folded === ""
-              ? 0
-              : Option.getOrElse(
-                  Str.indexOf(Str.toLowerCase(item.label), folded),
-                  () => 0
-                );
+            const selected = !isFreeEntry && item.value === options.value;
 
-          const selected = !isFreeEntry && item.value === options.value;
-
-          return ComboboxItem(h, combobox, {
-            size: "touch",
-            value: item.value,
-          })
-            .attr(
-              "aria-label",
-              isFreeEntry
-                ? (options.useRowLabel?.(trimmed) ?? item.label)
-                : `${options.label} ${item.label}`
-            )
-            .children(
-              ...(isFreeEntry
-                ? [
-                    LucideIcon(h, {
-                      class: "text-muted-foreground size-4 shrink-0",
-                      icon: Plus,
-                    }),
-                  ]
-                : []),
-              h.span
-                .class("min-w-0 flex-1 truncate")
-                .children(
+            return ComboboxItem(h, combobox, {
+              size: "touch",
+              value: item.value,
+            })
+              .key(item.value)
+              .attr(
+                "aria-describedby",
+                item.description === undefined
+                  ? undefined
+                  : pickerOptionDescriptionId(baseId, item.value)
+              )
+              .attr(
+                "aria-label",
+                isFreeEntry
+                  ? (options.useRowLabel?.(trimmed) ?? item.label)
+                  : `${options.label} ${item.label}`
+              )
+              .children(
+                PickerOption(
+                  h,
                   isFreeEntry
-                    ? item.label
-                    : [
-                        Str.slice(item.label, 0, at),
-                        h.span
-                          .class("font-bold")
-                          .children(
-                            Str.slice(item.label, at, at + folded.length)
-                          ),
-                        Str.slice(item.label, at + folded.length),
-                      ]
+                    ? {
+                        leading: LucideIcon(h, {
+                          class: "text-muted-foreground size-4 shrink-0",
+                          icon: Plus,
+                        }),
+                        title: item.label,
+                      }
+                    : {
+                        description: item.description,
+                        descriptionId:
+                          item.description === undefined
+                            ? undefined
+                            : pickerOptionDescriptionId(baseId, item.value),
+                        eyebrow: item.eyebrow,
+                        icon: item.icon,
+                        leading: item.leading,
+                        selected,
+                        title: item.label,
+                        trailing: item.trailing,
+                      }
+                )
+              );
+          });
+
+          return run.group === null
+            ? entries
+            : [
+                ComboboxGroup(h, combobox, { group: run.group }).children(
+                  ComboboxGroupLabel(h, combobox, {
+                    group: run.group,
+                  }).children(run.group),
+                  ...entries
                 ),
-              selected
-                ? LucideIcon(h, {
-                    class: "text-foreground size-4 shrink-0",
-                    icon: Check,
-                  })
-                : h.span.class("size-4 shrink-0"),
-              ComboboxItemIndicator(h, combobox, { value: item.value })
-            );
+              ];
         })
       );
 

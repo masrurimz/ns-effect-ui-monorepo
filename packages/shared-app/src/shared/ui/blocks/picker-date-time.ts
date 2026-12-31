@@ -1,9 +1,8 @@
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
-import { Calendar, DatePicker, TimeField, TimeOfDay } from "effect/ui/kit";
+import { Calendar, DatePicker, TimeField } from "effect/ui/kit";
 import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
 
 import { Button } from "#ui/button";
@@ -24,189 +23,29 @@ import {
 import { TimeFieldInput } from "#ui/time-field";
 import type { TimeFieldParts } from "#ui/time-field";
 
+import { FormRowFrame } from "./form/form-row.ts";
+import {
+  commitDueDraft,
+  defaultDueTime,
+  draftDateFromText,
+  draftTimeFromText,
+  dueShortcuts,
+  formatDueAt,
+  wallDateUtc,
+} from "./picker-due.ts";
 import {
   PickerFieldTrigger,
+  PickerRowLabel,
+  PickerRowMessage,
+  PickerRowTrigger,
   SheetConfirmButton,
   SheetDialog,
   SheetHeader,
+  pickerRowMessageId,
 } from "./picker-surface.ts";
-import type { PickerSurfaceKind } from "./picker-surface.ts";
+import type { PickerRowOptions, PickerSurfaceKind } from "./picker-surface.ts";
 
-export interface DueDraft {
-  readonly date: DateTime.Utc | null;
-  readonly month: DateTime.Utc;
-  readonly time: TimeOfDayType | null;
-}
-
-const defaultDueTime: TimeOfDayType = TimeOfDay.make("09:00");
-
-const pad2 = (value: number): string => Str.padStart(String(value), 2, "0");
-
-const wallDateUtc = (zoned: DateTime.Zoned): DateTime.Utc =>
-  DateTime.makeUnsafe(
-    `${DateTime.getPart(zoned, "year")}-${pad2(DateTime.getPart(zoned, "month"))}-${pad2(DateTime.getPart(zoned, "day"))}T00:00:00Z`
-  );
-
-const wallTimeOfDay = (zoned: DateTime.Zoned): TimeOfDayType =>
-  TimeOfDay.make(
-    `${pad2(DateTime.getPart(zoned, "hour"))}:${pad2(DateTime.getPart(zoned, "minute"))}`
-  );
-
-export const draftTimeFromText = (text: string): TimeOfDayType | null => {
-  const match =
-    /^(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2}))?$/u.exec(
-      Str.trim(text)
-    );
-
-  if (match?.groups === undefined) {
-    return null;
-  }
-
-  const hour = Number(match.groups.hour);
-
-  const minute = Number(match.groups.minute);
-
-  const second = Number(match.groups.second ?? 0);
-
-  return hour > 23 || minute > 59 || second > 59
-    ? null
-    : TimeOfDay.make(
-        `${pad2(hour)}:${pad2(minute)}${second === 0 ? "" : `:${pad2(second)}`}`
-      );
-};
-
-export const draftDateFromText = (text: string): DateTime.Utc | null => {
-  const match = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u.exec(
-    Str.trim(text)
-  );
-
-  if (match?.groups === undefined) {
-    return null;
-  }
-
-  const parsed = DateTime.makeUnsafe(
-    `${match.groups.year}-${match.groups.month}-${match.groups.day}T00:00:00Z`
-  );
-
-  return DateTime.getPartUtc(parsed, "year") === Number(match.groups.year) &&
-    DateTime.getPartUtc(parsed, "month") === Number(match.groups.month) &&
-    DateTime.getPartUtc(parsed, "day") === Number(match.groups.day)
-    ? parsed
-    : null;
-};
-
-export const dueDraftForValue = (
-  value: DateTime.Utc | null,
-  timeZone: string,
-  now: DateTime.Utc
-): DueDraft => {
-  if (value === null) {
-    return {
-      date: null,
-      month: wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone)),
-      time: null,
-    };
-  }
-
-  const source = DateTime.setZoneNamedUnsafe(value, timeZone);
-
-  const date = wallDateUtc(source);
-
-  return {
-    date,
-    month: date,
-    time: wallTimeOfDay(source),
-  };
-};
-
-export interface DueShortcut {
-  readonly date: DateTime.Utc;
-  readonly label: string;
-}
-
-const addWallDays = (date: DateTime.Utc, days: number): DateTime.Utc =>
-  DateTime.makeUnsafe(date.epochMilliseconds + days * 86_400_000);
-
-export const dueShortcuts = (
-  now: DateTime.Utc,
-  timeZone: string
-): readonly DueShortcut[] => {
-  const today = wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone));
-
-  return [
-    { date: today, label: "Today" },
-    { date: addWallDays(today, 1), label: "Tomorrow" },
-    { date: addWallDays(today, 7), label: "Next week" },
-  ];
-};
-
-export const commitDueDraft = (
-  draftDate: DateTime.Utc | null,
-  draftTime: TimeOfDayType | null,
-  timeZone: string
-): DateTime.Utc | null => {
-  if (draftDate === null) {
-    return null;
-  }
-
-  const effective = draftTime ?? defaultDueTime;
-
-  const [hourText, minuteText, secondText] = Str.split(effective, ":");
-
-  const hour = Number(hourText);
-
-  const minute = Number(minuteText);
-
-  const second = Number(secondText ?? "0");
-
-  const wall = `${DateTime.formatIsoDateUtc(draftDate)}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}`;
-
-  const zoned = DateTime.makeZonedUnsafe(wall, {
-    adjustForTimeZone: true,
-    timeZone,
-  });
-
-  return DateTime.makeUnsafe(zoned.epochMilliseconds);
-};
-
-const yearInZone = (date: Date, timeZone: string, locale?: string): string =>
-  Option.getOrUndefined(
-    Arr.findFirst(
-      new Intl.DateTimeFormat(locale, {
-        timeZone,
-        year: "numeric",
-      }).formatToParts(date),
-      (part) => part.type === "year"
-    )
-  )?.value ?? "";
-
-export const formatDueAt = (
-  value: DateTime.Utc,
-  timeZone: string,
-  locale?: string,
-  now: DateTime.Utc = DateTime.nowUnsafe()
-): string => {
-  const date = DateTime.toDateUtc(value);
-
-  const sameYear =
-    yearInZone(date, timeZone, locale) ===
-    yearInZone(DateTime.toDateUtc(now), timeZone, locale);
-
-  return new Intl.DateTimeFormat(
-    locale,
-    sameYear
-      ? {
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          month: "short",
-          timeZone,
-        }
-      : { dateStyle: "medium", timeStyle: "short", timeZone }
-  ).format(date);
-};
-
-export interface PickerDateTimeOptions<Msg> {
+export interface PickerDateTimeOptions<Msg> extends PickerRowOptions<Msg> {
   readonly draftDate: DateTime.Utc | null;
   readonly draftMonth: DateTime.Utc;
   readonly draftTime: TimeOfDayType | null;
@@ -411,6 +250,16 @@ export const PickerDateTime = <Msg>(
     text: triggerText,
   });
 
+  const row = options.look === "row";
+
+  const messageId = pickerRowMessageId(options.id);
+
+  const rowMessage = PickerRowMessage(h, {
+    error: options.error,
+    help: options.help,
+    id: options.id,
+  });
+
   if (options.surface === "popover") {
     const fieldId = `${options.id ?? "due-date"}-field`;
     const inputId = `${fieldId}-input`;
@@ -438,35 +287,62 @@ export const PickerDateTime = <Msg>(
         today,
         topLayer: true,
         value: options.draftDate,
+        disabled: row && options.locked === true ? true : undefined,
       },
-      view: (datePicker) =>
-        h.div
+      view: (datePicker) => {
+        const control = DatePickerControl(h, { class: "w-full" }).children(
+          DatePickerInput(h, datePicker, { size: row ? "row" : "touch" })
+            .id(inputId)
+            .attr(
+              "aria-describedby",
+              row && (options.error !== undefined || options.help !== undefined)
+                ? messageId
+                : undefined
+            )
+            .attr(
+              "aria-invalid",
+              row && options.error !== undefined ? "true" : undefined
+            )
+            .on("focus", options.onOpenChange(true))
+            .on("input", ({ value }) => {
+              const date = draftDateFromText(value);
+
+              return date === null ? undefined : options.onDraftDate(date);
+            }),
+          DatePickerTrigger(h, datePicker, {
+            class: "end-1.5 size-7",
+          }).attr("aria-label", `${options.label} calendar`),
+          DatePickerPopup(h, datePicker, { class: "flex-col" })
+            .attr("aria-label", "Choose due date")
+            .children(withTimeField(datePicker))
+        );
+
+        const label = h.label
+          .attr("for", inputId)
+          .class(
+            row
+              ? "text-detail font-medium text-muted-foreground group-focus-within/row:text-brand"
+              : "mb-1.5 text-sm leading-snug font-semibold text-foreground"
+          )
+          .children(options.label);
+
+        return h.div
           .id(fieldId)
           .class("flex flex-col")
           .children(
-            h.label
-              .attr("for", inputId)
-              .class(
-                "mb-1.5 text-sm leading-snug font-semibold text-foreground"
-              )
-              .children(options.label),
-            DatePickerControl(h, { class: "w-full" }).children(
-              DatePickerInput(h, datePicker, { size: "touch" })
-                .id(inputId)
-                .on("focus", options.onOpenChange(true))
-                .on("input", ({ value }) => {
-                  const date = draftDateFromText(value);
-
-                  return date === null ? undefined : options.onDraftDate(date);
-                }),
-              DatePickerTrigger(h, datePicker, {
-                class: "end-1.5 size-7",
-              }).attr("aria-label", `${options.label} calendar`),
-              DatePickerPopup(h, datePicker, { class: "flex-col" })
-                .attr("aria-label", "Choose due date")
-                .children(withTimeField(datePicker))
-            )
-          ),
+            row
+              ? FormRowFrame(h, {
+                  label,
+                  control,
+                  leading: options.leading,
+                  message: rowMessage ?? undefined,
+                  invalid: options.error !== undefined,
+                  locked: options.locked ?? false,
+                })
+              : label,
+            row ? null : control
+          );
+      },
     });
   }
 
@@ -480,6 +356,7 @@ export const PickerDateTime = <Msg>(
       month: options.draftMonth,
       today,
       value: options.draftDate,
+      disabled: row && options.locked === true ? true : undefined,
     },
     view: (calendarParts) => withTimeField(calendarParts),
   });
@@ -512,13 +389,35 @@ export const PickerDateTime = <Msg>(
     )
   );
 
-  return h.div
-    .class("flex flex-col")
-    .children(
-      h.label
-        .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
-        .children(options.label),
-      labelledTrigger,
-      sheet
-    );
+  return h.div.class("flex flex-col").children(
+    row
+      ? FormRowFrame(h, {
+          label: PickerRowLabel(h, {
+            htmlFor: options.id,
+            label: options.label,
+            optional: options.optional ?? false,
+          }),
+          control: PickerRowTrigger(h, {
+            describedBy:
+              options.error === undefined && options.help === undefined
+                ? undefined
+                : messageId,
+            disabled: options.locked ?? false,
+            id: options.id,
+            invalid: options.error !== undefined,
+            label: options.label,
+            onOpen: options.onOpenChange(true),
+            text: triggerText,
+          }),
+          leading: options.leading,
+          message: rowMessage ?? undefined,
+          invalid: options.error !== undefined,
+          locked: options.locked ?? false,
+        })
+      : h.label
+          .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
+          .children(options.label),
+    row ? null : labelledTrigger,
+    sheet
+  );
 };

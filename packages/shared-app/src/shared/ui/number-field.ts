@@ -26,7 +26,14 @@ const groups = {
 
 const groupSizes = {
   default: "h-8.5",
-  touch: "h-13 w-full bg-card [&>input]:flex-1 [&>input]:text-base [&>button]:w-11"
+  touch: "h-13 w-full bg-card [&>input]:flex-1 [&>input]:text-base [&>button]:w-11",
+  row: "h-auto min-h-0 w-full border-0 bg-transparent shadow-none focus-within:border-transparent focus-within:ring-0 has-[input[aria-invalid=true]]:border-transparent [&>input]:flex-1 [&>input]:border-0 [&>input]:px-0 [&>input]:text-left [&>input]:text-base [&>input]:font-semibold",
+  hero: "h-auto min-h-0 w-full border-0 bg-transparent shadow-none focus-within:border-transparent focus-within:ring-0 has-[input[aria-invalid=true]]:border-transparent [&>input]:flex-1 [&>input]:border-0 [&>input]:px-0 [&>input]:text-left [&>input]:text-hero [&>input]:font-semibold"
+} as const
+
+const inputSizes = {
+  row: "w-full flex-1 border-0 px-0 text-left text-base font-semibold focus-visible:border-transparent focus-visible:ring-0",
+  hero: "w-full flex-1 border-0 px-0 text-left text-hero font-semibold focus-visible:border-transparent focus-visible:ring-0"
 } as const
 
 export type NumberFieldSize = keyof typeof groupSizes
@@ -76,12 +83,16 @@ export const NumberFieldGroup = <Msg>(
 export const NumberFieldInput = <Msg>(
   h: Html.H<Msg>,
   numberField: NumberFieldParts,
-  options: ClassOption & { readonly element?: InputElement<Msg> | undefined } = {}
+  options: ClassOption & {
+    readonly element?: InputElement<Msg> | undefined
+    readonly size?: keyof typeof inputSizes | undefined
+  } = {}
 ) =>
   numberField.input(
     (options.element ?? h.input).class(cn(
       "w-22 min-w-0 border-0 border-x border-input bg-transparent px-2.5 text-center text-[13px] text-foreground tabular-nums outline-none",
       "data-[disabled]:cursor-not-allowed data-[readonly]:text-muted-foreground",
+      options.size === undefined ? undefined : inputSizes[options.size],
       options.class
     ))
   )

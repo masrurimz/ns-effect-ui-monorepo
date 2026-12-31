@@ -7,8 +7,9 @@ import type { IconNode } from "lucide";
 
 import { Button } from "#ui/button";
 import {
+  SelectGroup,
+  SelectGroupLabel,
   SelectItem,
-  SelectItemText,
   SelectLabel,
   SelectList,
   SelectPositioner,
@@ -17,28 +18,40 @@ import {
   SelectValue,
 } from "#ui/select";
 
+import { FormRowFrame } from "./form/form-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
+  PickerOption,
+  pickerOptionDescriptionId,
+  pickerOptionKitItem,
+  pickerOptionRuns,
+} from "./picker-option.ts";
+import type { PickerOptionFields } from "./picker-option.ts";
+import {
   PickerFieldTrigger,
+  PickerRowLabel,
+  PickerRowMessage,
+  PickerRowTrigger,
   SheetDialog,
   SheetHeader,
+  pickerRowMessageId,
 } from "./picker-surface.ts";
-import type { PickerSurfaceKind } from "./picker-surface.ts";
+import type { PickerRowOptions, PickerSurfaceKind } from "./picker-surface.ts";
 
-export interface PickerSelectItem {
+export type PickerSelectItem<Msg = never> = {
   readonly disabled?: boolean | undefined;
   readonly label: string;
   readonly value: string;
-}
+} & PickerOptionFields<Msg>;
 
-export interface PickerSelectOptions<Msg> {
+export interface PickerSelectOptions<Msg> extends PickerRowOptions<Msg> {
   readonly compact?: boolean | undefined;
   readonly edgeToEdge?: boolean | undefined;
   readonly icon?: IconNode | undefined;
   readonly id?: string | undefined;
   readonly key?: string | undefined;
   readonly insetBottom?: number | undefined;
-  readonly items: readonly PickerSelectItem[];
+  readonly items: readonly PickerSelectItem<Msg>[];
   readonly keyboardHeight?: number | undefined;
   readonly label: string;
   readonly name?: string | undefined;
@@ -55,12 +68,20 @@ export const PickerSelect = <Msg>(
   h: Html.H<Msg>,
   options: PickerSelectOptions<Msg>
 ) => {
-  const labelHidden = options.compact === true || options.icon !== undefined;
+  const row = options.look === "row";
+
+  const labelHidden = row
+    ? false
+    : options.compact === true || options.icon !== undefined;
+
+  const baseId = options.id ?? "picker-select";
 
   if (options.surface === "sheet") {
     const current = Option.getOrUndefined(
       Arr.findFirst(options.items, (item) => item.value === options.value)
     );
+
+    const messageId = pickerRowMessageId(options.id);
 
     const trigger =
       options.icon === undefined
@@ -82,6 +103,37 @@ export const PickerSelect = <Msg>(
               LucideIcon(h, { class: "size-5 shrink-0", icon: options.icon })
             );
 
+    const rowMessage = PickerRowMessage(h, {
+      error: options.error,
+      help: options.help,
+      id: options.id,
+    });
+
+    const rowTrigger = FormRowFrame(h, {
+      label: PickerRowLabel(h, {
+        htmlFor: options.id,
+        label: options.label,
+        optional: options.optional ?? false,
+      }),
+      control: PickerRowTrigger(h, {
+        describedBy:
+          options.error === undefined && options.help === undefined
+            ? undefined
+            : messageId,
+        disabled: options.locked ?? false,
+        id: options.id,
+        invalid: options.error !== undefined,
+        label: options.label,
+        onOpen: options.onOpenChange(true),
+        placeholder: options.placeholder,
+        text: current?.label ?? "",
+      }),
+      leading: options.leading,
+      message: rowMessage ?? undefined,
+      invalid: options.error !== undefined,
+      locked: options.locked ?? false,
+    });
+
     const sheet = SheetDialog(h, {
       edgeToEdge: options.edgeToEdge,
       insetBottom: options.insetBottom,
@@ -101,42 +153,62 @@ export const PickerSelect = <Msg>(
           .attr("aria-label", options.label)
           .class("flex flex-col gap-1")
           .children(
-            Arr.map(options.items, (item) => {
-              const selected = item.value === options.value;
+            Arr.flatMap(pickerOptionRuns(options.items), (run) => [
+              run.group === null
+                ? null
+                : h.div
+                    .class(
+                      "px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+                    )
+                    .children(run.group),
+              ...Arr.map(run.items, (item) => {
+                const selected = item.value === options.value;
 
-              return Button(h, {
-                onPress: options.onPicked(item.value),
-                props: { disabled: item.disabled ?? false },
-                size: "touch-row",
-                variant: "option",
-              })
-                .key(item.value)
-                .attr("aria-current", selected ? "true" : undefined)
-                .attr("aria-label", `${options.label} ${item.label}`)
-                .children(
-                  h.span.class("min-w-0 flex-1 truncate").children(item.label),
-                  selected
-                    ? LucideIcon(h, { class: "size-4 shrink-0", icon: Check })
-                    : null
-                );
-            })
+                return Button(h, {
+                  onPress: options.onPicked(item.value),
+                  props: { disabled: item.disabled ?? false },
+                  size: "touch-row",
+                  variant: "option",
+                })
+                  .key(item.value)
+                  .attr("aria-current", selected ? "true" : undefined)
+                  .attr(
+                    "aria-describedby",
+                    item.description === undefined
+                      ? undefined
+                      : pickerOptionDescriptionId(baseId, item.value)
+                  )
+                  .attr("aria-label", `${options.label} ${item.label}`)
+                  .children(
+                    PickerOption(h, {
+                      description: item.description,
+                      descriptionId:
+                        item.description === undefined
+                          ? undefined
+                          : pickerOptionDescriptionId(baseId, item.value),
+                      eyebrow: item.eyebrow,
+                      icon: item.icon,
+                      leading: item.leading,
+                      selected,
+                      title: item.label,
+                      trailing: item.trailing,
+                    })
+                  );
+              }),
+            ])
           )
       )
     );
 
+    const sheetLabel = labelHidden
+      ? null
+      : h.label
+          .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
+          .children(options.label);
+
     return h.div
       .class("flex flex-col")
-      .children(
-        labelHidden
-          ? null
-          : h.label
-              .class(
-                "mb-1.5 text-sm leading-snug font-semibold text-foreground"
-              )
-              .children(options.label),
-        trigger,
-        sheet
-      );
+      .children(row ? rowTrigger : sheetLabel, row ? null : trigger, sheet);
   }
 
   return Select(h, {
@@ -149,7 +221,7 @@ export const PickerSelect = <Msg>(
     },
     props: {
       id: options.id,
-      items: options.items,
+      items: Arr.map(options.items, (item) => pickerOptionKitItem(item, false)),
       name: options.name,
       open: options.open,
       placeholder: options.placeholder,
@@ -161,46 +233,125 @@ export const PickerSelect = <Msg>(
         size: options.icon === undefined ? "touch" : "icon",
       }).children(
         SelectList(h, select).children(
-          Arr.map(options.items, (item) => {
-            const selected = item.value === options.value;
+          Arr.flatMap(pickerOptionRuns(options.items), (run) => {
+            const entries = Arr.map(run.items, (item) => {
+              const selected = item.value === options.value;
 
-            return SelectItem(h, select, {
-              value: item.value,
-            })
-              .attr("aria-label", `${options.label} ${item.label}`)
-              .children(
-                SelectItemText(h, select).children(item.label),
-                selected
-                  ? LucideIcon(h, {
-                      class: "text-foreground size-4 shrink-0",
-                      icon: Check,
-                    })
-                  : h.span.class("size-4 shrink-0")
-              );
+              const option = PickerOption(h, {
+                description: item.description,
+                descriptionId:
+                  item.description === undefined
+                    ? undefined
+                    : pickerOptionDescriptionId(baseId, item.value),
+                eyebrow: item.eyebrow,
+                icon: item.icon,
+                leading: item.leading,
+                selected: false,
+                title: item.label,
+                trailing: item.trailing,
+              });
+
+              const entry = SelectItem(h, select, {
+                value: item.value,
+              })
+                .key(item.value)
+                .attr(
+                  "aria-describedby",
+                  item.description === undefined
+                    ? undefined
+                    : pickerOptionDescriptionId(baseId, item.value)
+                )
+                .attr("aria-label", `${options.label} ${item.label}`)
+                .children(
+                  option,
+                  selected
+                    ? LucideIcon(h, {
+                        class: "text-foreground size-4 shrink-0",
+                        icon: Check,
+                      })
+                    : h.span.class("size-4 shrink-0")
+                );
+
+              return entry;
+            });
+
+            return run.group === null
+              ? entries
+              : [
+                  SelectGroup(h, select, { group: run.group }).children(
+                    SelectGroupLabel(h, select, {
+                      group: run.group,
+                    }).children(run.group),
+                    ...entries
+                  ),
+                ];
           })
         )
       );
 
       const positioned = SelectPositioner(h, select).children(popup);
 
-      return h.div.class("flex flex-col").children(
-        SelectLabel(h, select, {
-          hidden: labelHidden,
-        }).children(options.label),
+      const messageId = pickerRowMessageId(options.id);
+
+      let triggerSize: "bare" | "default" | "touch" = "touch";
+
+      if (row) {
+        triggerSize = "bare";
+      } else if (options.compact === true) {
+        triggerSize = "default";
+      }
+
+      const control =
         options.icon === undefined
           ? SelectTrigger(h, select, {
               class: options.compact === true ? "min-w-32" : undefined,
-              size: options.compact === true ? "default" : "touch",
-            }).children(
-              SelectValue(h, select),
-              LucideIcon(h, {
-                class: "text-muted-foreground size-4 shrink-0",
-                icon: ChevronDown,
-              })
-            )
+              size: triggerSize,
+            })
+              .attr(
+                "aria-describedby",
+                row &&
+                  (options.error !== undefined || options.help !== undefined)
+                  ? messageId
+                  : undefined
+              )
+              .attr(
+                "aria-invalid",
+                row && options.error !== undefined ? "true" : undefined
+              )
+              .children(
+                SelectValue(h, select),
+                LucideIcon(h, {
+                  class: "text-muted-foreground size-4 shrink-0",
+                  icon: ChevronDown,
+                })
+              )
           : SelectTrigger(h, select, { size: "icon" }).children(
               LucideIcon(h, { class: "size-5 shrink-0", icon: options.icon })
-            ),
+            );
+
+      const label = SelectLabel(h, select, {
+        hidden: row ? false : labelHidden,
+        size: row ? "row" : undefined,
+      }).children(options.label);
+
+      const rowMessage = PickerRowMessage(h, {
+        error: options.error,
+        help: options.help,
+        id: options.id,
+      });
+
+      return h.div.class("flex flex-col").children(
+        row
+          ? FormRowFrame(h, {
+              label,
+              control,
+              leading: options.leading,
+              message: rowMessage ?? undefined,
+              invalid: options.error !== undefined,
+              locked: options.locked ?? false,
+            })
+          : label,
+        row ? null : control,
         positioned
       );
     },

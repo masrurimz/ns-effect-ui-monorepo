@@ -36,6 +36,7 @@ export const HuePicker = <Msg>(
   options: HuePickerOptions<Msg>
 ) =>
   RadioGroup(h, {
+    key: options.name,
     onEmit: {
       Picked: ({ value }) =>
         isHue(value) ? options.onPicked(value) : undefined,

@@ -3,12 +3,14 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
-import { Check, Plus } from "lucide";
+import { Plus } from "lucide";
 
 import { Button } from "#ui/button";
 import {
   ComboboxClear,
   ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxGroupLabel,
   ComboboxInput,
   ComboboxInputGroup,
   ComboboxItem,
@@ -19,27 +21,41 @@ import {
   ComboboxTrigger,
 } from "#ui/combobox";
 
+import { FormRowFrame } from "./form/form-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 import {
+  PickerOption,
+  pickerOptionDescriptionId,
+  pickerOptionKitItem,
+  pickerOptionRuns,
+} from "./picker-option.ts";
+import type { PickerOptionFields } from "./picker-option.ts";
+import {
   PickerFieldTrigger,
+  PickerRowLabel,
+  PickerRowMessage,
+  PickerRowTrigger,
   SheetDialog,
   SheetHeader,
+  pickerRowMessageId,
 } from "./picker-surface.ts";
-import type { PickerSurfaceKind } from "./picker-surface.ts";
+import type { PickerRowOptions, PickerSurfaceKind } from "./picker-surface.ts";
 import { SheetCombobox } from "./sheet-combobox.ts";
 
-export interface PickerComboboxItem {
+export type PickerComboboxItem<Msg = never> = {
   readonly disabled?: boolean | undefined;
   readonly label: string;
   readonly value: string;
-}
+} & PickerOptionFields<Msg>;
 
-export interface PickerComboboxOptions<Msg> {
+export interface PickerComboboxOptions<Msg> extends PickerRowOptions<Msg> {
   readonly edgeToEdge?: boolean | undefined;
   readonly id?: string | undefined;
   readonly insetBottom?: number | undefined;
-  readonly items: readonly PickerComboboxItem[];
+  readonly items: readonly PickerComboboxItem<Msg>[];
   readonly keyboardHeight?: number | undefined;
+  /** The search placeholder, when "Search {label}s" reads wrong. */
+  readonly searchLabel?: string | undefined;
   readonly label: string;
   readonly onInputValue: (value: string) => Msg;
   readonly onCleared: () => Msg;
@@ -69,16 +85,43 @@ const PickerComboboxSheet = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
+  const row = options.look === "row";
+
   const current = Option.getOrUndefined(
     Arr.findFirst(options.items, (item) => item.value === options.value)
   );
 
-  const trigger = PickerFieldTrigger(h, {
+  const messageId = pickerRowMessageId(options.id);
+
+  const rowMessage = PickerRowMessage(h, {
+    error: options.error,
+    help: options.help,
     id: options.id,
-    label: options.label,
-    onOpen: options.onOpenChange(true),
-    placeholder: options.placeholder,
-    text: current?.label ?? options.value ?? "",
+  });
+
+  const trigger = FormRowFrame(h, {
+    label: PickerRowLabel(h, {
+      htmlFor: options.id,
+      label: options.label,
+      optional: options.optional ?? false,
+    }),
+    control: PickerRowTrigger(h, {
+      describedBy:
+        options.error === undefined && options.help === undefined
+          ? undefined
+          : messageId,
+      disabled: options.locked ?? false,
+      id: options.id,
+      invalid: options.error !== undefined,
+      label: options.label,
+      onOpen: options.onOpenChange(true),
+      placeholder: options.placeholder,
+      text: current?.label ?? options.value ?? "",
+    }),
+    leading: options.leading,
+    message: rowMessage ?? undefined,
+    invalid: options.error !== undefined,
+    locked: options.locked ?? false,
   });
 
   const sheet = SheetDialog(h, {
@@ -119,39 +162,60 @@ const PickerComboboxSheet = <Msg>(
           open: options.open,
           placeholder: options.placeholder,
           query: options.query,
-          searchLabel: searchLabelFor(options.label),
+          searchLabel: options.searchLabel ?? searchLabelFor(options.label),
           useRowLabel: (query) => newLabelFor(options.label, query),
           value: options.value,
         })
       )
     );
 
-  return h.div
-    .class("flex flex-col")
-    .children(
-      h.label
-        .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
-        .children(options.label),
-      trigger,
-      sheet
-    );
+  return h.div.class("flex flex-col").children(
+    row
+      ? trigger
+      : h.label
+          .class("mb-1.5 text-sm leading-snug font-semibold text-foreground")
+          .children(options.label),
+    row
+      ? null
+      : PickerFieldTrigger(h, {
+          id: options.id,
+          label: options.label,
+          onOpen: options.onOpenChange(true),
+          placeholder: options.placeholder,
+          text: current?.label ?? options.value ?? "",
+        }),
+    sheet
+  );
 };
 
 const PickerComboboxPopover = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
 ) => {
+  const row = options.look === "row";
+
+  const baseId = options.id ?? "picker-combobox";
+
   const queryText = options.open ? options.query : (options.value ?? "");
 
   const trimmedQuery = Str.trim(queryText);
 
   const query = Str.toLowerCase(trimmedQuery);
 
-  const itemsWithUse =
+  const useItem: PickerComboboxItem<Msg> | null =
     query !== "" &&
     !Arr.some(options.items, (item) => Str.toLowerCase(item.label) === query)
-      ? [...options.items, { label: trimmedQuery, value: trimmedQuery }]
-      : options.items;
+      ? { label: trimmedQuery, value: trimmedQuery }
+      : null;
+
+  const allItems: readonly PickerComboboxItem<Msg>[] =
+    useItem === null ? options.items : [...options.items, useItem];
+
+  const richByValue = new Map(
+    Arr.map(options.items, (item) => [item.value, item] as const)
+  );
+
+  const messageId = pickerRowMessageId(options.id);
 
   return Combobox(h, {
     onEmit: {
@@ -177,59 +241,90 @@ const PickerComboboxPopover = <Msg>(
       id: options.id,
       inputInPopup: false,
       inputValue: queryText,
-      items: itemsWithUse,
+      items: Arr.map(allItems, (item) => pickerOptionKitItem(item, true)),
       open: options.open,
       placeholder: options.placeholder,
       topLayer: true,
       value: options.value,
+      disabled: row && options.locked === true ? true : undefined,
     },
     view: (combobox) => {
       const list = ComboboxList(h, combobox).children(
-        Arr.map(combobox.items, (item) => {
-          const isUseItem =
-            item.value === trimmedQuery &&
-            !Arr.some(
-              options.items,
-              (original) => original.value === item.value
-            );
+        Arr.flatMap(pickerOptionRuns(combobox.items), (run) => {
+          const entries = Arr.map(run.items, (item) => {
+            const { value } = item;
 
-          const selected = !isUseItem && item.value === options.value;
+            const rich = richByValue.get(value);
 
-          const comboboxItem = ComboboxItem(h, combobox, {
-            size: "touch",
-            value: item.value,
-          });
+            const isUseItem =
+              useItem !== null && value === trimmedQuery && rich === undefined;
 
-          const labelledItem = isUseItem
-            ? comboboxItem.attr(
-                "aria-label",
-                newLabelFor(options.label, trimmedQuery)
-              )
-            : comboboxItem.attr("aria-label", `${options.label} ${item.label}`);
+            const selected = !isUseItem && value === options.value;
 
-          return labelledItem.children(
-            ...(isUseItem
-              ? [
-                  LucideIcon(h, {
+            const comboboxItem = ComboboxItem(h, combobox, {
+              size: "touch",
+              value: item.value,
+            });
+
+            const labelledItem = isUseItem
+              ? comboboxItem.attr(
+                  "aria-label",
+                  newLabelFor(options.label, trimmedQuery)
+                )
+              : comboboxItem
+                  .attr(
+                    "aria-describedby",
+                    rich?.description === undefined
+                      ? undefined
+                      : pickerOptionDescriptionId(baseId, value)
+                  )
+                  .attr("aria-label", `${options.label} ${item.label}`);
+
+            if (isUseItem) {
+              return labelledItem.children(
+                PickerOption(h, {
+                  leading: LucideIcon(h, {
                     class: "text-muted-foreground size-4 shrink-0",
                     icon: Plus,
                   }),
-                ]
-              : []),
-            h.span
-              .class("min-w-0 flex-1 truncate")
-              .children(
-                isUseItem
-                  ? newLabelFor(options.label, trimmedQuery)
-                  : item.label
-              ),
-            selected
-              ? LucideIcon(h, {
-                  class: "text-foreground size-4 shrink-0",
-                  icon: Check,
+                  title: newLabelFor(options.label, trimmedQuery),
                 })
-              : h.span.class("size-4 shrink-0")
-          );
+              );
+            }
+
+            if (rich === undefined) {
+              return labelledItem.children(
+                PickerOption(h, { selected, title: item.label })
+              );
+            }
+
+            return labelledItem.children(
+              PickerOption(h, {
+                description: rich.description,
+                descriptionId:
+                  rich.description === undefined
+                    ? undefined
+                    : pickerOptionDescriptionId(baseId, value),
+                eyebrow: rich.eyebrow,
+                icon: rich.icon,
+                leading: rich.leading,
+                selected,
+                title: item.label,
+                trailing: rich.trailing,
+              })
+            );
+          });
+
+          return run.group === null
+            ? entries
+            : [
+                ComboboxGroup(h, combobox, { group: run.group }).children(
+                  ComboboxGroupLabel(h, combobox, {
+                    group: run.group,
+                  }).children(run.group),
+                  ...entries
+                ),
+              ];
         })
       );
 
@@ -240,16 +335,28 @@ const PickerComboboxPopover = <Msg>(
 
       const positioned = ComboboxPositioner(h, combobox).children(popup);
 
-      const label = ComboboxLabel(h, combobox).children(options.label);
+      const label = ComboboxLabel(h, combobox, {
+        size: row ? "row" : undefined,
+      }).children(options.label);
 
       const control = ComboboxInputGroup(h, combobox, {
-        size: "touch",
+        size: row ? "bare" : "touch",
       }).children(
-        ComboboxInput(h, combobox, { size: "touch" })
+        ComboboxInput(h, combobox, { size: row ? "bare" : "touch" })
+          .attr(
+            "aria-describedby",
+            row && (options.error !== undefined || options.help !== undefined)
+              ? messageId
+              : undefined
+          )
+          .attr(
+            "aria-invalid",
+            row && options.error !== undefined ? "true" : undefined
+          )
           .attr(
             "placeholder",
             options.open && trimmedQuery === ""
-              ? searchLabelFor(options.label)
+              ? (options.searchLabel ?? searchLabelFor(options.label))
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),
@@ -263,7 +370,26 @@ const PickerComboboxPopover = <Msg>(
         )
       );
 
-      return h.div.class("flex flex-col").children(label, control, positioned);
+      const rowMessage = PickerRowMessage(h, {
+        error: options.error,
+        help: options.help,
+        id: options.id,
+      });
+
+      return h.div.class("flex flex-col").children(
+        row
+          ? FormRowFrame(h, {
+              label,
+              control,
+              leading: options.leading,
+              message: rowMessage ?? undefined,
+              invalid: options.error !== undefined,
+              locked: options.locked ?? false,
+            })
+          : label,
+        row ? null : control,
+        positioned
+      );
     },
   });
 };

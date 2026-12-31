@@ -14,6 +14,7 @@ import {
 import { Button } from "#ui/button";
 
 export interface ConfirmDialogOptions<Msg> {
+  readonly cancelLabel?: string | undefined;
   readonly confirmLabel: string;
   readonly description: string;
   readonly destructive?: boolean | undefined;
@@ -54,7 +55,7 @@ export const ConfirmDialog = <Msg>(
                 dialog
                   .close(Button(h, { size: "touch", variant: "secondary" }))
                   .id(`cancel-${options.id}-btn`)
-                  .children("Cancel"),
+                  .children(options.cancelLabel ?? "Cancel"),
                 Button(h, {
                   loading: options.saving,
                   onPress: options.onConfirm,

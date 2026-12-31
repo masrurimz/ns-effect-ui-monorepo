@@ -11,6 +11,9 @@
   --radius-action: 18px;
   --radius-action-squircle: 26px;
   --overlay-inset: 8px;
+  /* Floating phone submit: 52px shell bar + 24px poke above it - 58px button. */
+  --form-action-bottom: 18px;
+  --form-action-right: 12px;
   --press-scale: 0.97;
   --press-scale-action: 0.92;
   --press-scale-icon: 0.88;
@@ -257,6 +260,8 @@
   --text-title--line-height: 34px;
   --text-title--font-weight: 700;
   --text-title--letter-spacing: -0.025em;
+  --text-hero: 26px;
+  --text-hero--line-height: 1.25;
   --text-bar-title: 18px;
   --text-bar-title--line-height: 20px;
   --text-bar-title--font-weight: 700;

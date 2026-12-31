@@ -12,7 +12,8 @@ interface ClassOption {
 const orientations = {
   vertical: "grid gap-2.5",
   horizontal: "flex flex-wrap items-center gap-x-5 gap-y-2",
-  tiles: "grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+  tiles: "grid grid-cols-3 gap-1.5 sm:grid-cols-6",
+  segments: "flex min-w-0 rounded-[10px] bg-muted p-[3px]"
 } as const
 
 /** The group. The arrow keys move and pick in both layouts. */
@@ -30,7 +31,9 @@ const radioVariants = {
     "transition-colors duration-fast hover:border-muted-foreground data-[checked]:border-brand",
   tile: "flex min-h-19 min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-2 " +
     "border-transparent bg-transparent p-2 text-xs font-semibold text-foreground transition-colors duration-fast " +
-    "hover:bg-accent data-[checked]:border-brand"
+    "hover:bg-accent data-[checked]:border-brand",
+  segment:
+    "flex min-h-9.5 min-w-0 flex-1 items-center justify-center rounded-[7px] px-2 py-1 text-center text-sm leading-5 font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 data-[checked]:bg-brand-soft data-[checked]:font-semibold data-[checked]:text-brand-soft-foreground"
 } as const
 
 /**

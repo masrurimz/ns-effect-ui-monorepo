@@ -10,7 +10,7 @@ import {
   dueDraftForValue,
   dueShortcuts,
   formatDueAt,
-} from "./picker-date-time.ts";
+} from "./picker-due.ts";
 
 const utc = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso);
 

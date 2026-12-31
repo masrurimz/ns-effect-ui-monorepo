@@ -533,3 +533,21 @@
   backdrop-filter: blur(14px) saturate(1.6);
   mask-image: var(--bar-mask);
 }
+
+/* A manual popover that only takes its fixed place while the browser shows
+   it in the top layer. Without popover support the element stays in flow
+   where the view put it, so the same markup is the fallback row. */
+@utility form-actions-popover {
+  &:popover-open {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    inset: auto;
+    margin: 0;
+    max-height: none;
+    max-width: none;
+    overflow: visible;
+    padding: 0;
+    position: fixed;
+  }
+}

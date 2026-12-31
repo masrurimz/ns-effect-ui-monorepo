@@ -16,18 +16,29 @@ const iconButton =
   "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-fast " +
   "hover:bg-accent hover:text-foreground data-[disabled]:pointer-events-none [&_svg]:size-3.5"
 
+const labelSizes = {
+  hero: "text-xs font-medium text-muted-foreground group-focus-within/row:text-brand",
+  row: "mb-0 text-[13px] font-medium text-muted-foreground group-focus-within/row:text-brand"
+} as const
+
+export type ComboboxLabelSize = keyof typeof labelSizes
+
 /** The text above the input, or above the trigger with `inputInPopup`. */
-export const ComboboxLabel = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption = {}) =>
-  combobox.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.class)))
+export const ComboboxLabel = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: ComboboxLabelSize | undefined } = {}) =>
+  combobox.label(h.div.class(cn("mb-1.5 cursor-default text-sm leading-snug font-semibold", options.size === undefined ? undefined : labelSizes[options.size], options.class)))
 
 const touchGroup = "h-13 min-h-13 w-full rounded-md border-input bg-card px-0 pe-2 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
 
 const touchInput = "h-full px-3 text-base"
 
-const touchItem = "h-9 min-h-9 rounded-sm px-2 py-0 text-sm data-[selected]:font-semibold"
+const touchItem = "h-auto min-h-9 rounded-sm px-2 py-1.5 text-sm data-[selected]:font-semibold"
+
+const bareGroup = "h-auto min-h-11 w-full border-0 bg-transparent px-0 shadow-none focus-within:border-transparent focus-within:ring-0"
+
+const bareInput = "h-auto min-h-11 px-0 text-base font-semibold"
 
 /** The bordered box around the input and its buttons. The popup is placed against it. */
-export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
+export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | "bare" | undefined } = {}) =>
   combobox.inputGroup(
     h.div.class(cn(
       "flex min-h-9.5 w-60 items-center rounded-md border border-input bg-card pr-1",
@@ -35,20 +46,20 @@ export const ComboboxInputGroup = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts,
       "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
       "has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:focus-within:ring-destructive/20",
       "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[readonly]:bg-muted",
-      options.size === "touch" ? touchGroup : undefined,
+      options.size === "touch" ? touchGroup : options.size === "bare" ? bareGroup : undefined,
       options.class
     ))
   )
 
 /** The text input. Chain `.attr("placeholder", ...)` and an `aria-label` when there is no label. */
-export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | undefined } = {}) =>
+export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, options: ClassOption & { readonly size?: "touch" | "bare" | undefined } = {}) =>
   combobox.input(
     h.input.class(cn(
       "h-9 min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none",
       "placeholder:text-muted-foreground disabled:cursor-not-allowed",
       "group-data-[slot=combobox-chips]/chips:h-6 group-data-[slot=combobox-chips]/chips:min-w-16",
       "group-data-[slot=combobox-chips]/chips:px-1",
-      options.size === "touch" ? touchInput : undefined,
+      options.size === "touch" ? touchInput : options.size === "bare" ? bareInput : undefined,
       options.class
     ))
   )

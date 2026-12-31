@@ -18,7 +18,9 @@ const sizes = {
   sm: "h-8 px-2.5 text-xs",
   lg: "h-11 px-3.5 text-sm",
   touch: "h-13 bg-card px-4 text-base",
-  grouped: "h-full flex-1 rounded-none border-0 border-transparent bg-transparent px-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent"
+  grouped: "h-full flex-1 rounded-none border-0 border-transparent bg-transparent px-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent",
+  row: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-base font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground",
+  hero: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-hero font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground"
 } as const
 
 export type InputSize = keyof typeof sizes

@@ -17,6 +17,7 @@ const variants = {
   outline: "border-input bg-card text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
   ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
   brand: "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85",
+  "brand-active": "bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft/85 font-semibold",
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",
   link: "h-auto px-0 text-foreground underline underline-offset-4",
   surface: "bg-card text-foreground hover:bg-accent",
@@ -42,6 +43,9 @@ const sizes = {
   "touch-link": "h-auto min-h-11 rounded-md px-0 text-sm font-semibold",
   "phone-action": "h-[58px] w-[60px] flex-col gap-0.5 rounded-action px-0 text-caption font-bold shadow-float squircle " +
     "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-[21px]",
+  "phone-group": "h-14 px-5 text-sm font-bold squircle rounded-action " +
+    "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-5",
+  bar: "h-9 rounded-xl px-3.5 text-sm font-semibold squircle [&_svg]:size-4",
   header: "h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
   "header-toggle": "pe-11.5 h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
   "search-row": "h-9.5 w-full justify-start gap-2.5 pe-2 ps-3 rounded-md",
@@ -51,6 +55,11 @@ const sizes = {
   "tree-toggle": "h-9.5 w-8.5 rounded-md px-0 [&_svg]:size-3.75",
   "tree-toggle-touch": "size-11 rounded-md px-0 [&_svg]:size-5",
   "touch-row": "h-auto min-h-15 px-4 py-2 text-base leading-snug [&_svg]:size-5",
+  "touch-row-child": "h-auto min-h-15 px-4 py-2 ps-10 text-base leading-snug [&_svg]:size-5",
+  "panel-back": "h-7 min-h-11 justify-start rounded-sm px-0 text-xs",
+  "row-trigger": "h-auto min-h-11 w-full min-w-0 justify-between gap-2 px-0 text-start whitespace-normal active:scale-100",
+  "date-trigger": "h-auto w-full min-w-0 rounded-sm px-0 text-start text-base font-semibold",
+  "date-trigger-hero": "h-auto w-full min-w-0 rounded-sm px-0 text-start text-hero font-semibold",
   pill: "h-11 rounded-full px-4 text-sm font-semibold [&_svg]:size-4",
   "pill-sm": "h-9 rounded-full px-3 text-sm font-semibold [&_svg]:size-4"
 } as const

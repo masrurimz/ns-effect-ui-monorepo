@@ -19,16 +19,21 @@ const orientations = {
 
 export type ButtonGroupOrientation = keyof typeof orientations
 
+export type ButtonGroupVariant = "joined" | "glass"
+
 /**
  * Joins the buttons, inputs and text inside it into one control: only the outer
  * corners stay round, and neighbours share a border. Give it a `label`:
  * `ButtonGroup(h, { label: "Text style" }).children(Button(h, ...), Button(h, ...))`.
+ * With `variant: "glass"` the buttons keep their own corners with a gap inside
+ * one glass surface, for a Back and a filled submit floating over the page.
  */
 export const ButtonGroup = <Msg>(
   h: Html.H<Msg>,
   options: ClassOption & {
     readonly orientation?: ButtonGroupOrientation | undefined
     readonly label?: string | undefined
+    readonly variant?: ButtonGroupVariant | undefined
   } = {}
 ) =>
   h.div
@@ -38,9 +43,14 @@ export const ButtonGroup = <Msg>(
       "data-orientation": options.orientation ?? "horizontal"
     })
     .class(cn(
-      "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>*>button:focus-visible]:relative",
+      "flex w-fit *:focus-visible:relative *:focus-visible:z-10 [&>*>button:focus-visible]:relative",
       "[&>*>button:focus-visible]:z-10 [&>*:has(>button)]:flex",
-      orientations[options.orientation ?? "horizontal"],
+      options.variant === "glass"
+        ? "glass items-center gap-1 rounded-[30px] p-1 squircle"
+        : cn(
+            "items-stretch",
+            orientations[options.orientation ?? "horizontal"]
+          ),
       options.class
     ))
 

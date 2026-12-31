@@ -17,7 +17,8 @@ const triggerSizes = {
   default: "h-9.5 min-w-48 pr-2.5 pl-3 text-sm",
   lg: "h-11 min-w-56 pr-3 pl-3.5 text-sm",
   icon: "size-11 justify-center border-transparent bg-transparent text-muted-foreground",
-  touch: "h-13 w-full min-w-0 border-input bg-card px-4 text-base"
+  touch: "h-13 w-full min-w-0 border-input bg-card px-4 text-base",
+  bare: "h-auto min-h-11 w-full min-w-0 border-transparent bg-transparent px-0 text-base font-semibold shadow-none hover:bg-transparent data-[popup-open]:bg-transparent"
 } as const
 
 const popupSizes = {
@@ -25,17 +26,26 @@ const popupSizes = {
   default: "text-[13px]",
   icon: "min-w-44 text-sm [&_[role=option]]:min-h-9",
   lg: "text-sm [&_[role=option]]:min-h-8.5 [&_[role=option]]:px-2.5",
-  touch: "text-sm [&_[role=option]]:h-9 [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-sm [&_[role=option]]:px-2 [&_[role=option]]:py-0 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
+  touch: "text-sm [&_[role=option]]:h-auto [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-sm [&_[role=option]]:px-2 [&_[role=option]]:py-1.5 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground",
+  bare: "text-sm [&_[role=option]]:h-auto [&_[role=option]]:min-h-9 [&_[role=option]]:rounded-sm [&_[role=option]]:px-2 [&_[role=option]]:py-1.5 [&_[role=option]]:data-[selected]:font-semibold [&_[role=option]_svg]:size-4 [&_[role=option]_svg]:text-foreground"
 } as const
+
+const labelSizes = {
+  hero: "text-xs font-medium text-muted-foreground group-focus-within/row:text-brand",
+  row: "mb-0 text-[13px] font-medium text-muted-foreground group-focus-within/row:text-brand"
+} as const
+
+export type SelectLabelSize = keyof typeof labelSizes
 
 /** The text above the trigger. It names the trigger, and a click focuses it. */
 export const SelectLabel = <Msg>(
   h: Html.H<Msg>,
   select: SelectParts,
-  options: ClassOption & { readonly hidden?: boolean | undefined } = {}
+  options: ClassOption & { readonly hidden?: boolean | undefined; readonly size?: SelectLabelSize | undefined } = {}
 ) =>
   select.label(h.div.class(cn(
     options.hidden === true ? "sr-only" : "mb-1.5 cursor-default text-sm leading-snug font-semibold",
+    options.hidden === true || options.size === undefined ? undefined : labelSizes[options.size],
     options.class
   )))
 

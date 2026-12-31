@@ -103,6 +103,7 @@
       },
       "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
+        "lucide": "^1.96.0",
         "tailwindcss": "catalog:",
         "vite": "catalog:",
       },

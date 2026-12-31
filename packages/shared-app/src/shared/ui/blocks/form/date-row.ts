@@ -1,0 +1,283 @@
+import { DateTime } from "effect";
+import * as Str from "effect/String";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { Calendar, Field, Popover } from "effect/ui/kit";
+import { Calendar as CalendarIcon, X } from "lucide";
+
+import { Button } from "#ui/button";
+import {
+  CalendarGrid,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarRoot,
+} from "#ui/calendar";
+import { FieldDescription, FieldError, FieldLabel } from "#ui/field";
+import { PopoverPopup, PopoverPositioner } from "#ui/popover";
+
+import { LucideIcon } from "../lucide-icon.ts";
+import { draftDateFromText, dueDraftForValue } from "../picker-due.ts";
+import type { PickerSurfaceKind } from "../picker-surface.ts";
+import {
+  SheetConfirmButton,
+  SheetDialog,
+  SheetHeader,
+} from "../picker-surface.ts";
+import { FormRowFrame, FormRowLabel, FormRowMessage } from "./form-row.ts";
+import type { FormRowSize } from "./form-row.ts";
+
+export interface DateRowOptions<Msg> {
+  readonly id: string;
+  readonly label: string;
+  /** The chosen day as `YYYY-MM-DD`, or `""` when none is chosen. */
+  readonly value: string;
+  readonly onChange: (value: string) => Msg;
+  readonly surface: PickerSurfaceKind;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => Msg;
+  /** The calendar month to show, as `YYYY-MM-01`. */
+  readonly month: string;
+  readonly onMonthChange: (month: string) => Msg;
+  /** The sheet's uncommitted pick, as `YYYY-MM-DD`. */
+  readonly draft: string | null;
+  readonly onDraftChange: (value: string | null) => Msg;
+  readonly min?: string | undefined;
+  readonly max?: string | undefined;
+  readonly optional?: boolean | undefined;
+  readonly error?: string | undefined;
+  readonly help?: string | undefined;
+  readonly locked?: boolean | undefined;
+  readonly placeholder?: string | undefined;
+  readonly locale?: string | undefined;
+  readonly size?: FormRowSize | undefined;
+}
+
+const ignoreSettled = (): undefined => undefined;
+
+const isoDate = (date: DateTime.Utc): string =>
+  Str.slice(DateTime.toDateUtc(date).toISOString(), 0, 10);
+
+const formatCalendarDate = (value: string): string => {
+  const date = draftDateFromText(value);
+
+  return date === null
+    ? value
+    : Str.replace(
+        new Intl.DateTimeFormat("en-GB", {
+          day: "numeric",
+          month: "short",
+          timeZone: "UTC",
+          weekday: "short",
+          year: "numeric",
+        }).format(DateTime.toDateUtc(date)),
+        ",",
+        ""
+      );
+};
+
+export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
+  const size = options.size ?? "row";
+  const locked = options.locked === true;
+  const hasError = options.error !== undefined && options.error !== "";
+  const valueDate = draftDateFromText(options.value);
+
+  const draftDate =
+    options.draft === null ? null : draftDateFromText(options.draft);
+
+  const today = dueDraftForValue(valueDate, "UTC", DateTime.nowUnsafe()).month;
+  const monthDate = draftDateFromText(options.month) ?? today;
+
+  const minDate =
+    options.min === undefined ? undefined : draftDateFromText(options.min);
+
+  const maxDate =
+    options.max === undefined ? undefined : draftDateFromText(options.max);
+
+  const display =
+    options.value === ""
+      ? (options.placeholder ?? "Pick a date")
+      : formatCalendarDate(options.value);
+
+  return Field(h, {
+    key: options.id,
+    props: {
+      id: options.id,
+      invalid: hasError,
+      described: !hasError && options.help !== undefined && options.help !== "",
+    },
+    view: (field) => {
+      let message: View.Content<Msg> | undefined;
+
+      if (hasError) {
+        message =
+          FieldError(h, field, { size })?.children(
+            FormRowMessage(h, { error: options.error })
+          ) ?? undefined;
+      } else if (options.help !== undefined && options.help !== "") {
+        message = FieldDescription(h, field, { size }).children(
+          FormRowMessage(h, { help: options.help })
+        );
+      }
+
+      const clear =
+        options.optional === true && options.value !== "" && !locked
+          ? Button(h, {
+              onPress: options.onChange(""),
+              size: "icon",
+              variant: "ghost",
+            })
+              .attr("aria-label", `Clear ${options.label}`)
+              .children(LucideIcon(h, { class: "size-4", icon: X }))
+          : undefined;
+
+      const frameFor = (control: View.Content<Msg>) =>
+        field.root(
+          FormRowFrame(h, {
+            control,
+            invalid: hasError,
+            label: FieldLabel(h, field, { size }).children(
+              FormRowLabel(h, {
+                label: options.label,
+                optional: options.optional,
+              })
+            ),
+            locked,
+            message,
+            size,
+            trailing: clear,
+          })
+        );
+
+      const triggerContent = () =>
+        h.span
+          .class("flex min-w-0 flex-1 items-center justify-between gap-2")
+          .children(
+            h.span
+              .class(
+                options.value === ""
+                  ? "min-w-0 truncate font-normal text-muted-foreground"
+                  : "min-w-0 truncate"
+              )
+              .children(display),
+            LucideIcon(h, {
+              class: "size-4.5 shrink-0 text-muted-foreground",
+              icon: CalendarIcon,
+            })
+          );
+
+      const calendarFor = (picked: {
+        readonly onPicked: (value: string) => Msg;
+        readonly value: DateTime.Utc | null;
+        readonly wide: boolean;
+      }) =>
+        Calendar(h, {
+          key: `${options.id}-calendar`,
+          onEmit: {
+            Picked: ({ date }) => picked.onPicked(isoDate(date)),
+            RequestedMonth: ({ month }) =>
+              options.onMonthChange(isoDate(month)),
+          },
+          props: {
+            locale: options.locale,
+            max: maxDate ?? undefined,
+            min: minDate ?? undefined,
+            month: monthDate,
+            today,
+            value: picked.value,
+          },
+          view: (calendar) =>
+            CalendarRoot(h, calendar, {
+              class: picked.wide ? "w-full" : "w-74",
+              variant: "ghost",
+            }).children(
+              h.div
+                .class("flex min-h-9 flex-wrap items-center gap-1 ps-2")
+                .children(
+                  CalendarHeading(h, calendar, { variant: "start" }),
+                  h.div
+                    .class("ms-auto flex flex-row items-center")
+                    .children(
+                      CalendarPrevious(h, calendar, { size: "touch" }),
+                      CalendarNext(h, calendar, { size: "touch" })
+                    )
+                ),
+              CalendarGrid(h, calendar, { class: "mx-auto" })
+            ),
+        });
+
+      const triggerButton = (onPress?: Msg) =>
+        field
+          .control(
+            Button(h, {
+              onPress,
+              props: { disabled: locked },
+              size: size === "hero" ? "date-trigger-hero" : "date-trigger",
+              variant: "bare",
+            }).attr("aria-label", display)
+          )
+          .children(triggerContent());
+
+      if (options.surface === "sheet") {
+        return frameFor(
+          h.div.class("min-w-0").children(
+            triggerButton(options.onOpenChange(true))
+              .attr("aria-haspopup", "dialog")
+              .attr("aria-expanded", options.open ? "true" : "false"),
+            SheetDialog(h, {
+              label: options.label,
+              onCancel: options.onOpenChange(false),
+              onSwipeClose: options.onOpenChange(false),
+              open: options.open,
+            }).children(
+              h.div.class("mx-auto w-full max-w-160").children(
+                SheetHeader(h, {
+                  label: options.label,
+                  onClose: options.onOpenChange(false),
+                  trailing: SheetConfirmButton(h, {
+                    label: `${options.label} Done`,
+                    onClick: options.onChange(options.draft ?? options.value),
+                  }),
+                }),
+                calendarFor({
+                  onPicked: options.onDraftChange,
+                  value: draftDate,
+                  wide: true,
+                })
+              )
+            )
+          )
+        );
+      }
+
+      return Popover(h, {
+        key: `${options.id}-popover`,
+        onEmit: {
+          RequestedClose: () => options.onOpenChange(false),
+          RequestedOpen: () => options.onOpenChange(true),
+          Settled: ignoreSettled,
+        },
+        props: { align: "start", open: options.open, sideOffset: 8 },
+        view: (popover) =>
+          frameFor(
+            h.div.class("min-w-0").children(
+              popover.trigger({ element: triggerButton() }),
+              popover.portal(h.div)?.children(
+                PopoverPositioner(h, popover).children(
+                  PopoverPopup(h, popover, { size: "auto" })
+                    .attr("aria-label", `Choose ${options.label}`)
+                    .children(
+                      calendarFor({
+                        onPicked: options.onChange,
+                        value: valueDate,
+                        wide: false,
+                      })
+                    )
+                )
+              )
+            )
+          ),
+      });
+    },
+  });
+};

@@ -41,11 +41,14 @@ export const ProgressLabel = <Msg>(h: Html.H<Msg>, progress: ProgressParts, opti
 export const ProgressValue = <Msg>(h: Html.H<Msg>, progress: ProgressParts, options: ClassOption = {}) =>
   progress.value(h.span.class(cn("text-[13px] text-muted-foreground tabular-nums", options.class)))
 
-export const ProgressTrack = <Msg>(h: Html.H<Msg>, progress: ProgressParts, options: ClassOption = {}) =>
+export type ProgressTrackVariant = "default" | "nav"
+
+export const ProgressTrack = <Msg>(h: Html.H<Msg>, progress: ProgressParts, options: ClassOption & { readonly variant?: ProgressTrackVariant | undefined } = {}) =>
   progress.track(
     h.div.class(cn(
-      "col-span-2 h-2 overflow-hidden rounded-full bg-secondary group-data-[size=sm]/progress:h-1 " +
+      "col-span-2 h-2 overflow-hidden rounded-full group-data-[size=sm]/progress:h-1 " +
         "group-data-[size=lg]/progress:h-3",
+      options.variant === "nav" ? "bg-nav-2" : "bg-secondary",
       options.class
     ))
   )

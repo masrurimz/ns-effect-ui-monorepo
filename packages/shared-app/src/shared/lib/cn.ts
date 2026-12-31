@@ -25,6 +25,7 @@ const twMerge = extendTailwindMerge({
         {
           text: [
             "title",
+            "hero",
             "bar-title",
             "section",
             "row-title",

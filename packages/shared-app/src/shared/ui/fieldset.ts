@@ -12,7 +12,8 @@ interface ClassOption {
 
 const variants = {
   default: "border-0 p-0",
-  card: "rounded-lg border border-border bg-card p-5"
+  card: "rounded-lg border border-border bg-card p-5",
+  "form-card": "gap-0 overflow-hidden rounded-xl border border-border bg-card text-card-foreground"
 } as const
 
 export type FieldsetVariant = keyof typeof variants
@@ -27,9 +28,16 @@ export const FieldsetRoot = <Msg>(
     h.fieldset.class(cn("m-0 flex min-w-0 flex-col gap-4", variants[options.variant ?? "default"], options.class))
   )
 
+const legendVariants = {
+  card: "px-3.5 pt-3 pb-1.5",
+  default: ""
+} as const
+
+export type FieldsetLegendVariant = keyof typeof legendVariants
+
 /** The fieldset's name. Always draw it: the root points at it. */
-export const FieldsetLegend = <Msg>(h: Html.H<Msg>, fieldset: FieldsetParts, options: ClassOption = {}) =>
-  fieldset.legend(h.div.class(cn("text-sm font-semibold data-[disabled]:opacity-50", options.class)))
+export const FieldsetLegend = <Msg>(h: Html.H<Msg>, fieldset: FieldsetParts, options: ClassOption & { readonly variant?: FieldsetLegendVariant | undefined } = {}) =>
+  fieldset.legend(h.div.class(cn("text-sm font-semibold data-[disabled]:opacity-50", legendVariants[options.variant ?? "default"], options.class)))
 
 /** A sentence under the legend. Point the root's `aria-describedby` at its id. */
 export const FieldsetDescription = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>

@@ -92,6 +92,8 @@ export { TriggerHaptic } from "./shared/device/haptic.ts";
 
 export { Preferences } from "./shared/device/index.ts";
 
+export { Device, Settings } from "./shared/device/index.ts";
+
 export type { Appearance } from "./shared/device/index.ts";
 
 export { Viewport } from "./shared/device/viewport.ts";

@@ -1,14 +1,76 @@
 import { Predicate } from "effect";
 import { Component, Mount } from "effect/ui";
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Swipe } from "effect/ui/kit";
 import { Check, ChevronDown, X } from "lucide";
 
 import { Button } from "#ui/button";
 
+import { FormRowLabel, FormRowMessage } from "./form/form-row.ts";
 import { LucideIcon } from "./lucide-icon.ts";
 
 export type PickerSurfaceKind = "popover" | "sheet";
+
+/**
+ * The form-row look shared by the pickers: the trigger sits in a form row
+ * frame with its label, message, leading node and locked state. `field` is
+ * the standalone field trigger and stays the default until every page has
+ * moved.
+ */
+export interface PickerRowOptions<Msg> {
+  readonly error?: string | undefined;
+  readonly help?: string | undefined;
+  readonly leading?: View.Content<Msg> | undefined;
+  readonly locked?: boolean | undefined;
+  readonly look?: "field" | "row" | undefined;
+  readonly optional?: boolean | undefined;
+}
+
+/** The visible label over a row trigger, pointing at the trigger when it has an id. */
+export const PickerRowLabel = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly label: string;
+    readonly optional?: boolean | undefined;
+    readonly htmlFor?: string | undefined;
+  }
+) =>
+  h.label
+    .attr("for", options.htmlFor)
+    .class(
+      "text-detail font-medium text-muted-foreground group-focus-within/row:text-brand"
+    )
+    .children(
+      FormRowLabel(h, {
+        label: options.label,
+        optional: options.optional ?? false,
+      })
+    );
+
+export const pickerRowMessageId = (id: string | undefined): string =>
+  `${id ?? "picker"}-message`;
+
+/**
+ * The message node for a row trigger, wrapped so the trigger's
+ * `aria-describedby` lands on it: the error while invalid, else the help.
+ * Nothing while the row has neither.
+ */
+export const PickerRowMessage = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly error?: string | undefined;
+    readonly help?: string | undefined;
+    readonly id?: string | undefined;
+  }
+) =>
+  options.error === undefined && options.help === undefined
+    ? null
+    : h.span
+        .id(pickerRowMessageId(options.id))
+        .children(
+          FormRowMessage(h, { error: options.error, help: options.help })
+        );
 
 export interface PickerCompactInput {
   readonly host: "device" | "web";
@@ -199,6 +261,78 @@ export const PickerFieldTrigger = <Msg>(
               options.text === ""
                 ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
                 : "min-w-0 flex-1 truncate text-start"
+            )
+            .children(
+              options.text === "" ? (options.placeholder ?? "") : options.text
+            ),
+      LucideIcon(h, {
+        class: "text-muted-foreground size-4 shrink-0",
+        icon: ChevronDown,
+      })
+    );
+
+  return options.id === undefined ? trigger : trigger.id(options.id);
+};
+
+/**
+ * The trigger inside a form row: the chosen value (or the placeholder) with
+ * a chevron, and no box of its own. The row around it owns the label, the
+ * message and the focus ring. The button is named by its label and value,
+ * like `PickerFieldTrigger`.
+ */
+export interface PickerRowTriggerOptions<Msg> {
+  readonly describedBy?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly id?: string | undefined;
+  readonly invalid?: boolean | undefined;
+  readonly label: string;
+  readonly onOpen: Msg;
+  readonly placeholder?: string | undefined;
+  readonly text: string;
+}
+
+export const PickerRowTrigger = <Msg>(
+  h: Html.H<Msg>,
+  options: PickerRowTriggerOptions<Msg>
+) => {
+  const labelId = options.id === undefined ? undefined : `${options.id}-label`;
+
+  const valueId = options.id === undefined ? undefined : `${options.id}-value`;
+
+  const trigger = Button(h, {
+    onPress: options.onOpen,
+    props: { disabled: options.disabled ?? false },
+    size: "row-trigger",
+    variant: "bare",
+  })
+    .attr("aria-describedby", options.describedBy)
+    .attr("aria-invalid", options.invalid === true ? "true" : undefined)
+    .attr(
+      "aria-labelledby",
+      labelId === undefined || valueId === undefined
+        ? undefined
+        : `${labelId} ${valueId}`
+    )
+    .children(
+      labelId === undefined
+        ? h.span.class("sr-only").children(options.label)
+        : h.span.id(labelId).class("sr-only").children(options.label),
+      valueId === undefined
+        ? h.span
+            .class(
+              options.text === ""
+                ? "min-w-0 flex-1 truncate text-base text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-base font-semibold"
+            )
+            .children(
+              options.text === "" ? (options.placeholder ?? "") : options.text
+            )
+        : h.span
+            .id(valueId)
+            .class(
+              options.text === ""
+                ? "min-w-0 flex-1 truncate text-base text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-base font-semibold"
             )
             .children(
               options.text === "" ? (options.placeholder ?? "") : options.text
