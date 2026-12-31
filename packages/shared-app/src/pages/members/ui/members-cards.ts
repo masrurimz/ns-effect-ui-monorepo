@@ -1,4 +1,4 @@
-import type { InviteRole } from "@ns-effect-ui/contracts";
+import type { InvitePlace, InviteRole } from "@ns-effect-ui/contracts";
 import * as Arr from "effect/Array";
 import * as Predicate from "effect/Predicate";
 import type { Html } from "effect/ui/html";
@@ -33,14 +33,25 @@ import type {
   PendingRow,
 } from "./members-schema.ts";
 
+interface MembersInviteOptions {
+  readonly insetBottom: number;
+  readonly keyboardHeight: number;
+  readonly model: MembersPageModel;
+  readonly pending: readonly PendingRow[];
+  readonly placeId: string;
+  readonly places: readonly InvitePlace[];
+  readonly roleKey: InviteRoleValue;
+  readonly roles: readonly InviteRole[];
+  readonly section: MembersSection;
+  readonly sections: MembersSectionsState;
+  readonly surface: PickerSurfaceKind;
+}
+
 export const InviteFormCard = (
   h: Html.H<MembersPageMessage>,
-  model: MembersPageModel,
-  roles: readonly InviteRole[],
-  roleKey: InviteRoleValue,
-  surface: PickerSurfaceKind,
-  device: { readonly insetBottom: number; readonly keyboardHeight: number }
+  options: MembersInviteOptions
 ) => {
+  const { model, roleKey, roles, surface } = options;
   const { fields } = InviteValidation.validate(model.form);
   const { email } = fields;
 
@@ -62,14 +73,38 @@ export const InviteFormCard = (
             placeholder: "person@example.com",
             value: email.value,
           }),
+          options.sections.showPlace
+            ? PickerSelect(h, {
+                id: "invite-place-select",
+                insetBottom: options.insetBottom,
+                items: Arr.map(options.places, (place) => ({
+                  label: place.name,
+                  value: place.orgId,
+                })),
+                key: "invite-place",
+                keyboardHeight: options.keyboardHeight,
+                label: "Invite to",
+                onOpenChange: (open) =>
+                  open
+                    ? MembersMessageSchema.RequestedOpenPlace()
+                    : MembersMessageSchema.RequestedClosePlace(),
+                onPicked: (value) =>
+                  MembersMessageSchema.PlacePicked({ value }),
+                open: model.placeOpen,
+                placeholder: "Select place",
+                surface,
+                value: options.placeId,
+              })
+            : null,
           PickerSelect(h, {
             id: "invite-role-select",
-            insetBottom: device.insetBottom,
+            key: "invite-role",
+            insetBottom: options.insetBottom,
             items: Arr.map(roles, (role) => ({
               label: roleLabel(role),
               value: role,
             })),
-            keyboardHeight: device.keyboardHeight,
+            keyboardHeight: options.keyboardHeight,
             label: "Role",
             onOpenChange: (open) =>
               open
@@ -121,7 +156,8 @@ export const MembersCard = (
 export const PendingCard = (
   h: Html.H<MembersPageMessage>,
   model: MembersPageModel,
-  pending: readonly PendingRow[]
+  pending: readonly PendingRow[],
+  showPlace: boolean
 ) =>
   Card(h, { size: "list" }).children(
     Arr.flatMap(pending, (invite, index) => [
@@ -134,7 +170,9 @@ export const PendingCard = (
         .children(
           PersonAvatar(h, { id: invite.id, name: invite.email }),
           RowText(h, {
-            detail: roleLabel(invite.roleKey),
+            detail: showPlace
+              ? `${roleLabel(invite.roleKey)} · ${invite.place}`
+              : roleLabel(invite.roleKey),
             title: invite.email,
           }),
           ConfirmDialog(h, {
@@ -276,37 +314,24 @@ export const MembersStatusSections = (
 
 export const MembersInviteSections = (
   h: Html.H<MembersPageMessage>,
-  options: {
-    readonly insetBottom: number;
-    readonly keyboardHeight: number;
-    readonly model: MembersPageModel;
-    readonly pending: readonly PendingRow[];
-    readonly roleKey: InviteRoleValue;
-    readonly roles: readonly InviteRole[];
-    readonly section: MembersSection;
-    readonly sections: MembersSectionsState;
-    readonly surface: PickerSurfaceKind;
-  }
+  options: MembersInviteOptions
 ) => {
-  const { model, pending, roleKey, roles, section, sections, surface } =
-    options;
+  const { model, pending, section, sections } = options;
 
   if (section !== "invites") {
     return [];
   }
 
   return [
-    sections.showForm
-      ? InviteFormCard(h, model, roles, roleKey, surface, {
-          insetBottom: options.insetBottom,
-          keyboardHeight: options.keyboardHeight,
-        })
-      : null,
+    sections.showForm ? InviteFormCard(h, options) : null,
     sections.showConfirm ? ConfirmEmailCard(h) : null,
     sections.showPending
       ? h.section
           .class("flex flex-col gap-2.5")
-          .children(SectionTitle(h, "Waiting"), PendingCard(h, model, pending))
+          .children(
+            SectionTitle(h, "Waiting"),
+            PendingCard(h, model, pending, sections.showPlace)
+          )
       : null,
   ];
 };

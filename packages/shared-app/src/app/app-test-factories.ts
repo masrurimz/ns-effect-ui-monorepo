@@ -1,4 +1,4 @@
-import type { InviteRole } from "@ns-effect-ui/contracts";
+import type { InviteRole, MembersViewSchema } from "@ns-effect-ui/contracts";
 import { Forbidden, TaskNotFound, initialTasks } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
@@ -130,17 +130,7 @@ export const tokenStoreLayer = (options?: {
 
 export const membersQueryLayer = (options?: {
   readonly delayMembersMs?: number;
-  readonly members?: {
-    readonly assignableRoles: readonly string[];
-    readonly canInvite: boolean;
-    readonly members: readonly {
-      readonly email: string;
-      readonly name: string;
-      readonly roleKey: string;
-      readonly userId: string;
-    }[];
-    readonly myRoleKey: string;
-  };
+  readonly members?: typeof MembersViewSchema.Type;
 }) => {
   if (options?.delayMembersMs === undefined) {
     return MembersQuery.layer;
@@ -151,6 +141,9 @@ export const membersQueryLayer = (options?: {
   const view = options.members ?? {
     assignableRoles: ["member"],
     canInvite: true,
+    invitePlaces: [
+      { assignableRoles: ["member"], name: "Studio", orgId: "root" },
+    ],
     members: [],
     myRoleKey: "chair",
   };
@@ -268,6 +261,7 @@ export const inviteMemberLayerFor = (options?: {
 
         return (input: {
           readonly email: string;
+          readonly orgId: string;
           readonly roleKey: InviteRole;
         }) =>
           Effect.sync(() => {
@@ -284,6 +278,7 @@ export const inviteMemberLayerFor = (options?: {
 
         return (input: {
           readonly email: string;
+          readonly orgId: string;
           readonly roleKey: InviteRole;
         }) =>
           Effect.gen(function* runInvite() {

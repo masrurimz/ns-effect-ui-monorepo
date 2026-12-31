@@ -19,9 +19,16 @@ export const MemberSummarySchema = Schema.Struct({
   userId: Schema.String,
 });
 
+export const InvitePlaceSchema = Schema.Struct({
+  assignableRoles: Schema.Array(Schema.String),
+  name: Schema.String,
+  orgId: Schema.String,
+});
+
 export const MembersViewSchema = Schema.Struct({
   assignableRoles: Schema.Array(Schema.String),
   canInvite: Schema.Boolean,
+  invitePlaces: Schema.Array(InvitePlaceSchema),
   members: Schema.Array(MemberSummarySchema),
   myRoleKey: Schema.String,
 });
@@ -33,6 +40,11 @@ export const PendingInviteSchema = Schema.Struct({
   roleKey: Schema.String,
 });
 
+export const WaitingInviteSchema = Schema.Struct({
+  ...PendingInviteSchema.fields,
+  place: Schema.String,
+});
+
 export const InviteRoleSchema = Schema.Literals(["chair", "member", "officer"]);
 
 export type InviteRole = typeof InviteRoleSchema.Type;
@@ -41,6 +53,7 @@ export const CreateInvitePayload = Schema.Struct({
   email: Schema.String.pipe(
     Schema.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u))
   ),
+  orgId: Schema.optionalKey(Schema.String),
   roleKey: InviteRoleSchema,
 });
 
@@ -103,7 +116,7 @@ export const AccessGroup = HttpApiGroup.make("access")
   .add(
     HttpApiEndpoint.get("listInvites", "/access/invites", {
       error: [Forbidden, NotFound, TenantSelectionRequired],
-      success: Schema.Array(PendingInviteSchema),
+      success: Schema.Array(WaitingInviteSchema),
     })
   )
   .add(

@@ -106,6 +106,9 @@ export const recordedSignUpNames: string[] = [];
 export const ownerView = {
   assignableRoles: ["chair", "member"],
   canInvite: true,
+  invitePlaces: [
+    { assignableRoles: ["chair", "member"], name: "Studio", orgId: "root" },
+  ],
   members: [
     {
       email: "owner@example.com",

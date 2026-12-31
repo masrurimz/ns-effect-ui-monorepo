@@ -16,6 +16,7 @@ export type {
   FactStore,
   InvitePreview,
   MemberSummary,
+  InvitePlace,
   MembersView,
   PendingInvite,
   Model,
@@ -41,6 +42,7 @@ export {
   MembersViewSchema,
   MemberSummarySchema,
   PendingInviteSchema,
+  WaitingInviteSchema,
 } from "./access/access-api.ts";
 
 export type { InviteRole } from "./access/access-api.ts";

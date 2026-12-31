@@ -1,4 +1,4 @@
-import { PendingInviteSchema } from "@ns-effect-ui/contracts";
+import { WaitingInviteSchema } from "@ns-effect-ui/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Query } from "effect/ui";
@@ -13,7 +13,7 @@ export class PendingInvitesQuery extends Query.Service<PendingInvitesQuery>()(
     args: {},
     error: AccessApiFailure,
     staleTime: "30 seconds",
-    success: Schema.Array(PendingInviteSchema),
+    success: Schema.Array(WaitingInviteSchema),
     tags: [UserScopedTag],
   }
 ) {

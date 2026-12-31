@@ -15,7 +15,11 @@ import {
 export class InviteMember extends Command.Service<InviteMember>()(
   "app/InviteMember",
   {
-    args: { email: Schema.String, roleKey: InviteRoleSchema },
+    args: {
+      email: Schema.String,
+      orgId: Schema.String,
+      roleKey: InviteRoleSchema,
+    },
     error: AccessApiFailure,
     invalidates: () => [MembersQuery, PendingInvitesQuery, AlertsTag],
   }
@@ -26,6 +30,7 @@ export class InviteMember extends Command.Service<InviteMember>()(
 
       return (input: {
         readonly email: string;
+        readonly orgId: string;
         readonly roleKey: InviteRole;
       }) => client.createInvite(input);
     })

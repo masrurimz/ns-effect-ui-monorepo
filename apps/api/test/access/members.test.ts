@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest";
-import { accessDecisions, invites, seats } from "@ns-effect-ui/db";
+import { accessDecisions, invites, projects, seats } from "@ns-effect-ui/db";
 import { TestPostgres } from "@ns-effect-ui/db/testing";
 import { eq } from "drizzle-orm";
 import { DateTime, Effect, Result, Schema } from "effect";
@@ -86,6 +86,20 @@ const recorded = (after: Readonly<Record<string, string>>) =>
     subjectId: "inviter",
   }));
 
+const placesOf = (userId: string) =>
+  Effect.map(view(userId), ({ invitePlaces }) =>
+    Arr.map(invitePlaces, (place) => [place.orgId, ...place.assignableRoles])
+  );
+
+const inviteTo = (orgId: string) =>
+  asUser("inviter", (access) =>
+    access.createInvite({
+      email: "new@example.com",
+      orgId,
+      roleKey: "member",
+    })
+  );
+
 layer(TestPostgres.layer, {
   excludeTestServices: true,
   timeout: "120 seconds",
@@ -144,6 +158,85 @@ layer(TestPostgres.layer, {
           canInvite: false,
           myRoleKey: "",
         });
+      })
+    )
+  );
+
+  it.effect("invite places cover every open place, the default first", () =>
+    inTree(
+      Effect.gen(function* everyPlace() {
+        yield* seedOfficer;
+
+        const all = ["chair", "officer", "member"];
+
+        expect(yield* placesOf("chair")).toEqual([
+          ["root", ...all],
+          ["east", ...all],
+          ["west", ...all],
+        ]);
+        expect(yield* placesOf("inviter")).toEqual([["east", "member"]]);
+        expect(yield* placesOf("eastmember")).toEqual([]);
+
+        yield* inTenant((db) =>
+          db.insert(projects).values({
+            archivedAt: seatEnd,
+            ledgerPath: "root.west",
+            note: "",
+            orgId: "west",
+            ownerId: "chair",
+            tenantId,
+          })
+        );
+
+        expect(yield* placesOf("chair")).toEqual([
+          ["root", ...all],
+          ["east", ...all],
+        ]);
+      })
+    )
+  );
+
+  it.effect("a root member who chairs a team invites into that team only", () =>
+    inTree(
+      Effect.gen(function* teamChair() {
+        yield* seedTree;
+        yield* inTenant((db) =>
+          db.insert(seats).values([
+            {
+              id: "seat-low-root",
+              orgId: "root",
+              roleKey: "member",
+              tenantId,
+              userId: "inviter",
+              validFrom: since,
+            },
+            {
+              id: "seat-low-east",
+              orgId: "east",
+              roleKey: "chair",
+              tenantId,
+              userId: "inviter",
+              validFrom: since,
+            },
+          ])
+        );
+
+        const seen = yield* view("inviter");
+
+        expect(seen.canInvite).toBe(false);
+        expect(Arr.map(seen.invitePlaces, (place) => place.name)).toEqual([
+          "East",
+        ]);
+
+        yield* inviteTo("east");
+
+        expect((yield* refusal(inviteTo("west"))).tag).toBe("Forbidden");
+        expect(Arr.map(yield* storedInvites, (row) => row.targetOrgId)).toEqual(
+          ["east"]
+        );
+        expect(
+          Arr.map(yield* listing("inviter"), (row) => [row.email, row.place])
+        ).toEqual([["new@example.com", "East"]]);
       })
     )
   );

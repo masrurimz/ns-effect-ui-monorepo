@@ -28,6 +28,7 @@ export const membersHandler = Effect.gen(function* listMembers() {
 
 export const createInviteHandler = (payload: {
   readonly email: string;
+  readonly orgId?: string;
   readonly roleKey: string;
 }) =>
   Effect.gen(function* createInvite() {

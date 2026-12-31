@@ -1,7 +1,10 @@
 import { TestPlatform } from "@effect/ui-nativescript/testing";
+import type {
+  MembersViewSchema,
+  WaitingInviteSchema,
+} from "@ns-effect-ui/contracts";
 import { initialTasks } from "@ns-effect-ui/domain";
 import type { Hue } from "@ns-effect-ui/domain";
-import type { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Num from "effect/Number";
@@ -109,25 +112,10 @@ export const makeAppTestLayer = (options?: {
   readonly failPasswordReset?: boolean;
   readonly initialUrl?: string;
   readonly inviteEmails?: string[];
-  readonly members?: {
-    readonly assignableRoles: readonly string[];
-    readonly canInvite: boolean;
-    readonly members: readonly {
-      readonly email: string;
-      readonly name: string;
-      readonly roleKey: string;
-      readonly userId: string;
-    }[];
-    readonly myRoleKey: string;
-  };
+  readonly members?: typeof MembersViewSchema.Type;
   readonly membersError?: AccessApiFailure;
   readonly pendingError?: AccessApiFailure;
-  readonly pendingInvites?: readonly {
-    readonly email: string;
-    readonly expiresAt: DateTime.Utc;
-    readonly id: string;
-    readonly roleKey: string;
-  }[];
+  readonly pendingInvites?: readonly (typeof WaitingInviteSchema.Type)[];
   readonly failWorkspaceSwitch?: boolean;
   readonly sidebarClosed?: boolean;
   readonly staleTenantId?: string;

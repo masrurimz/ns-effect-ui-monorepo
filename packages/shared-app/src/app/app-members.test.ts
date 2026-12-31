@@ -136,7 +136,7 @@ layer(
 
 layer(
   makeAppTestLayer({
-    members: { ...ownerView, canInvite: false },
+    members: { ...ownerView, canInvite: false, invitePlaces: [] },
     pendingError: new AccessApiFailure({
       code: "forbidden",
       message: "You are not allowed to do that.",
@@ -214,6 +214,7 @@ layer(
         email: "pending@example.com",
         expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
         id: "test-invite-1",
+        place: "Studio",
         roleKey: "member",
       },
     ],

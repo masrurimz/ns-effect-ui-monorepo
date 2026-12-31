@@ -77,6 +77,7 @@ const testLayer = Layer.mergeAll(
     Effect.succeed({
       assignableRoles: [],
       canInvite: false,
+      invitePlaces: [],
       members: [],
       myRoleKey: "member",
     })

@@ -351,6 +351,9 @@ layer(
     members: {
       assignableRoles: ["member"],
       canInvite: true,
+      invitePlaces: [
+        { assignableRoles: ["member"], name: "Studio", orgId: "root" },
+      ],
       members: [
         {
           email: "colleague@example.com",

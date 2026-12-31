@@ -1,4 +1,4 @@
-import type { InviteRole } from "@ns-effect-ui/contracts";
+import type { InvitePlace, InviteRole } from "@ns-effect-ui/contracts";
 import { InviteRoleSchema } from "@ns-effect-ui/contracts";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -56,23 +56,36 @@ const assignableRoles = (roles: readonly string[]): readonly InviteRole[] =>
     return decoded === undefined ? [] : [decoded];
   });
 
+const pickPlace = (
+  places: readonly InvitePlace[],
+  placeId: string | null
+): InvitePlace | undefined =>
+  Option.getOrUndefined(
+    Option.orElse(
+      Arr.findFirst(places, (place) => place.orgId === placeId),
+      () => Arr.head(places)
+    )
+  );
+
 const pickRole = (roles: readonly InviteRole[], current: InviteRole) =>
   roles.includes(current) ? current : (roles[0] ?? current);
 
 const membersSections = (input: {
-  readonly canInvite: boolean;
+  readonly canInviteByDefault: boolean;
   readonly emailVerified: boolean;
   readonly pendingCount: number;
+  readonly placeCount: number;
   readonly roleCount: number;
   readonly userLoaded: boolean;
 }) => ({
-  showConfirm: input.canInvite && input.userLoaded && !input.emailVerified,
+  showConfirm: input.placeCount > 0 && input.userLoaded && !input.emailVerified,
   showForm:
-    input.canInvite &&
+    input.placeCount > 0 &&
     input.userLoaded &&
     input.emailVerified &&
     input.roleCount > 0,
-  showPending: input.pendingCount > 0 && input.canInvite,
+  showPending: input.pendingCount > 0 && input.placeCount > 0,
+  showPlace: input.placeCount > 1 || !input.canInviteByDefault,
 });
 
 export const MembersPageNoDeps = Html.component({
@@ -99,6 +112,8 @@ export const MembersPageNoDeps = Html.component({
     error: "",
     form: blankInviteForm,
     notice: "",
+    placeId: null,
+    placeOpen: false,
     revoking: false,
     roleKey: "member",
     roleOpen: false,
@@ -119,14 +134,19 @@ export const MembersPageNoDeps = Html.component({
             ? $.queries.members.value
             : null;
 
-          const roles = assignableRoles(view?.assignableRoles ?? []);
+          const place = pickPlace(view?.invitePlaces ?? [], $.model.placeId);
 
-          const roleKey = roles.includes($.model.roleKey)
-            ? $.model.roleKey
-            : (roles[0] ?? $.model.roleKey);
+          if (place === undefined) {
+            return $.model;
+          }
+
+          const roleKey = pickRole(
+            assignableRoles(place.assignableRoles),
+            $.model.roleKey
+          );
 
           return $.evolve({ error: "", form, notice: "", sending: true }).run(
-            InviteMember.make({ email, roleKey }).pipe(
+            InviteMember.make({ email, orgId: place.orgId, roleKey }).pipe(
               Command.match({
                 onFailure: (error: AccessApiFailure) =>
                   MembersMessageSchema.InviteFailed({ message: error.message }),
@@ -185,6 +205,10 @@ export const MembersPageNoDeps = Html.component({
         notice: "Invite sent.",
         sending: false,
       }),
+    PlacePicked: ($, { value }) =>
+      $.evolve({ placeId: value, placeOpen: false }),
+    RequestedClosePlace: ($) => $.evolve({ placeOpen: false }),
+    RequestedOpenPlace: ($) => $.evolve({ placeOpen: true }),
     RequestedCloseRole: ($) => $.evolve({ roleOpen: false }),
     RequestedOpenRole: ($) => $.evolve({ roleOpen: true }),
     ResendFailed: ($) =>
@@ -220,7 +244,11 @@ export const MembersPageNoDeps = Html.component({
 
     const loading = AsyncResult.isInitial(h.queries.members);
 
-    const roles = assignableRoles(view?.assignableRoles ?? []);
+    const places = view?.invitePlaces ?? [];
+
+    const place = pickPlace(places, model.placeId);
+
+    const roles = assignableRoles(place?.assignableRoles ?? []);
 
     const surface = pickerSurface(compactInputFor(h.reads.device));
 
@@ -229,9 +257,10 @@ export const MembersPageNoDeps = Html.component({
     const currentUser = successOr(h.queries.currentUser, null);
 
     const sections = membersSections({
-      canInvite: view?.canInvite === true,
+      canInviteByDefault: view?.canInvite === true,
       emailVerified: currentUser?.emailVerified === true,
       pendingCount: pending.length,
+      placeCount: places.length,
       roleCount: roles.length,
       userLoaded: AsyncResult.isSuccess(h.queries.currentUser),
     });
@@ -242,7 +271,7 @@ export const MembersPageNoDeps = Html.component({
       section === "people"
         ? {
             action:
-              view?.canInvite === true
+              places.length > 0
                 ? ButtonLink(h, {
                     href: AppRoute.MembersInvites.href(),
                     size: "touch",
@@ -271,7 +300,7 @@ export const MembersPageNoDeps = Html.component({
     return Page(h, { ...header, eyebrow: "Members" }).children(
       ...MembersStatusSections(h, {
         failed,
-        inviteBlocked: loaded && view !== null && !view.canInvite,
+        inviteBlocked: loaded && places.length === 0,
         loaded,
         loading,
         members,
@@ -282,6 +311,8 @@ export const MembersPageNoDeps = Html.component({
         keyboardHeight: h.reads.device.keyboardHeight,
         model,
         pending,
+        placeId: place?.orgId ?? "",
+        places,
         roleKey,
         roles,
         section,

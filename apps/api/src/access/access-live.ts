@@ -65,6 +65,11 @@ import {
   stripApproval,
 } from "./access-decision.ts";
 import type { AuditEntry, Config, DigestResource } from "./access-decision.ts";
+import {
+  assignableRolesAt,
+  invitePlacesFor,
+  mayInviteTo,
+} from "./invite-places.ts";
 import { isUniqueViolation } from "./is-unique-violation.ts";
 import { DenialRecorder } from "./request-context.ts";
 
@@ -662,34 +667,30 @@ const makeAccessService = Effect.fn("access.makeService")(
             ? []
             : yield* repo.loadFacts([{ id: targetOrgId, type: "Org" }]);
 
-        const canInvite =
-          facts.length > 0 &&
-          Arr.every(
-            facts,
-            (resource) => evaluate(lockedGrants, "org.invite", resource).allowed
-          );
+        const [homeFact] = facts;
 
-        const assignableRoles = Arr.filter(
-          ["chair", "officer", "member"] as const,
-          (roleKey) => {
-            const action = assignActionForRole(roleKey);
+        const invites = model.scopeFilter(lockedGrants, "org.invite");
 
-            return (
-              action !== null &&
-              Arr.every(
-                facts,
-                (resource) =>
-                  evaluate(lockedGrants, action, resource, {
-                    targetUserId: "pending-invite",
-                  }).allowed
-              )
-            );
-          }
+        const open =
+          invites.grants.length === 0 ? [] : yield* repo.listOpenPlaces;
+
+        const openFacts = yield* repo.loadFacts(
+          Arr.map(open, (place) => ({ id: place.orgId, type: "Org" }))
         );
 
         return {
-          assignableRoles,
-          canInvite,
+          assignableRoles:
+            homeFact === undefined
+              ? []
+              : assignableRolesAt(lockedGrants, homeFact),
+          canInvite:
+            homeFact !== undefined && mayInviteTo(lockedGrants, homeFact),
+          invitePlaces: invitePlacesFor({
+            defaultOrgId: targetOrgId ?? null,
+            facts: openFacts,
+            grants: lockedGrants,
+            open,
+          }),
           members: Arr.map(members, (member) => ({
             email: member.email,
             name: member.name,
@@ -1061,7 +1062,9 @@ const makeAccessService = Effect.fn("access.makeService")(
 
           const decision = evaluate(lockedGrants, "org.invite", resource);
 
-          if (!decision.allowed) {
+          const scope = model.scopeFilter(lockedGrants, "org.invite");
+
+          if (!decision.allowed && scope.grants.length === 0) {
             const failure = yield* Effect.flip(
               denyError(lockedGrants, resource, decision)
             );
@@ -1079,14 +1082,13 @@ const makeAccessService = Effect.fn("access.makeService")(
             );
           }
 
-          const rows = yield* repo.listPendingInvites(
-            model.scopeFilter(lockedGrants, "org.invite")
-          );
+          const rows = yield* repo.listPendingInvites(scope);
 
           return Arr.map(rows, (row) => ({
             email: row.email,
             expiresAt: DateTime.makeUnsafe(row.expiresAt.toISOString()),
             id: row.id,
+            place: row.place,
             roleKey: row.roleKey,
           }));
         })

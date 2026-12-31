@@ -5,6 +5,7 @@ import type {
   InviteRole,
   MembersViewSchema,
   PendingInviteSchema,
+  WaitingInviteSchema,
 } from "@ns-effect-ui/contracts";
 import type { WorkspaceSummary } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
@@ -94,6 +95,7 @@ export interface AccessApiService {
   ) => Effect.Effect<typeof AcceptedInviteSchema.Type, AccessApiFailure>;
   readonly createInvite: (input: {
     readonly email: string;
+    readonly orgId: string;
     readonly roleKey: InviteRole;
   }) => Effect.Effect<typeof PendingInviteSchema.Type, AccessApiFailure>;
   readonly listMembers: Effect.Effect<
@@ -101,7 +103,7 @@ export interface AccessApiService {
     AccessApiFailure
   >;
   readonly listPendingInvites: Effect.Effect<
-    readonly (typeof PendingInviteSchema.Type)[],
+    readonly (typeof WaitingInviteSchema.Type)[],
     AccessApiFailure
   >;
   readonly listWorkspaces: Effect.Effect<
@@ -266,6 +268,7 @@ export class AccessClient extends Context.Service<
             api.access.createInvite({
               payload: {
                 email: input.email,
+                orgId: input.orgId,
                 roleKey: input.roleKey,
               },
             })
@@ -289,7 +292,7 @@ export class AccessClient extends Context.Service<
       readonly membersError?: AccessApiFailure | undefined;
       readonly pendingError?: AccessApiFailure | undefined;
       readonly pendingInvites?:
-        | readonly (typeof PendingInviteSchema.Type)[]
+        | readonly (typeof WaitingInviteSchema.Type)[]
         | undefined;
       readonly workspaces?: readonly WorkspaceSummary[] | undefined;
       readonly workspacesByEmail?:
@@ -326,6 +329,13 @@ export class AccessClient extends Context.Service<
                   initial.members ?? {
                     assignableRoles: ["member"],
                     canInvite: true,
+                    invitePlaces: [
+                      {
+                        assignableRoles: ["member"],
+                        name: "Studio",
+                        orgId: "root",
+                      },
+                    ],
                     members: [],
                     myRoleKey: "chair",
                   }

@@ -60,6 +60,8 @@ import type {
   PendingInviteRow,
   TenantMemberSummary,
 } from "./access-rows.ts";
+import { placeName, selectOpenPlaces } from "./open-places.ts";
+import type { OpenPlace } from "./open-places.ts";
 import {
   accessDecisions,
   agentCredentials,
@@ -297,6 +299,7 @@ export interface AccessRepoService {
     readonly tokenHash: string;
     readonly expiresAt: Date;
   }) => Effect.Effect<void, DatabaseError>;
+  readonly listOpenPlaces: Effect.Effect<readonly OpenPlace[], DatabaseError>;
   readonly listPendingInvites: (
     scope: ScopeFilter
   ) => Effect.Effect<readonly PendingInviteRow[], DatabaseError>;
@@ -1423,9 +1426,17 @@ export class AccessRepo extends Context.Service<
               email: invites.email,
               expiresAt: invites.expiresAt,
               id: invites.id,
+              place: placeName,
               roleKey: invites.roleKey,
             })
             .from(invites)
+            .innerJoin(
+              orgs,
+              and(
+                eq(orgs.tenantId, invites.tenantId),
+                eq(orgs.id, invites.targetOrgId)
+              )
+            )
             .where(
               and(
                 isNull(invites.usedAt),
@@ -1508,6 +1519,7 @@ export class AccessRepo extends Context.Service<
         loadSeats,
         loadSubjects,
         insertInvite,
+        listOpenPlaces: selectOpenPlaces(db),
         listPendingInvites,
         listMembersNear,
         listTenantMembers,
@@ -1578,6 +1590,7 @@ export class AccessRepo extends Context.Service<
       loadSeats: () => Effect.succeed(facts.seats ?? []),
       loadSubjects: () => Effect.succeed([]),
       insertInvite: () => Effect.void,
+      listOpenPlaces: Effect.succeed([]),
       listPendingInvites: () => Effect.succeed([]),
       listMembersNear: () => Effect.succeed([]),
       listTenantMembers: Effect.succeed([]),

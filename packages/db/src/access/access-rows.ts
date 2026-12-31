@@ -105,6 +105,7 @@ export interface TenantMemberSummary {
 
 export interface PendingInviteRow {
   readonly id: string;
+  readonly place: string;
   readonly email: string;
   readonly roleKey: string;
   readonly expiresAt: Date;

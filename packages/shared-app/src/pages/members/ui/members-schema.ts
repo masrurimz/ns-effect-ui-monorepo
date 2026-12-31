@@ -22,6 +22,8 @@ export const MembersPageModelSchema = Schema.Struct({
   error: Schema.String,
   form: InviteValidation.State,
   notice: Schema.String,
+  placeId: Schema.NullOr(Schema.String),
+  placeOpen: Schema.Boolean,
   revoking: Schema.Boolean,
   roleKey: InviteRoleSchema,
   roleOpen: Schema.Boolean,
@@ -44,7 +46,10 @@ export const MembersMessageSchema = UiSchema.TaggedEnum({
   EmailUpdated: { value: Schema.String },
   InviteFailed: { message: Schema.String },
   InviteSucceeded: {},
+  PlacePicked: { value: Schema.String },
+  RequestedClosePlace: {},
   RequestedCloseRole: {},
+  RequestedOpenPlace: {},
   RequestedOpenRole: {},
   ResendFailed: {},
   ResendSucceeded: {},
@@ -67,12 +72,14 @@ export interface MemberRow {
 export interface PendingRow {
   readonly email: string;
   readonly id: string;
+  readonly place: string;
   readonly roleKey: string;
 }
 
 export interface MembersSectionsState {
   readonly showConfirm: boolean;
   readonly showForm: boolean;
+  readonly showPlace: boolean;
   readonly showPending: boolean;
 }
 

@@ -129,8 +129,17 @@
   { "do": "shot", "name": "03c-team" },
   { "do": "goto", "path": "/members/invites" },
   { "do": "fill", "label": "Email", "value": "invite-revoked@example.com" },
+  { "do": "click", "label": "Invite to" },
+  { "do": "click", "label": "Invite to Kopi Senja" },
   { "do": "click", "text": "Send invite" },
   { "do": "expect", "text": "Invite sent." },
+  { "do": "expect", "text": "Member · Kopi Senja" },
+  {
+    "do": "sql",
+    "query": "SELECT o.name FROM invites i JOIN orgs o ON o.tenant_id = i.tenant_id AND o.id = i.target_org_id WHERE i.email = 'invite-revoked@example.com'",
+    "equals": "Kopi Senja"
+  },
+  { "do": "shot", "name": "03d-invite-place" },
   { "do": "click", "text": "Revoke" },
   { "do": "click", "text": "Revoke invite" },
   { "do": "expect", "text": "Invite revoked." },

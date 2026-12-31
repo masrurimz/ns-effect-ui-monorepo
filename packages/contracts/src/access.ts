@@ -120,11 +120,22 @@ export interface PendingInvite {
   readonly expiresAt: DateTimeType.Utc;
 }
 
+export interface WaitingInvite extends PendingInvite {
+  readonly place: string;
+}
+
+export interface InvitePlace {
+  readonly assignableRoles: readonly string[];
+  readonly name: string;
+  readonly orgId: string;
+}
+
 export interface MembersView {
   readonly members: readonly MemberSummary[];
   readonly myRoleKey: string;
   readonly canInvite: boolean;
   readonly assignableRoles: readonly string[];
+  readonly invitePlaces: readonly InvitePlace[];
 }
 
 export type InvitePreviewStatus =
@@ -224,7 +235,7 @@ export interface AccessService {
     CurrentSubject
   >;
   readonly listPendingInvites: Effect.Effect<
-    readonly PendingInvite[],
+    readonly WaitingInvite[],
     Forbidden | NotFound | DatabaseError,
     CurrentSubject
   >;

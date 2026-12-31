@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import type { MembersViewSchema } from "@ns-effect-ui/contracts";
 import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -76,6 +77,9 @@ const testLayer = (
       Effect.succeed({
         assignableRoles: ["member"],
         canInvite: true,
+        invitePlaces: [
+          { assignableRoles: ["member"], name: "Studio", orgId: "root" },
+        ],
         members: [
           {
             email: "owner@example.com",
@@ -93,6 +97,7 @@ const testLayer = (
           email: "pending@example.com",
           expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
           id: "invite-1",
+          place: "Studio",
           roleKey: "member",
         },
       ])
@@ -104,6 +109,140 @@ const testLayer = (
       ResendVerification.layer
     ).pipe(Layer.provide(clients))
   ).pipe(Layer.provideMerge(TestHost.layer()));
+
+const memberView = {
+  assignableRoles: ["member"],
+  canInvite: false,
+  invitePlaces: [],
+  members: [
+    {
+      email: "owner@example.com",
+      name: "Owner",
+      roleKey: "member",
+      userId: "user-1",
+    },
+  ],
+  myRoleKey: "member",
+};
+
+const placesLayer = (
+  view: {
+    readonly canInvite: boolean;
+    readonly invitePlaces: (typeof MembersViewSchema.Type)["invitePlaces"];
+  },
+  sent: {
+    readonly email: string;
+    readonly orgId: string;
+    readonly roleKey: string;
+  }[]
+) =>
+  Layer.mergeAll(
+    keyboard.layer,
+    viewport.layer,
+    Insets.layerTest,
+    CurrentUserQuery.toLayer(() =>
+      Effect.succeed({
+        email: "owner@example.com",
+        emailVerified: true,
+        name: "Owner",
+      })
+    ),
+    MembersQuery.toLayer(() => Effect.succeed({ ...memberView, ...view })),
+    PendingInvitesQuery.toLayer(() =>
+      Effect.succeed([
+        {
+          email: "pending@example.com",
+          expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
+          id: "invite-1",
+          place: "Kopi Senja",
+          roleKey: "member",
+        },
+      ])
+    ),
+    Layer.mergeAll(
+      InviteMember.toLayer((input) =>
+        Effect.sync(() => {
+          sent.push(input);
+        })
+      ),
+      RetryMembers.layer,
+      RevokeInvite.layer,
+      ResendVerification.layer
+    ).pipe(Layer.provide(clients))
+  ).pipe(Layer.provideMerge(TestHost.layer()));
+
+const studio = {
+  assignableRoles: ["chair", "officer", "member"],
+  name: "Studio",
+  orgId: "root",
+};
+
+const kopiSenja = {
+  assignableRoles: ["member"],
+  name: "Kopi Senja",
+  orgId: "senja",
+};
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+it.effect("invites go to the default place until another is picked", () => {
+  const sent: {
+    readonly email: string;
+    readonly orgId: string;
+    readonly roleKey: string;
+  }[] = [];
+
+  return Effect.gen(function* run() {
+    const play = yield* HtmlPlay.make(MembersPage, { section: "invites" });
+
+    yield* play.expect(Locator.text("Member · Kopi Senja")).toExist();
+    yield* play.type(emailField, "one@example.com");
+    yield* play.click(sendInvite);
+    yield* play.expect(Locator.text("Invite sent.")).toExist();
+
+    yield* play.click(button("Role Member"));
+    yield* play.click(button("Role Chair"));
+    yield* play.click(button("Invite to Studio"));
+    yield* play.click(button("Invite to Kopi Senja"));
+    yield* play.type(emailField, "two@example.com");
+    yield* play.click(sendInvite);
+
+    assert.deepStrictEqual(sent, [
+      { email: "one@example.com", orgId: "root", roleKey: "member" },
+      { email: "two@example.com", orgId: "senja", roleKey: "member" },
+    ]);
+  }).pipe(
+    Effect.provide(
+      placesLayer({ canInvite: true, invitePlaces: [studio, kopiSenja] }, sent)
+    )
+  );
+});
+
+it.effect("someone who can invite only lower down sees where it goes", () =>
+  Effect.gen(function* run() {
+    const play = yield* HtmlPlay.make(MembersPage, { section: "invites" });
+
+    yield* play.expect(Locator.text("You cannot invite people.")).toBeAbsent();
+    yield* play.expect(button("Invite to Kopi Senja")).toExist();
+    yield* play.expect(sendInvite).toExist();
+    yield* play.expect(Locator.text("pending@example.com")).toExist();
+  }).pipe(
+    Effect.provide(
+      placesLayer({ canInvite: false, invitePlaces: [kopiSenja] }, [])
+    )
+  )
+);
+
+it.effect("one possible place shows no place picker", () =>
+  Effect.gen(function* run() {
+    const play = yield* HtmlPlay.make(MembersPage, { section: "invites" });
+
+    yield* play.expect(sendInvite).toExist();
+    yield* play.expect(button("Invite to Studio")).toBeAbsent();
+  }).pipe(
+    Effect.provide(placesLayer({ canInvite: true, invitePlaces: [studio] }, []))
+  )
+);
 
 it.effect("people shows the member list without the invite form", () =>
   Effect.gen(function* run() {
@@ -189,6 +328,7 @@ const pendingRefetchLayer = Layer.unwrap(
         email: "pending@example.com",
         expiresAt: DateTime.makeUnsafe("2030-01-01T00:00:00.000Z"),
         id: "invite-1",
+        place: "Studio",
         roleKey: "member",
       },
     ]);
@@ -208,6 +348,9 @@ const pendingRefetchLayer = Layer.unwrap(
         Effect.succeed({
           assignableRoles: ["member"],
           canInvite: true,
+          invitePlaces: [
+            { assignableRoles: ["member"], name: "Studio", orgId: "root" },
+          ],
           members: [
             {
               email: "owner@example.com",
@@ -287,20 +430,6 @@ const membersStateLayer = (membersLayer: Layer.Layer<MembersQuery>) =>
       ResendVerification.layer
     ).pipe(Layer.provide(clients))
   ).pipe(Layer.provideMerge(TestHost.layer()));
-
-const memberView = {
-  assignableRoles: ["member"],
-  canInvite: false,
-  members: [
-    {
-      email: "owner@example.com",
-      name: "Owner",
-      roleKey: "member",
-      userId: "user-1",
-    },
-  ],
-  myRoleKey: "member",
-};
 
 it.effect("shows progress while members load", () =>
   Effect.gen(function* run() {
