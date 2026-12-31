@@ -37,7 +37,15 @@ export { PickerSelect } from "./picker-select.ts";
 
 export { PickerDateTime } from "./picker-date-time.ts";
 
-export { dueDraftForOpen, dueDraftForValue } from "./picker-due.ts";
+export { DatePanel } from "./date-panel.ts";
+
+export type { DatePanelProps } from "./date-panel-model.ts";
+
+export {
+  dueDraftForOpen,
+  dueDraftForValue,
+  todayInZone,
+} from "./picker-due.ts";
 
 export { DateWheelsSheet, QuickPicks } from "./date-wheels.ts";
 

@@ -212,15 +212,27 @@ export const hourItems = (): readonly WheelItem[] =>
     return { label: hour, value: hour };
   });
 
-export const minuteItems = (time: string): readonly WheelItem[] => {
+export const minuteItems = (
+  time: string,
+  minuteStep = 5
+): readonly WheelItem[] => {
   const minute = Number(Str.split(time, ":")[1] ?? "0");
 
-  const stepped = Arr.makeBy(12, (index) => index * 5);
+  const step =
+    Num.between(minuteStep, { minimum: 1, maximum: 60 }) &&
+    Number.isInteger(minuteStep)
+      ? minuteStep
+      : 5;
+
+  const stepped = Arr.makeBy(
+    Math.max(1, Math.floor(60 / step)),
+    (index) => index * step
+  );
 
   const minutes =
-    Num.between(minute, { minimum: 0, maximum: 59 }) && minute % 5 !== 0
+    Num.between(minute, { minimum: 0, maximum: 59 }) && minute % step !== 0
       ? Option.getOrElse(
-          Arr.insertAt(stepped, Math.floor(minute / 5) + 1, minute),
+          Arr.insertAt(stepped, Math.floor(minute / step) + 1, minute),
           () => stepped
         )
       : stepped;
@@ -257,4 +269,278 @@ export const formatSheetTitle = (
   }
 
   return `${dateText} at ${time}`;
+};
+
+export interface ParsedTypedDateTime {
+  readonly day: IsoDate;
+  readonly hour: number | null;
+  readonly minute: number | null;
+}
+
+const typedMonths = new Map<string, number>([
+  ["apr", 4],
+  ["april", 4],
+  ["aug", 8],
+  ["august", 8],
+  ["dec", 12],
+  ["december", 12],
+  ["feb", 2],
+  ["february", 2],
+  ["jan", 1],
+  ["january", 1],
+  ["jul", 7],
+  ["july", 7],
+  ["jun", 6],
+  ["june", 6],
+  ["mar", 3],
+  ["march", 3],
+  ["may", 5],
+  ["nov", 11],
+  ["november", 11],
+  ["oct", 10],
+  ["october", 10],
+  ["sep", 9],
+  ["sept", 9],
+  ["september", 9],
+]);
+
+const typedWeekdays = new Map<string, number>([
+  ["fri", 5],
+  ["friday", 5],
+  ["mon", 1],
+  ["monday", 1],
+  ["sat", 6],
+  ["saturday", 6],
+  ["sun", 0],
+  ["sunday", 0],
+  ["thu", 4],
+  ["thursday", 4],
+  ["tue", 2],
+  ["tuesday", 2],
+  ["wed", 3],
+  ["wednesday", 3],
+]);
+
+const isValidDateParts = (year: number, month: number, day: number): boolean =>
+  Num.between(month, { minimum: 1, maximum: 12 }) &&
+  day >= 1 &&
+  day <= daysInMonth(year, month);
+
+const resolveTypedYear = (
+  options: {
+    readonly missingYear: "next" | "current";
+    readonly today: IsoDate;
+  },
+  month: number,
+  day: number
+): number | null => {
+  const todayParts = partsOf(options.today);
+
+  if (options.missingYear === "current") {
+    return isValidDateParts(todayParts.year, month, day)
+      ? todayParts.year
+      : null;
+  }
+
+  let year =
+    month < todayParts.month ||
+    (month === todayParts.month && day < todayParts.day)
+      ? todayParts.year + 1
+      : todayParts.year;
+
+  for (
+    let attempt = 0;
+    attempt < 8 && !isValidDateParts(year, month, day);
+    attempt += 1
+  ) {
+    year += 1;
+  }
+
+  return isValidDateParts(year, month, day) ? year : null;
+};
+
+interface TypedParts {
+  readonly year: number | null;
+  readonly month: number | null;
+  readonly day: number | null;
+  readonly weekday: number | undefined;
+}
+
+const typedDateParts = (
+  dateText: string,
+  options: {
+    readonly missingYear: "next" | "current";
+    readonly today: IsoDate;
+  }
+): TypedParts => {
+  const named =
+    /^(?:(?<weekday>[A-Za-z]+)\s+)?(?<day>\d{1,2}),?\s+(?<month>[A-Za-z]+)(?:\s*,?\s+(?<year>\d{4}))?$/u.exec(
+      dateText
+    );
+
+  const iso = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u.exec(dateText);
+
+  const slash =
+    /^(?<day>\d{1,2})\/(?<month>\d{1,2})(?:\/(?<year>\d{4}))?$/u.exec(dateText);
+
+  if (named?.groups !== undefined) {
+    const monthWord = Str.toLowerCase(named.groups.month ?? "");
+
+    const month: number | null = typedMonths.get(monthWord) ?? null;
+
+    const day = Number(named.groups.day);
+
+    if (month === null) {
+      return { day: null, month: null, weekday: undefined, year: null };
+    }
+
+    let weekday: number | undefined;
+
+    if (named.groups.weekday !== undefined) {
+      const weekdayWord = Str.toLowerCase(named.groups.weekday);
+
+      weekday = typedWeekdays.get(weekdayWord);
+
+      if (weekday === undefined) {
+        return { day: null, month: null, weekday: undefined, year: null };
+      }
+    }
+
+    const year =
+      named.groups.year === undefined
+        ? resolveTypedYear(
+            { missingYear: options.missingYear, today: options.today },
+            month,
+            day
+          )
+        : Number(named.groups.year);
+
+    return { day, month, weekday, year };
+  }
+
+  if (iso?.groups !== undefined) {
+    return {
+      day: Number(iso.groups.day),
+      month: Number(iso.groups.month),
+      weekday: undefined,
+      year: Number(iso.groups.year),
+    };
+  }
+
+  if (slash?.groups !== undefined) {
+    const day = Number(slash.groups.day);
+
+    const month = Number(slash.groups.month);
+
+    const year =
+      slash.groups.year === undefined
+        ? resolveTypedYear(
+            { missingYear: options.missingYear, today: options.today },
+            month,
+            day
+          )
+        : Number(slash.groups.year);
+
+    return { day, month, weekday: undefined, year };
+  }
+
+  return { day: null, month: null, weekday: undefined, year: null };
+};
+
+const splitTypedTime = (
+  collapsed: string,
+  withTime: boolean
+): {
+  readonly dateText: string;
+  readonly hour: number | null;
+  readonly minute: number | null;
+} | null => {
+  const timeMatch = /(?<hour>\d{1,2}):(?<minute>\d{2})$/u.exec(collapsed);
+
+  if (timeMatch?.groups === undefined) {
+    return { dateText: collapsed, hour: null, minute: null };
+  }
+
+  const hour = Number(timeMatch.groups.hour);
+
+  const minute = Number(timeMatch.groups.minute);
+
+  if (!withTime || hour > 23 || minute > 59) {
+    return null;
+  }
+
+  return {
+    dateText: Str.replace(
+      Str.trim(Str.slice(collapsed, 0, timeMatch.index)),
+      /,$/u,
+      ""
+    ),
+    hour,
+    minute,
+  };
+};
+
+/**
+ * Parses the text typed into the desktop date panel. Accepts an optional
+ * weekday, `1 Jan 2027`, `2027-01-01` and `1/1/2027` (day/month/year), each
+ * optionally followed by `14:35`, plus a bare time that keeps `baseDay`.
+ * Returns null for anything else. A missing year resolves through
+ * `missingYear`: the next such date for due dates, the current year otherwise.
+ */
+export const parseTypedDateTime = (
+  text: string,
+  options: {
+    readonly withTime: boolean;
+    readonly today: IsoDate;
+    readonly baseDay: IsoDate;
+    readonly missingYear?: "next" | "current" | undefined;
+  }
+): ParsedTypedDateTime | null => {
+  const collapsed = Arr.join(Str.split(Str.trim(text), /\s+/u), " ");
+
+  if (collapsed === "") {
+    return null;
+  }
+
+  const split = splitTypedTime(collapsed, options.withTime);
+
+  if (split === null) {
+    return null;
+  }
+
+  const { dateText, hour, minute } = split;
+
+  if (dateText === "") {
+    return hour === null || minute === null
+      ? null
+      : { day: options.baseDay, hour, minute };
+  }
+
+  const missingYear =
+    options.missingYear ?? (options.withTime ? "next" : "current");
+
+  const { day, month, weekday, year } = typedDateParts(dateText, {
+    missingYear,
+    today: options.today,
+  });
+
+  if (
+    year === null ||
+    month === null ||
+    day === null ||
+    !isValidDateParts(year, month, day)
+  ) {
+    return null;
+  }
+
+  const isoDay = fromParts(year, month, day);
+
+  if (
+    weekday !== undefined &&
+    weekday !== DateTime.toPartsUtc(toUtc(isoDay)).weekDay
+  ) {
+    return null;
+  }
+
+  return { day: isoDay, hour, minute };
 };

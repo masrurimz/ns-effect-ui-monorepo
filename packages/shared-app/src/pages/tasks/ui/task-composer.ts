@@ -45,7 +45,6 @@ const blankComposer: typeof TaskComposerModelSchema.Type = {
   draftDueAt: null,
   dueDraft: {
     date: null,
-    month: DateTime.makeUnsafe("1970-01-01T00:00:00Z"),
     time: null,
   },
   draftNotes: "",
@@ -83,8 +82,8 @@ export const TaskComposer = Html.component({
         ]
       : [],
   update: {
-    CommittedDraftDueDate: ($, { now, timeZone, value }) => {
-      const draft = dueDraftForValue(value, timeZone, now);
+    CommittedDraftDueDate: ($, { timeZone, value }) => {
+      const draft = dueDraftForValue(value, timeZone);
 
       return $.evolve({
         draftDueAt: value,
@@ -92,8 +91,8 @@ export const TaskComposer = Html.component({
         dueOpen: false,
       });
     },
-    PickedDraftDueShortcut: ($, { now, timeZone, value }) => {
-      const draft = dueDraftForValue(value, timeZone, now);
+    PickedDraftDueShortcut: ($, { timeZone, value }) => {
+      const draft = dueDraftForValue(value, timeZone);
 
       return $.evolve({
         draftDueAt: value,
@@ -133,8 +132,8 @@ export const TaskComposer = Html.component({
         ? $.evolve({ discard: { close: true } })
         : $.emit(TaskComposerEventsSchema.RequestedCloseComposer());
     },
-    RequestedCloseDueDate: ($, { now, timeZone }) => {
-      const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
+    RequestedCloseDueDate: ($, { timeZone }) => {
+      const draft = dueDraftForValue($.model.draftDueAt, timeZone);
 
       return $.evolve({
         dueDraft: draft,
@@ -184,14 +183,11 @@ export const TaskComposer = Html.component({
       $.evolve({
         dueDraft: {
           date,
-          month: date ?? $.model.dueDraft.month,
           time: $.model.dueDraft.time,
         },
       }),
     UpdatedDueDraftDateTime: ($, { date, time }) =>
-      $.evolve({ dueDraft: { date, month: date, time } }),
-    UpdatedDueDraftMonth: ($, { month }) =>
-      $.evolve({ dueDraft: { ...$.model.dueDraft, month } }),
+      $.evolve({ dueDraft: { date, time } }),
     UpdatedDueDraftTime: ($, { time }) =>
       $.evolve({ dueDraft: { ...$.model.dueDraft, time } }),
     UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),

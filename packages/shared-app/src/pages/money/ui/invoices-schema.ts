@@ -5,7 +5,7 @@ import * as Str from "effect/String";
 import { Router, UiSchema, Validation } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { dueDraftForValue } from "../../../shared/ui/blocks/index.ts";
+import { todayInZone } from "../../../shared/ui/blocks/index.ts";
 
 export const InvoiceFieldNameSchema = Schema.Literals([
   "amount",
@@ -46,9 +46,7 @@ export const InvoiceFormValidation = Validation.make({
 /** The day an invoice is issued. An unpicked date means today in `timeZone`. */
 export const issuedOnOrToday = (issuedOn: string, timeZone: string): string =>
   issuedOn === ""
-    ? DateTime.formatIsoDateUtc(
-        dueDraftForValue(null, timeZone, DateTime.nowUnsafe()).month
-      )
+    ? DateTime.formatIsoDateUtc(todayInZone(timeZone, DateTime.nowUnsafe()))
     : issuedOn;
 
 export const blankInvoiceForm = InvoiceFormValidation.init({
@@ -126,7 +124,6 @@ export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
   InvoiceCreated: {},
   InvoiceFailed: { reason: Schema.String },
   IssuedDraftChanged: { value: Schema.NullOr(Schema.String) },
-  IssuedMonthChanged: { month: Schema.String },
   IssuedOpenChanged: { open: Schema.Boolean },
   Leaving: { attempt: Router.Attempt },
   LeftField: { name: InvoiceFieldNameSchema },
@@ -174,7 +171,6 @@ export const InvoicesPageModelSchema = Schema.Struct({
   ),
   picker: Schema.Struct({
     issuedDraft: Schema.NullOr(Schema.String),
-    issuedMonth: Schema.String,
     issuedOpen: Schema.Boolean,
     supplierOpen: Schema.Boolean,
     supplierQuery: Schema.String,

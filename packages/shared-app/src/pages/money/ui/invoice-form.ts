@@ -209,10 +209,6 @@ export const InvoiceForm = (
                   error: fieldError(fields.issuedOn),
                   id: "invoice-issued-on-input",
                   label: "Issued on",
-                  month:
-                    model.picker.issuedMonth === ""
-                      ? issuedOn
-                      : model.picker.issuedMonth,
                   onChange: (value) =>
                     InvoicesPageMessageSchema.ChangedField({
                       name: "issuedOn",
@@ -220,8 +216,6 @@ export const InvoiceForm = (
                     }),
                   onDraftChange: (value) =>
                     InvoicesPageMessageSchema.IssuedDraftChanged({ value }),
-                  onMonthChange: (month) =>
-                    InvoicesPageMessageSchema.IssuedMonthChanged({ month }),
                   onOpenChange: (open) =>
                     InvoicesPageMessageSchema.IssuedOpenChanged({ open }),
                   open: model.picker.issuedOpen,

@@ -15,6 +15,7 @@ import {
   PickerDateTime,
   TextRow,
   dueDraftForValue,
+  todayInZone,
 } from "../../../shared/ui/blocks/index.ts";
 import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
 import { TaskComposerMessageSchema } from "./task-composer-schema.ts";
@@ -35,7 +36,7 @@ const atNine = (wallDate: DateTime.Utc, timeZone: string): DateTime.Utc => {
 };
 
 const todayWall = (timeZone: string, now: DateTime.Utc): DateTime.Utc =>
-  dueDraftForValue(null, timeZone, now).month;
+  todayInZone(timeZone, now);
 
 const tomorrowWall = (timeZone: string, now: DateTime.Utc): DateTime.Utc =>
   DateTime.makeUnsafe(todayWall(timeZone, now).epochMilliseconds + 86_400_000);
@@ -61,7 +62,7 @@ export const dueChoiceFor = (
     return null;
   }
 
-  const wall = dueDraftForValue(value, timeZone, now).date;
+  const wall = dueDraftForValue(value, timeZone).date;
 
   if (
     wall === null ||
@@ -124,7 +125,6 @@ export const dueChoiceRow = <Msg>(
 export interface DueDateTimePickerOptions<Msg> {
   readonly anchorId: string;
   readonly draftDate: DateTime.Utc | null;
-  readonly draftMonth: DateTime.Utc;
   readonly draftTime: TimeOfDayType | null;
   readonly edgeToEdge?: boolean | undefined;
   readonly id?: string | undefined;
@@ -135,7 +135,6 @@ export interface DueDateTimePickerOptions<Msg> {
   readonly onDayPicked?: (() => Msg) | undefined;
   readonly onDraftDate: (date: DateTime.Utc | null) => Msg;
   readonly onDraftDateTime: (date: DateTime.Utc, time: TimeOfDayType) => Msg;
-  readonly onDraftMonth: (month: DateTime.Utc) => Msg;
   readonly onDraftTime: (time: TimeOfDayType | null) => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
   readonly open: boolean;
@@ -151,7 +150,6 @@ export const dueDateTimePicker = <Msg>(
   PickerDateTime(h, {
     anchorId: options.anchorId,
     draftDate: options.draftDate,
-    draftMonth: options.draftMonth,
     draftTime: options.draftTime,
     edgeToEdge: options.edgeToEdge,
     id: options.id,
@@ -163,7 +161,6 @@ export const dueDateTimePicker = <Msg>(
     onDayPicked: options.onDayPicked,
     onDraftDate: options.onDraftDate,
     onDraftDateTime: options.onDraftDateTime,
-    onDraftMonth: options.onDraftMonth,
     onDraftTime: options.onDraftTime,
     onOpenChange: options.onOpenChange,
     open: options.open,
@@ -312,7 +309,6 @@ export const composerFields = (
   const duePicker = dueDateTimePicker(h, {
     anchorId: "draft-due-select-anchor",
     draftDate: model.dueDraft.date,
-    draftMonth: model.dueDraft.month,
     draftTime: model.dueDraft.time,
     edgeToEdge: props.sheetEdgeToEdge,
     id: "draft-due-date-picker",
@@ -329,8 +325,6 @@ export const composerFields = (
       TaskComposerMessageSchema.UpdatedDueDraftDate({ date }),
     onDraftDateTime: (date, time) =>
       TaskComposerMessageSchema.UpdatedDueDraftDateTime({ date, time }),
-    onDraftMonth: (month) =>
-      TaskComposerMessageSchema.UpdatedDueDraftMonth({ month }),
     onDraftTime: (time) =>
       TaskComposerMessageSchema.UpdatedDueDraftTime({ time }),
     onOpenChange: (open) =>

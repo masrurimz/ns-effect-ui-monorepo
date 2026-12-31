@@ -1,9 +1,7 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { Calendar } from "effect/ui/kit"
-import * as Arr from "effect/Array";
 import { DateTime } from "effect";
-import * as Str from "effect/String";
 import { ChevronLeft, ChevronRight } from "lucide"
 import { cn } from "#lib/cn"
 import { LucideIcon } from "./blocks/lucide-icon.ts"
@@ -83,73 +81,6 @@ export const CalendarHeading = <Msg>(
     month.title
   )
 }
-
-const monthYearSelectClass =
-  "rounded-sm bg-transparent px-1 py-0.5 font-medium text-foreground outline-none hover:bg-accent focus-visible:outline-offset-1";
-
-const firstOfMonth = (year: number, month: number): DateTime.Utc =>
-  DateTime.makeUnsafe(
-    `${year}-${Str.padStart(String(month), 2, "0")}-01T00:00:00Z`
-  );
-
-const monthName = (month: number, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
-    month: "short",
-    timeZone: "UTC",
-  }).format(DateTime.toDateUtc(firstOfMonth(2000, month)));
-
-/**
- * The month and year as two menus, styled like the heading they replace.
- * The year menu runs ten years either side of the shown year. Picking a
- * value only moves the shown month; the caller decides what commits.
- */
-export const CalendarMonthYear = <Msg>(
-  h: Html.H<Msg>,
-  parts: CalendarParts,
-  options: {
-    readonly month: DateTime.Utc;
-    readonly locale?: string | undefined;
-    readonly onMonth: (month: DateTime.Utc) => Msg;
-  }
-) => {
-  const shownMonth = DateTime.getPartUtc(options.month, "month");
-  const shownYear = DateTime.getPartUtc(options.month, "year");
-
-  const heading = parts.months[0];
-
-  return heading
-    .heading(h.div.class("flex flex-1 items-center gap-1 text-[13px]"))
-    .children(
-      h.select
-        .attr("aria-label", "Month")
-        .class(monthYearSelectClass)
-        .on("change", ({ value }) =>
-          options.onMonth(firstOfMonth(shownYear, Number(value)))
-        )
-        .children(
-          ...Arr.range(1, 12).map((month) =>
-            h.option
-              .prop("value", String(month))
-              .selected(month === shownMonth)
-              .children(monthName(month, options.locale))
-          )
-        ),
-      h.select
-        .attr("aria-label", "Year")
-        .class(monthYearSelectClass)
-        .on("change", ({ value }) =>
-          options.onMonth(firstOfMonth(Number(value), shownMonth))
-        )
-        .children(
-          ...Arr.range(shownYear - 10, shownYear + 10).map((year) =>
-            h.option
-              .prop("value", String(year))
-              .selected(year === shownYear)
-              .children(String(year))
-          )
-        )
-    );
-};
 
 export const CalendarPrevious = <Msg>(
   h: Html.H<Msg>,

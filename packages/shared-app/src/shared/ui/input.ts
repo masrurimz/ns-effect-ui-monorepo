@@ -61,6 +61,7 @@ const groupSizes = {
   field: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   "filter-field": "h-[38px] rounded-[12px]",
   "filter-search": "h-[38px] rounded-[12px] border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-0",
+  "panel-field": "h-10.5 rounded-md border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/40 [&>input]:text-base [&>input]:font-semibold",
   "sheet-search": "h-11.5 min-h-11.5 rounded-search border-transparent bg-background pe-3.5 shadow-none focus-within:border-transparent focus-within:ring-1 focus-within:ring-ring/60 [&>input]:text-base [&>input]:leading-5 [&>input]:px-0"
 } as const
 

@@ -19,7 +19,6 @@ import { TextRow } from "./text-row.ts";
 const FormRowsMessage = UiSchema.TaggedEnum({
   DateChanged: { value: Schema.String },
   DateDraft: { value: Schema.NullOr(Schema.String) },
-  DateMonth: { month: Schema.String },
   DateOpen: { open: Schema.Boolean },
   EmailChanged: { value: Schema.String },
   LockedChanged: { value: Schema.String },
@@ -29,7 +28,6 @@ const FormRowsMessage = UiSchema.TaggedEnum({
 
 const FormRowsModel = Schema.Struct({
   dateDraft: Schema.NullOr(Schema.String),
-  dateMonth: Schema.String,
   dateOpen: Schema.Boolean,
   dateValue: Schema.String,
   email: Schema.String,
@@ -48,7 +46,6 @@ const Fixture = Html.component({
 }).make({
   init: () => ({
     dateDraft: null,
-    dateMonth: "2026-12-01",
     dateOpen: false,
     dateValue: "2026-12-31",
     email: "raka@example",
@@ -60,13 +57,10 @@ const Fixture = Html.component({
     DateChanged: ($, { value }) =>
       $.evolve({
         dateDraft: value === "" ? null : value,
-        dateMonth:
-          value === "" ? $.model.dateMonth : `${Str.slice(value, 0, 7)}-01`,
         dateOpen: false,
         dateValue: value,
       }),
     DateDraft: ($, { value }) => $.evolve({ dateDraft: value }),
-    DateMonth: ($, { month }) => $.evolve({ dateMonth: month }),
     DateOpen: ($, { open }) => {
       let dateDraft: string | null = $.model.dateDraft;
 
@@ -121,10 +115,8 @@ const Fixture = Html.component({
             label: "Due",
             max: "2028-12-31",
             min: "2026-01-01",
-            month: model.dateMonth,
             onChange: (value) => FormRowsMessage.DateChanged({ value }),
             onDraftChange: (value) => FormRowsMessage.DateDraft({ value }),
-            onMonthChange: (month) => FormRowsMessage.DateMonth({ month }),
             onOpenChange: (open) => FormRowsMessage.DateOpen({ open }),
             open: model.dateOpen,
             optional: true,
@@ -244,16 +236,17 @@ it.effect("picking a quick pick in the popover emits its date", () =>
   }).pipe(Effect.provide(services))
 );
 
-it.effect("the desktop month and year menus show February 2028", () =>
+it.effect("the month grid jumps to February 2028 and picks a day", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Fixture, {});
 
     yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
-    yield* play.change(HtmlLocator.role("combobox", { name: "Month" }), "2");
-    yield* play.change(HtmlLocator.role("combobox", { name: "Year" }), "2028");
-    yield* play
-      .expect(HtmlLocator.role("button", { name: /February 10, 2028/u }))
-      .toExist();
+    yield* play.click(HtmlLocator.role("button", { name: /December 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: "Next year" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Next year" }));
+    yield* play.expect(HtmlLocator.role("button", { name: "2028" })).toExist();
+    yield* play.expect(HtmlLocator.role("button", { name: "Feb" })).toExist();
+    yield* play.click(HtmlLocator.role("button", { name: "Feb" }));
     yield* play.click(
       HtmlLocator.role("button", { name: /February 10, 2028/u })
     );

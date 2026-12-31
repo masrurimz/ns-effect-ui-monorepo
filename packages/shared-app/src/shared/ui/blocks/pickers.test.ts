@@ -19,7 +19,6 @@ const PickerFixtureMessage = UiSchema.TaggedEnum({
   DueCommitted: { value: Schema.NullOr(Schema.Finite) },
   DueDraftDate: { date: Schema.NullOr(Schema.String) },
   DueDraftDateTime: { date: Schema.String, time: Schema.String },
-  DueDraftMonth: { month: Schema.String },
   DueDraftTime: { time: Schema.NullOr(Schema.String) },
   DueDayPicked: {},
   DueOpen: { open: Schema.Boolean },
@@ -35,7 +34,6 @@ const PickerFixtureMessage = UiSchema.TaggedEnum({
 
 const PickerFixtureModel = Schema.Struct({
   draftDate: Schema.NullOr(Schema.String),
-  draftMonth: Schema.String,
   draftTime: Schema.NullOr(Schema.String),
   dueOpen: Schema.Boolean,
   dueValue: Schema.NullOr(Schema.Finite),
@@ -70,7 +68,6 @@ const Fixture = Html.component({
 }).make({
   init: () => ({
     draftDate: null,
-    draftMonth: "2026-12-01",
     draftTime: null,
     dueOpen: false,
     dueValue: null,
@@ -87,7 +84,6 @@ const Fixture = Html.component({
     DueDraftDate: ($, { date }) => $.evolve({ draftDate: date }),
     DueDraftDateTime: ($, { date, time }) =>
       $.evolve({ draftDate: date, draftTime: time }),
-    DueDraftMonth: ($, { month }) => $.evolve({ draftMonth: month }),
     DueDraftTime: ($, { time }) => $.evolve({ draftTime: time }),
     DueDayPicked: ($) => $.evolve({ dueOpen: false }),
     DueOpen: ($, { open }) => $.evolve({ dueOpen: open }),
@@ -162,7 +158,6 @@ const Fixture = Html.component({
       }),
       PickerDateTime(h, {
         draftDate: utcDate(model.draftDate),
-        draftMonth: DateTime.makeUnsafe(`${model.draftMonth}T00:00:00Z`),
         draftTime:
           model.draftTime === null ? null : TimeOfDay.make(model.draftTime),
         id: "due-picker",
@@ -181,10 +176,6 @@ const Fixture = Html.component({
           PickerFixtureMessage.DueDraftDateTime({
             date: DateTime.formatIsoDateUtc(date),
             time: String(time),
-          }),
-        onDraftMonth: (month) =>
-          PickerFixtureMessage.DueDraftMonth({
-            month: DateTime.formatIsoDateUtc(month),
           }),
         onDraftTime: (time) =>
           PickerFixtureMessage.DueDraftTime({
@@ -404,28 +395,22 @@ it.effect("closes the desktop tag popup on Escape", () =>
   }).pipe(Effect.provide(services))
 );
 
-it.effect("links the desktop date and time labels to their inputs", () =>
+it.effect("opens the desktop panel from the row and saves tomorrow", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Fixture, {});
 
     yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
-
-    const dateInput = HtmlLocator.label("Due date");
-
-    yield* play.expect(dateInput).toExist();
+    yield* play.click(HtmlLocator.role("button", { name: /Due date/u }));
     yield* play
-      .expect(dateInput)
-      .toHaveAttribute("id", "due-picker-field-input");
-    yield* play.click(dateInput);
-    yield* play
-      .expect(HtmlLocator.role("button", { name: "Due date Done" }))
+      .expect(HtmlLocator.role("textbox", { name: "Date and time" }))
       .toExist();
-    yield* play.expect(HtmlLocator.label("Due time")).toExist();
+    yield* play.expect(HtmlLocator.role("listbox", { name: "Hour" })).toExist();
+    yield* play.expect(HtmlLocator.role("listbox", { name: "Min" })).toExist();
 
     yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
-    yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Done" }));
     yield* play
-      .expect(HtmlLocator.role("button", { name: "Due date Done" }))
+      .expect(HtmlLocator.role("button", { name: "Done" }))
       .toBeAbsent();
   }).pipe(Effect.provide(services))
 );

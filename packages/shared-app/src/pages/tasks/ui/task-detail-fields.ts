@@ -75,7 +75,6 @@ export const detailFields = (
   const duePicker = dueDateTimePicker(h, {
     anchorId: "detail-due-select-anchor",
     draftDate: model.due.date,
-    draftMonth: model.due.month,
     draftTime: model.due.time,
     id: "detail-due-date-picker",
     insetBottom: props.insetBottom,
@@ -91,7 +90,6 @@ export const detailFields = (
     onDraftDate: (date) => TaskDetailMessageSchema.DueDraftDate({ date }),
     onDraftDateTime: (date, time) =>
       TaskDetailMessageSchema.DueDraftDateTime({ date, time }),
-    onDraftMonth: (month) => TaskDetailMessageSchema.DueDraftMonth({ month }),
     onDraftTime: (time) => TaskDetailMessageSchema.DueDraftTime({ time }),
     onOpenChange: (open) =>
       TaskDetailMessageSchema.ToggledDue({

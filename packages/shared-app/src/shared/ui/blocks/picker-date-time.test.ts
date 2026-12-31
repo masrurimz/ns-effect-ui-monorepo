@@ -66,26 +66,17 @@ describe("commitDueDraft", () => {
 
 describe("dueDraftForValue", () => {
   it("shows the Jakarta wall date and time", () => {
-    const draft = dueDraftForValue(
-      utc("2026-12-25T02:05:00Z"),
-      "Asia/Jakarta",
-      utc("2026-06-15T16:30:00Z")
-    );
+    const draft = dueDraftForValue(utc("2026-12-25T02:05:00Z"), "Asia/Jakarta");
 
     expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
     expect(draft.time).toBe("09:05");
   });
 
-  it("drafts no date and no time, anchored to the current month, when there is no value", () => {
-    const draft = dueDraftForValue(
-      null,
-      "Asia/Jakarta",
-      utc("2026-06-15T16:30:00Z")
-    );
+  it("drafts no date and no time when there is no value", () => {
+    const draft = dueDraftForValue(null, "Asia/Jakarta");
 
     expect(draft.date).toBeNull();
     expect(draft.time).toBeNull();
-    expect(epochOf(draft.month)).toBe(epochOf(utc("2026-06-15T00:00:00Z")));
   });
 
   it("round-trips instants across a DST edge", () => {
@@ -96,11 +87,7 @@ describe("dueDraftForValue", () => {
     ] as const) {
       const instant = utc(value);
 
-      const draft = dueDraftForValue(
-        instant,
-        zone,
-        utc("2026-06-15T16:30:00Z")
-      );
+      const draft = dueDraftForValue(instant, zone);
 
       expect(epochOf(commitDueDraft(draft.date, draft.time, zone))).toBe(
         epochOf(instant)
@@ -118,7 +105,7 @@ describe("dueDraftForOpen", () => {
     );
 
     expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
-    expect(epochOf(draft.month)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
+    expect(epochOf(draft.date)).toBe(epochOf(utc("2026-12-25T00:00:00Z")));
     expect(draft.time).toBe("09:00");
   });
 

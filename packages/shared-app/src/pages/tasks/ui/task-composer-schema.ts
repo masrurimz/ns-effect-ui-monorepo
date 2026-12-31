@@ -26,7 +26,6 @@ export const TaskComposerPropsSchema = Schema.Struct({
 
 const ComposerDueDraftSchema = Schema.Struct({
   date: Schema.NullOr(Schema.DateTimeUtc),
-  month: Schema.DateTimeUtc,
   time: Schema.NullOr(TimeOfDay),
 });
 
@@ -87,7 +86,6 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
     date: Schema.DateTimeUtc,
     time: TimeOfDay,
   },
-  UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
   UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
   UpdatedTagQuery: { value: Schema.String },
 });

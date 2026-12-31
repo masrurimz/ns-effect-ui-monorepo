@@ -36,7 +36,6 @@ export const TaskDetailPropsSchema = Schema.Struct({
 
 const DueDraftSchema = Schema.Struct({
   date: Schema.NullOr(Schema.DateTimeUtc),
-  month: Schema.DateTimeUtc,
   time: Schema.NullOr(TimeOfDay),
 });
 
@@ -72,7 +71,6 @@ export const TaskDetailMessageSchema = UiSchema.TaggedEnum({
   },
   DueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
   DueDraftDateTime: { date: Schema.DateTimeUtc, time: TimeOfDay },
-  DueDraftMonth: { month: Schema.DateTimeUtc },
   DueDraftTime: { time: Schema.NullOr(TimeOfDay) },
   PickedDueDay: {},
   RevealedNotes: {},

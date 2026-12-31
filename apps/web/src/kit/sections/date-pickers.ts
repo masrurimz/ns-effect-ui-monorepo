@@ -1,10 +1,16 @@
-import { DateRow, DateWheelsSheet, QuickPicks } from "@ns-effect-ui/shared/kit";
+import {
+  DatePanel,
+  DateRow,
+  DateWheelsSheet,
+  QuickPicks,
+} from "@ns-effect-ui/shared/kit";
 import { Button } from "@ns-effect-ui/shared/ui/button";
 import { Wheel, WheelGroup } from "@ns-effect-ui/shared/ui/wheel";
 import type { WheelItem } from "@ns-effect-ui/shared/ui/wheel";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -20,8 +26,11 @@ const DatePickersSectionMessage = UiSchema.TaggedEnum({
   NearDone: {},
   NearOpened: {},
   PickPicked: { date: Schema.String },
-  PopDraftChanged: { value: Schema.NullOr(Schema.String) },
-  PopMonthChanged: { month: Schema.String },
+  PanelChanged: {
+    day: Schema.String,
+    hour: Schema.NullOr(Schema.Finite),
+    minute: Schema.NullOr(Schema.Finite),
+  },
   PopOpenChanged: { open: Schema.Boolean },
   PopValueChanged: { value: Schema.String },
 });
@@ -35,10 +44,9 @@ const DatePickersSectionModel = Schema.Struct({
   nearOpen: Schema.Boolean,
   nearTime: Schema.String,
   pickValue: Schema.NullOr(Schema.String),
-  popDraft: Schema.NullOr(Schema.String),
-  popMonth: Schema.String,
   popOpen: Schema.Boolean,
   popValue: Schema.String,
+  panelValue: Schema.String,
 });
 
 const today = "2027-01-01";
@@ -93,10 +101,9 @@ export const DatePickersSection = Html.component({
     nearOpen: false,
     nearTime: "09:00",
     pickValue: null,
-    popDraft: null,
-    popMonth: "2027-01-01",
     popOpen: false,
     popValue: "2027-01-01",
+    panelValue: "2027-01-01 14:35",
   }),
   update: {
     DateChanged: ($, { date }) => $.evolve({ dateDraft: date }),
@@ -110,9 +117,14 @@ export const DatePickersSection = Html.component({
     NearClosed: ($) => $.evolve({ nearOpen: false }),
     NearDone: ($) => $.evolve({ nearOpen: false }),
     NearOpened: ($) => $.evolve({ nearOpen: true }),
+    PanelChanged: ($, { day, hour, minute }) =>
+      $.evolve({
+        panelValue:
+          hour === null || minute === null
+            ? day
+            : `${day} ${Str.padStart(String(hour), 2, "0")}:${Str.padStart(String(minute), 2, "0")}`,
+      }),
     PickPicked: ($, { date }) => $.evolve({ pickValue: date }),
-    PopDraftChanged: ($, { value }) => $.evolve({ popDraft: value }),
-    PopMonthChanged: ($, { month }) => $.evolve({ popMonth: month }),
     PopOpenChanged: ($, { open }) => $.evolve({ popOpen: open }),
     PopValueChanged: ($, { value }) => $.evolve({ popValue: value }),
   },
@@ -225,24 +237,137 @@ export const DatePickersSection = Html.component({
         )
       ),
       h.section.class("flex flex-col gap-3").children(
-        h.h3.class("m-0 text-base font-semibold").children("Desktop popover"),
+        h.h3.class("m-0 text-base font-semibold").children("Desktop panel"),
         h.p
           .class("m-0 text-sm text-muted-foreground")
           .children(
-            "The calendar popover with month and year menus and the same quick picks."
+            `Last committed: ${model.panelValue}. Typed field, quick picks, calendar with hour and minute columns, month grid from the month name.`
           ),
+        h.div.class("flex flex-wrap gap-4").children(
+          h.div.class("w-[444px] max-w-full").children(
+            DatePanel(h, {
+              key: "gallery-datetime-panel",
+              onEmit: {
+                Cleared: () =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day: "2027-01-01",
+                    hour: null,
+                    minute: null,
+                  }),
+                Committed: ({ day, hour, minute }) =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day,
+                    hour,
+                    minute,
+                  }),
+              },
+              props: {
+                kind: "date-time",
+                picks: duePicks,
+                today: "2026-12-31",
+                seedDay: "2027-01-01",
+                seedTime: "14:35",
+                value: "2027-01-01",
+              },
+            })
+          ),
+          h.div.class("w-[444px] max-w-full").children(
+            DatePanel(h, {
+              key: "gallery-quarter-panel",
+              onEmit: {
+                Cleared: () =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day: "2027-01-01",
+                    hour: null,
+                    minute: null,
+                  }),
+                Committed: ({ day, hour, minute }) =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day,
+                    hour,
+                    minute,
+                  }),
+              },
+              props: {
+                kind: "date-time",
+                picks: duePicks,
+                today: "2026-12-31",
+                seedDay: "2027-01-01",
+                seedTime: "14:45",
+                minuteStep: 15,
+                value: "2027-01-01",
+              },
+            })
+          ),
+          h.div.class("w-[308px] max-w-full").children(
+            DatePanel(h, {
+              key: "gallery-dateonly-panel",
+              onEmit: {
+                Cleared: () =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day: "2027-01-01",
+                    hour: null,
+                    minute: null,
+                  }),
+                Committed: ({ day, hour, minute }) =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day,
+                    hour,
+                    minute,
+                  }),
+              },
+              props: {
+                kind: "date-only",
+                picks: duePicks,
+                today: "2026-12-31",
+                seedDay: "2027-01-01",
+                value: "2027-01-01",
+              },
+            })
+          ),
+          h.div.class("w-[444px] max-w-full").children(
+            DatePanel(h, {
+              key: "gallery-limited-panel",
+              onEmit: {
+                Cleared: () =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day: "2027-01-01",
+                    hour: null,
+                    minute: null,
+                  }),
+                Committed: ({ day, hour, minute }) =>
+                  DatePickersSectionMessage.PanelChanged({
+                    day,
+                    hour,
+                    minute,
+                  }),
+              },
+              props: {
+                kind: "date-time",
+                picks: duePicks,
+                today: "2026-12-31",
+                seedDay: "2027-01-10",
+                seedTime: "14:35",
+                max: "2027-01-31",
+                min: "2027-01-01",
+                value: "2027-01-10",
+              },
+            })
+          )
+        ),
         h.div.class("w-80 max-w-full").children(
           DateRow(h, {
-            draft: model.popDraft,
+            draft: model.popValue,
             id: "gallery-popover-date",
             label: "Due date",
-            month: model.popMonth,
             onChange: (value) =>
               DatePickersSectionMessage.PopValueChanged({ value }),
             onDraftChange: (value) =>
-              DatePickersSectionMessage.PopDraftChanged({ value }),
-            onMonthChange: (month) =>
-              DatePickersSectionMessage.PopMonthChanged({ month }),
+              DatePickersSectionMessage.PanelChanged({
+                day: value ?? "2027-01-01",
+                hour: null,
+                minute: null,
+              }),
             onOpenChange: (open) =>
               DatePickersSectionMessage.PopOpenChanged({ open }),
             open: model.popOpen,

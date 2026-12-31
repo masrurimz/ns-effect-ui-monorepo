@@ -14,14 +14,12 @@ import {
 } from "@ns-effect-ui/shared/kit";
 import { Button } from "@ns-effect-ui/shared/ui/button";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 const FormRowsMessage = UiSchema.TaggedEnum({
   DateChanged: { value: Schema.String },
   DateDraft: { value: Schema.NullOr(Schema.String) },
-  DateMonth: { month: Schema.String },
   DateOpen: { open: Schema.Boolean },
   EmailChanged: { value: Schema.String },
   MoneyChanged: { value: Schema.String },
@@ -36,7 +34,6 @@ const FormRowsMessage = UiSchema.TaggedEnum({
 
 const FormRowsModel = Schema.Struct({
   dateDraft: Schema.NullOr(Schema.String),
-  dateMonth: Schema.String,
   dateOpen: Schema.Boolean,
   dateValue: Schema.String,
   email: Schema.String,
@@ -57,7 +54,6 @@ export const FormRowsSection = Html.component({
 }).make({
   init: () => ({
     dateDraft: null,
-    dateMonth: "2026-12-01",
     dateOpen: false,
     dateValue: "2026-12-31",
     email: "raka@example",
@@ -73,13 +69,10 @@ export const FormRowsSection = Html.component({
     DateChanged: ($, { value }) =>
       $.evolve({
         dateDraft: value === "" ? null : value,
-        dateMonth:
-          value === "" ? $.model.dateMonth : `${Str.slice(value, 0, 7)}-01`,
         dateOpen: false,
         dateValue: value,
       }),
     DateDraft: ($, { value }) => $.evolve({ dateDraft: value }),
-    DateMonth: ($, { month }) => $.evolve({ dateMonth: month }),
     DateOpen: ($, { open }) => {
       let { dateDraft } = $.model;
 
@@ -287,10 +280,8 @@ export const FormRowsSection = Html.component({
                 label: "Due",
                 max: "2027-12-31",
                 min: "2026-01-01",
-                month: model.dateMonth,
                 onChange: (value) => FormRowsMessage.DateChanged({ value }),
                 onDraftChange: (value) => FormRowsMessage.DateDraft({ value }),
-                onMonthChange: (month) => FormRowsMessage.DateMonth({ month }),
                 onOpenChange: (open) => FormRowsMessage.DateOpen({ open }),
                 open: model.dateOpen,
                 optional: true,
@@ -302,12 +293,9 @@ export const FormRowsSection = Html.component({
                 draft: model.dateDraft,
                 id: "gallery-date-empty",
                 label: "Due",
-                month: model.dateMonth,
                 onChange: (value) => FormRowsMessage.DateChanged({ value }),
                 onDraftChange: (value) =>
                   FormRowsMessage.SpecimenChanged({ value: value ?? "" }),
-                onMonthChange: (month) =>
-                  FormRowsMessage.SpecimenChanged({ value: month }),
                 onOpenChange: specimenOpen,
                 open: false,
                 optional: true,
@@ -320,12 +308,9 @@ export const FormRowsSection = Html.component({
                 error: "Pick a day after the start, 12 Nov",
                 id: "gallery-date-wrong",
                 label: "End",
-                month: model.dateMonth,
                 onChange: (value) => FormRowsMessage.DateChanged({ value }),
                 onDraftChange: (value) =>
                   FormRowsMessage.SpecimenChanged({ value: value ?? "" }),
-                onMonthChange: (month) =>
-                  FormRowsMessage.SpecimenChanged({ value: month }),
                 onOpenChange: specimenOpen,
                 open: false,
                 picks: galleryPicks,
@@ -337,12 +322,9 @@ export const FormRowsSection = Html.component({
                 id: "gallery-date-locked",
                 label: "Due",
                 locked: true,
-                month: model.dateMonth,
                 onChange: (value) => FormRowsMessage.SpecimenChanged({ value }),
                 onDraftChange: (value) =>
                   FormRowsMessage.SpecimenChanged({ value: value ?? "" }),
-                onMonthChange: (month) =>
-                  FormRowsMessage.SpecimenChanged({ value: month }),
                 onOpenChange: specimenOpen,
                 open: false,
                 picks: galleryPicks,
@@ -389,14 +371,11 @@ export const FormRowsSection = Html.component({
                     draft: model.dateDraft,
                     id: "gallery-pair-start",
                     label: "Start",
-                    month: model.dateMonth,
                     onChange: (value) => FormRowsMessage.DateChanged({ value }),
                     onDraftChange: (value) =>
                       FormRowsMessage.SpecimenChanged({
                         value: value ?? "",
                       }),
-                    onMonthChange: (month) =>
-                      FormRowsMessage.SpecimenChanged({ value: month }),
                     onOpenChange: specimenOpen,
                     open: false,
                     picks: galleryPicks,
@@ -407,14 +386,11 @@ export const FormRowsSection = Html.component({
                     draft: model.dateDraft,
                     id: "gallery-pair-end",
                     label: "End",
-                    month: model.dateMonth,
                     onChange: (value) => FormRowsMessage.DateChanged({ value }),
                     onDraftChange: (value) =>
                       FormRowsMessage.SpecimenChanged({
                         value: value ?? "",
                       }),
-                    onMonthChange: (month) =>
-                      FormRowsMessage.SpecimenChanged({ value: month }),
                     onOpenChange: specimenOpen,
                     open: false,
                     optional: true,

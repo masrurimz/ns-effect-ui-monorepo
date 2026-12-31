@@ -1,6 +1,6 @@
 import { stageOf } from "@ns-effect-ui/domain";
 import type { Task, UpdateTask } from "@ns-effect-ui/domain";
-import { DateTime, Predicate } from "effect";
+import { Predicate } from "effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { Command, Router } from "effect/ui";
@@ -36,8 +36,6 @@ export {
   TaskDetailMessageSchema,
 } from "./task-detail-schema.ts";
 
-const epochMonth = DateTime.makeUnsafe("1970-01-01T00:00:00Z");
-
 const dueParts = (
   selected: (typeof TaskDetailPropsSchema.Type)["selected"],
   timeZone: string
@@ -45,17 +43,13 @@ const dueParts = (
   if (selected === null) {
     return {
       draftDueAt: null,
-      due: { date: null, month: epochMonth, time: null },
+      due: { date: null, time: null },
     };
   }
 
   return {
     draftDueAt: selected.dueAt ?? null,
-    due: dueDraftForValue(
-      selected.dueAt ?? null,
-      timeZone,
-      DateTime.nowUnsafe()
-    ),
+    due: dueDraftForValue(selected.dueAt ?? null, timeZone),
   };
 };
 
@@ -318,22 +312,19 @@ export const TaskDetail = Html.component({
     },
     DiscardKept: ($) => $.evolve({ discard: null }),
     Leaving: ($, { attempt }) => $.evolve({ discard: attempt }),
-    CommittedDue: ($, { now, timeZone, value }) =>
+    CommittedDue: ($, { timeZone, value }) =>
       $.evolve({
         draftDueAt: value,
-        due: dueDraftForValue(value, timeZone, now),
+        due: dueDraftForValue(value, timeZone),
         dueOpen: false,
       }),
     DueDraftDate: ($, { date }) =>
       $.evolve({
-        due: { date, month: date ?? $.model.due.month, time: $.model.due.time },
+        due: { date, time: $.model.due.time },
       }),
     PickedDueDay: ($) => $.model,
     RevealedNotes: ($) => $.evolve({ notesOpen: true }),
-    DueDraftDateTime: ($, { date, time }) =>
-      $.evolve({ due: { date, month: date, time } }),
-    DueDraftMonth: ($, { month }) =>
-      $.evolve({ due: { ...$.model.due, month } }),
+    DueDraftDateTime: ($, { date, time }) => $.evolve({ due: { date, time } }),
     DueDraftTime: ($, { time }) => $.evolve({ due: { ...$.model.due, time } }),
     RequestedDelete: ($) =>
       $.props.selected === null
@@ -430,7 +421,7 @@ export const TaskDetail = Html.component({
       $.evolve({
         due: open
           ? dueDraftForOpen($.model.draftDueAt, timeZone, now)
-          : dueDraftForValue($.model.draftDueAt, timeZone, now),
+          : dueDraftForValue($.model.draftDueAt, timeZone),
         dueOpen: open,
       }),
   },

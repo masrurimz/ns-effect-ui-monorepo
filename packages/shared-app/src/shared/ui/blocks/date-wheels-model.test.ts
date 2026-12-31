@@ -19,8 +19,124 @@ import {
   pastQuickPicks,
   startQuickPicks,
   withDatePart,
+  parseTypedDateTime,
   yearItems,
 } from "./date-wheels-model.ts";
+
+describe("parseTypedDateTime", () => {
+  const today = "2027-01-01";
+
+  const due = (text: string, baseDay = "2027-01-01") =>
+    parseTypedDateTime(text, {
+      baseDay,
+      missingYear: "next",
+      today,
+      withTime: true,
+    });
+
+  const dateOnly = (text: string, baseDay = "2027-01-01") =>
+    parseTypedDateTime(text, {
+      baseDay,
+      missingYear: "current",
+      today,
+      withTime: false,
+    });
+
+  it("parses a named date with weekday and time", () => {
+    expect(due("Fri 1 Jan 2027, 14:35")).toEqual({
+      day: "2027-01-01",
+      hour: 14,
+      minute: 35,
+    });
+  });
+
+  it("parses ISO and slash dates, slash read as day/month/year", () => {
+    expect(due("2027-01-01 14:35")).toEqual({
+      day: "2027-01-01",
+      hour: 14,
+      minute: 35,
+    });
+    expect(due("1/1/2027")).toEqual({
+      day: "2027-01-01",
+      hour: null,
+      minute: null,
+    });
+    expect(due("31/12/2027")).toEqual({
+      day: "2027-12-31",
+      hour: null,
+      minute: null,
+    });
+  });
+
+  it("keeps the base date for a bare time", () => {
+    expect(due("14:37", "2027-01-02")).toEqual({
+      day: "2027-01-02",
+      hour: 14,
+      minute: 37,
+    });
+  });
+
+  it("rejects a bare time in date-only mode", () => {
+    expect(dateOnly("14:37")).toBeNull();
+  });
+
+  it("resolves a missing year to the next such date for due dates", () => {
+    expect(due("1 Jan, 14:35")).toEqual({
+      day: "2027-01-01",
+      hour: 14,
+      minute: 35,
+    });
+    expect(due("31 Dec, 14:35")).toEqual({
+      day: "2027-12-31",
+      hour: 14,
+      minute: 35,
+    });
+  });
+
+  it("resolves a missing year to the current year for date only", () => {
+    expect(dateOnly("31 Dec")).toEqual({
+      day: "2027-12-31",
+      hour: null,
+      minute: null,
+    });
+  });
+
+  it("rejects impossible dates, bad times and weekday mismatches", () => {
+    expect(due("31 Feb 2027, 14:35")).toBeNull();
+    expect(due("1 Jan 2027, 25:00")).toBeNull();
+    expect(due("Mon 1 Jan 2027, 14:35")).toBeNull();
+    expect(due("tomorrow 14:35")).toBeNull();
+  });
+
+  it("parses without a time, keeping null hour and minute", () => {
+    expect(due("1 Jan 2027")).toEqual({
+      day: "2027-01-01",
+      hour: null,
+      minute: null,
+    });
+  });
+});
+
+describe("minuteItems steps", () => {
+  it("steps minutes by fifteen when asked", () => {
+    expect(Arr.map(minuteItems("09:00", 15), (item) => item.value)).toEqual([
+      "00",
+      "15",
+      "30",
+      "45",
+    ]);
+  });
+
+  it("inserts an off-step minute in order", () => {
+    expect(Arr.map(minuteItems("14:37", 15), (item) => item.value)).toEqual([
+      "00",
+      "15",
+      "30",
+      "37",
+      "45",
+    ]);
+  });
+});
 
 const labelOf = (
   items: readonly WheelItem[],

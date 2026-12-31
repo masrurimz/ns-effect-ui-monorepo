@@ -3,7 +3,6 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import { Command, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Plus } from "lucide";
@@ -120,7 +119,6 @@ export const InvoicesPageNoDeps = Html.component({
     pendingDecision: null,
     picker: {
       issuedDraft: null,
-      issuedMonth: "",
       issuedOpen: false,
       supplierOpen: false,
       supplierQuery: "",
@@ -158,10 +156,6 @@ export const InvoicesPageNoDeps = Html.component({
         picker: {
           ...$.model.picker,
           issuedDraft: value === "" ? null : value,
-          issuedMonth:
-            value === ""
-              ? $.model.picker.issuedMonth
-              : `${Str.slice(value, 0, 7)}-01`,
           issuedOpen: false,
         },
       });
@@ -253,8 +247,6 @@ export const InvoicesPageNoDeps = Html.component({
       }),
     IssuedDraftChanged: ($, { value }) =>
       $.evolve({ picker: { ...$.model.picker, issuedDraft: value } }),
-    IssuedMonthChanged: ($, { month }) =>
-      $.evolve({ picker: { ...$.model.picker, issuedMonth: month } }),
     IssuedOpenChanged: ($, { open }) => {
       if (!open) {
         return $.evolve({
@@ -271,7 +263,6 @@ export const InvoicesPageNoDeps = Html.component({
         picker: {
           ...$.model.picker,
           issuedDraft: current,
-          issuedMonth: `${Str.slice(current, 0, 7)}-01`,
           issuedOpen: true,
         },
       });

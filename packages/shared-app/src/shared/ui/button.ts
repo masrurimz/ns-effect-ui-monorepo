@@ -55,6 +55,7 @@ const sizes = {
     "supports-[corner-shape:squircle]:rounded-action-squircle active:scale-(--press-scale-action) [&_svg]:size-5",
   bar: "h-9 rounded-xl px-3.5 text-sm font-semibold squircle [&_svg]:size-4",
   decision: "h-11 rounded-xl px-3.5 text-[14.5px] leading-5 font-semibold squircle [&_svg]:size-[17px]",
+  month: "h-13 rounded-[14px] px-0 text-sm font-semibold squircle",
   "decision-sm": "h-9 rounded-lg px-3.5 text-[13.5px] leading-5 font-semibold squircle [&_svg]:size-4",
   "filter-trigger": "h-9 rounded-[12px] px-3.5 text-sm font-semibold squircle [&_svg]:size-4",
   "menu-row": "h-[31px] min-h-0 justify-start rounded-[10px] px-2.5 text-[13.5px] leading-5",

@@ -10,12 +10,12 @@ import type { ButtonSize, ButtonVariant } from "#ui/button";
 import { formatIdr, groupDigits } from "../../../shared/lib/idr.ts";
 import {
   ConfirmDialog,
-  dueDraftForValue,
   ListCard,
   ListDecision,
   ListFact,
   ListRow,
   LucideIcon,
+  todayInZone,
 } from "../../../shared/ui/blocks/index.ts";
 import type { ListRowTone } from "../../../shared/ui/blocks/index.ts";
 import { categoryLabel, statusLabel } from "./invoices-parts.ts";
@@ -303,11 +303,7 @@ export const invoicesList = (
     readonly timeZone: string;
   }
 ) => {
-  const today = dueDraftForValue(
-    null,
-    options.timeZone,
-    DateTime.nowUnsafe()
-  ).month;
+  const today = todayInZone(options.timeZone, DateTime.nowUnsafe());
 
   const context: ListContext = {
     phone: options.phone,

@@ -1,44 +1,30 @@
 import { DateTime } from "effect";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
-import { Calendar, DatePicker, Popover, TimeField } from "effect/ui/kit";
+import { Popover } from "effect/ui/kit";
 import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
 
 import { Button } from "#ui/button";
-import {
-  CalendarGrid,
-  CalendarMonthYear,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarRoot,
-} from "#ui/calendar";
-import type { CalendarParts } from "#ui/calendar";
-import {
-  DatePickerControl,
-  DatePickerInput,
-  DatePickerPopup,
-  DatePickerTrigger,
-} from "#ui/date-picker";
 import { PopoverPopup, PopoverPositioner } from "#ui/popover";
-import { TimeFieldInput } from "#ui/time-field";
-import type { TimeFieldParts } from "#ui/time-field";
 
+import { DatePanel } from "./date-panel.ts";
 import { dueQuickPicks } from "./date-wheels-model.ts";
 import type { IsoDate } from "./date-wheels-model.ts";
-import { DateWheelsSheet, QuickPicks } from "./date-wheels.ts";
+import { DateWheelsSheet } from "./date-wheels.ts";
 import { FormRowFrame } from "./form/form-row.ts";
 import {
   commitDueDraft,
   defaultDue,
   draftDateFromText,
   draftTimeFromText,
+  todayInZone,
   wallDateUtc,
 } from "./picker-due.ts";
-import { PickerRowMessage, pickerRowMessageId } from "./picker-surface.ts";
+import { PickerRowMessage } from "./picker-surface.ts";
 import type { PickerRowOptions, PickerSurfaceKind } from "./picker-surface.ts";
 
 export interface PickerDateTimeOptions<Msg> extends PickerRowOptions<Msg> {
   readonly draftDate: DateTime.Utc | null;
-  readonly draftMonth: DateTime.Utc;
   readonly draftTime: TimeOfDayType | null;
   readonly edgeToEdge?: boolean | undefined;
   /** Opens the panel beside this element instead of drawing a field of its own. */
@@ -47,11 +33,11 @@ export interface PickerDateTimeOptions<Msg> extends PickerRowOptions<Msg> {
   readonly insetBottom?: number | undefined;
   readonly label: string;
   readonly locale?: string | undefined;
+  readonly minuteStep?: number | undefined;
   readonly onCommit: (value: DateTime.Utc | null) => Msg;
   readonly onDayPicked?: (() => Msg) | undefined;
   readonly onDraftDate: (date: DateTime.Utc | null) => Msg;
   readonly onDraftDateTime: (date: DateTime.Utc, time: TimeOfDayType) => Msg;
-  readonly onDraftMonth: (month: DateTime.Utc) => Msg;
   readonly onDraftTime: (time: TimeOfDayType | null) => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
   readonly open: boolean;
@@ -62,13 +48,19 @@ export interface PickerDateTimeOptions<Msg> extends PickerRowOptions<Msg> {
 
 const ignoreSettled = (): undefined => undefined;
 
+const wallTimeText = (value: DateTime.Utc, timeZone: string): string => {
+  const zoned = DateTime.setZoneNamedUnsafe(value, timeZone);
+
+  return `${Str.padStart(String(DateTime.getPart(zoned, "hour")), 2, "0")}:${Str.padStart(String(DateTime.getPart(zoned, "minute")), 2, "0")}`;
+};
+
 export const PickerDateTime = <Msg>(
   h: Html.H<Msg>,
   options: PickerDateTimeOptions<Msg>
 ) => {
   const now = DateTime.nowUnsafe();
 
-  const today = wallDateUtc(DateTime.setZoneNamedUnsafe(now, options.timeZone));
+  const today = todayInZone(options.timeZone, now);
 
   const todayIso: IsoDate = DateTime.formatIsoDateUtc(today);
 
@@ -80,106 +72,7 @@ export const PickerDateTime = <Msg>(
 
   const effectiveTime = options.draftTime ?? fallback.time;
 
-  const popoverFooter = h.div
-    .class("mt-1 flex flex-row items-center justify-end gap-2")
-    .children(
-      ...(options.value === null
-        ? []
-        : [
-            Button(h, {
-              onPress: options.onCommit(null),
-              size: "touch",
-              variant: "ghost",
-            })
-              .attr("aria-label", `${options.label} Clear`)
-              .children("Clear date"),
-          ]),
-      Button(h, {
-        onPress: options.onOpenChange(false),
-        size: "touch",
-        variant: "secondary",
-      })
-        .attr("aria-label", `${options.label} Cancel`)
-        .children("Cancel"),
-      Button(h, {
-        onPress: options.onCommit(
-          commitDueDraft(effectiveDate, effectiveTime, options.timeZone)
-        ),
-        size: "touch",
-        variant: "default",
-      })
-        .attr("aria-label", `${options.label} Done`)
-        .children("Done")
-    );
-
-  const calendarFor = (parts: CalendarParts) =>
-    CalendarRoot(h, parts, {
-      class: "w-full",
-      variant: "ghost",
-    }).children(
-      h.div.class("flex min-h-9 flex-wrap items-center gap-1 ps-2").children(
-        CalendarMonthYear(h, parts, {
-          month: options.draftMonth,
-          locale: options.locale,
-          onMonth: (month) => options.onDraftMonth(month),
-        }),
-        h.div
-          .class("ms-auto flex flex-row items-center")
-          .children(
-            CalendarPrevious(h, parts, { size: "sm" }),
-            CalendarNext(h, parts, { size: "sm" })
-          )
-      ),
-      CalendarGrid(h, parts, { class: "mx-auto" })
-    );
-
-  const timeRow = (timeParts: TimeFieldParts) =>
-    h.div.class("flex flex-col gap-1.5").children(
-      h.label
-        .attr("for", `${options.id ?? "due-date"}-time`)
-        .class("text-sm leading-snug font-semibold text-foreground")
-        .children("Due time"),
-      TimeFieldInput(h, timeParts, { size: "touch" })
-        .id(`${options.id ?? "due-date"}-time`)
-        .on("input", ({ value }) => {
-          const time = draftTimeFromText(value);
-
-          return time === null ? undefined : options.onDraftTime(time);
-        })
-    );
-
-  const panel = (calendarParts: CalendarParts, timeParts: TimeFieldParts) =>
-    h.div.class("flex flex-col gap-4").children(
-      QuickPicks(h, {
-        picks,
-        value: DateTime.formatIsoDateUtc(effectiveDate),
-        onPicked: (date) => options.onDraftDate(draftDateFromText(date)),
-        size: "sm",
-      }),
-      calendarFor(calendarParts),
-      timeRow(timeParts),
-      popoverFooter
-    );
-
-  const withTimeField = (calendarParts: CalendarParts) =>
-    TimeField(h, {
-      onEmit: {
-        Committed: ({ time }) => options.onDraftTime(time),
-      },
-      props: {
-        locale: options.locale,
-        value: effectiveTime,
-      },
-      view: (timeParts) => panel(calendarParts, timeParts),
-    });
-
   const { anchorId } = options;
-
-  const duePlaceholder = options.value === null ? "No due date" : undefined;
-
-  const row = options.look === "row";
-
-  const messageId = pickerRowMessageId(options.id);
 
   const rowMessage = PickerRowMessage(h, {
     error: options.error,
@@ -187,20 +80,51 @@ export const PickerDateTime = <Msg>(
     id: options.id,
   });
 
-  const nestedPanel = Calendar(h, {
-    onEmit: {
-      Picked: ({ date }) => options.onDraftDate(date),
-      RequestedMonth: ({ month }) => options.onDraftMonth(month),
-    },
-    props: {
-      locale: options.locale,
-      month: options.draftMonth,
-      today,
-      value: options.draftDate,
-      disabled: row && options.locked === true ? true : undefined,
-    },
-    view: (calendarParts) => withTimeField(calendarParts),
-  });
+  const row = options.look === "row";
+
+  const panel = () =>
+    DatePanel(h, {
+      key: `${options.id ?? "due-date"}-date-panel`,
+      onEmit: {
+        Cleared: () => options.onCommit(null),
+        Committed: ({ day, hour, minute }) => {
+          const date = draftDateFromText(day);
+
+          if (date === null) {
+            return options.onOpenChange(false);
+          }
+
+          const time =
+            hour === null || minute === null
+              ? effectiveTime
+              : draftTimeFromText(
+                  `${Str.padStart(String(hour), 2, "0")}:${Str.padStart(String(minute), 2, "0")}`
+                );
+
+          return options.onCommit(
+            commitDueDraft(date, time ?? effectiveTime, options.timeZone)
+          );
+        },
+      },
+      props: {
+        kind: "date-time",
+        locale: options.locale,
+        picks,
+        today: todayIso,
+        seedDay: DateTime.formatIsoDateUtc(effectiveDate),
+        seedTime: String(effectiveTime),
+        value:
+          options.value === null
+            ? null
+            : DateTime.formatIsoDateUtc(
+                wallDateUtc(
+                  DateTime.setZoneNamedUnsafe(options.value, options.timeZone)
+                )
+              ),
+        minuteStep: options.minuteStep,
+        clearLabel: "No due date",
+      },
+    });
 
   if (options.surface === "popover" && anchorId !== undefined) {
     return Popover(h, {
@@ -213,109 +137,92 @@ export const PickerDateTime = <Msg>(
       props: {
         align: "end",
         anchor: anchorId,
+        collisionAvoidance: { fallbackAxisSide: "end", side: "flip" },
+        collisionPadding: 16,
         open: options.open,
+        side: "bottom",
         sideOffset: 8,
       },
       view: (popover) =>
-        h.div
-          .class("contents")
-          .children(
-            popover
-              .portal(h.div)
-              ?.children(
-                PopoverPositioner(h, popover).children(
-                  PopoverPopup(h, popover, { size: "calendar" })
-                    .attr("aria-label", "Choose due date")
-                    .children(nestedPanel)
-                )
-              )
-          ),
+        h.div.class("contents").children(
+          popover.portal(h.div)?.children(
+            PopoverPositioner(h, popover).children(
+              PopoverPopup(h, popover, {
+                size: "date",
+              })
+                .attr("aria-label", "Choose due date")
+                .children(panel())
+            )
+          )
+        ),
     });
   }
 
   if (options.surface === "popover") {
     const fieldId = `${options.id ?? "due-date"}-field`;
-    const inputId = `${fieldId}-input`;
 
-    return DatePicker(h, {
+    const displayText =
+      options.value === null
+        ? "No due date"
+        : `${DateTime.formatIsoDateUtc(
+            wallDateUtc(
+              DateTime.setZoneNamedUnsafe(options.value, options.timeZone)
+            )
+          )} ${wallTimeText(options.value, options.timeZone)}`;
+
+    const triggerButton = () =>
+      Button(h, {
+        onPress: options.onOpenChange(true),
+        props: { disabled: row && options.locked === true },
+        size: "touch-field",
+        variant: "outline",
+      })
+        .attr("aria-haspopup", "dialog")
+        .attr("aria-expanded", options.open ? "true" : "false")
+        .attr("aria-label", `${options.label} ${displayText}`)
+        .children(displayText);
+
+    return Popover(h, {
+      key: `${fieldId}-popover`,
       onEmit: {
-        Picked: ({ date }) => options.onDraftDate(date),
-        RequestedClose: ({ reason }) =>
-          reason === "day-press"
-            ? (options.onDayPicked?.() ?? options.onOpenChange(false))
-            : options.onOpenChange(false),
-        RequestedMonth: ({ month }) => options.onDraftMonth(month),
+        RequestedClose: () => options.onOpenChange(false),
         RequestedOpen: () => options.onOpenChange(true),
+        Settled: ignoreSettled,
       },
       props: {
-        align: "start",
+        align: "end",
         anchor: fieldId,
         collisionAvoidance: { fallbackAxisSide: "end", side: "flip" },
         collisionPadding: 16,
-        locale: options.locale,
-        month: options.draftMonth,
         open: options.open,
-        side: "inline-end",
-        sideOffset: 6,
-        today,
-        topLayer: true,
-        value: options.draftDate,
-        disabled: row && options.locked === true ? true : undefined,
+        side: "bottom",
+        sideOffset: 8,
       },
-      view: (datePicker) => {
-        const control = DatePickerControl(h, { class: "w-full" }).children(
-          DatePickerInput(h, datePicker, { size: row ? "row" : "touch" })
-            .id(inputId)
-            .attr(
-              "aria-describedby",
-              row && (options.error !== undefined || options.help !== undefined)
-                ? messageId
-                : undefined
-            )
-            .attr(
-              "aria-invalid",
-              row && options.error !== undefined ? "true" : undefined
-            )
-            .attr("placeholder", duePlaceholder ?? datePicker.pattern)
-            .on("focus", options.onOpenChange(true))
-            .on("input", ({ value }) => {
-              const date = draftDateFromText(value);
-
-              return date === null ? undefined : options.onDraftDate(date);
-            }),
-          DatePickerTrigger(h, datePicker, {
-            class: "end-1.5 size-7",
-          }).attr("aria-label", `${options.label} calendar`),
-          DatePickerPopup(h, datePicker, { class: "flex-col" })
-            .attr("aria-label", "Choose due date")
-            .children(withTimeField(datePicker))
-        );
-
-        const label = h.label
-          .attr("for", inputId)
-          .class(
-            row
-              ? "text-rowlabel text-muted-foreground group-has-[:focus-visible]/row:text-brand"
-              : "mb-1.5 text-sm leading-snug font-semibold text-foreground"
-          )
-          .children(options.label);
-
-        const header = row
-          ? FormRowFrame(h, {
-              label,
-              control,
+      view: (popover) =>
+        h.div
+          .id(fieldId)
+          .class("flex flex-col")
+          .children(
+            FormRowFrame(h, {
+              label: h.span
+                .class("text-sm font-semibold")
+                .children(options.label),
+              control: popover.trigger({ element: triggerButton() }),
               leading: options.leading,
               message: rowMessage ?? undefined,
               invalid: options.error !== undefined,
               locked: options.locked ?? false,
-            })
-          : label;
-
-        return h.div
-          .id(fieldId)
-          .class("flex flex-col")
-          .children(header, row ? null : control);
-      },
+            }),
+            popover.portal(h.div)?.children(
+              PopoverPositioner(h, popover).children(
+                PopoverPopup(h, popover, {
+                  size: "date",
+                })
+                  .attr("aria-label", "Choose due date")
+                  .children(panel())
+              )
+            )
+          ),
     });
   }
 

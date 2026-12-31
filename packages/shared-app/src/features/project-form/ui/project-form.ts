@@ -15,7 +15,6 @@ import {
   compactInputFor,
   DateRow,
   DiscardDialog,
-  dueDraftForValue,
   endQuickPicks,
   FormActions,
   FormActionsSpacer,
@@ -30,6 +29,7 @@ import {
   pickerSurface,
   startQuickPicks,
   TextRow,
+  todayInZone,
 } from "../../../shared/ui/blocks/index.ts";
 
 export const ProjectDraftSchema = Schema.Struct({
@@ -79,7 +79,6 @@ const DateFieldSchema = Schema.Literals(["endsOn", "startsOn"]);
 
 const DatePickerSchema = Schema.Struct({
   draft: Schema.NullOr(Schema.String),
-  month: Schema.String,
   open: Schema.Boolean,
 });
 
@@ -93,7 +92,6 @@ const ProjectFormMessageSchema = UiSchema.TaggedEnum({
     name: DateFieldSchema,
     value: Schema.NullOr(Schema.String),
   },
-  DateMonthChanged: { month: Schema.String, name: DateFieldSchema },
   DateOpened: { name: DateFieldSchema, open: Schema.Boolean },
   DatePicked: { name: DateFieldSchema, value: Schema.String },
   DiscardConfirmed: {},
@@ -112,11 +110,8 @@ const ProjectFormEventsSchema = UiSchema.TaggedEnum({
 const dateOrNull = (value: string): string | null =>
   value === "" ? null : value;
 
-const monthOf = (value: string): string => `${Str.slice(value, 0, 7)}-01`;
-
-const datePickerInit = (value: string | null): DatePicker => ({
+const datePickerInit = (): DatePicker => ({
   draft: null,
-  month: value === null || value === "" ? "" : monthOf(value),
   open: false,
 });
 
@@ -191,7 +186,7 @@ export const ProjectForm = Html.component({
     budget: draft.budget,
     dirty: false,
     discardOpen: false,
-    endPicker: datePickerInit(draft.endsOn),
+    endPicker: datePickerInit(),
     form: ProjectValidation.init({
       endsOn: draft.endsOn ?? "",
       name: draft.name,
@@ -201,7 +196,7 @@ export const ProjectForm = Html.component({
     hue: draft.hue,
     leaving: null,
     noteOpen: draft.note !== "",
-    startPicker: datePickerInit(draft.startsOn),
+    startPicker: datePickerInit(),
   }),
   subscriptions: ({ model, props }) =>
     model.dirty && !props.saving
@@ -247,10 +242,6 @@ export const ProjectForm = Html.component({
         : $.evolve({
             startPicker: { ...$.model.startPicker, draft: value },
           }),
-    DateMonthChanged: ($, { month, name }) =>
-      name === "endsOn"
-        ? $.evolve({ endPicker: { ...$.model.endPicker, month } })
-        : $.evolve({ startPicker: { ...$.model.startPicker, month } }),
     DateOpened: ($, { name, open }) => {
       const current = fieldValues($.model.form)[name];
 
@@ -258,11 +249,7 @@ export const ProjectForm = Html.component({
         name === "endsOn" ? $.model.endPicker : $.model.startPicker;
 
       const next: DatePicker = open
-        ? {
-            draft: current === "" ? null : current,
-            month: current === "" ? picker.month : monthOf(current),
-            open,
-          }
+        ? { draft: current === "" ? null : current, open }
         : { ...picker, open };
 
       return name === "endsOn"
@@ -272,12 +259,8 @@ export const ProjectForm = Html.component({
     DatePicked: ($, { name, value }) => {
       const form = ProjectValidation.change($.model.form, name, value);
 
-      const picker =
-        name === "endsOn" ? $.model.endPicker : $.model.startPicker;
-
       const next: DatePicker = {
         draft: value === "" ? null : value,
-        month: value === "" ? picker.month : monthOf(value),
         open: false,
       };
 
@@ -353,7 +336,7 @@ export const ProjectForm = Html.component({
     const placement = formPlacementFor(device);
 
     const today = DateTime.formatIsoDateUtc(
-      dueDraftForValue(null, device.timeZone, DateTime.nowUnsafe()).month
+      todayInZone(device.timeZone, DateTime.nowUnsafe())
     );
 
     const errorOf = (name: typeof FieldNameSchema.Type) => {
@@ -370,13 +353,10 @@ export const ProjectForm = Html.component({
         error: errorOf(name),
         id: `project-${name}`,
         label,
-        month: picker.month,
         onChange: (value) =>
           ProjectFormMessageSchema.DatePicked({ name, value }),
         onDraftChange: (value) =>
           ProjectFormMessageSchema.DateDraftChanged({ name, value }),
-        onMonthChange: (month) =>
-          ProjectFormMessageSchema.DateMonthChanged({ month, name }),
         onOpenChange: (open) =>
           ProjectFormMessageSchema.DateOpened({ name, open }),
         open: picker.open,

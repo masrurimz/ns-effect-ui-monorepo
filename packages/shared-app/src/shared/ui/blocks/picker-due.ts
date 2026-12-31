@@ -7,7 +7,6 @@ import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
 
 export interface DueDraft {
   readonly date: DateTime.Utc | null;
-  readonly month: DateTime.Utc;
   readonly time: TimeOfDayType | null;
 }
 
@@ -70,27 +69,24 @@ export const draftDateFromText = (text: string): DateTime.Utc | null => {
 
 export const dueDraftForValue = (
   value: DateTime.Utc | null,
-  timeZone: string,
-  now: DateTime.Utc
+  timeZone: string
 ): DueDraft => {
   if (value === null) {
-    return {
-      date: null,
-      month: wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone)),
-      time: null,
-    };
+    return { date: null, time: null };
   }
 
   const source = DateTime.setZoneNamedUnsafe(value, timeZone);
 
-  const date = wallDateUtc(source);
-
   return {
-    date,
-    month: date,
+    date: wallDateUtc(source),
     time: wallTimeOfDay(source),
   };
 };
+
+export const todayInZone = (
+  timeZone: string,
+  now: DateTime.Utc
+): DateTime.Utc => wallDateUtc(DateTime.setZoneNamedUnsafe(now, timeZone));
 
 const addWallDays = (date: DateTime.Utc, days: number): DateTime.Utc =>
   DateTime.makeUnsafe(date.epochMilliseconds + days * 86_400_000);
@@ -123,10 +119,10 @@ export const dueDraftForOpen = (
   if (value === null) {
     const seeded = defaultDue(timeZone, now);
 
-    return { date: seeded.date, month: seeded.date, time: seeded.time };
+    return { date: seeded.date, time: seeded.time };
   }
 
-  return dueDraftForValue(value, timeZone, now);
+  return dueDraftForValue(value, timeZone);
 };
 
 export const commitDueDraft = (

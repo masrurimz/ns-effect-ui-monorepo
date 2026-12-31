@@ -2,25 +2,19 @@ import { DateTime } from "effect";
 import * as Str from "effect/String";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { Calendar, Field, Popover } from "effect/ui/kit";
+import { Field, Popover } from "effect/ui/kit";
 import { Calendar as CalendarIcon, X } from "lucide";
 
 import { Button } from "#ui/button";
-import {
-  CalendarGrid,
-  CalendarMonthYear,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarRoot,
-} from "#ui/calendar";
 import { FieldDescription, FieldError, FieldLabel } from "#ui/field";
 import { PopoverPopup, PopoverPositioner } from "#ui/popover";
 
+import { DatePanel } from "../date-panel.ts";
 import { clampDate } from "../date-wheels-model.ts";
 import type { IsoDate, QuickPick } from "../date-wheels-model.ts";
-import { DateWheelsSheet, QuickPicks } from "../date-wheels.ts";
+import { DateWheelsSheet } from "../date-wheels.ts";
 import { LucideIcon } from "../lucide-icon.ts";
-import { draftDateFromText, dueDraftForValue } from "../picker-due.ts";
+import { draftDateFromText, todayInZone } from "../picker-due.ts";
 import type { PickerSurfaceKind } from "../picker-surface.ts";
 import { FormRowFrame, FormRowLabel, FormRowMessage } from "./form-row.ts";
 import type { FormRowSize } from "./form-row.ts";
@@ -34,9 +28,6 @@ export interface DateRowOptions<Msg> {
   readonly surface: PickerSurfaceKind;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => Msg;
-  /** The calendar month to show, as `YYYY-MM-01`. */
-  readonly month: string;
-  readonly onMonthChange: (month: string) => Msg;
   /** The sheet's uncommitted pick, as `YYYY-MM-DD`. */
   readonly draft: string | null;
   readonly onDraftChange: (value: string | null) => Msg;
@@ -98,7 +89,7 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
     options.draft === null ? null : draftDateFromText(options.draft);
 
   const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
-  const today = dueDraftForValue(null, timeZone, DateTime.nowUnsafe()).month;
+  const today = todayInZone(timeZone, DateTime.nowUnsafe());
   const todayText = isoDate(today);
 
   const clampedToday: IsoDate = clampDate(todayText, {
@@ -106,22 +97,10 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
     min: options.min,
   });
 
-  const monthDate =
-    draftDateFromText(options.month) ??
-    valueDate ??
-    draftDateFromText(clampedToday) ??
-    today;
-
   const sheetDate: IsoDate =
     (draftDate === null ? undefined : isoDate(draftDate)) ??
     (valueDate === null ? undefined : isoDate(valueDate)) ??
     clampedToday;
-
-  const minDate =
-    options.min === undefined ? undefined : draftDateFromText(options.min);
-
-  const maxDate =
-    options.max === undefined ? undefined : draftDateFromText(options.max);
 
   const display =
     options.value === ""
@@ -196,49 +175,6 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
             })
           );
 
-      const calendarFor = (picked: {
-        readonly onPicked: (value: string) => Msg;
-        readonly value: DateTime.Utc | null;
-      }) =>
-        Calendar(h, {
-          key: `${options.id}-calendar`,
-          onEmit: {
-            Picked: ({ date }) => picked.onPicked(isoDate(date)),
-            RequestedMonth: ({ month }) =>
-              options.onMonthChange(isoDate(month)),
-          },
-          props: {
-            locale: options.locale,
-            max: maxDate ?? undefined,
-            min: minDate ?? undefined,
-            month: monthDate,
-            today,
-            value: picked.value,
-          },
-          view: (calendar) =>
-            CalendarRoot(h, calendar, {
-              class: "w-74",
-              variant: "ghost",
-            }).children(
-              h.div
-                .class("flex min-h-9 flex-wrap items-center gap-1 ps-2")
-                .children(
-                  CalendarMonthYear(h, calendar, {
-                    locale: options.locale,
-                    month: monthDate,
-                    onMonth: (month) => options.onMonthChange(isoDate(month)),
-                  }),
-                  h.div
-                    .class("ms-auto flex flex-row items-center")
-                    .children(
-                      CalendarPrevious(h, calendar, { size: "touch" }),
-                      CalendarNext(h, calendar, { size: "touch" })
-                    )
-                ),
-              CalendarGrid(h, calendar, { class: "mx-auto" })
-            ),
-        });
-
       const triggerButton = (onPress?: Msg) =>
         field
           .control(
@@ -292,30 +228,47 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
           RequestedOpen: () => options.onOpenChange(true),
           Settled: ignoreSettled,
         },
-        props: { align: "start", open: options.open, sideOffset: 8 },
+        props: {
+          align: "end",
+          collisionAvoidance: { fallbackAxisSide: "end", side: "flip" },
+          collisionPadding: 16,
+          open: options.open,
+          side: "bottom",
+          sideOffset: 8,
+        },
         view: (popover) =>
           frameFor(
             h.div.class("min-w-0").children(
               popover.trigger({ element: triggerButton() }),
               popover.portal(h.div)?.children(
                 PopoverPositioner(h, popover).children(
-                  PopoverPopup(h, popover, { size: "auto" })
+                  PopoverPopup(h, popover, {
+                    size: "date-narrow",
+                  })
                     .attr("aria-label", `Choose ${options.label}`)
                     .children(
-                      h.div.class("flex flex-col gap-2").children(
-                        QuickPicks(h, {
+                      DatePanel(h, {
+                        key: `${options.id}-date-panel`,
+                        onEmit: {
+                          Cleared: () => options.onChange(""),
+                          Committed: ({ day }) => options.onChange(day),
+                        },
+                        props: {
+                          kind: "date-only",
+                          seedDay:
+                            valueDate === null
+                              ? clampedToday
+                              : isoDate(valueDate),
+                          value: options.value === "" ? null : options.value,
                           max: options.max,
                           min: options.min,
-                          onPicked: (date) => options.onChange(date),
+                          clearLabel:
+                            options.optional === true ? "Clear" : undefined,
+                          locale: options.locale,
+                          today: isoDate(today),
                           picks: options.picks,
-                          size: "sm",
-                          value: valueDate === null ? null : isoDate(valueDate),
-                        }),
-                        calendarFor({
-                          onPicked: options.onChange,
-                          value: valueDate,
-                        })
-                      )
+                        },
+                      })
                     )
                 )
               )

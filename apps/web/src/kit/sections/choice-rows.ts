@@ -275,7 +275,6 @@ export const ChoiceRowsSection = Html.component({
             children: [
               PickerDateTime(h, {
                 draftDate: dueDate,
-                draftMonth: dueDate,
                 draftTime: TimeOfDay.make("09:00"),
                 id: "due-row",
                 label: "Due",
@@ -283,7 +282,6 @@ export const ChoiceRowsSection = Html.component({
                 onCommit: ignored,
                 onDraftDate: ignored,
                 onDraftDateTime: ignored,
-                onDraftMonth: ignored,
                 onDraftTime: ignored,
                 onOpenChange: ignored,
                 open: false,

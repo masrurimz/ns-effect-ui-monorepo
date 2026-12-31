@@ -463,13 +463,10 @@ it.effect("picking a day in the due picker keeps the pick", () =>
 
     yield* play.click(HtmlLocator.role("radio", { name: /Pick|Dec/u }));
     yield* play.click(
-      Locator.inside(
-        Locator.attr("aria-label", "Choose due date"),
-        Locator.text("25")
-      )
+      HtmlLocator.role("button", { name: /December 25, 2026/u })
     );
     yield* play.expect(Locator.attr("aria-label", "Choose due date")).toExist();
-    yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Done" }));
     yield* play
       .expect(HtmlLocator.role("radio", { name: /25/u }))
       .toHaveAttribute("aria-checked", "true");
