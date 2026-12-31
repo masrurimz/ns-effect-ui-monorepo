@@ -47,3 +47,5 @@ Round 2 is `bun forms/round-2.ts <path to ns-effect-ui>`. It writes `forms/round
 - `7-form-types.png`: long form in sections, check and send, lines with a total, pick one thing.
 
 Round 13, `bun forms/round-3.ts`: big first value plus one card of labelled fields, three mixes, every form, tablet and desktop.
+
+Round 14, `bun forms/round-4.ts`: approved direction A with the floating button, every field state, whole-form states, four system looks.
