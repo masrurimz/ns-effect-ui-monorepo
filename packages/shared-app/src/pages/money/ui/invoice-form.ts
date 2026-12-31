@@ -11,7 +11,7 @@ import {
   AddRowButton,
   ChoiceRow,
   compactInputFor,
-  DateRow,
+  DatePicker,
   DiscardDialog,
   FormActions,
   FormActionsSpacer,
@@ -204,7 +204,7 @@ export const InvoiceForm = (
                   value:
                     fields.category.value === "" ? null : fields.category.value,
                 }),
-                DateRow(h, {
+                DatePicker(h, {
                   draft: model.picker.issuedDraft,
                   error: fieldError(fields.issuedOn),
                   id: "invoice-issued-on-input",
@@ -220,6 +220,7 @@ export const InvoiceForm = (
                     InvoicesPageMessageSchema.IssuedOpenChanged({ open }),
                   open: model.picker.issuedOpen,
                   picks: pastQuickPicks(today),
+                  precision: "day",
                   surface,
                   value: issuedOn,
                 }),

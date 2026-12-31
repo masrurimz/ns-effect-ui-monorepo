@@ -19,7 +19,7 @@ export const wallDateUtc = (zoned: DateTime.Zoned): DateTime.Utc =>
     `${DateTime.getPart(zoned, "year")}-${pad2(DateTime.getPart(zoned, "month"))}-${pad2(DateTime.getPart(zoned, "day"))}T00:00:00Z`
   );
 
-const wallTimeOfDay = (zoned: DateTime.Zoned): TimeOfDayType =>
+export const wallTimeOfDay = (zoned: DateTime.Zoned): TimeOfDayType =>
   TimeOfDay.make(
     `${pad2(DateTime.getPart(zoned, "hour"))}:${pad2(DateTime.getPart(zoned, "minute"))}`
   );

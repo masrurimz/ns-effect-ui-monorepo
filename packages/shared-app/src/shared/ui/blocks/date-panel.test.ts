@@ -25,7 +25,7 @@ const PanelModel = Schema.Struct({
 });
 
 const makeFixture = (props: {
-  readonly kind: "date-time" | "date-only";
+  readonly kind: "date-time" | "date-only" | "month-only";
   readonly seedDay: string;
   readonly seedTime?: string;
   readonly value: string | null;
@@ -328,6 +328,106 @@ it.effect("typing is left alone and Tomorrow lights for 1 January", () =>
     yield* play
       .expect(Locator.attr("id", "panel-log"))
       .toHaveText(/last:2027-01-02 14:35/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect(
+  "month-only: one click on a month grid button saves the month and closes",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(
+        makeFixture({
+          kind: "month-only",
+          seedDay: "2027-01-01",
+          value: "2027-01-01",
+        }),
+        {}
+      );
+
+      yield* play
+        .expect(HtmlLocator.role("textbox", { name: "Month" }))
+        .toHaveValue("Jan 2027");
+
+      yield* play.click(HtmlLocator.role("button", { name: "Feb" }));
+
+      yield* play
+        .expect(Locator.attr("id", "panel-log"))
+        .toHaveText(/commits:1\|/u);
+      yield* play
+        .expect(Locator.attr("id", "panel-log"))
+        .toHaveText(/last:2027-02-01 -:-/u);
+    }).pipe(Effect.provide(services))
+);
+
+it.effect("month-only: typing Feb 2028 and Enter saves the month", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(
+      makeFixture({
+        kind: "month-only",
+        seedDay: "2027-01-01",
+        value: "2027-01-01",
+      }),
+      {}
+    );
+
+    yield* play.type(
+      HtmlLocator.role("textbox", { name: "Month" }),
+      "Feb 2028"
+    );
+    yield* play.keydown(
+      HtmlLocator.role("textbox", { name: "Month" }),
+      "Enter"
+    );
+
+    yield* play
+      .expect(Locator.attr("id", "panel-log"))
+      .toHaveText(/last:2028-02-01 -:-/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("month-only: typing 2028-02 and Enter saves the month", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(
+      makeFixture({
+        kind: "month-only",
+        seedDay: "2027-01-01",
+        value: "2027-01-01",
+      }),
+      {}
+    );
+
+    yield* play.type(HtmlLocator.role("textbox", { name: "Month" }), "2028-02");
+    yield* play.keydown(
+      HtmlLocator.role("textbox", { name: "Month" }),
+      "Enter"
+    );
+
+    yield* play
+      .expect(Locator.attr("id", "panel-log"))
+      .toHaveText(/last:2028-02-01 -:-/u);
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("month-only: typing 02/2028 and Enter saves the month", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(
+      makeFixture({
+        kind: "month-only",
+        seedDay: "2027-01-01",
+        value: "2027-01-01",
+      }),
+      {}
+    );
+
+    yield* play.type(HtmlLocator.role("textbox", { name: "Month" }), "02/2028");
+    yield* play.keydown(
+      HtmlLocator.role("textbox", { name: "Month" }),
+      "Enter"
+    );
+
+    yield* play
+      .expect(Locator.attr("id", "panel-log"))
+      .toHaveText(/last:2028-02-01 -:-/u);
   }).pipe(Effect.provide(services))
 );
 

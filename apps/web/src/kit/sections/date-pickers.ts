@@ -1,90 +1,48 @@
 import {
-  DatePanel,
-  DateRow,
-  DateWheelsSheet,
-  QuickPicks,
+  DatePicker,
+  DatePickerMinuteDraft,
+  pickerSurface,
 } from "@ns-effect-ui/shared/kit";
 import { Button } from "@ns-effect-ui/shared/ui/button";
-import { Wheel, WheelGroup } from "@ns-effect-ui/shared/ui/wheel";
-import type { WheelItem } from "@ns-effect-ui/shared/ui/wheel";
-import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
+import { DateTime } from "effect";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import type { View } from "effect/ui";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { TimeOfDay } from "effect/ui/kit";
 
 const DatePickersSectionMessage = UiSchema.TaggedEnum({
-  DateChanged: { date: Schema.String },
-  DateClosed: {},
-  DateDone: {},
-  DateOpened: {},
-  DayPicked: { value: Schema.String },
-  MonthPicked: { value: Schema.String },
-  NearChanged: { date: Schema.String, time: Schema.String },
-  NearClosed: {},
-  NearDone: {},
-  NearOpened: {},
-  PickPicked: { date: Schema.String },
-  PanelChanged: {
-    day: Schema.String,
-    hour: Schema.NullOr(Schema.Finite),
-    minute: Schema.NullOr(Schema.Finite),
-  },
-  PopOpenChanged: { open: Schema.Boolean },
-  PopValueChanged: { value: Schema.String },
+  DayChanged: { value: Schema.String },
+  DayDrafted: { draft: Schema.NullOr(Schema.String) },
+  MinuteChanged: { value: Schema.NullOr(Schema.DateTimeUtc) },
+  MinuteDrafted: { draft: DatePickerMinuteDraft },
+  MonthChanged: { value: Schema.String },
+  MonthDrafted: { draft: Schema.NullOr(Schema.String) },
+  Opened: { id: Schema.String, open: Schema.Boolean },
+  SurfaceToggled: {},
 });
 
 const DatePickersSectionModel = Schema.Struct({
-  dateDraft: Schema.String,
-  dateOpen: Schema.Boolean,
-  dayValue: Schema.String,
-  monthValue: Schema.String,
-  nearDate: Schema.String,
-  nearOpen: Schema.Boolean,
-  nearTime: Schema.String,
-  pickValue: Schema.NullOr(Schema.String),
-  popOpen: Schema.Boolean,
-  popValue: Schema.String,
-  panelValue: Schema.String,
+  day: Schema.String,
+  dayDraft: Schema.NullOr(Schema.String),
+  minute: Schema.NullOr(Schema.DateTimeUtc),
+  minuteDraft: DatePickerMinuteDraft,
+  month: Schema.String,
+  monthDraft: Schema.NullOr(Schema.String),
+  openId: Schema.String,
+  phone: Schema.Boolean,
 });
 
-const today = "2027-01-01";
+const dayPicks = [
+  { date: "2026-12-31", label: "Today" },
+  { date: "2027-01-01", label: "Tomorrow" },
+  { date: "2027-01-07", label: "Next week" },
+];
 
-const duePicks = [
-  { date: "2027-01-01", label: "Today" },
-  { date: "2027-01-02", label: "Tomorrow" },
-  { date: "2027-01-08", label: "Next week" },
-] as const;
-
-const dayItems: readonly WheelItem[] = Arr.makeBy(31, (index) => {
-  const day = String(index + 1);
-
-  return { label: day, value: day };
-});
-
-const monthNames = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-
-const monthItems: readonly WheelItem[] = Arr.map(
-  monthNames,
-  (label, index) => ({
-    label,
-    value: String(index + 1),
-  })
-);
+const monthPicks = [
+  { date: "2026-12", label: "This month" },
+  { date: "2027-01", label: "Next month" },
+];
 
 export const DatePickersSection = Html.component({
   message: DatePickersSectionMessage,
@@ -93,289 +51,126 @@ export const DatePickersSection = Html.component({
   props: Schema.Struct({}),
 }).make({
   init: () => ({
-    dateDraft: "2027-01-01",
-    dateOpen: false,
-    dayValue: "15",
-    monthValue: "6",
-    nearDate: "2027-01-02",
-    nearOpen: false,
-    nearTime: "09:00",
-    pickValue: null,
-    popOpen: false,
-    popValue: "2027-01-01",
-    panelValue: "2027-01-01 14:35",
+    day: "2027-01-01",
+    dayDraft: null,
+    minute: DateTime.makeUnsafe("2027-01-01T07:37:00Z"),
+    minuteDraft: {
+      date: DateTime.makeUnsafe("2027-01-01T00:00:00Z"),
+      time: TimeOfDay.make("14:37"),
+    },
+    month: "2027-01",
+    monthDraft: null,
+    openId: "",
+    phone: false,
   }),
   update: {
-    DateChanged: ($, { date }) => $.evolve({ dateDraft: date }),
-    DateClosed: ($) => $.evolve({ dateOpen: false }),
-    DateDone: ($) => $.evolve({ dateOpen: false }),
-    DateOpened: ($) => $.evolve({ dateOpen: true }),
-    DayPicked: ($, { value }) => $.evolve({ dayValue: value }),
-    MonthPicked: ($, { value }) => $.evolve({ monthValue: value }),
-    NearChanged: ($, { date, time }) =>
-      $.evolve({ nearDate: date, nearTime: time }),
-    NearClosed: ($) => $.evolve({ nearOpen: false }),
-    NearDone: ($) => $.evolve({ nearOpen: false }),
-    NearOpened: ($) => $.evolve({ nearOpen: true }),
-    PanelChanged: ($, { day, hour, minute }) =>
-      $.evolve({
-        panelValue:
-          hour === null || minute === null
-            ? day
-            : `${day} ${Str.padStart(String(hour), 2, "0")}:${Str.padStart(String(minute), 2, "0")}`,
-      }),
-    PickPicked: ($, { date }) => $.evolve({ pickValue: date }),
-    PopOpenChanged: ($, { open }) => $.evolve({ popOpen: open }),
-    PopValueChanged: ($, { value }) => $.evolve({ popValue: value }),
+    DayChanged: ($, { value }) =>
+      $.evolve({ day: value, dayDraft: null, openId: "" }),
+    DayDrafted: ($, { draft }) => $.evolve({ dayDraft: draft }),
+    MinuteChanged: ($, { value }) => $.evolve({ minute: value, openId: "" }),
+    MinuteDrafted: ($, { draft }) => $.evolve({ minuteDraft: draft }),
+    MonthChanged: ($, { value }) =>
+      $.evolve({ month: value, monthDraft: null, openId: "" }),
+    MonthDrafted: ($, { draft }) => $.evolve({ monthDraft: draft }),
+    Opened: ($, { id, open }) =>
+      $.evolve({ dayDraft: null, monthDraft: null, openId: open ? id : "" }),
+    SurfaceToggled: ($) => $.evolve({ openId: "", phone: (phone) => !phone }),
   },
   view: (h, model) => {
-    const monthLabel =
-      Option.getOrUndefined(
-        Arr.findFirst(monthItems, (item) => item.value === model.monthValue)
-      )?.label ?? model.monthValue;
+    const shared = (id: string, label: string) => ({
+      id,
+      label,
+      onOpenChange: (open: boolean) =>
+        DatePickersSectionMessage.Opened({ id, open }),
+      open: model.openId === id,
+      surface: pickerSurface({
+        host: "web",
+        pointer: model.phone ? "coarse" : "fine",
+        width: model.phone ? 390 : 1024,
+      }),
+    });
+
+    const minute = (id: string, label: string, minuteStep?: number) =>
+      DatePicker(h, {
+        ...shared(id, label),
+        draft: model.minuteDraft,
+        locale: "en-GB",
+        max: "2027-06-30",
+        minuteStep,
+        onChange: (value) => DatePickersSectionMessage.MinuteChanged({ value }),
+        onDraftChange: (draft) =>
+          DatePickersSectionMessage.MinuteDrafted({ draft }),
+        optional: true,
+        picks: dayPicks,
+        precision: "minute",
+        timeZone: "Asia/Jakarta",
+        value: model.minute,
+      });
+
+    const specimen = (
+      title: string,
+      note: string,
+      picker: View.Content<typeof DatePickersSectionMessage.Type>
+    ) =>
+      h.section
+        .key(title)
+        .class("flex flex-col gap-3")
+        .children(
+          h.h3.class("m-0 text-base font-semibold").children(title),
+          h.p.class("m-0 text-sm text-muted-foreground").children(note),
+          h.div.class("w-80 max-w-full").children(picker)
+        );
 
     return h.div.class("flex flex-col gap-6").children(
-      h.section.class("flex flex-col gap-3").children(
-        h.h3.class("m-0 text-base font-semibold").children("Phone wheels"),
-        h.p
-          .class("m-0 text-sm text-muted-foreground")
-          .children(
-            `Day ${model.dayValue}, ${monthLabel}. Spin, tap a row, or use the arrow keys.`
-          ),
-        h.div.class("w-[390px] max-w-full bg-background p-4").children(
-          WheelGroup(h)
-            .key("date-pickers-plain-wheels")
-            .children(
-              Wheel(h, {
-                id: "gallery-day-wheel",
-                items: dayItems,
-                label: "Day",
-                onPicked: (value) =>
-                  DatePickersSectionMessage.DayPicked({ value }),
-                value: model.dayValue,
-              }),
-              Wheel(h, {
-                id: "gallery-month-wheel",
-                items: monthItems,
-                label: "Month",
-                onPicked: (value) =>
-                  DatePickersSectionMessage.MonthPicked({ value }),
-                size: "wide",
-                value: model.monthValue,
-              })
-            )
-        )
+      Button(h, {
+        onPress: DatePickersSectionMessage.SurfaceToggled(),
+        size: "touch",
+        variant: "secondary",
+      }).children(
+        model.phone
+          ? "Date surface: sheet (phone)"
+          : "Date surface: popover (wide)"
       ),
-      h.section.class("flex flex-col gap-3").children(
-        h.h3.class("m-0 text-base font-semibold").children("Phone sheets"),
-        h.p
-          .class("m-0 text-sm text-muted-foreground")
-          .children(
-            `Near: ${model.nearDate} at ${model.nearTime}. Date: ${model.dateDraft}. Quick picks move the wheels without closing.`
-          ),
-        h.div.class("flex flex-wrap gap-2").children(
-          Button(h, {
-            onPress: DatePickersSectionMessage.NearOpened(),
-            size: "decision-sm",
-            variant: "muted",
-          }).children("Open near date sheet"),
-          Button(h, {
-            onPress: DatePickersSectionMessage.DateOpened(),
-            size: "decision-sm",
-            variant: "muted",
-          }).children("Open date sheet")
-        ),
-        DateWheelsSheet(h, {
-          clear: {
-            label: "No due date",
-            onPress: DatePickersSectionMessage.NearClosed(),
-          },
-          draft: {
-            kind: "near",
-            date: model.nearDate,
-            time: model.nearTime,
-            onChange: (date, time) =>
-              DatePickersSectionMessage.NearChanged({ date, time }),
-          },
-          id: "gallery-near-sheet",
-          label: "Due",
-          onClose: DatePickersSectionMessage.NearClosed(),
-          onDone: DatePickersSectionMessage.NearDone(),
-          open: model.nearOpen,
-          picks: duePicks,
-          today,
-        }).key("date-pickers-near-sheet"),
-        DateWheelsSheet(h, {
-          draft: {
-            kind: "date",
-            date: model.dateDraft,
-            onChange: (date) => DatePickersSectionMessage.DateChanged({ date }),
-          },
-          id: "gallery-date-sheet",
-          label: "Issued on",
-          onClose: DatePickersSectionMessage.DateClosed(),
-          onDone: DatePickersSectionMessage.DateDone(),
-          open: model.dateOpen,
-          picks: duePicks,
-          today,
-        }).key("date-pickers-date-sheet")
+      specimen(
+        "Month",
+        "Month grid on desktop, month and year wheels on the phone.",
+        DatePicker(h, {
+          ...shared("gallery-month", "Report month"),
+          draft: model.monthDraft,
+          max: "2027-12",
+          min: "2026-01",
+          onChange: (value) =>
+            DatePickersSectionMessage.MonthChanged({ value }),
+          onDraftChange: (draft) =>
+            DatePickersSectionMessage.MonthDrafted({ draft }),
+          optional: true,
+          picks: monthPicks,
+          precision: "month",
+          value: model.month,
+        })
       ),
-      h.section.class("flex flex-col gap-3").children(
-        h.h3.class("m-0 text-base font-semibold").children("Quick picks"),
-        h.p
-          .class("m-0 text-sm text-muted-foreground")
-          .children(
-            `Picked: ${model.pickValue ?? "none"}. The matching pick is lit.`
-          ),
-        h.div.class("w-[390px] max-w-full bg-background p-4").children(
-          QuickPicks(h, {
-            onPicked: (date) => DatePickersSectionMessage.PickPicked({ date }),
-            picks: duePicks,
-            size: "sm",
-            value: model.pickValue,
-          }).key("date-pickers-quick-picks")
-        )
+      specimen(
+        "Day",
+        "One click picks the day on desktop. No quick picks here.",
+        DatePicker(h, {
+          ...shared("gallery-day", "Issued on"),
+          draft: model.dayDraft,
+          onChange: (value) => DatePickersSectionMessage.DayChanged({ value }),
+          onDraftChange: (draft) =>
+            DatePickersSectionMessage.DayDrafted({ draft }),
+          precision: "day",
+          value: model.day,
+        })
       ),
-      h.section.class("flex flex-col gap-3").children(
-        h.h3.class("m-0 text-base font-semibold").children("Desktop panel"),
-        h.p
-          .class("m-0 text-sm text-muted-foreground")
-          .children(
-            `Last committed: ${model.panelValue}. Typed field, quick picks, calendar with hour and minute columns, month grid from the month name.`
-          ),
-        h.div.class("flex flex-wrap gap-4").children(
-          h.div.class("w-[444px] max-w-full").children(
-            DatePanel(h, {
-              key: "gallery-datetime-panel",
-              onEmit: {
-                Cleared: () =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day: "2027-01-01",
-                    hour: null,
-                    minute: null,
-                  }),
-                Committed: ({ day, hour, minute }) =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day,
-                    hour,
-                    minute,
-                  }),
-              },
-              props: {
-                kind: "date-time",
-                picks: duePicks,
-                today: "2026-12-31",
-                seedDay: "2027-01-01",
-                seedTime: "14:35",
-                value: "2027-01-01",
-              },
-            })
-          ),
-          h.div.class("w-[444px] max-w-full").children(
-            DatePanel(h, {
-              key: "gallery-quarter-panel",
-              onEmit: {
-                Cleared: () =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day: "2027-01-01",
-                    hour: null,
-                    minute: null,
-                  }),
-                Committed: ({ day, hour, minute }) =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day,
-                    hour,
-                    minute,
-                  }),
-              },
-              props: {
-                kind: "date-time",
-                picks: duePicks,
-                today: "2026-12-31",
-                seedDay: "2027-01-01",
-                seedTime: "14:45",
-                minuteStep: 15,
-                value: "2027-01-01",
-              },
-            })
-          ),
-          h.div.class("w-[308px] max-w-full").children(
-            DatePanel(h, {
-              key: "gallery-dateonly-panel",
-              onEmit: {
-                Cleared: () =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day: "2027-01-01",
-                    hour: null,
-                    minute: null,
-                  }),
-                Committed: ({ day, hour, minute }) =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day,
-                    hour,
-                    minute,
-                  }),
-              },
-              props: {
-                kind: "date-only",
-                picks: duePicks,
-                today: "2026-12-31",
-                seedDay: "2027-01-01",
-                value: "2027-01-01",
-              },
-            })
-          ),
-          h.div.class("w-[444px] max-w-full").children(
-            DatePanel(h, {
-              key: "gallery-limited-panel",
-              onEmit: {
-                Cleared: () =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day: "2027-01-01",
-                    hour: null,
-                    minute: null,
-                  }),
-                Committed: ({ day, hour, minute }) =>
-                  DatePickersSectionMessage.PanelChanged({
-                    day,
-                    hour,
-                    minute,
-                  }),
-              },
-              props: {
-                kind: "date-time",
-                picks: duePicks,
-                today: "2026-12-31",
-                seedDay: "2027-01-10",
-                seedTime: "14:35",
-                max: "2027-01-31",
-                min: "2027-01-01",
-                value: "2027-01-10",
-              },
-            })
-          )
-        ),
-        h.div.class("w-80 max-w-full").children(
-          DateRow(h, {
-            draft: model.popValue,
-            id: "gallery-popover-date",
-            label: "Due date",
-            onChange: (value) =>
-              DatePickersSectionMessage.PopValueChanged({ value }),
-            onDraftChange: (value) =>
-              DatePickersSectionMessage.PanelChanged({
-                day: value ?? "2027-01-01",
-                hour: null,
-                minute: null,
-              }),
-            onOpenChange: (open) =>
-              DatePickersSectionMessage.PopOpenChanged({ open }),
-            open: model.popOpen,
-            picks: duePicks,
-            surface: "popover",
-            value: model.popValue,
-          })
-        )
+      specimen(
+        "Minute",
+        "Steps of 5. An exact minute such as 14:37 joins the list.",
+        minute("gallery-minute", "Starts at")
+      ),
+      specimen(
+        "Minute, steps of 15",
+        "The form asks for quarter hours, on the phone too.",
+        minute("gallery-quarter", "Booking slot", 15)
       )
     );
   },

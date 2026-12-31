@@ -10,8 +10,8 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { Button } from "#ui/button";
 
+import { DatePicker } from "../date-picker.ts";
 import { dueQuickPicks } from "../date-wheels-model.ts";
-import { DateRow } from "./date-row.ts";
 import { FormCard } from "./form-card.ts";
 import { MoneyRow } from "./money-row.ts";
 import { TextRow } from "./text-row.ts";
@@ -110,7 +110,8 @@ const Fixture = Html.component({
             onInput: (value) => FormRowsMessage.LockedChanged({ value }),
             value: model.lockedValue,
           }),
-          DateRow(h, {
+          DatePicker(h, {
+            draft: model.dateDraft,
             id: "due-input",
             label: "Due",
             max: "2028-12-31",
@@ -121,7 +122,7 @@ const Fixture = Html.component({
             open: model.dateOpen,
             optional: true,
             picks: dueQuickPicks("2026-12-15"),
-            draft: model.dateDraft,
+            precision: "day",
             surface,
             value: model.dateValue,
           }),

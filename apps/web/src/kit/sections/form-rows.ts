@@ -1,6 +1,6 @@
 import {
   AddRowButton,
-  DateRow,
+  DatePicker,
   dueQuickPicks,
   FormCard,
   FormPair,
@@ -274,9 +274,10 @@ export const FormRowsSection = Html.component({
         children: [
           FormCard(h, {
             children: [
-              DateRow(h, {
+              DatePicker(h, {
                 draft: model.dateDraft,
                 id: "gallery-date",
+                precision: "day",
                 label: "Due",
                 max: "2027-12-31",
                 min: "2026-01-01",
@@ -289,9 +290,10 @@ export const FormRowsSection = Html.component({
                 surface,
                 value: model.dateValue,
               }),
-              DateRow(h, {
+              DatePicker(h, {
                 draft: model.dateDraft,
                 id: "gallery-date-empty",
+                precision: "day",
                 label: "Due",
                 onChange: (value) => FormRowsMessage.DateChanged({ value }),
                 onDraftChange: (value) =>
@@ -303,10 +305,11 @@ export const FormRowsSection = Html.component({
                 surface,
                 value: "",
               }),
-              DateRow(h, {
+              DatePicker(h, {
                 draft: model.dateDraft,
                 error: "Pick a day after the start, 12 Nov",
                 id: "gallery-date-wrong",
+                precision: "day",
                 label: "End",
                 onChange: (value) => FormRowsMessage.DateChanged({ value }),
                 onDraftChange: (value) =>
@@ -317,9 +320,10 @@ export const FormRowsSection = Html.component({
                 surface,
                 value: model.dateValue,
               }),
-              DateRow(h, {
+              DatePicker(h, {
                 draft: model.dateDraft,
                 id: "gallery-date-locked",
+                precision: "day",
                 label: "Due",
                 locked: true,
                 onChange: (value) => FormRowsMessage.SpecimenChanged({ value }),
@@ -367,9 +371,10 @@ export const FormRowsSection = Html.component({
             children: [
               FormPair(h, {
                 children: [
-                  DateRow(h, {
+                  DatePicker(h, {
                     draft: model.dateDraft,
                     id: "gallery-pair-start",
+                    precision: "day",
                     label: "Start",
                     onChange: (value) => FormRowsMessage.DateChanged({ value }),
                     onDraftChange: (value) =>
@@ -382,9 +387,10 @@ export const FormRowsSection = Html.component({
                     surface,
                     value: model.dateValue,
                   }),
-                  DateRow(h, {
+                  DatePicker(h, {
                     draft: model.dateDraft,
                     id: "gallery-pair-end",
+                    precision: "day",
                     label: "End",
                     onChange: (value) => FormRowsMessage.DateChanged({ value }),
                     onDraftChange: (value) =>

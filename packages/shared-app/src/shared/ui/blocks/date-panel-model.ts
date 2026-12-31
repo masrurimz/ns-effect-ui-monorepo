@@ -130,6 +130,13 @@ export const DatePanelPropsSchema = Schema.Union([
     seedTime: Schema.String,
   }),
   Schema.Struct({ ...sharedProps, kind: Schema.Literal("date-only") }),
+  Schema.Struct({ ...sharedProps, kind: Schema.Literal("month-only") }),
 ]);
+
+export const formatMonthPanelText = (day: IsoDate, locale?: string): string => {
+  const { month, year } = partsOf(day);
+
+  return `${monthLabel(month, locale)} ${year}`;
+};
 
 export type DatePanelProps = typeof DatePanelPropsSchema.Type;

@@ -122,7 +122,6 @@ export const TaskComposer = Html.component({
     Leaving: ($, { attempt }) => $.evolve({ discard: attempt }),
     PickedDraftTag: ($, { value }) =>
       $.evolve({ draftTag: value, tagOpen: false, tagQuery: "" }),
-    PickedDueDraftDay: ($) => $.model,
     RequestedCloseComposer: ($) => {
       if ($.model.discard !== null) {
         return $.model;
@@ -179,17 +178,7 @@ export const TaskComposer = Html.component({
       $.evolve({
         form: TaskComposerValidation.change($.model.form, "title", value),
       }),
-    UpdatedDueDraftDate: ($, { date }) =>
-      $.evolve({
-        dueDraft: {
-          date,
-          time: $.model.dueDraft.time,
-        },
-      }),
-    UpdatedDueDraftDateTime: ($, { date, time }) =>
-      $.evolve({ dueDraft: { date, time } }),
-    UpdatedDueDraftTime: ($, { time }) =>
-      $.evolve({ dueDraft: { ...$.model.dueDraft, time } }),
+    UpdatedDueDraft: ($, { draft }) => $.evolve({ dueDraft: draft }),
     UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),
   },
   view: (h, model) => {

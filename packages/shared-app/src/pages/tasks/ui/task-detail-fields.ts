@@ -74,23 +74,19 @@ export const detailFields = (
 
   const duePicker = dueDateTimePicker(h, {
     anchorId: "detail-due-select-anchor",
-    draftDate: model.due.date,
-    draftTime: model.due.time,
+    draft: model.due,
     id: "detail-due-date-picker",
     insetBottom: props.insetBottom,
     locale: props.locale,
     locked,
-    onCommit: (value) =>
+    onChange: (value) =>
       TaskDetailMessageSchema.CommittedDue({
         now: DateTime.nowUnsafe(),
         timeZone: props.timeZone,
         value,
       }),
-    onDayPicked: () => TaskDetailMessageSchema.PickedDueDay(),
-    onDraftDate: (date) => TaskDetailMessageSchema.DueDraftDate({ date }),
-    onDraftDateTime: (date, time) =>
-      TaskDetailMessageSchema.DueDraftDateTime({ date, time }),
-    onDraftTime: (time) => TaskDetailMessageSchema.DueDraftTime({ time }),
+    onDraftChange: (draft) =>
+      TaskDetailMessageSchema.DueDraftChanged({ draft }),
     onOpenChange: (open) =>
       TaskDetailMessageSchema.ToggledDue({
         now: DateTime.nowUnsafe(),

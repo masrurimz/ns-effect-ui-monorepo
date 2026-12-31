@@ -335,9 +335,11 @@ it.effect(
 
       story
         .send(
-          TaskComposerMessageSchema.UpdatedDueDraftDateTime({
-            date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
-            time: TimeOfDay.make("14:00"),
+          TaskComposerMessageSchema.UpdatedDueDraft({
+            draft: {
+              date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+              time: TimeOfDay.make("14:00"),
+            },
           })
         )
         .send(

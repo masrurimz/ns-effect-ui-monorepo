@@ -10,17 +10,20 @@ import { Locator, Story, TestHost } from "effect/ui/testing";
 
 import { Button } from "#ui/button";
 
+import { DatePicker } from "./date-picker.ts";
+import { dueQuickPicks } from "./date-wheels-model.ts";
 import { PickerCombobox } from "./picker-combobox.ts";
-import { PickerDateTime } from "./picker-date-time.ts";
-import { formatDueAt } from "./picker-due.ts";
+import { formatDueAt, todayInZone } from "./picker-due.ts";
 import { PickerSelect } from "./picker-select.ts";
 
 const PickerFixtureMessage = UiSchema.TaggedEnum({
   DueCommitted: { value: Schema.NullOr(Schema.Finite) },
-  DueDraftDate: { date: Schema.NullOr(Schema.String) },
-  DueDraftDateTime: { date: Schema.String, time: Schema.String },
-  DueDraftTime: { time: Schema.NullOr(Schema.String) },
-  DueDayPicked: {},
+  DueDraftChanged: {
+    draft: Schema.Struct({
+      date: Schema.NullOr(Schema.String),
+      time: Schema.NullOr(Schema.String),
+    }),
+  },
   DueOpen: { open: Schema.Boolean },
   PriorityOpen: { open: Schema.Boolean },
   PriorityPicked: { value: Schema.String },
@@ -81,11 +84,8 @@ const Fixture = Html.component({
   update: {
     DueCommitted: ($, { value }) =>
       $.evolve({ dueOpen: false, dueValue: value }),
-    DueDraftDate: ($, { date }) => $.evolve({ draftDate: date }),
-    DueDraftDateTime: ($, { date, time }) =>
-      $.evolve({ draftDate: date, draftTime: time }),
-    DueDraftTime: ($, { time }) => $.evolve({ draftTime: time }),
-    DueDayPicked: ($) => $.evolve({ dueOpen: false }),
+    DueDraftChanged: ($, { draft }) =>
+      $.evolve({ draftDate: draft.date, draftTime: draft.time }),
     DueOpen: ($, { open }) => $.evolve({ dueOpen: open }),
     PriorityOpen: ($, { open }) => $.evolve({ priorityOpen: open }),
     PriorityPicked: ($, { value }) =>
@@ -156,33 +156,38 @@ const Fixture = Html.component({
         surface,
         value: model.priority,
       }),
-      PickerDateTime(h, {
-        draftDate: utcDate(model.draftDate),
-        draftTime:
-          model.draftTime === null ? null : TimeOfDay.make(model.draftTime),
+      DatePicker(h, {
+        clearLabel: "No due date",
+        draft: {
+          date: utcDate(model.draftDate),
+          time:
+            model.draftTime === null ? null : TimeOfDay.make(model.draftTime),
+        },
         id: "due-picker",
         label: "Due date",
         locale: "en-US",
-        onCommit: (value) =>
+        onChange: (value) =>
           PickerFixtureMessage.DueCommitted({
             value: value === null ? null : value.epochMilliseconds,
           }),
-        onDayPicked: () => PickerFixtureMessage.DueDayPicked(),
-        onDraftDate: (date) =>
-          PickerFixtureMessage.DueDraftDate({
-            date: date === null ? null : DateTime.formatIsoDateUtc(date),
-          }),
-        onDraftDateTime: (date, time) =>
-          PickerFixtureMessage.DueDraftDateTime({
-            date: DateTime.formatIsoDateUtc(date),
-            time: String(time),
-          }),
-        onDraftTime: (time) =>
-          PickerFixtureMessage.DueDraftTime({
-            time: time === null ? null : String(time),
+        onDraftChange: (draft) =>
+          PickerFixtureMessage.DueDraftChanged({
+            draft: {
+              date:
+                draft.date === null
+                  ? null
+                  : DateTime.formatIsoDateUtc(draft.date),
+              time: draft.time === null ? null : String(draft.time),
+            },
           }),
         onOpenChange: (open) => PickerFixtureMessage.DueOpen({ open }),
         open: model.dueOpen,
+        picks: dueQuickPicks(
+          DateTime.formatIsoDateUtc(
+            todayInZone("Asia/Jakarta", DateTime.nowUnsafe())
+          )
+        ),
+        precision: "minute",
         surface,
         timeZone: "Asia/Jakarta",
         value:
@@ -481,7 +486,9 @@ it.effect("clears the due date from the sheet with No due date", () =>
     yield* play.click(HtmlLocator.role("button", { name: "Tomorrow" }));
     yield* play.click(HtmlLocator.role("button", { name: "Due date Done" }));
     yield* play.click(HtmlLocator.role("button", { name: /9:00 AM/u }));
-    yield* play.click(HtmlLocator.role("button", { name: "Due date Clear" }));
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Due date No due date" })
+    );
     yield* play
       .expect(Locator.attr("id", "due-picker-value"))
       .toHaveText("No due date");

@@ -77,6 +77,8 @@ export const withDatePart = (
   return fromParts(year, month, day);
 };
 
+export const monthOf = (date: IsoDate): string => Str.slice(date, 0, 7);
+
 export const clampDate = (
   date: IsoDate,
   range: {
@@ -242,6 +244,17 @@ export const minuteItems = (
 
     return { label: text, value: text };
   });
+};
+
+export const formatMonthSheetTitle = (
+  date: IsoDate,
+  locale?: string
+): string => {
+  const { month, year } = partsOf(date);
+
+  return `${nameFormatter(locale, { month: "long" }).format(
+    toUtc(fromParts(year, month, 1)).epochMilliseconds
+  )} ${year}`;
 };
 
 export const formatSheetTitle = (
@@ -480,13 +493,45 @@ const splitTypedTime = (
   };
 };
 
-/**
- * Parses the text typed into the desktop date panel. Accepts an optional
- * weekday, `1 Jan 2027`, `2027-01-01` and `1/1/2027` (day/month/year), each
- * optionally followed by `14:35`, plus a bare time that keeps `baseDay`.
- * Returns null for anything else. A missing year resolves through
- * `missingYear`: the next such date for due dates, the current year otherwise.
- */
+/** Parses a typed month: `Feb 2028`, `2028-02` or `02/2028`. */
+export const parseTypedMonth = (text: string): string | null => {
+  const collapsed = Str.toLowerCase(Str.trim(text));
+
+  const iso = /^(?<year>\d{4})-(?<month>\d{1,2})$/u.exec(collapsed);
+
+  if (iso?.groups !== undefined) {
+    const year = Number(iso.groups.year);
+    const month = Number(iso.groups.month);
+
+    return Num.between(month, { minimum: 1, maximum: 12 })
+      ? `${Str.padStart(String(year), 4, "0")}-${pad2(month)}`
+      : null;
+  }
+
+  const slash = /^(?<month>\d{1,2})\/(?<year>\d{4})$/u.exec(collapsed);
+
+  if (slash?.groups !== undefined) {
+    const month = Number(slash.groups.month);
+    const year = Number(slash.groups.year);
+
+    return Num.between(month, { minimum: 1, maximum: 12 })
+      ? `${Str.padStart(String(year), 4, "0")}-${pad2(month)}`
+      : null;
+  }
+
+  const named = /^(?<month>[a-z]+)\s+(?<year>\d{4})$/u.exec(collapsed);
+
+  if (named?.groups !== undefined) {
+    const month = typedMonths.get(named.groups.month ?? "");
+
+    return month === undefined
+      ? null
+      : `${Str.padStart(named.groups.year ?? "", 4, "0")}-${pad2(month)}`;
+  }
+
+  return null;
+};
+
 export const parseTypedDateTime = (
   text: string,
   options: {

@@ -69,10 +69,12 @@ export const TaskDetailMessageSchema = UiSchema.TaggedEnum({
     timeZone: Schema.String,
     value: Schema.NullOr(Schema.DateTimeUtc),
   },
-  DueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
-  DueDraftDateTime: { date: Schema.DateTimeUtc, time: TimeOfDay },
-  DueDraftTime: { time: Schema.NullOr(TimeOfDay) },
-  PickedDueDay: {},
+  DueDraftChanged: {
+    draft: Schema.Struct({
+      date: Schema.NullOr(Schema.DateTimeUtc),
+      time: Schema.NullOr(TimeOfDay),
+    }),
+  },
   RevealedNotes: {},
   RequestedDelete: {},
   SaveFailed: { reason: Schema.String },

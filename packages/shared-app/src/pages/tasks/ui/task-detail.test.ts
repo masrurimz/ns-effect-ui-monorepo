@@ -244,9 +244,11 @@ it.effect(
 
       story
         .send(
-          TaskDetailMessageSchema.DueDraftDateTime({
-            date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
-            time: TimeOfDay.make("14:00"),
+          TaskDetailMessageSchema.DueDraftChanged({
+            draft: {
+              date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+              time: TimeOfDay.make("14:00"),
+            },
           })
         )
         .send(
@@ -279,9 +281,11 @@ it.effect("closing the due picker without Done keeps the old due date", () =>
         })
       )
       .send(
-        TaskDetailMessageSchema.DueDraftDateTime({
-          date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
-          time: TimeOfDay.make("14:00"),
+        TaskDetailMessageSchema.DueDraftChanged({
+          draft: {
+            date: DateTime.makeUnsafe("2026-12-26T00:00:00Z"),
+            time: TimeOfDay.make("14:00"),
+          },
         })
       )
       .send(
@@ -465,7 +469,7 @@ it.effect("picking a day in the due picker keeps the pick", () =>
     yield* play.click(
       HtmlLocator.role("button", { name: /December 25, 2026/u })
     );
-    yield* play.expect(Locator.attr("aria-label", "Choose due date")).toExist();
+    yield* play.expect(Locator.attr("aria-label", "Choose Due")).toExist();
     yield* play.click(HtmlLocator.role("button", { name: "Done" }));
     yield* play
       .expect(HtmlLocator.role("radio", { name: /25/u }))

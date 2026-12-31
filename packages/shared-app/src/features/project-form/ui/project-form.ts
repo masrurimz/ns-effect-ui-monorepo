@@ -13,7 +13,7 @@ import { Device } from "../../../shared/device/index.ts";
 import {
   AddRowButton,
   compactInputFor,
-  DateRow,
+  DatePicker,
   DiscardDialog,
   endQuickPicks,
   FormActions,
@@ -77,12 +77,12 @@ const ProjectValidation = Validation.make({
 const FieldNameSchema = Schema.Literals(["endsOn", "name", "note", "startsOn"]);
 const DateFieldSchema = Schema.Literals(["endsOn", "startsOn"]);
 
-const DatePickerSchema = Schema.Struct({
+const DatePickerStateSchema = Schema.Struct({
   draft: Schema.NullOr(Schema.String),
   open: Schema.Boolean,
 });
 
-type DatePicker = typeof DatePickerSchema.Type;
+type DatePickerState = typeof DatePickerStateSchema.Type;
 
 const ProjectFormMessageSchema = UiSchema.TaggedEnum({
   ChangedBudget: { value: Schema.NullOr(Schema.Finite) },
@@ -110,7 +110,7 @@ const ProjectFormEventsSchema = UiSchema.TaggedEnum({
 const dateOrNull = (value: string): string | null =>
   value === "" ? null : value;
 
-const datePickerInit = (): DatePicker => ({
+const datePickerInit = (): DatePickerState => ({
   draft: null,
   open: false,
 });
@@ -165,12 +165,12 @@ export const ProjectForm = Html.component({
     budget: Schema.NullOr(Schema.Finite),
     dirty: Schema.Boolean,
     discardOpen: Schema.Boolean,
-    endPicker: DatePickerSchema,
+    endPicker: DatePickerStateSchema,
     form: ProjectValidation.State,
     hue: Schema.NullOr(HueSchema),
     leaving: Schema.NullOr(Router.Attempt),
     noteOpen: Schema.Boolean,
-    startPicker: DatePickerSchema,
+    startPicker: DatePickerStateSchema,
   }),
   name: "ProjectForm",
   props: Schema.Struct({
@@ -248,7 +248,7 @@ export const ProjectForm = Html.component({
       const picker =
         name === "endsOn" ? $.model.endPicker : $.model.startPicker;
 
-      const next: DatePicker = open
+      const next: DatePickerState = open
         ? { draft: current === "" ? null : current, open }
         : { ...picker, open };
 
@@ -259,7 +259,7 @@ export const ProjectForm = Html.component({
     DatePicked: ($, { name, value }) => {
       const form = ProjectValidation.change($.model.form, name, value);
 
-      const next: DatePicker = {
+      const next: DatePickerState = {
         draft: value === "" ? null : value,
         open: false,
       };
@@ -348,7 +348,7 @@ export const ProjectForm = Html.component({
     const dateRow = (name: "endsOn" | "startsOn", label: string) => {
       const picker = name === "endsOn" ? model.endPicker : model.startPicker;
 
-      return DateRow(h, {
+      return DatePicker(h, {
         draft: picker.draft,
         error: errorOf(name),
         id: `project-${name}`,
@@ -367,6 +367,7 @@ export const ProjectForm = Html.component({
                 fields.startsOn.value === "" ? today : fields.startsOn.value
               )
             : startQuickPicks(today),
+        precision: "day",
         surface,
         value: fields[name].value,
       });

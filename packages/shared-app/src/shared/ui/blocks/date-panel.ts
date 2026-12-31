@@ -15,6 +15,7 @@ import {
   DatePanelMessage,
   DatePanelModel,
   DatePanelPropsSchema,
+  formatMonthPanelText,
   formatPanelText,
   monthStart,
 } from "./date-panel-model.ts";
@@ -24,7 +25,11 @@ import {
   datePanelMonthGrid,
   datePanelTimeColumns,
 } from "./date-panel-view.ts";
-import { parseTypedDateTime } from "./date-wheels-model.ts";
+import {
+  monthOf,
+  parseTypedDateTime,
+  parseTypedMonth,
+} from "./date-wheels-model.ts";
 import type { IsoDate } from "./date-wheels-model.ts";
 import { QuickPicks } from "./date-wheels.ts";
 import { LucideIcon } from "./lucide-icon.ts";
@@ -39,7 +44,7 @@ export const DatePanelEvents = UiSchema.TaggedEnum({
 });
 
 const seedTime = (props: DatePanelProps): DatePanelModelType["time"] => {
-  if (props.kind === "date-only") {
+  if (props.kind !== "date-time") {
     return null;
   }
 
@@ -54,7 +59,8 @@ const pick = (
     readonly day?: IsoDate;
     readonly time?: DatePanelModelType["time"];
   },
-  locale: string | undefined
+  locale: string | undefined,
+  monthOnly: boolean
 ): DatePanelModelType => {
   const day = change.day ?? model.day;
 
@@ -64,7 +70,9 @@ const pick = (
     ...model,
     day,
     error: null,
-    text: formatPanelText(day, time, locale),
+    text: monthOnly
+      ? formatMonthPanelText(day, locale)
+      : formatPanelText(day, time, locale),
     time,
     viewMonth: monthStart(day),
   };
@@ -86,8 +94,16 @@ const parseText = (
   text: string,
   model: DatePanelModelType,
   props: DatePanelProps
-) =>
-  text === formatPanelText(model.day, model.time, props.locale)
+) => {
+  if (props.kind === "month-only") {
+    const parsed = parseTypedMonth(text);
+
+    return parsed === null
+      ? null
+      : { day: `${parsed}-01`, hour: null, minute: null };
+  }
+
+  return text === formatPanelText(model.day, model.time, props.locale)
     ? { day: model.day, hour: null, minute: null }
     : parseTypedDateTime(text, {
         baseDay: model.day,
@@ -95,6 +111,18 @@ const parseText = (
         today: props.today,
         withTime: model.time !== null,
       });
+};
+
+const inputLabel = (
+  kind: DatePanelProps["kind"],
+  time: DatePanelModelType["time"]
+): string => {
+  if (kind === "month-only") {
+    return "Month";
+  }
+
+  return time === null ? "Date" : "Date and time";
+};
 
 const committed = (day: IsoDate, time: DatePanelModelType["time"]) =>
   DatePanelEvents.Committed({
@@ -102,6 +130,27 @@ const committed = (day: IsoDate, time: DatePanelModelType["time"]) =>
     hour: time?.hour ?? null,
     minute: time?.minute ?? null,
   });
+
+const monthRangeError = (
+  day: IsoDate,
+  props: DatePanelProps
+): string | null => {
+  if (props.kind !== "month-only") {
+    return null;
+  }
+
+  const month = monthOf(day);
+
+  if (props.min !== undefined && month < monthOf(props.min)) {
+    return `Pick ${formatMonthPanelText(props.min, props.locale)} or later`;
+  }
+
+  if (props.max !== undefined && month > monthOf(props.max)) {
+    return `Pick ${formatMonthPanelText(props.max, props.locale)} or earlier`;
+  }
+
+  return null;
+};
 
 const panelFooter = (
   h: Html.H<typeof DatePanelMessage.Type>,
@@ -116,7 +165,7 @@ const panelFooter = (
           variant: "ghost",
         }).children(props.clearLabel);
 
-  if (props.kind === "date-only") {
+  if (props.kind !== "date-time") {
     return clear === null ? null : h.div.class("flex").children(clear);
   }
 
@@ -145,7 +194,10 @@ export const DatePanel = Html.component({
       day: props.seedDay,
       error: null,
       monthGrid: false,
-      text: formatPanelText(props.seedDay, time, props.locale),
+      text:
+        props.kind === "month-only"
+          ? formatMonthPanelText(props.seedDay, props.locale)
+          : formatPanelText(props.seedDay, time, props.locale),
       time,
       viewMonth: monthStart(props.seedDay),
     };
@@ -153,15 +205,31 @@ export const DatePanel = Html.component({
   update: {
     ClearPressed: ($) => $.emit(DatePanelEvents.Cleared()),
     DayPicked: ($, { day }) => {
-      const next = pick($.model, { day }, $.props.locale);
+      const next = pick(
+        $.model,
+        { day },
+        $.props.locale,
+        $.props.kind === "month-only"
+      );
+
+      if ($.props.kind === "month-only") {
+        return $.set(next).emit(committed(`${monthOf(day)}-01`, null));
+      }
 
       return next.time === null
         ? $.set(next).emit(committed(day, null))
         : $.set(next);
     },
     MonthGridToggled: ($) => $.evolve({ monthGrid: (open) => !open }),
-    MonthPicked: ($, { month }) =>
-      $.evolve({ monthGrid: false, viewMonth: month }),
+    MonthPicked: ($, { month }) => {
+      if ($.props.kind === "month-only") {
+        const next = pick($.model, { day: month }, $.props.locale, true);
+
+        return $.set(next).emit(committed(month, null));
+      }
+
+      return $.evolve({ monthGrid: false, viewMonth: month });
+    },
     MonthViewed: ($, { month }) => $.evolve({ viewMonth: month }),
     Submitted: ($) => {
       const { model, props } = $;
@@ -169,13 +237,21 @@ export const DatePanel = Html.component({
       const parsed = parseText(model.text, model, props);
 
       if (parsed === null) {
-        return $.evolve({
-          error:
-            model.time === null ? "Try 1 Jan 2027" : "Try 1 Jan 2027, 14:35",
-        });
+        let error: string;
+
+        if (props.kind === "month-only") {
+          error = "Try Feb 2028";
+        } else if (model.time === null) {
+          error = "Try 1 Jan 2027";
+        } else {
+          error = "Try 1 Jan 2027, 14:35";
+        }
+
+        return $.evolve({ error });
       }
 
-      const error = rangeError(parsed.day, props);
+      const error =
+        monthRangeError(parsed.day, props) ?? rangeError(parsed.day, props);
 
       if (error !== null) {
         return $.evolve({ error });
@@ -183,7 +259,9 @@ export const DatePanel = Html.component({
 
       return $.emit(
         committed(
-          parsed.day,
+          props.kind === "month-only"
+            ? `${monthOf(parsed.day)}-01`
+            : parsed.day,
           model.time === null
             ? null
             : {
@@ -202,7 +280,8 @@ export const DatePanel = Html.component({
         return $.evolve({ error: null, text });
       }
 
-      const error = rangeError(parsed.day, props);
+      const error =
+        monthRangeError(parsed.day, props) ?? rangeError(parsed.day, props);
 
       if (error !== null) {
         return $.evolve({ error, text });
@@ -224,7 +303,14 @@ export const DatePanel = Html.component({
       });
     },
     TimePicked: ($, { hour, minute }) =>
-      $.set(pick($.model, { time: { hour, minute } }, $.props.locale)),
+      $.set(
+        pick(
+          $.model,
+          { time: { hour, minute } },
+          $.props.locale,
+          $.props.kind === "month-only"
+        )
+      ),
   },
   view: (h, model) => {
     const { props } = h;
@@ -235,7 +321,7 @@ export const DatePanel = Html.component({
       h.div
         .class("flex flex-row gap-3")
         .children(
-          model.monthGrid
+          props.kind === "month-only" || model.monthGrid
             ? datePanelMonthGrid(h, model, props)
             : datePanelCalendarBody(h, model, props, calendarParts),
           time === null ? null : datePanelTimeColumns(h, time, props)
@@ -277,7 +363,7 @@ export const DatePanel = Html.component({
               props: { value: model.text },
             })
               .attr("aria-invalid", model.error === null ? undefined : "true")
-              .attr("aria-label", time === null ? "Date" : "Date and time")
+              .attr("aria-label", inputLabel(props.kind, time))
               .on(
                 "keydown",
                 (payload: Html.KeyPayload) =>
@@ -299,14 +385,16 @@ export const DatePanel = Html.component({
                 .class("m-0 px-1 text-detail text-destructive")
                 .attr("role", "alert")
                 .children(model.error),
-          QuickPicks(h, {
-            max: props.max,
-            min: props.min,
-            onPicked: (day) => DatePanelMessage.DayPicked({ day }),
-            picks: props.picks,
-            size: "sm",
-            value: model.day,
-          }),
+          props.picks.length === 0
+            ? null
+            : QuickPicks(h, {
+                max: props.max,
+                min: props.min,
+                onPicked: (day) => DatePanelMessage.DayPicked({ day }),
+                picks: props.picks,
+                size: "sm",
+                value: model.day,
+              }),
           body(calendarParts),
           panelFooter(h, props)
         ),

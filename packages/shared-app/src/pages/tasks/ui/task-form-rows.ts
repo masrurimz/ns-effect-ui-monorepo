@@ -8,13 +8,14 @@ import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
 import {
   AddRowButton,
   ChoiceRow,
+  DatePicker,
   FormActionsSpacer,
   FormCard,
   FormPair,
   PickerCombobox,
-  PickerDateTime,
   TextRow,
   dueDraftForValue,
+  dueQuickPicks,
   todayInZone,
 } from "../../../shared/ui/blocks/index.ts";
 import type { PickerSurfaceKind } from "../../../shared/ui/blocks/index.ts";
@@ -124,18 +125,20 @@ export const dueChoiceRow = <Msg>(
 
 export interface DueDateTimePickerOptions<Msg> {
   readonly anchorId: string;
-  readonly draftDate: DateTime.Utc | null;
-  readonly draftTime: TimeOfDayType | null;
+  readonly draft: {
+    readonly date: DateTime.Utc | null;
+    readonly time: TimeOfDayType | null;
+  };
   readonly edgeToEdge?: boolean | undefined;
-  readonly id?: string | undefined;
+  readonly id: string;
   readonly insetBottom: number;
   readonly locale?: string | undefined;
   readonly locked?: boolean | undefined;
-  readonly onCommit: (value: DateTime.Utc | null) => Msg;
-  readonly onDayPicked?: (() => Msg) | undefined;
-  readonly onDraftDate: (date: DateTime.Utc | null) => Msg;
-  readonly onDraftDateTime: (date: DateTime.Utc, time: TimeOfDayType) => Msg;
-  readonly onDraftTime: (time: TimeOfDayType | null) => Msg;
+  readonly onChange: (value: DateTime.Utc | null) => Msg;
+  readonly onDraftChange: (draft: {
+    readonly date: DateTime.Utc | null;
+    readonly time: TimeOfDayType | null;
+  }) => Msg;
   readonly onOpenChange: (open: boolean) => Msg;
   readonly open: boolean;
   readonly surface: PickerSurfaceKind;
@@ -147,23 +150,26 @@ export const dueDateTimePicker = <Msg>(
   h: Html.H<Msg>,
   options: DueDateTimePickerOptions<Msg>
 ) =>
-  PickerDateTime(h, {
+  DatePicker(h, {
     anchorId: options.anchorId,
-    draftDate: options.draftDate,
-    draftTime: options.draftTime,
+    clearLabel: "No due date",
+    draft: options.draft,
     edgeToEdge: options.edgeToEdge,
     id: options.id,
     insetBottom: options.insetBottom,
     label: "Due",
     locale: options.locale,
     locked: options.locked,
-    onCommit: options.onCommit,
-    onDayPicked: options.onDayPicked,
-    onDraftDate: options.onDraftDate,
-    onDraftDateTime: options.onDraftDateTime,
-    onDraftTime: options.onDraftTime,
+    onChange: options.onChange,
+    onDraftChange: options.onDraftChange,
     onOpenChange: options.onOpenChange,
     open: options.open,
+    picks: dueQuickPicks(
+      DateTime.formatIsoDateUtc(
+        todayInZone(options.timeZone, DateTime.nowUnsafe())
+      )
+    ),
+    precision: "minute",
     surface: options.surface,
     timeZone: options.timeZone,
     value: options.value,
@@ -308,25 +314,19 @@ export const composerFields = (
 
   const duePicker = dueDateTimePicker(h, {
     anchorId: "draft-due-select-anchor",
-    draftDate: model.dueDraft.date,
-    draftTime: model.dueDraft.time,
+    draft: model.dueDraft,
     edgeToEdge: props.sheetEdgeToEdge,
     id: "draft-due-date-picker",
     insetBottom: props.insetBottom,
     locale: props.locale,
-    onCommit: (value) =>
+    onChange: (value) =>
       TaskComposerMessageSchema.CommittedDraftDueDate({
         now,
         timeZone: props.timeZone,
         value,
       }),
-    onDayPicked: () => TaskComposerMessageSchema.PickedDueDraftDay(),
-    onDraftDate: (date) =>
-      TaskComposerMessageSchema.UpdatedDueDraftDate({ date }),
-    onDraftDateTime: (date, time) =>
-      TaskComposerMessageSchema.UpdatedDueDraftDateTime({ date, time }),
-    onDraftTime: (time) =>
-      TaskComposerMessageSchema.UpdatedDueDraftTime({ time }),
+    onDraftChange: (draft) =>
+      TaskComposerMessageSchema.UpdatedDueDraft({ draft }),
     onOpenChange: (open) =>
       open
         ? TaskComposerMessageSchema.RequestedOpenDueDate({

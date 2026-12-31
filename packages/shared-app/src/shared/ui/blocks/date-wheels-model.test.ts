@@ -20,6 +20,7 @@ import {
   startQuickPicks,
   withDatePart,
   parseTypedDateTime,
+  parseTypedMonth,
   yearItems,
 } from "./date-wheels-model.ts";
 
@@ -321,6 +322,25 @@ describe("quick picks", () => {
       { date: "2027-04-30", label: "3 months" },
       { date: "2027-07-31", label: "6 months" },
     ]);
+  });
+});
+
+describe("parseTypedMonth", () => {
+  it("parses a named month and year", () => {
+    expect(parseTypedMonth("Feb 2028")).toBe("2028-02");
+    expect(parseTypedMonth("february 2028")).toBe("2028-02");
+  });
+
+  it("parses ISO and slash months", () => {
+    expect(parseTypedMonth("2028-02")).toBe("2028-02");
+    expect(parseTypedMonth("02/2028")).toBe("2028-02");
+  });
+
+  it("rejects bad months and day forms", () => {
+    expect(parseTypedMonth("13/2028")).toBeNull();
+    expect(parseTypedMonth("2028-13")).toBeNull();
+    expect(parseTypedMonth("Feb 2028 1")).toBeNull();
+    expect(parseTypedMonth("1 Feb 2028")).toBeNull();
   });
 });
 

@@ -63,7 +63,6 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
     value: Schema.DateTimeUtc,
   },
   PickedDraftTag: { value: Schema.String },
-  PickedDueDraftDay: {},
   RevealedNotes: {},
   RequestedCloseComposer: {},
   RequestedCloseDueDate: {
@@ -81,12 +80,12 @@ export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
   UpdatedDraftTag: { value: Schema.String },
   UpdatedDraftNotes: { value: Schema.String },
   UpdatedFormTitle: { value: Schema.String },
-  UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
-  UpdatedDueDraftDateTime: {
-    date: Schema.DateTimeUtc,
-    time: TimeOfDay,
+  UpdatedDueDraft: {
+    draft: Schema.Struct({
+      date: Schema.NullOr(Schema.DateTimeUtc),
+      time: Schema.NullOr(TimeOfDay),
+    }),
   },
-  UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
   UpdatedTagQuery: { value: Schema.String },
 });
 

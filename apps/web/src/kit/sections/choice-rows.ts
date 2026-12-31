@@ -1,11 +1,11 @@
 import {
   ChoiceRow,
+  DatePicker,
   FormCard,
   FormPair,
   IconTile,
   PersonAvatar,
   PickerCombobox,
-  PickerDateTime,
   PickerSelect,
   SwitchRow,
 } from "@ns-effect-ui/shared/kit";
@@ -273,19 +273,19 @@ export const ChoiceRowsSection = Html.component({
           }),
           FormCard(h, {
             children: [
-              PickerDateTime(h, {
-                draftDate: dueDate,
-                draftTime: TimeOfDay.make("09:00"),
+              DatePicker(h, {
+                draft: {
+                  date: dueDate,
+                  time: TimeOfDay.make("09:00"),
+                },
                 id: "due-row",
                 label: "Due",
-                look: "row",
-                onCommit: ignored,
-                onDraftDate: ignored,
-                onDraftDateTime: ignored,
-                onDraftTime: ignored,
+                onChange: ignored,
+                onDraftChange: ignored,
                 onOpenChange: ignored,
                 open: false,
                 optional: true,
+                precision: "minute",
                 surface: "popover",
                 timeZone: "Asia/Jakarta",
                 value: dueDate,

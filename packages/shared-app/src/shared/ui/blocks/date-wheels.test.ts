@@ -26,11 +26,18 @@ const DateWheelsModel = Schema.Struct({
   kind: Schema.Literals(["date", "near"]),
   last: Schema.String,
   max: Schema.NullOr(Schema.String),
+  minuteStep: Schema.Finite,
   open: Schema.Boolean,
   time: Schema.String,
 });
 
 const byId = (id: string) => Locator.attr("id", id);
+
+const minuteOption = (name: string) =>
+  Locator.inside(
+    HtmlLocator.role("listbox", { name: "Minute" }),
+    HtmlLocator.role("option", { name })
+  );
 
 const Fixture = Html.component({
   message: DateWheelsMessage,
@@ -41,6 +48,7 @@ const Fixture = Html.component({
     date: Schema.String,
     kind: Schema.Literals(["date", "near"]),
     max: Schema.NullOr(Schema.String),
+    minuteStep: Schema.Finite,
     open: Schema.Boolean,
     time: Schema.String,
   }),
@@ -52,6 +60,7 @@ const Fixture = Html.component({
     dones: 0,
     hasClear: $.props.clear,
     kind: $.props.kind,
+    minuteStep: $.props.minuteStep,
     last: "",
     max: $.props.max,
     open: $.props.open,
@@ -81,6 +90,7 @@ const Fixture = Html.component({
             : {
                 date: model.date,
                 kind: "near",
+                minuteStep: model.minuteStep,
                 onChange: (date, time) =>
                   DateWheelsMessage.NearChanged({ date, time }),
                 time: model.time,
@@ -110,6 +120,7 @@ const nearProps = {
   date: "2026-12-31",
   kind: "near" as const,
   max: null,
+  minuteStep: 5,
   open: true,
   time: "09:00",
 };
@@ -178,12 +189,12 @@ it.effect("Clear shows only when given", () =>
     });
 
     yield* withoutClear
-      .expect(HtmlLocator.role("button", { name: "Due Clear" }))
+      .expect(HtmlLocator.role("button", { name: "Due No due date" }))
       .toBeAbsent();
 
     const withClear = yield* HtmlPlay.make(Fixture, nearProps);
 
-    const clear = HtmlLocator.role("button", { name: "Due Clear" });
+    const clear = HtmlLocator.role("button", { name: "Due No due date" });
 
     yield* withClear.expect(clear).toExist();
     yield* withClear.click(clear);
@@ -204,6 +215,28 @@ it.effect("a pick outside max is disabled", () =>
     yield* play.expect(tomorrow).toHaveAttribute("data-disabled", "");
     yield* play.expect(tomorrow).toHaveAttribute("aria-pressed", "false");
   }).pipe(Effect.provide(services))
+);
+
+it.effect(
+  "a fifteen minute step offers only stepped minutes, keeps 14:37, and Done preserves it",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(Fixture, {
+        ...nearProps,
+        minuteStep: 15,
+        time: "14:37",
+      });
+
+      yield* play.expect(minuteOption("37")).toExist();
+      yield* play.expect(minuteOption("45")).toExist();
+      yield* play.expect(minuteOption("35")).toBeAbsent();
+
+      yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
+
+      yield* play
+        .expect(byId("wheels-log"))
+        .toHaveText(/time:14:37\|done:1\|/u);
+    }).pipe(Effect.provide(services))
 );
 
 it.effect("the wheels are not in the page while the sheet is closed", () =>

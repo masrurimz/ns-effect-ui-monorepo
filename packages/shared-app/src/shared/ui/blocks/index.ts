@@ -35,7 +35,7 @@ export { PickerCombobox } from "./picker-combobox.ts";
 
 export { PickerSelect } from "./picker-select.ts";
 
-export { PickerDateTime } from "./picker-date-time.ts";
+export { DatePicker, DatePickerMinuteDraft } from "./date-picker.ts";
 
 export { DatePanel } from "./date-panel.ts";
 
@@ -52,6 +52,12 @@ export { DateWheelsSheet, QuickPicks } from "./date-wheels.ts";
 export {
   dueQuickPicks,
   endQuickPicks,
+  formatMonthSheetTitle,
+  formatSheetTitle,
+  minuteItems,
+  monthOf,
+  parseTypedDateTime,
+  parseTypedMonth,
   pastQuickPicks,
   startQuickPicks,
 } from "./date-wheels-model.ts";
@@ -123,8 +129,6 @@ export { FormRowFrame, FormRowLabel } from "./form/form-row.ts";
 export type { FormRowFrameOptions } from "./form/form-row.ts";
 
 export { MoneyRow } from "./form/money-row.ts";
-
-export { DateRow } from "./form/date-row.ts";
 
 export { ChoiceRow } from "./form/choice-row.ts";
 

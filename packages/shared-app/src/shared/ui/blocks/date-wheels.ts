@@ -12,8 +12,10 @@ import {
   dayItems,
   formatSheetTitle,
   hourItems,
+  formatMonthSheetTitle,
   minuteItems,
   monthItems,
+  monthOf,
   nearDayItems,
   partsOf,
   withDatePart,
@@ -61,7 +63,7 @@ const dateWheels = <Msg>(
     readonly today: IsoDate;
     readonly locale?: string | undefined;
     readonly draft: {
-      readonly kind: "date";
+      readonly kind: "date" | "month";
       readonly date: IsoDate;
       readonly onChange: (date: IsoDate) => Msg;
     };
@@ -114,12 +116,60 @@ const dateWheels = <Msg>(
     })
   );
 
+const monthWheels = <Msg>(
+  h: Html.H<Msg>,
+  options: {
+    readonly id: string;
+    readonly today: IsoDate;
+    readonly locale?: string | undefined;
+    readonly draft: {
+      readonly kind: "date" | "month";
+      readonly date: IsoDate;
+      readonly onChange: (date: IsoDate) => Msg;
+    };
+    readonly range: {
+      readonly min?: IsoDate | undefined;
+      readonly max?: IsoDate | undefined;
+    };
+  }
+) =>
+  WheelGroup(h).children(
+    Wheel(h, {
+      id: `${options.id}-month`,
+      items: monthItems(options.locale),
+      label: "Month",
+      onPicked: (value) =>
+        options.draft.onChange(
+          clampDate(
+            withDatePart(options.draft.date, "month", Number(value)),
+            options.range
+          )
+        ),
+      size: "wide",
+      value: String(partsOf(options.draft.date).month),
+    }),
+    Wheel(h, {
+      id: `${options.id}-year`,
+      items: yearItems(options.today, options.draft.date),
+      label: "Year",
+      onPicked: (value) =>
+        options.draft.onChange(
+          clampDate(
+            withDatePart(options.draft.date, "year", Number(value)),
+            options.range
+          )
+        ),
+      value: String(partsOf(options.draft.date).year),
+    })
+  );
+
 const nearWheels = <Msg>(
   h: Html.H<Msg>,
   options: {
     readonly id: string;
     readonly today: IsoDate;
     readonly locale?: string | undefined;
+    readonly minuteStep?: number | undefined;
     readonly draft: {
       readonly kind: "near";
       readonly date: IsoDate;
@@ -159,7 +209,7 @@ const nearWheels = <Msg>(
     h.span.class("shrink-0 self-center").children("."),
     Wheel(h, {
       id: `${options.id}-minute`,
-      items: minuteItems(options.draft.time),
+      items: minuteItems(options.draft.time, options.minuteStep),
       label: "Minute",
       onPicked: (value) =>
         options.draft.onChange(
@@ -169,6 +219,25 @@ const nearWheels = <Msg>(
       value: Str.split(options.draft.time, ":")[1] ?? "00",
     })
   );
+
+export type DateWheelsDraft<Msg> =
+  | {
+      readonly kind: "date";
+      readonly date: IsoDate;
+      readonly onChange: (date: IsoDate) => Msg;
+    }
+  | {
+      readonly kind: "month";
+      readonly date: IsoDate;
+      readonly onChange: (date: IsoDate) => Msg;
+    }
+  | {
+      readonly kind: "near";
+      readonly date: IsoDate;
+      readonly time: string;
+      readonly minuteStep?: number | undefined;
+      readonly onChange: (date: IsoDate, time: string) => Msg;
+    };
 
 export const DateWheelsSheet = <Msg>(
   h: Html.H<Msg>,
@@ -183,18 +252,7 @@ export const DateWheelsSheet = <Msg>(
     readonly picks: readonly QuickPick[];
     readonly min?: IsoDate | undefined;
     readonly max?: IsoDate | undefined;
-    readonly draft:
-      | {
-          readonly kind: "date";
-          readonly date: IsoDate;
-          readonly onChange: (date: IsoDate) => Msg;
-        }
-      | {
-          readonly kind: "near";
-          readonly date: IsoDate;
-          readonly time: string;
-          readonly onChange: (date: IsoDate, time: string) => Msg;
-        };
+    readonly draft: DateWheelsDraft<Msg>;
     readonly clear?:
       | { readonly label: string; readonly onPress: Msg }
       | undefined;
@@ -206,30 +264,50 @@ export const DateWheelsSheet = <Msg>(
 
   const range = { max: options.max, min: options.min };
 
-  const title =
-    draft.kind === "date"
-      ? formatSheetTitle(draft.date, null, options.today, options.locale)
-      : formatSheetTitle(draft.date, draft.time, options.today, options.locale);
+  let title: string;
+
+  if (draft.kind === "month") {
+    title = formatMonthSheetTitle(draft.date, options.locale);
+  } else if (draft.kind === "date") {
+    title = formatSheetTitle(draft.date, null, options.today, options.locale);
+  } else {
+    title = formatSheetTitle(
+      draft.date,
+      draft.time,
+      options.today,
+      options.locale
+    );
+  }
 
   let wheels: View.Content<Msg> | null = null;
 
   if (options.open) {
-    wheels =
-      draft.kind === "date"
-        ? dateWheels(h, {
-            draft,
-            id: options.id,
-            locale: options.locale,
-            range,
-            today: options.today,
-          })
-        : nearWheels(h, {
-            draft,
-            id: options.id,
-            locale: options.locale,
-            range,
-            today: options.today,
-          });
+    if (draft.kind === "date") {
+      wheels = dateWheels(h, {
+        draft,
+        id: options.id,
+        locale: options.locale,
+        range,
+        today: options.today,
+      });
+    } else if (draft.kind === "month") {
+      wheels = monthWheels(h, {
+        draft,
+        id: options.id,
+        locale: options.locale,
+        range,
+        today: options.today,
+      });
+    } else {
+      wheels = nearWheels(h, {
+        draft,
+        id: options.id,
+        locale: options.locale,
+        minuteStep: draft.minuteStep,
+        range,
+        today: options.today,
+      });
+    }
   }
 
   const footer = h.div.class("flex flex-row gap-2").children(
@@ -242,7 +320,7 @@ export const DateWheelsSheet = <Msg>(
             size: "touch",
             variant: "track",
           })
-            .attr("aria-label", `${options.label} Clear`)
+            .attr("aria-label", `${options.label} ${options.clear.label}`)
             .children(options.clear.label),
         ]),
     Button(h, {
@@ -273,11 +351,12 @@ export const DateWheelsSheet = <Msg>(
         max: options.max,
         min: options.min,
         onPicked: (date) =>
-          draft.kind === "date"
-            ? draft.onChange(clampDate(date, range))
-            : draft.onChange(clampDate(date, range), draft.time),
+          draft.kind === "near"
+            ? draft.onChange(clampDate(date, range), draft.time)
+            : draft.onChange(clampDate(date, range)),
         picks: options.picks,
-        value: draft.date,
+        value:
+          draft.kind === "month" ? `${monthOf(draft.date)}-01` : draft.date,
       }),
       wheels,
       footer

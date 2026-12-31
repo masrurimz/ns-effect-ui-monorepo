@@ -318,14 +318,8 @@ export const TaskDetail = Html.component({
         due: dueDraftForValue(value, timeZone),
         dueOpen: false,
       }),
-    DueDraftDate: ($, { date }) =>
-      $.evolve({
-        due: { date, time: $.model.due.time },
-      }),
-    PickedDueDay: ($) => $.model,
+    DueDraftChanged: ($, { draft }) => $.evolve({ due: draft }),
     RevealedNotes: ($) => $.evolve({ notesOpen: true }),
-    DueDraftDateTime: ($, { date, time }) => $.evolve({ due: { date, time } }),
-    DueDraftTime: ($, { time }) => $.evolve({ due: { ...$.model.due, time } }),
     RequestedDelete: ($) =>
       $.props.selected === null
         ? $.model
