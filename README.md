@@ -39,3 +39,9 @@ Address options from round 4 on: `?os=apple|android|windows|linux`, `?side=close
 - `2-other-forms.png`: the recommended take on Add invoice, New project, Task and errors.
 - `3-missing-forms.png`: forms the app does not have yet.
 - `4-desktop.png`: the same forms on a wide screen.
+
+Round 2 is `bun forms/round-2.ts <path to ns-effect-ui>`. It writes `forms/round-2.html` and these pictures.
+
+- `5-action-button.png`: three places for the main button, and the pick with the keyboard open.
+- `6-compact-forms.png`: single-line rows on Add invoice, New project, Task and errors.
+- `7-form-types.png`: long form in sections, check and send, lines with a total, pick one thing.
