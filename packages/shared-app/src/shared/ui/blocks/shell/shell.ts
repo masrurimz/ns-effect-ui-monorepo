@@ -50,6 +50,37 @@ export interface ShellOptions<Msg, Page = string> {
   readonly workspaceSheet: WorkspaceSheetOptions<Msg>;
 }
 
+const panelLooks = {
+  bare: "relative min-h-0 flex-1 overflow-y-auto bg-background",
+  framed:
+    "relative mt-2 me-2 mb-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background",
+  overBar: "relative min-h-0 flex-1 scroll-pb-29 overflow-y-auto bg-background",
+  overPills:
+    "relative min-h-0 flex-1 scroll-pb-37 overflow-y-auto bg-background",
+} as const;
+
+const barSpacers = {
+  bare: "hidden",
+  framed: "hidden",
+  overBar: "mb-[env(safe-area-inset-bottom)] h-29 shrink-0",
+  overPills: "mb-[env(safe-area-inset-bottom)] h-37 shrink-0",
+} as const;
+
+const panelLookFor = (
+  mode: ShellMode,
+  bar: { readonly formOnly: boolean; readonly tabs: readonly unknown[] } | null
+): keyof typeof panelLooks => {
+  if (mode !== "bar") {
+    return "framed";
+  }
+
+  if (bar === null) {
+    return "bare";
+  }
+
+  return bar.formOnly || bar.tabs.length === 0 ? "overBar" : "overPills";
+};
+
 export const Shell = <Msg, Page = string>(
   h: Html.H<Msg>,
   options: ShellOptions<Msg, Page>
@@ -105,34 +136,16 @@ export const Shell = <Msg, Page = string>(
   const barVisible =
     mode === "bar" && phoneBar !== null && !options.keyboardOpen;
 
-  const panelKinds = {
-    bar: "relative min-h-0 flex-1 overflow-y-auto bg-background",
-    barWithPlace:
-      "relative min-h-0 flex-1 overflow-y-auto rounded-b-dock bg-background",
-    framed:
-      "relative mt-2 me-2 mb-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-background",
-  } as const;
-
-  let panelKind: keyof typeof panelKinds = "framed";
-
-  if (mode === "bar") {
-    panelKind = barVisible ? "barWithPlace" : "bar";
-  }
+  const look = panelLookFor(mode, barVisible ? phoneBar : null);
 
   const panel = h.div
     .key("shell-panel")
     .id("shell-panel")
-    .class(cn(panelKinds[panelKind], "[view-transition-name:shell-panel]"))
+    .class(cn(panelLooks[look], "[view-transition-name:shell-panel]"))
     .children(
       options.body,
       barVisible
-        ? h.div
-            .attr("aria-hidden", "true")
-            .class(
-              phoneBar.formOnly || phoneBar.tabs.length === 0
-                ? "h-16 shrink-0"
-                : "h-29 shrink-0"
-            )
+        ? h.div.attr("aria-hidden", "true").class(barSpacers[look])
         : null
     );
 
@@ -227,7 +240,7 @@ export const Shell = <Msg, Page = string>(
       })
     );
   } else {
-    frame = h.div.class("flex h-full w-full flex-col").children(
+    frame = h.div.class("relative flex h-full w-full flex-col").children(
       panel,
       barVisible && phoneBar !== null
         ? PhoneBar(h, {

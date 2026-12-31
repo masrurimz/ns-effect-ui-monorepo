@@ -8,7 +8,6 @@
   --radius-modal: calc(var(--radius) * 2);
   --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
   --radius-panel: calc(var(--radius) + 4px);
-  --radius-dock: 22px;
   --radius-action: 18px;
   --radius-action-squircle: 26px;
   --overlay-inset: 8px;
@@ -19,7 +18,7 @@
   --glass-blur: 22px;
   --glass-saturate: 1.7;
   --glass-rim: rgb(255 255 255 / 0.9);
-  --edge-reach: 56px;
+  --bar-tint: 100%;
   --edge-blur-near: 1.5px;
   --edge-blur: 4px;
   --edge-fade: 18px;
@@ -240,7 +239,6 @@
   --transition-duration-slide: var(--motion-slide);
   --transition-duration-bar: var(--motion-bar);
   --transition-duration-done: var(--motion-done);
-  --radius-dock: var(--radius-dock);
   --radius-action: var(--radius-action);
   --radius-action-squircle: var(--radius-action-squircle);
   --color-attention: var(--attention);
@@ -371,11 +369,16 @@
   }
 }
 
-@utility scroll-edge {
-  --edge-dir: to top;
-  --edge-mid: 35%;
-  --edge-solid: 0%;
-  height: var(--edge-reach);
+@utility bar-glass {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--frame) var(--bar-tint), transparent) 45%,
+    transparent
+  );
+
+  @media (forced-colors: active) {
+    background: Canvas;
+  }
 }
 
 @utility scroll-edge-fade {
@@ -432,7 +435,6 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif;
   --radius: 18px;
-  --radius-dock: 22px;
   --radius-panel: 18px;
   --radius-modal: 22px;
   --radius-sheet: 22px;
@@ -442,7 +444,6 @@
 [data-os="android"] {
   --font-sans: Roboto, sans-serif;
   --radius: 20px;
-  --radius-dock: 28px;
   --radius-panel: 20px;
   --radius-modal: 28px;
   --radius-sheet: 28px;
@@ -452,7 +453,6 @@
 [data-os="windows"] {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", Inter, sans-serif;
   --radius: 8px;
-  --radius-dock: 8px;
   --radius-panel: 8px;
   --radius-modal: 8px;
   --radius-sheet: 8px;
@@ -462,7 +462,6 @@
 [data-os="linux"] {
   --font-sans: "Adwaita Sans", Cantarell, Inter, sans-serif;
   --radius: 12px;
-  --radius-dock: 15px;
   --radius-panel: 12px;
   --radius-modal: 15px;
   --radius-sheet: 15px;

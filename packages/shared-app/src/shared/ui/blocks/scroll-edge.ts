@@ -2,7 +2,7 @@ import type { Html } from "effect/ui/html";
 
 import { cn } from "#lib/cn";
 
-export type ScrollEdgeVariant = "dock" | "fade" | "status";
+export type ScrollEdgeVariant = "fade" | "status";
 
 export type ScrollEdgeAt = "bottom" | "top";
 
@@ -39,7 +39,7 @@ export const ScrollEdge = <Msg>(h: Html.H<Msg>, options: ScrollEdgeOptions) => {
     .class(
       cn(
         "pointer-events-none absolute inset-x-0",
-        options.variant === "status" ? "scroll-edge-fill" : "scroll-edge",
+        "scroll-edge-fill",
         place,
         options.className
       )

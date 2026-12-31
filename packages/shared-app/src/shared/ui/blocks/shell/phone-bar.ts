@@ -12,7 +12,6 @@ import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
-import { ScrollEdge } from "../scroll-edge.ts";
 import { WorkspaceTile } from "../workspace-tile.ts";
 import { NavBadgeView } from "./nav-badge.ts";
 import type { ShellMessages, ShellNode, ShellUser } from "./shell-types.ts";
@@ -307,7 +306,7 @@ export const PhoneBar = <Msg, Page = string>(
 
   const crumb = h.div
     .class(
-      "relative flex min-h-13 w-full items-center bg-frame px-2 pt-2 pb-[env(safe-area-inset-bottom)] text-foreground"
+      "relative flex min-h-13 w-full items-center px-2 pt-2 pb-[env(safe-area-inset-bottom)] text-foreground [view-transition-name:phonebar-place]"
     )
     .children(
       upButton,
@@ -322,13 +321,17 @@ export const PhoneBar = <Msg, Page = string>(
 
   return h.div
     .attr("data-phonebar", "")
-    .class("relative flex w-full flex-col")
+    .class("absolute inset-x-0 bottom-0 z-10 flex flex-col")
     .children(
+      h.div
+        .attr("aria-hidden", "true")
+        .class(
+          cn(
+            "bar-glass pointer-events-none absolute inset-x-0 bottom-0 [view-transition-name:phonebar-glass]",
+            pill === null ? "-top-6" : "-top-16"
+          )
+        ),
       barRow,
-      ScrollEdge(h, {
-        className: "bottom-full overflow-hidden rounded-b-dock",
-        variant: pill === null ? "fade" : "dock",
-      }),
       crumb
     );
 };

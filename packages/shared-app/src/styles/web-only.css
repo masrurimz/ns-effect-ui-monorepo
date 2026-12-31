@@ -1,5 +1,16 @@
 /* Motion only a browser can play: page transitions and scroll-driven fades.
    Phones never load this file. */
+:root {
+  --bar-tint: 72%;
+  --bar-mask: linear-gradient(to top, #000 55%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --bar-tint: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -21,6 +32,13 @@
 ::view-transition-group(phonebar) {
   animation-duration: var(--motion-bar);
   animation-timing-function: var(--ease-slide);
+}
+
+/* The browser lifts the blur onto this group, outside the layer's own mask. */
+::view-transition-group(phonebar-glass) {
+  -webkit-mask-image: var(--bar-mask);
+  animation: none;
+  mask-image: var(--bar-mask);
 }
 
 ::view-transition-old(phonebar) {
@@ -507,4 +525,11 @@
   );
   backdrop-filter: blur(var(--edge-blur-near));
   mask-image: linear-gradient(var(--edge-dir, to top), #000 60%, transparent);
+}
+
+@utility bar-glass {
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  -webkit-mask-image: var(--bar-mask);
+  backdrop-filter: blur(14px) saturate(1.6);
+  mask-image: var(--bar-mask);
 }
