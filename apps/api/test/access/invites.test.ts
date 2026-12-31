@@ -1125,8 +1125,8 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         })
     );
 
-    it.effect("invite targets the strongest seat org of the caller", () =>
-      Effect.gen(function* strongestOrg() {
+    it.effect("invite targets the caller's place nearest the top", () =>
+      Effect.gen(function* nearestTop() {
         clearTestMails();
         const { databaseUrl } = yield* TestApi;
         const a = yield* signUp("strong-a@example.com");
@@ -1192,6 +1192,13 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
                 {
                   id: "seat-caller-beta",
                   orgId: "orgbeta",
+                  roleKey: "chair",
+                  tenantId,
+                  userId: caller.userId,
+                },
+                {
+                  id: "seat-caller-root",
+                  orgId: rootOrg,
                   roleKey: "officer",
                   tenantId,
                   userId: caller.userId,
@@ -1227,7 +1234,7 @@ layer(TestApiLive, { excludeTestServices: true, timeout: "180 seconds" })(
         );
 
         expect(rows).toHaveLength(1);
-        expect(rows[0]?.targetOrgId).toBe("orgbeta");
+        expect(rows[0]?.targetOrgId).toBe(rootOrg);
       })
     );
 

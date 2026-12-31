@@ -201,20 +201,22 @@ export const roleRank = (roleKey: string) => {
   return 2;
 };
 
-export const defaultPlace = (
-  seats: readonly {
-    readonly orgId: string;
-    readonly roleKey: string;
-    readonly ledgerPath: string;
-  }[]
-): string | null => {
-  type Seat = (typeof seats)[number];
+interface PlacedSeat {
+  readonly orgId: string;
+  readonly roleKey: string;
+  readonly ledgerPath: string | null;
+}
 
+export const defaultPlace = <Seat extends PlacedSeat>(
+  seats: readonly Seat[]
+): Seat | null => {
   const [chosen] = Arr.sort(
     seats,
     Order.combine(
       Order.mapInput(Order.Number, (seat: Seat) =>
-        Arr.length(Str.split(seat.ledgerPath, "."))
+        seat.ledgerPath === null
+          ? Number.POSITIVE_INFINITY
+          : Arr.length(Str.split(seat.ledgerPath, "."))
       ),
       Order.combine(
         Order.mapInput(Order.Number, (seat: Seat) => roleRank(seat.roleKey)),
@@ -226,7 +228,7 @@ export const defaultPlace = (
     )
   );
 
-  return chosen?.orgId ?? null;
+  return chosen ?? null;
 };
 
 export const assignActionForRole = (roleKey: string) => {

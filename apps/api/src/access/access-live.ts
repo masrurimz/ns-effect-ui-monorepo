@@ -22,7 +22,7 @@ import {
   hierarchy,
   model,
   path,
-  roleRank,
+  defaultPlace,
   seatLive,
   subjectUserId,
   userSubject,
@@ -626,19 +626,21 @@ const makeAccessService = Effect.fn("access.makeService")(
 
       const candidates = pool.length === 0 ? seats : pool;
 
-      const byRank = Order.combine(
-        Order.mapInput(Order.Number, (seat: (typeof seats)[number]) =>
-          roleRank(seat.role)
-        ),
-        Order.mapInput(
-          Order.make<string>((a, b) => Str.localeCompare(b)(a)),
-          (seat: (typeof seats)[number]) => seat.orgId
-        )
+      return defaultPlace(
+        Arr.map(candidates, (seat) => ({
+          ledgerPath: Option.getOrNull(
+            Option.map(
+              Arr.findFirst(
+                seat.placements,
+                (entry) => entry.hierarchy === "ledger"
+              ),
+              (entry) => entry.path
+            )
+          ),
+          orgId: seat.orgId,
+          roleKey: seat.role,
+        }))
       );
-
-      const [targetSeat] = Arr.sort(candidates, byRank);
-
-      return targetSeat;
     });
 
     const listMembers = withTenant(
@@ -648,19 +650,12 @@ const makeAccessService = Effect.fn("access.makeService")(
 
         const home = yield* homeSeat(ownerId);
         const targetOrgId = home?.orgId;
-        const myRoleKey = home?.role ?? "";
+        const myRoleKey = home?.roleKey ?? "";
 
-        const homePlacement = Option.getOrUndefined(
-          Arr.findFirst(
-            home?.placements ?? [],
-            (entry) => entry.hierarchy === "ledger"
-          )
-        );
+        const homePath = home?.ledgerPath ?? null;
 
         const members =
-          homePlacement === undefined
-            ? []
-            : yield* repo.listMembersNear(homePlacement.path);
+          homePath === null ? [] : yield* repo.listMembersNear(homePath);
 
         const facts =
           targetOrgId === undefined

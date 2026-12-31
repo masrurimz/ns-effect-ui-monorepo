@@ -116,7 +116,7 @@ export const createHandler = Effect.fn("tasks.create")(
               Arr.map(seated, (seat) => ({ id: seat.orgId, type: "Org" }))
             );
 
-            return defaultPlace(
+            const place = defaultPlace(
               Arr.flatMap(seated, (seat) =>
                 Arr.map(
                   Arr.filter(
@@ -132,7 +132,7 @@ export const createHandler = Effect.fn("tasks.create")(
                     );
 
                     return {
-                      ledgerPath: ledgerPlacement?.path ?? seat.orgId,
+                      ledgerPath: ledgerPlacement?.path ?? null,
                       orgId: seat.orgId,
                       roleKey: seat.roleKey,
                     };
@@ -140,6 +140,8 @@ export const createHandler = Effect.fn("tasks.create")(
                 )
               )
             );
+
+            return place?.orgId ?? null;
           })
         ));
 

@@ -1136,14 +1136,13 @@ export class AccessRepo extends Context.Service<
               Arr.map(places, (place) => [place.id, place] as const)
             );
 
-            const chosenId = defaultPlace(
+            const chosen = defaultPlace(
               Arr.flatMap(group, (member) =>
                 member.orgId === null
                   ? []
                   : [
                       {
-                        ledgerPath:
-                          placeById.get(member.orgId)?.path ?? member.orgId,
+                        ledgerPath: placeById.get(member.orgId)?.path ?? null,
                         orgId: member.orgId,
                         roleKey: member.roleKey ?? "",
                       },
@@ -1151,12 +1150,9 @@ export class AccessRepo extends Context.Service<
               )
             );
 
-            const chosen = Option.getOrUndefined(
-              Arr.findFirst(group, (member) => member.orgId === chosenId)
-            );
-
             const root =
-              placeById.get(tenantId) ?? placeById.get(chosenId ?? tenantId);
+              placeById.get(tenantId) ??
+              placeById.get(chosen?.orgId ?? tenantId);
 
             workspaces.push({
               hue: root?.hue ?? null,

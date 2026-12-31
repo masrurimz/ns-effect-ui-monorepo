@@ -62,6 +62,7 @@ interface Rules {
   readonly officerAssigns: readonly string[];
   readonly selfRefused: boolean;
   readonly inviterRechecked: boolean;
+  readonly nearestTopFirst: boolean;
   readonly chairCoversSubtree: boolean;
   readonly revokeChecked: boolean;
 }
@@ -69,6 +70,7 @@ interface Rules {
 const promised: Rules = {
   chairCoversSubtree: true,
   inviterRechecked: true,
+  nearestTopFirst: true,
   officerAssigns: ["member"],
   revokeChecked: true,
   selfRefused: true,
@@ -104,16 +106,18 @@ const mayInvite = (
       (seat.role === "officer" && seat.org === target)
   );
 
-const strongest = (held: readonly HeldSeat[]): HeldSeat | undefined =>
+const depthOf = (org: number): number => ancestorsOfOrg[org]?.length ?? 0;
+
+const homeSeat = (
+  held: readonly HeldSeat[],
+  rules: Rules
+): HeldSeat | undefined =>
   held.toSorted(
-    (a, b) => roleOrder[a.role] - roleOrder[b.role] || a.org - b.org
+    (a, b) =>
+      (rules.nearestTopFirst ? depthOf(a.org) - depthOf(b.org) : 0) ||
+      roleOrder[a.role] - roleOrder[b.role] ||
+      a.org - b.org
   )[0];
-
-const targetOrg = (held: readonly HeldSeat[]): number =>
-  strongest(held)?.org ?? 0;
-
-const strongestRole = (held: readonly HeldSeat[]): string =>
-  strongest(held)?.role ?? "";
 
 interface Outcome {
   readonly myRoleKey: string;
@@ -158,7 +162,8 @@ const createOutcome = (
 
 const expected = (history: History, rules: Rules): Outcome => {
   const held = distinct(history.seats);
-  const target = targetOrg(held);
+  const home = homeSeat(held, rules);
+  const target = home?.org ?? 0;
   const create = createOutcome(history, held, target, rules);
 
   const view = {
@@ -166,7 +171,7 @@ const expected = (history: History, rules: Rules): Outcome => {
       mayAssign(held, target, role, rules)
     ),
     canInvite: mayInvite(held, target, rules),
-    myRoleKey: strongestRole(held),
+    myRoleKey: home?.role ?? "",
   };
 
   if (create !== "200") {
@@ -403,7 +408,7 @@ const corrupted = (history: History, rules: Partial<Rules>) => [
 const states = (history: History): readonly string[] => {
   const outcome = expected(history, promised);
   const held = distinct(history.seats);
-  const role = strongestRole(held);
+  const role = homeSeat(held, promised)?.role;
 
   return [
     ...(role === "officer" && outcome.create === "200"
@@ -413,6 +418,10 @@ const states = (history: History): readonly string[] => {
       ? ["officer-refused"]
       : []),
     ...(role === "member" ? ["member-refused"] : []),
+    ...(homeSeat(held, promised) ===
+    homeSeat(held, { ...promised, nearestTopFirst: false })
+      ? []
+      : ["stronger-seat-below"]),
     ...(outcome.answer === "422 invite-not-allowed" ? ["inviter-demoted"] : []),
     ...(history.followUp === "accept" &&
     outcome.answer === "200" &&
@@ -460,6 +469,17 @@ const movedUp: History = {
   followUp: "accept",
 };
 
+const strongerBelow: History = {
+  later: null,
+  recipient: "stranger",
+  requested: "member",
+  seats: [
+    { org: 0, role: "officer" },
+    { org: 1, role: "chair" },
+  ],
+  followUp: "accept",
+};
+
 const selfInvite: History = {
   later: null,
   recipient: "self",
@@ -504,6 +524,13 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           history: { fixed: "a demoted revoker" },
           law: "outcome",
           name: "revoke ignores the revoker's current seats",
+        },
+        {
+          corrupt: (_trace, history) =>
+            corrupted(history, { nearestTopFirst: false }),
+          history: { fixed: "a stronger seat lower down" },
+          law: "outcome",
+          name: "invites go to the strongest seat instead of the nearest the top",
         },
         {
           corrupt: (_trace, history) =>
@@ -564,6 +591,11 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
             name: "moved up before acceptance",
           },
           {
+            build: (generated) => ({ ...generated, ...strongerBelow }),
+            enters: ["stronger-seat-below"],
+            name: "officer at the top who chairs an org below",
+          },
+          {
             build: (generated) => ({ ...generated, ...selfInvite }),
             enters: ["self-invite"],
             name: "chair invites self as member",
@@ -583,6 +615,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           { history: officerAtRoot, name: "an officer invites an officer" },
           { history: demoted, name: "a demoted inviter" },
           { history: movedUp, name: "an inviter moved up" },
+          { history: strongerBelow, name: "a stronger seat lower down" },
           { history: selfInvite, name: "a self invite" },
           { history: selfChairInvite, name: "a self chair invite" },
           { history: revokedByDemoted, name: "a demoted revoker" },
@@ -595,6 +628,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
           "member-refused",
           "inviter-demoted",
           "inviter-moved",
+          "stronger-seat-below",
           "self-invite",
           "revoke-refused",
         ],
@@ -602,9 +636,9 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
       id: "invite-role-assignment",
       law: {
         authority:
-          "packages/domain/src/access.ts role table, roleRank and assignActionForRole",
+          "packages/domain/src/access.ts role table, roleRank, defaultPlace and assignActionForRole",
         limits:
-          "One org tree of four orgs, one inviter with up to three seats, invites sent to the inviter's strongest seat org. No delegations, agents, role overrides or concurrent writers.",
+          "One org tree of four orgs, one inviter with up to three seats, invites sent to the inviter's seat nearest the top, the stronger role first at equal depth. No delegations, agents, role overrides or concurrent writers.",
         statement:
           "A chair may invite and assign every role in its subtree, an officer only members in its own org, a member nobody, nobody may assign any seat to themselves, and both acceptance and revocation apply the inviter's current seats.",
       },
@@ -614,6 +648,7 @@ layer(bridge.layer, { excludeTestServices: true, timeout: "180 seconds" })(
         "apps/api/src/access/access-live.ts#listMembers",
         "apps/api/src/access/access-live.ts#revokeInvite",
         "apps/api/src/access/invites-live.ts#acceptInviteInternal",
+        "packages/domain/src/access.ts#defaultPlace",
         "packages/domain/src/access.ts#roleRank",
         "packages/domain/src/access.ts#assignActionForRole",
       ],
