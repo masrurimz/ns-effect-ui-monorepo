@@ -108,8 +108,8 @@ export const MoneyRow = <Msg>(
             h.span
               .class(
                 size === "hero"
-                  ? "shrink-0 text-hero text-muted-foreground"
-                  : "shrink-0 text-base text-muted-foreground"
+                  ? "shrink-0 text-lg font-semibold text-muted-foreground"
+                  : "shrink-0 text-sm font-medium text-muted-foreground"
               )
               .children("IDR"),
             control

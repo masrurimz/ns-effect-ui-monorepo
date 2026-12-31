@@ -5,11 +5,12 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { ChevronsUpDown, CornerLeftUp, Plus, Search } from "lucide";
+import { ChevronsUpDown, CornerLeftUp, Search } from "lucide";
+import type { IconNode } from "lucide";
 
 import { cn } from "#lib/cn";
 import type { HueClass } from "#lib/hue";
-import { Button } from "#ui/button";
+import { Button, ButtonLink } from "#ui/button";
 
 import { LucideIcon } from "../lucide-icon.ts";
 import { WorkspaceTile } from "../workspace-tile.ts";
@@ -81,13 +82,29 @@ export interface PhoneBarUp<Page = string> {
   readonly projectId?: string | undefined;
 }
 
+export type PhoneBarMainAction<Msg> =
+  | {
+      readonly ariaLabel?: string | undefined;
+      readonly href: string;
+      readonly icon: IconNode;
+      readonly id: string;
+      readonly label: string;
+    }
+  | {
+      readonly ariaLabel?: string | undefined;
+      readonly icon: IconNode;
+      readonly id: string;
+      readonly label: string;
+      readonly onPress: Msg;
+    };
+
 export interface PhoneBarOptions<Msg, Page = string> {
   readonly accountHref: string;
   readonly accountPage: Page;
   readonly formOnly: boolean;
+  readonly mainAction: PhoneBarMainAction<Msg> | null;
   readonly messages: ShellMessages<Msg, Page>;
   readonly place: PhoneBarPlace;
-  readonly showNewTask: boolean;
   readonly tabs: readonly ShellNode<Page>[];
   readonly tabsLabel: string;
   readonly up: PhoneBarUp<Page> | null;
@@ -110,7 +127,7 @@ const TabLink = <Msg, Page>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12.5 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
+          "relative flex h-12 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
           current
             ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-muted-foreground hover:bg-accent"
@@ -168,7 +185,7 @@ export const PhoneBar = <Msg, Page = string>(
           .attr("aria-label", options.tabsLabel)
           .attr("data-phonebar-tabs", "")
           .class(
-            "tab-scroll-fade flex h-12.5 min-w-0 items-start overflow-x-auto rounded-full"
+            "tab-scroll-fade flex h-12 min-w-0 items-start overflow-x-auto rounded-full"
           )
           .onMount(
             ScrollTabIntoView({
@@ -181,19 +198,38 @@ export const PhoneBar = <Msg, Page = string>(
             ...Arr.map(options.tabs, (node) => TabLink(h, { messages, node }))
           );
 
-  const newButton =
-    options.showNewTask && !options.formOnly
+  const { mainAction } = options;
+
+  const actionButton =
+    mainAction !== null && !options.formOnly
       ? h.span.class("pointer-events-auto flex").children(
-          Button(h, {
-            onPress: messages.onNewTask,
-            size: "phone-action",
-          })
-            .id("new-task-btn")
-            .attr("aria-label", "New task details")
-            .children(
-              LucideIcon(h, { class: "size-5.25 shrink-0", icon: Plus }),
-              h.span.attr("aria-hidden", "true").children("New")
-            )
+          "href" in mainAction
+            ? ButtonLink(h, {
+                href: mainAction.href,
+                size: "phone-action",
+              })
+                .id(mainAction.id)
+                .attr("aria-label", mainAction.ariaLabel ?? mainAction.label)
+                .children(
+                  LucideIcon(h, {
+                    class: "size-5.25 shrink-0",
+                    icon: mainAction.icon,
+                  }),
+                  h.span.attr("aria-hidden", "true").children(mainAction.label)
+                )
+            : Button(h, {
+                onPress: mainAction.onPress,
+                size: "phone-action",
+              })
+                .id(mainAction.id)
+                .attr("aria-label", mainAction.ariaLabel ?? mainAction.label)
+                .children(
+                  LucideIcon(h, {
+                    class: "size-5.25 shrink-0",
+                    icon: mainAction.icon,
+                  }),
+                  h.span.attr("aria-hidden", "true").children(mainAction.label)
+                )
         )
       : null;
 
@@ -202,7 +238,7 @@ export const PhoneBar = <Msg, Page = string>(
       ? null
       : h.div
           .class(
-            "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-2 flex items-center justify-center gap-2.5 px-2"
+            "pointer-events-none absolute inset-x-0 bottom-full z-10 -mb-3 flex items-center justify-center gap-2 px-2"
           )
           .children(
             h.div
@@ -210,7 +246,7 @@ export const PhoneBar = <Msg, Page = string>(
                 "glass pointer-events-auto flex min-w-0 rounded-full p-1 [view-transition-name:phonebar]"
               )
               .children(pill),
-            newButton
+            actionButton
           );
 
   const upButton =
@@ -219,7 +255,7 @@ export const PhoneBar = <Msg, Page = string>(
       : navLinkAttrs(
           h.a
             .class(
-              "flex min-h-11 min-w-11 shrink items-center gap-1.5 rounded-lg px-2 text-muted-foreground no-underline hover:bg-accent"
+              "flex min-h-11 min-w-11 shrink items-center gap-1.5 rounded-lg pe-2 ps-3 text-muted-foreground no-underline hover:bg-accent"
             )
             .attr("aria-label", `Up to ${options.up.label}`),
           {
@@ -229,7 +265,7 @@ export const PhoneBar = <Msg, Page = string>(
             projectId: options.up.projectId,
           }
         ).children(
-          LucideIcon(h, { class: "size-4 shrink-0", icon: CornerLeftUp }),
+          LucideIcon(h, { class: "size-[18px] shrink-0", icon: CornerLeftUp }),
           options.place.tile === null
             ? h.span
                 .class("min-h-0 min-w-0 truncate text-up")
@@ -306,7 +342,7 @@ export const PhoneBar = <Msg, Page = string>(
 
   const crumb = h.div
     .class(
-      "relative flex min-h-13 w-full items-center px-2 pt-2 pb-[env(safe-area-inset-bottom)] text-foreground [view-transition-name:phonebar-place]"
+      "relative flex min-h-14 w-full items-center px-2 pb-[calc(env(safe-area-inset-bottom)+4px)] text-foreground [view-transition-name:phonebar-place]"
     )
     .children(
       upButton,

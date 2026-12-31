@@ -98,6 +98,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@effect/ui-nativescript": "workspace:*",
+        "@fontsource-variable/inter": "^6.0.1",
         "@ns-effect-ui/shared": "workspace:*",
         "effect": "catalog:",
       },
@@ -535,6 +536,8 @@
     "@feature-sliced/filesystem": ["@feature-sliced/filesystem@3.1.1", "", { "dependencies": { "typescript": "^5.8.3" } }, "sha512-P3WpHkOqdH4572ZhTfeg/Sbw0qkIuMw0QcLyTUygfwTZg1yd7hIv8QDYbhTddNTiFDgBRJTrYw/s6r2hnlo6Tw=="],
 
     "@feature-sliced/steiger-plugin": ["@feature-sliced/steiger-plugin@0.10.0", "", { "dependencies": { "@feature-sliced/filesystem": "^3.1.0", "@steiger/toolkit": "0.2.4", "fastest-levenshtein": "^1.0.16", "pluralize": "^8.0.0", "tsconfck": "3.1.6", "web-tree-sitter": "^0.26.8" } }, "sha512-JurWc8X0aNMDmATZk8rQWR4y3siU8IHq5KML9wFmxr5y/YwbouVnqDNGIAC2Gw6JANKox0YaExqFaSii00+Qkw=="],
+
+    "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.1", "", {}, "sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw=="],
 
     "@foxt/js-srp": ["@foxt/js-srp@0.0.3-patch2", "", {}, "sha512-mCjMIf+/mwmuzSGr8CWWQDjDUqMBnw9TBnzfcBUTR2ySPoXcg6Pfb4/WPklY1TwY3Pe3f3r8q6hzWvvogInuug=="],
 

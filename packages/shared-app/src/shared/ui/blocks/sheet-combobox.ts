@@ -2,7 +2,7 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
-import { Plus } from "lucide";
+import { Plus, Search } from "lucide";
 
 import {
   ComboboxGroup,
@@ -190,8 +190,12 @@ export const SheetCombobox = <Msg>(
       );
 
       const control = ComboboxInputGroup(h, combobox, {
-        size: "touch",
+        size: "sheet-search",
       }).children(
+        h.span
+          .class("ms-3 inline-flex shrink-0 text-muted-foreground")
+          .attr("aria-hidden", "true")
+          .children(LucideIcon(h, { class: "size-4 shrink-0", icon: Search })),
         ComboboxInput(h, combobox, {
           size: "touch",
         })

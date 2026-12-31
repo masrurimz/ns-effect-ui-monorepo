@@ -39,7 +39,7 @@ export const PickerRowLabel = <Msg>(
   h.label
     .attr("for", options.htmlFor)
     .class(
-      "text-detail font-medium text-muted-foreground group-focus-within/row:text-brand"
+      "text-rowlabel text-muted-foreground group-has-[:focus-visible]/row:text-brand"
     )
     .children(
       FormRowLabel(h, {
@@ -153,7 +153,7 @@ export const SheetDialog = <Msg>(
 };
 
 export const SheetCloseButton = <Msg>(h: Html.H<Msg>, onClose: Msg) =>
-  Button(h, { onPress: onClose, size: "touch-icon", variant: "secondary" })
+  Button(h, { onPress: onClose, size: "touch-icon", variant: "ghost" })
     .attr("aria-label", "Close")
     .children(LucideIcon(h, { class: "size-5 shrink-0", icon: X }));
 
@@ -199,13 +199,17 @@ export const SheetHeader = <Msg>(
       h.div
         .class("flex min-h-12 flex-row items-center justify-between gap-1")
         .children(
-          options.onClose === undefined
-            ? h.span.class("size-11 shrink-0")
-            : SheetCloseButton(h, options.onClose),
           h.h2
-            .class("min-w-0 flex-1 text-center text-lg leading-6 font-semibold")
+            .class("min-w-0 flex-1 text-lg leading-6 font-semibold")
             .children(options.label),
-          options.trailing ?? h.span.class("size-11 shrink-0")
+          h.div
+            .class("flex shrink-0 items-center gap-1")
+            .children(
+              options.trailing ?? null,
+              options.onClose === undefined
+                ? null
+                : SheetCloseButton(h, options.onClose)
+            )
         )
     );
 
@@ -249,8 +253,8 @@ export const PickerFieldTrigger = <Msg>(
         ? h.span
             .class(
               options.text === ""
-                ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
-                : "min-w-0 flex-1 truncate text-start"
+                ? "min-w-0 flex-1 truncate text-start leading-5.5 text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-start leading-5.5 font-semibold"
             )
             .children(
               options.text === "" ? (options.placeholder ?? "") : options.text
@@ -259,14 +263,14 @@ export const PickerFieldTrigger = <Msg>(
             .id(valueId)
             .class(
               options.text === ""
-                ? "min-w-0 flex-1 truncate text-start text-muted-foreground"
-                : "min-w-0 flex-1 truncate text-start"
+                ? "min-w-0 flex-1 truncate text-start leading-5.5 text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-start leading-5.5 font-semibold"
             )
             .children(
               options.text === "" ? (options.placeholder ?? "") : options.text
             ),
       LucideIcon(h, {
-        class: "text-muted-foreground size-4 shrink-0",
+        class: "text-muted-foreground size-[18px] shrink-0",
         icon: ChevronDown,
       })
     );
@@ -321,8 +325,8 @@ export const PickerRowTrigger = <Msg>(
         ? h.span
             .class(
               options.text === ""
-                ? "min-w-0 flex-1 truncate text-base text-muted-foreground"
-                : "min-w-0 flex-1 truncate text-base font-semibold"
+                ? "min-w-0 flex-1 truncate text-base leading-5.5 text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-base leading-5.5 font-semibold"
             )
             .children(
               options.text === "" ? (options.placeholder ?? "") : options.text
@@ -331,14 +335,14 @@ export const PickerRowTrigger = <Msg>(
             .id(valueId)
             .class(
               options.text === ""
-                ? "min-w-0 flex-1 truncate text-base text-muted-foreground"
-                : "min-w-0 flex-1 truncate text-base font-semibold"
+                ? "min-w-0 flex-1 truncate text-base leading-5.5 text-muted-foreground"
+                : "min-w-0 flex-1 truncate text-base leading-5.5 font-semibold"
             )
             .children(
               options.text === "" ? (options.placeholder ?? "") : options.text
             ),
       LucideIcon(h, {
-        class: "text-muted-foreground size-4 shrink-0",
+        class: "text-muted-foreground size-[18px] shrink-0",
         icon: ChevronDown,
       })
     );

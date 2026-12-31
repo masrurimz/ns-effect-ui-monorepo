@@ -33,9 +33,9 @@ export const FieldContent = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
   h.div.class(cn("flex min-w-0 flex-col gap-0.5", options.class))
 
 const labelSizes = {
-  row: "text-[13px] font-medium text-muted-foreground group-focus-within/row:text-brand",
-  hero: "text-xs font-medium text-muted-foreground group-focus-within/row:text-brand"
-} as const
+  row: "text-[12.5px] leading-4 font-medium text-muted-foreground group-has-[:focus-visible]/row:text-brand",
+  hero: "text-[12.5px] leading-4 font-medium text-muted-foreground group-has-[:focus-visible]/row:text-brand"
+} as const;
 
 export type FieldLabelSize = keyof typeof labelSizes
 

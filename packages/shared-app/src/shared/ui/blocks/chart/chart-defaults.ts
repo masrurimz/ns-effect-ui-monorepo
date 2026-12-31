@@ -11,7 +11,7 @@ export const chartDefaults = {
     },
   },
   light: {
-    axis: "#565459",
+    axis: "#5d5b61",
     grid: "#e0dfe2",
     series: {
       "chart-1": "#643b9a",

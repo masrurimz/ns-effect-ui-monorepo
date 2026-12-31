@@ -5,9 +5,9 @@ import * as Schema from "effect/Schema";
 import type { Html } from "effect/ui/html";
 
 import {
+  AddRowButton,
   ChoiceRow,
   FormCard,
-  PickerDateTime,
   TextRow,
 } from "../../../shared/ui/blocks/index.ts";
 import { TaskDetailMessageSchema } from "./task-detail-schema.ts";
@@ -15,14 +15,17 @@ import type {
   TaskDetailModelSchema,
   TaskDetailPropsSchema,
 } from "./task-detail-schema.ts";
+import {
+  dueAtForShortcut,
+  dueChoiceFor,
+  dueChoiceRow,
+  dueDateTimePicker,
+  formatDuePick,
+  notesTextRow,
+  priorityChoiceRow,
+} from "./task-form-rows.ts";
 
 export type TaskDetailMessage = typeof TaskDetailMessageSchema.Type;
-
-const priorityOptions = [
-  { label: "Low", value: "low" },
-  { label: "Normal", value: "normal" },
-  { label: "High", value: "high" },
-] as const;
 
 const stageOptions = [
   { label: "To do", value: "todo" },
@@ -38,6 +41,68 @@ export const detailFields = (
   editable: boolean
 ) => {
   const locked = !editable;
+
+  const now = DateTime.nowUnsafe();
+  const dueChoice = dueChoiceFor(model.draftDueAt, props.timeZone, now);
+  const notesVisible = locked || model.notesOpen || model.draftNotes !== "";
+
+  const dueRow = dueChoiceRow(h, {
+    id: "detail-due-select",
+    locked,
+    onPicked: (value) =>
+      value === "pick"
+        ? TaskDetailMessageSchema.ToggledDue({
+            now,
+            open: true,
+            timeZone: props.timeZone,
+          })
+        : TaskDetailMessageSchema.CommittedDue({
+            now,
+            timeZone: props.timeZone,
+            value: dueAtForShortcut(
+              value === "tomorrow" ? "tomorrow" : "today",
+              props.timeZone,
+              now
+            ),
+          }),
+    pickLabel:
+      dueChoice === "pick" && model.draftDueAt !== null
+        ? formatDuePick(model.draftDueAt, props.timeZone, props.locale)
+        : "Pick",
+    value: dueChoice,
+  });
+
+  const duePicker = dueDateTimePicker(h, {
+    anchorId: "detail-due-select-anchor",
+    draftDate: model.due.date,
+    draftMonth: model.due.month,
+    draftTime: model.due.time,
+    id: "detail-due-date-picker",
+    insetBottom: props.insetBottom,
+    keyboardHeight: props.keyboardHeight,
+    locale: props.locale,
+    locked,
+    onCommit: (value) =>
+      TaskDetailMessageSchema.CommittedDue({
+        now: DateTime.nowUnsafe(),
+        timeZone: props.timeZone,
+        value,
+      }),
+    onDayPicked: () => TaskDetailMessageSchema.PickedDueDay(),
+    onDraftDate: (date) => TaskDetailMessageSchema.DueDraftDate({ date }),
+    onDraftMonth: (month) => TaskDetailMessageSchema.DueDraftMonth({ month }),
+    onDraftTime: (time) => TaskDetailMessageSchema.DueDraftTime({ time }),
+    onOpenChange: (open) =>
+      TaskDetailMessageSchema.ToggledDue({
+        now: DateTime.nowUnsafe(),
+        open,
+        timeZone: props.timeZone,
+      }),
+    open: model.dueOpen,
+    surface: props.surface,
+    timeZone: props.timeZone,
+    value: model.draftDueAt,
+  });
 
   return h.div.class("flex flex-col gap-4").children(
     FormCard(h, {
@@ -58,44 +123,10 @@ export const detailFields = (
     }),
     FormCard(h, {
       children: [
-        PickerDateTime(h, {
-          draftDate: model.due.date,
-          draftMonth: model.due.month,
-          draftTime: model.due.time,
-          id: "detail-due-date-picker",
-          insetBottom: props.insetBottom,
-          keyboardHeight: props.keyboardHeight,
-          label: "Due",
-          locale: props.locale,
-          locked,
-          look: "row",
-          onCommit: (value) =>
-            TaskDetailMessageSchema.CommittedDue({
-              now: DateTime.nowUnsafe(),
-              timeZone: props.timeZone,
-              value,
-            }),
-          onDayPicked: () => TaskDetailMessageSchema.PickedDueDay(),
-          onDraftDate: (date) => TaskDetailMessageSchema.DueDraftDate({ date }),
-          onDraftMonth: (month) =>
-            TaskDetailMessageSchema.DueDraftMonth({ month }),
-          onDraftTime: (time) => TaskDetailMessageSchema.DueDraftTime({ time }),
-          onOpenChange: (open) =>
-            TaskDetailMessageSchema.ToggledDue({
-              now: DateTime.nowUnsafe(),
-              open,
-              timeZone: props.timeZone,
-            }),
-          open: model.dueOpen,
-          surface: props.surface,
-          timeZone: props.timeZone,
-          value: model.draftDueAt,
-        }),
-        ChoiceRow(h, {
+        dueRow,
+        priorityChoiceRow(h, {
           id: "detail-priority-select",
-          label: "Priority",
           locked,
-          name: "priority",
           onPicked: (value) =>
             TaskDetailMessageSchema.SelectedDraftPriority({
               priority: Option.getOrElse(
@@ -103,7 +134,6 @@ export const detailFields = (
                 () => model.draftPriority
               ),
             }),
-          options: priorityOptions,
           value: model.draftPriority,
         }),
         ChoiceRow(h, {
@@ -130,19 +160,28 @@ export const detailFields = (
             TaskDetailMessageSchema.UpdatedDraftTag({ value }),
           value: model.draftTag,
         }),
-        TextRow(h, {
-          id: "detail-notes-input",
-          label: "Notes",
-          locked,
-          multiline: true,
-          name: "notes",
-          onInput: (value) =>
-            TaskDetailMessageSchema.UpdatedDraftNotes({ value }),
-          optional: true,
-          placeholder: "Add a note",
-          value: model.draftNotes,
-        }),
+        ...(notesVisible
+          ? [
+              notesTextRow(h, {
+                autofocus:
+                  model.notesOpen && model.draftNotes === "" && !locked,
+                id: "detail-notes-input",
+                label: "Notes",
+                locked,
+                onInput: (value) =>
+                  TaskDetailMessageSchema.UpdatedDraftNotes({ value }),
+                value: model.draftNotes,
+              }),
+            ]
+          : []),
       ],
-    })
+    }),
+    duePicker,
+    notesVisible
+      ? null
+      : AddRowButton(h, {
+          label: "Add notes",
+          onPress: TaskDetailMessageSchema.RevealedNotes(),
+        })
   );
 };

@@ -379,7 +379,7 @@ it.effect("picking a day in the due picker keeps the pick", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(TaskDetail, props(baseTask));
 
-    yield* play.click(Locator.attr("id", "detail-due-date-picker-field-input"));
+    yield* play.click(HtmlLocator.role("radio", { name: /Pick|Dec/u }));
     yield* play.click(
       Locator.inside(
         Locator.attr("aria-label", "Choose due date"),
@@ -389,8 +389,8 @@ it.effect("picking a day in the due picker keeps the pick", () =>
     yield* play.expect(Locator.attr("aria-label", "Choose due date")).toExist();
     yield* play.click(HtmlLocator.role("button", { name: "Due Done" }));
     yield* play
-      .expect(Locator.attr("id", "detail-due-date-picker-field-input"))
-      .toHaveValue("12/25/2026");
+      .expect(HtmlLocator.role("radio", { name: /25/u }))
+      .toHaveAttribute("aria-checked", "true");
   }).pipe(Effect.provide(storyLayer))
 );
 
@@ -495,5 +495,33 @@ it.effect("closing after a save asks nothing", () =>
 
     assert.strictEqual(story.model.discard, null);
     story.emitted(TaskDetailEventsSchema.Closed());
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("an existing note shows directly in the edit form", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(TaskDetail, props(baseTask));
+
+    yield* play
+      .expect(Locator.attr("id", "detail-notes-input"))
+      .toHaveValue("old notes");
+    yield* play
+      .expect(HtmlLocator.role("button", { name: "Add notes" }))
+      .toBeAbsent();
+  }).pipe(Effect.provide(storyLayer))
+);
+
+it.effect("an empty note starts behind Add notes", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(TaskDetail, {
+      ...props({ ...baseTask, notes: "" }),
+    });
+
+    yield* play.expect(Locator.attr("id", "detail-notes-input")).toBeAbsent();
+    yield* play.click(HtmlLocator.role("button", { name: "Add notes" }));
+    yield* play.type(Locator.attr("id", "detail-notes-input"), "Fresh note");
+    yield* play
+      .expect(Locator.attr("id", "detail-notes-input"))
+      .toHaveValue("Fresh note");
   }).pipe(Effect.provide(storyLayer))
 );

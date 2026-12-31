@@ -13,7 +13,7 @@ interface ClassOption {
 const variants = {
   default: "border-0 p-0",
   card: "rounded-lg border border-border bg-card p-5",
-  "form-card": "gap-0 overflow-hidden rounded-xl border border-border bg-card text-card-foreground"
+  "form-card": "gap-0 overflow-hidden rounded-card bg-card text-card-foreground dark:border dark:border-border"
 } as const
 
 export type FieldsetVariant = keyof typeof variants

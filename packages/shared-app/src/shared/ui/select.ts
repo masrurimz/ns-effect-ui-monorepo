@@ -18,7 +18,7 @@ const triggerSizes = {
   lg: "h-11 min-w-56 pr-3 pl-3.5 text-sm",
   icon: "size-11 justify-center border-transparent bg-transparent text-muted-foreground",
   touch: "h-13 w-full min-w-0 border-input bg-card px-4 text-base",
-  bare: "h-auto min-h-11 w-full min-w-0 border-transparent bg-transparent px-0 text-base font-semibold shadow-none hover:bg-transparent data-[popup-open]:bg-transparent"
+  bare: "h-auto min-h-0 w-full min-w-0 gap-2.5 border-0 border-transparent bg-transparent px-0 py-0 text-base leading-[22px] font-semibold shadow-none hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0 data-[popup-open]:bg-transparent"
 } as const
 
 const popupSizes = {
@@ -31,8 +31,8 @@ const popupSizes = {
 } as const
 
 const labelSizes = {
-  hero: "text-xs font-medium text-muted-foreground group-focus-within/row:text-brand",
-  row: "mb-0 text-[13px] font-medium text-muted-foreground group-focus-within/row:text-brand"
+  hero: "text-[12.5px] leading-4 font-medium text-muted-foreground group-focus-within/row:text-brand",
+  row: "mb-0 text-[12.5px] leading-4 font-medium text-muted-foreground group-focus-within/row:text-brand"
 } as const
 
 export type SelectLabelSize = keyof typeof labelSizes
@@ -73,7 +73,7 @@ export const SelectTrigger = <Msg>(
 /** The selected label, or the placeholder, inside the trigger. */
 export const SelectValue = <Msg>(h: Html.H<Msg>, select: SelectParts, options: ClassOption = {}) =>
   select.value(
-    h.span.class(cn("min-w-0 truncate leading-snug data-[placeholder]:text-muted-foreground", options.class))
+    h.span.class(cn("min-w-0 truncate leading-snug data-[placeholder]:font-normal data-[placeholder]:text-muted-foreground", options.class))
   )
 
 /** The chevron inside the trigger. */

@@ -1,13 +1,20 @@
-import { FormActions, FormActionsSpacer } from "@ns-effect-ui/shared/kit";
+import {
+  DiscardDialog,
+  FormActions,
+  FormActionsSpacer,
+} from "@ns-effect-ui/shared/kit";
 import { Button } from "@ns-effect-ui/shared/ui/button";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
+import { Plus } from "lucide";
 
 const FormActionsSectionMessage = UiSchema.TaggedEnum({
   BackPressed: {},
   CancelPressed: {},
+  DiscardClosed: {},
+  DiscardOpened: {},
   FooterSubmitted: {},
   NextPressed: {},
   PhoneSubmitted: {},
@@ -24,6 +31,7 @@ export const FormActionsSection = Html.component({
     back: Schema.Finite,
     busy: Schema.Boolean,
     cancelled: Schema.Finite,
+    discardOpen: Schema.Boolean,
     failed: Schema.Boolean,
     keyboardOpen: Schema.Boolean,
     next: Schema.Finite,
@@ -39,6 +47,7 @@ export const FormActionsSection = Html.component({
     back: 0,
     busy: false,
     cancelled: 0,
+    discardOpen: false,
     failed: false,
     keyboardOpen: false,
     next: 0,
@@ -50,6 +59,8 @@ export const FormActionsSection = Html.component({
   update: {
     BackPressed: ($) => $.evolve({ back: (count) => count + 1 }),
     CancelPressed: ($) => $.evolve({ cancelled: (count) => count + 1 }),
+    DiscardClosed: ($) => $.evolve({ discardOpen: false }),
+    DiscardOpened: ($) => $.evolve({ discardOpen: true }),
     FooterSubmitted: ($) => $.evolve({ submittedFooter: (count) => count + 1 }),
     NextPressed: ($) => $.evolve({ next: (count) => count + 1 }),
     PhoneSubmitted: ($) => $.evolve({ submittedPhone: (count) => count + 1 }),
@@ -139,6 +150,7 @@ export const FormActionsSection = Html.component({
                   submit: {
                     busy: model.busy,
                     busyLabel: "Saving…",
+                    icon: Plus,
                     id: "gallery-phone-submit-btn",
                     label: "Save",
                   },
@@ -236,6 +248,24 @@ export const FormActionsSection = Html.component({
                   },
                 })
               ),
+        })
+      ),
+      h.section.class("flex flex-col gap-3").children(
+        h.h3.class("text-base font-semibold").children("Discard dialog"),
+        h.p
+          .class("m-0 text-sm text-muted-foreground")
+          .children("A bottom sheet on a phone, a centred dialog on desktop."),
+        Button(h, {
+          onPress: FormActionsSectionMessage.DiscardOpened(),
+          size: "touch",
+          variant: "secondary",
+        }).children("Discard draft"),
+        DiscardDialog(h, {
+          description: "You moved the due date and have not saved it.",
+          id: "gallery-discard",
+          onDiscard: FormActionsSectionMessage.DiscardClosed(),
+          onKeepEditing: FormActionsSectionMessage.DiscardClosed(),
+          open: model.discardOpen,
         })
       )
     );

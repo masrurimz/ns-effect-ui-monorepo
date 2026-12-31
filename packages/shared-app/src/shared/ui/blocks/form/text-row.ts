@@ -1,7 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Field } from "effect/ui/kit";
-import { X } from "lucide";
+import { Pencil, X } from "lucide";
 
 import { Button } from "#ui/button";
 import { FieldDescription, FieldError, FieldLabel } from "#ui/field";
@@ -50,6 +50,12 @@ export const TextRow = <Msg>(h: Html.H<Msg>, options: TextRowOptions<Msg>) => {
     options.maxLength === undefined
       ? undefined
       : `${options.value.length} / ${options.maxLength}`;
+
+  const showPencil =
+    size === "hero" &&
+    options.value !== "" &&
+    !locked &&
+    options.multiline !== true;
 
   return Field(h, {
     key: options.id,
@@ -129,8 +135,8 @@ export const TextRow = <Msg>(h: Html.H<Msg>, options: TextRowOptions<Msg>) => {
           : h.span
               .class(
                 size === "hero"
-                  ? "shrink-0 text-hero text-muted-foreground"
-                  : "shrink-0 text-base text-muted-foreground"
+                  ? "shrink-0 text-lg font-semibold text-muted-foreground"
+                  : "shrink-0 text-sm font-medium text-muted-foreground"
               )
               .children(text);
 
@@ -143,6 +149,16 @@ export const TextRow = <Msg>(h: Html.H<Msg>, options: TextRowOptions<Msg>) => {
             })
               .attr("aria-label", `Clear ${options.label}`)
               .children(LucideIcon(h, { class: "size-4", icon: X }))
+          : undefined;
+
+      const pencil =
+        clear === undefined && showPencil
+          ? h.span
+              .class(
+                "shrink-0 text-muted-foreground group-focus-within/row:hidden"
+              )
+              .attr("aria-hidden", "true")
+              .children(LucideIcon(h, { class: "size-[18px]", icon: Pencil }))
           : undefined;
 
       const frame = FormRowFrame(h, {
@@ -163,7 +179,7 @@ export const TextRow = <Msg>(h: Html.H<Msg>, options: TextRowOptions<Msg>) => {
         locked,
         message,
         size,
-        trailing: clear,
+        trailing: clear ?? pencil,
       });
 
       return field.root(frame);

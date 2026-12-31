@@ -1,8 +1,12 @@
 import {
+  AddRowButton,
   DateRow,
   FormCard,
   FormPair,
+  FormRowFrame,
+  FormRowLabel,
   FormSection,
+  HuePicker,
   MoneyRow,
   pickerSurface,
   TextRow,
@@ -140,6 +144,13 @@ export const FormRowsSection = Html.component({
                 value: "Order the lamps",
               }),
               TextRow(h, {
+                id: "gallery-hero-pencil",
+                label: "Title",
+                onInput: (value) => FormRowsMessage.SpecimenChanged({ value }),
+                size: "hero",
+                value: "Order the lamps",
+              }),
+              TextRow(h, {
                 error: "Give the task a title",
                 id: "gallery-hero-wrong",
                 label: "Title",
@@ -149,6 +160,10 @@ export const FormRowsSection = Html.component({
                 value: model.title,
               }),
             ],
+          }),
+          AddRowButton(h, {
+            label: "Add notes",
+            onPress: FormRowsMessage.SpecimenChanged({ value: "add-note" }),
           }),
           Button(h, {
             onPress: FormRowsMessage.Submitted(),
@@ -331,6 +346,31 @@ export const FormRowsSection = Html.component({
           }),
         ],
         title: "Date",
+      }),
+      FormSection(h, {
+        children: [
+          FormCard(h, {
+            children: [
+              FormRowFrame(h, {
+                label: h.span
+                  .class(
+                    "text-[12.5px] leading-4 font-medium text-muted-foreground"
+                  )
+                  .children(FormRowLabel(h, { label: "Colour" })),
+                control: HuePicker(h, {
+                  label: "Colour",
+                  name: "gallery-colour",
+                  onPicked: (hue) =>
+                    FormRowsMessage.SpecimenChanged({ value: hue }),
+                  shapeOf: "Rumah Lestari",
+                  value: "plum",
+                  variant: "compact",
+                }),
+              }),
+            ],
+          }),
+        ],
+        title: "Colour",
       }),
       FormSection(h, {
         children: [

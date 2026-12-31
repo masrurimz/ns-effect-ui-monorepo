@@ -1,4 +1,5 @@
 import * as Arr from "effect/Array";
+import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
 import { X } from "lucide";
 
@@ -22,16 +23,25 @@ export const FilterBar = <Msg>(
   const tokens = appliedTokens(options.definitions, options.value);
 
   return h.div
-    .class("flex min-w-0 flex-row items-center gap-2 overflow-x-auto py-0.5")
+    .class(
+      "flex min-w-0 max-w-full flex-row items-center gap-2 overflow-x-auto py-0.5"
+    )
     .children(
-      Arr.map(tokens, (token) =>
-        h.span
+      Arr.map(tokens, (token) => {
+        const prefix = `${token.label} `;
+
+        const valueText = Str.startsWith(token.text, prefix)
+          ? Str.slice(token.text, prefix.length)
+          : token.text;
+
+        return h.span
           .key(token.filterId)
           .class(
-            "inline-flex shrink-0 flex-row items-center gap-1 rounded-full bg-brand-soft py-1 pe-1 ps-3 text-sm text-brand-soft-foreground"
+            "inline-flex shrink-0 flex-row items-center gap-1.5 rounded-lg bg-brand-soft py-1.5 pe-1.5 ps-3 text-sm font-normal text-brand-soft-foreground"
           )
           .children(
-            token.text,
+            h.span.children(token.label),
+            h.span.class("font-semibold").children(valueText),
             Button(h, {
               onPress: options.onChange(
                 clearFilter(options.definitions, options.value, token.filterId)
@@ -41,7 +51,7 @@ export const FilterBar = <Msg>(
             })
               .attr("aria-label", `Remove ${token.text}`)
               .children(LucideIcon(h, { class: "size-3.5 shrink-0", icon: X }))
-          )
-      )
+          );
+      })
     );
 };

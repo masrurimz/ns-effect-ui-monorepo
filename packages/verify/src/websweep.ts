@@ -386,11 +386,14 @@ const runStates = async (
   await page.locator("#new-task-btn").click();
 
   await page
-    .getByLabel("Priority", { exact: true })
+    .getByLabel("Tag", { exact: true })
     .filter({ visible: true })
     .click();
 
-  await page.getByLabel("Priority High", { exact: true }).waitFor();
+  await page
+    .locator('[role="dialog"][aria-label="Tag"], [role="listbox"]')
+    .first()
+    .waitFor();
 
   await checkPage(page, width, "new-task-picker");
 

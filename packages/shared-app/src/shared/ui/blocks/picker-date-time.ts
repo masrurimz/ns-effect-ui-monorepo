@@ -2,7 +2,7 @@ import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import type { Html } from "effect/ui/html";
-import { Calendar, DatePicker, TimeField } from "effect/ui/kit";
+import { Calendar, DatePicker, Popover, TimeField } from "effect/ui/kit";
 import type { TimeOfDay as TimeOfDayType } from "effect/ui/kit";
 
 import { Button } from "#ui/button";
@@ -20,6 +20,7 @@ import {
   DatePickerPopup,
   DatePickerTrigger,
 } from "#ui/date-picker";
+import { PopoverPopup, PopoverPositioner } from "#ui/popover";
 import { TimeFieldInput } from "#ui/time-field";
 import type { TimeFieldParts } from "#ui/time-field";
 
@@ -50,6 +51,8 @@ export interface PickerDateTimeOptions<Msg> extends PickerRowOptions<Msg> {
   readonly draftMonth: DateTime.Utc;
   readonly draftTime: TimeOfDayType | null;
   readonly edgeToEdge?: boolean | undefined;
+  /** Opens the panel beside this element instead of drawing a field of its own. */
+  readonly anchorId?: string | undefined;
   readonly id?: string | undefined;
   readonly insetBottom?: number | undefined;
   readonly keyboardHeight?: number | undefined;
@@ -78,6 +81,57 @@ const tallDayClass =
   "data-[disabled]:cursor-not-allowed data-[disabled]:text-muted-foreground data-[disabled]:opacity-35! " +
   "data-[disabled]:hover:bg-transparent";
 
+const ignoreSettled = (): undefined => undefined;
+
+const pickerRemoveRow = <Msg>(
+  h: Html.H<Msg>,
+  options: PickerDateTimeOptions<Msg>
+) =>
+  options.value === null
+    ? null
+    : Button(h, {
+        class: "min-h-12",
+        onPress: options.onCommit(null),
+        size: "touch-option",
+        variant: "option-destructive",
+      })
+        .attr("aria-label", `${options.label} Clear`)
+        .children(`Remove ${Str.toLowerCase(options.label)}`);
+
+const pickerFooter = <Msg>(
+  h: Html.H<Msg>,
+  options: PickerDateTimeOptions<Msg>
+) =>
+  h.div.class("mt-1 flex flex-row items-center justify-end gap-2").children(
+    ...(options.value === null
+      ? []
+      : [
+          Button(h, {
+            onPress: options.onCommit(null),
+            size: "touch",
+            variant: "ghost",
+          })
+            .attr("aria-label", `${options.label} Clear`)
+            .children("Clear date"),
+        ]),
+    Button(h, {
+      onPress: options.onOpenChange(false),
+      size: "touch",
+      variant: "secondary",
+    })
+      .attr("aria-label", `${options.label} Cancel`)
+      .children("Cancel"),
+    Button(h, {
+      onPress: options.onCommit(
+        commitDueDraft(options.draftDate, options.draftTime, options.timeZone)
+      ),
+      size: "touch",
+      variant: "default",
+    })
+      .attr("aria-label", `${options.label} Done`)
+      .children("Done")
+  );
+
 export const PickerDateTime = <Msg>(
   h: Html.H<Msg>,
   options: PickerDateTimeOptions<Msg>
@@ -104,49 +158,9 @@ export const PickerDateTime = <Msg>(
     })
   );
 
-  const removeDateRow =
-    options.value === null
-      ? null
-      : Button(h, {
-          class: "min-h-12",
-          onPress: options.onCommit(null),
-          size: "touch-option",
-          variant: "option-destructive",
-        })
-          .attr("aria-label", `${options.label} Clear`)
-          .children(`Remove ${Str.toLowerCase(options.label)}`);
+  const removeDateRow = pickerRemoveRow(h, options);
 
-  const footer = h.div
-    .class("mt-1 flex flex-row items-center justify-end gap-2")
-    .children(
-      ...(options.value === null
-        ? []
-        : [
-            Button(h, {
-              onPress: options.onCommit(null),
-              size: "touch",
-              variant: "ghost",
-            })
-              .attr("aria-label", `${options.label} Clear`)
-              .children("Clear date"),
-          ]),
-      Button(h, {
-        onPress: options.onOpenChange(false),
-        size: "touch",
-        variant: "secondary",
-      })
-        .attr("aria-label", `${options.label} Cancel`)
-        .children("Cancel"),
-      Button(h, {
-        onPress: options.onCommit(
-          commitDueDraft(options.draftDate, options.draftTime, options.timeZone)
-        ),
-        size: "touch",
-        variant: "default",
-      })
-        .attr("aria-label", `${options.label} Done`)
-        .children("Done")
-    );
+  const footer = pickerFooter(h, options);
 
   const calendarFor = (parts: CalendarParts) =>
     CalendarRoot(h, parts, {
@@ -238,15 +252,20 @@ export const PickerDateTime = <Msg>(
       view: (timeParts) => panel(calendarParts, timeParts),
     });
 
+  const { anchorId } = options;
+
+  const duePlaceholder = options.value === null ? "No due date" : undefined;
+
   const triggerText =
     options.value === null
-      ? "No due date"
+      ? ""
       : formatDueAt(options.value, options.timeZone, options.locale);
 
   const labelledTrigger = PickerFieldTrigger(h, {
     id: options.id,
     label: options.label,
     onOpen: options.onOpenChange(true),
+    placeholder: duePlaceholder,
     text: triggerText,
   });
 
@@ -259,6 +278,52 @@ export const PickerDateTime = <Msg>(
     help: options.help,
     id: options.id,
   });
+
+  const nestedPanel = Calendar(h, {
+    onEmit: {
+      Picked: ({ date }) => options.onDraftDate(date),
+      RequestedMonth: ({ month }) => options.onDraftMonth(month),
+    },
+    props: {
+      locale: options.locale,
+      month: options.draftMonth,
+      today,
+      value: options.draftDate,
+      disabled: row && options.locked === true ? true : undefined,
+    },
+    view: (calendarParts) => withTimeField(calendarParts),
+  });
+
+  if (options.surface === "popover" && anchorId !== undefined) {
+    return Popover(h, {
+      key: `${anchorId}-popover`,
+      onEmit: {
+        RequestedClose: () => options.onOpenChange(false),
+        RequestedOpen: () => options.onOpenChange(true),
+        Settled: ignoreSettled,
+      },
+      props: {
+        align: "end",
+        anchor: anchorId,
+        open: options.open,
+        sideOffset: 8,
+      },
+      view: (popover) =>
+        h.div
+          .class("contents")
+          .children(
+            popover
+              .portal(h.div)
+              ?.children(
+                PopoverPositioner(h, popover).children(
+                  PopoverPopup(h, popover, { size: "calendar" })
+                    .attr("aria-label", "Choose due date")
+                    .children(nestedPanel)
+                )
+              )
+          ),
+    });
+  }
 
   if (options.surface === "popover") {
     const fieldId = `${options.id ?? "due-date"}-field`;
@@ -303,6 +368,7 @@ export const PickerDateTime = <Msg>(
               "aria-invalid",
               row && options.error !== undefined ? "true" : undefined
             )
+            .attr("placeholder", duePlaceholder ?? datePicker.pattern)
             .on("focus", options.onOpenChange(true))
             .on("input", ({ value }) => {
               const date = draftDateFromText(value);
@@ -321,45 +387,29 @@ export const PickerDateTime = <Msg>(
           .attr("for", inputId)
           .class(
             row
-              ? "text-detail font-medium text-muted-foreground group-focus-within/row:text-brand"
+              ? "text-rowlabel text-muted-foreground group-has-[:focus-visible]/row:text-brand"
               : "mb-1.5 text-sm leading-snug font-semibold text-foreground"
           )
           .children(options.label);
 
+        const header = row
+          ? FormRowFrame(h, {
+              label,
+              control,
+              leading: options.leading,
+              message: rowMessage ?? undefined,
+              invalid: options.error !== undefined,
+              locked: options.locked ?? false,
+            })
+          : label;
+
         return h.div
           .id(fieldId)
           .class("flex flex-col")
-          .children(
-            row
-              ? FormRowFrame(h, {
-                  label,
-                  control,
-                  leading: options.leading,
-                  message: rowMessage ?? undefined,
-                  invalid: options.error !== undefined,
-                  locked: options.locked ?? false,
-                })
-              : label,
-            row ? null : control
-          );
+          .children(header, row ? null : control);
       },
     });
   }
-
-  const nestedPanel = Calendar(h, {
-    onEmit: {
-      Picked: ({ date }) => options.onDraftDate(date),
-      RequestedMonth: ({ month }) => options.onDraftMonth(month),
-    },
-    props: {
-      locale: options.locale,
-      month: options.draftMonth,
-      today,
-      value: options.draftDate,
-      disabled: row && options.locked === true ? true : undefined,
-    },
-    view: (calendarParts) => withTimeField(calendarParts),
-  });
 
   const sheet = SheetDialog(h, {
     edgeToEdge: options.edgeToEdge,
@@ -389,7 +439,7 @@ export const PickerDateTime = <Msg>(
     )
   );
 
-  return h.div.class("flex flex-col").children(
+  const rendered = h.div.class("flex flex-col").children(
     row
       ? FormRowFrame(h, {
           label: PickerRowLabel(h, {
@@ -407,6 +457,7 @@ export const PickerDateTime = <Msg>(
             invalid: options.error !== undefined,
             label: options.label,
             onOpen: options.onOpenChange(true),
+            placeholder: duePlaceholder,
             text: triggerText,
           }),
           leading: options.leading,
@@ -420,4 +471,6 @@ export const PickerDateTime = <Msg>(
     row ? null : labelledTrigger,
     sheet
   );
+
+  return anchorId === undefined ? rendered : sheet;
 };

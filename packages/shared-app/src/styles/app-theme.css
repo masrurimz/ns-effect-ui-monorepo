@@ -8,11 +8,12 @@
   --radius-modal: calc(var(--radius) * 2);
   --radius-sheet: min(calc(var(--radius) * 3.5), 28px);
   --radius-panel: calc(var(--radius) + 4px);
+  --radius-card: 20px;
   --radius-action: 18px;
   --radius-action-squircle: 26px;
   --overlay-inset: 8px;
   /* Floating phone submit: 52px shell bar + 24px poke above it - 58px button. */
-  --form-action-bottom: 18px;
+  --form-action-bottom: 12px;
   --form-action-right: 12px;
   --press-scale: 0.97;
   --press-scale-action: 0.92;
@@ -160,14 +161,6 @@
   }
 }
 
-/* Apple and Windows keep their own font. A Linux browser resolves `system-ui`
-   to whatever fontconfig picks, so the desktop's UI font goes before it. */
-[data-theme="app"] {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Adwaita Sans", Cantarell,
-    system-ui, Roboto, sans-serif;
-}
-
 .ns-light {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -256,6 +249,7 @@
   --color-nav-foreground: var(--nav-foreground);
   --radius-panel: var(--radius-panel);
   --radius-xl: var(--radius-xl);
+  --radius-card: var(--radius-card);
   --text-title: 28px;
   --text-title--line-height: 34px;
   --text-title--font-weight: 700;
@@ -299,6 +293,9 @@
   --text-label: 12.5px;
   --text-label--line-height: 16px;
   --text-label--font-weight: 600;
+  --text-rowlabel: 12.5px;
+  --text-rowlabel--line-height: 16px;
+  --text-rowlabel--font-weight: 500;
   --text-eyebrow: 12.5px;
   --text-eyebrow--line-height: 16px;
   --text-eyebrow--font-weight: 600;
@@ -317,9 +314,9 @@
   --text-place: 14px;
   --text-place--line-height: 20px;
   --text-place--font-weight: 700;
-  --text-up: 13px;
-  --text-up--line-height: 18px;
-  --text-up--font-weight: 500;
+  --text-up: 13.5px;
+  --text-up--line-height: 20px;
+  --text-up--font-weight: 400;
   --text-count: 14px;
   --text-count--line-height: 20px;
   --text-count--font-weight: 500;
@@ -343,6 +340,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-track: var(--track);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);

@@ -29,6 +29,7 @@ export interface FilterChoicesOptions<Msg> {
   readonly onQuery?: ((text: string) => Msg | undefined) | undefined;
   readonly onDrill?: ((option: FilterOption) => Msg) | undefined;
   readonly onRetry?: Msg | undefined;
+  readonly searchTone?: "field" | "soft" | undefined;
 }
 
 export const highlightedLabel = <Msg>(
@@ -124,7 +125,9 @@ export const FilterChoices = <Msg>(
   const searchBox =
     !needsSearch || options.onQuery === undefined
       ? null
-      : InputGroup(h, { size: "touch" }).children(
+      : InputGroup(h, {
+          size: options.searchTone === "soft" ? "filter-search" : "touch",
+        }).children(
           InputIcon(h).children(
             LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
           ),

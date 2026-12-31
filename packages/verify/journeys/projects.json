@@ -44,6 +44,10 @@
     "value": "Rumah Lestari"
   },
   {
+    "do": "click",
+    "text": "Add a note"
+  },
+  {
     "do": "fill",
     "label": "Note (optional)",
     "value": "House renovation"

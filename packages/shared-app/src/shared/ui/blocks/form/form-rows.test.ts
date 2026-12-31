@@ -185,7 +185,7 @@ it.effect("picking a day in the popover emits the YYYY-MM-DD value", () =>
   Effect.gen(function* test() {
     const play = yield* HtmlPlay.make(Fixture, {});
 
-    yield* play.click(HtmlLocator.role("button", { name: /Thu 31 Dec 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
     yield* play.click(
       HtmlLocator.role("button", { name: /December 15, 2026/u })
     );
@@ -201,7 +201,7 @@ it.effect("picking a day in the sheet commits on Done", () =>
     const play = yield* HtmlPlay.make(Fixture, {});
 
     yield* play.click(HtmlLocator.role("button", { name: "Toggle surface" }));
-    yield* play.click(HtmlLocator.role("button", { name: /Thu 31 Dec 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
     yield* play.click(
       HtmlLocator.role("button", { name: /December 20, 2026/u })
     );

@@ -48,7 +48,7 @@ gh workflow run native.yml --ref main
 | `android` | Sets up JDK 21 and the Bun workspace. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build android` from `apps/mobile`. | `android-apk`, with `app.apk` at the artifact root |
 | `ios` | Sets up the Bun workspace on a macOS runner. It runs the pinned workspace NativeScript CLI on Bun with `bun --bun run ns`, selects Bun as its package manager, and runs `ns build ios` from `apps/mobile`. The default build targets the simulator. | `ios-simulator-app`, a gzipped tarball that contains the simulator `.app` bundle |
 
-Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. The CLI 9.2.1 compiles `nativescript.config.ts` through `Module#_compile`, a private Node API that Bun lacks, so under Bun it printed nothing, exited 0, and built nothing. `patches/nativescript@9.2.1.patch` evaluates the config with `new Function` and `createRequire` instead, which works on both runtimes. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
+Bun installs dependencies and runs every script, the NativeScript CLI included. No job installs Node. Run the CLI with `bun --bun`, because its `#!/usr/bin/env node` line otherwise starts Node. The artifact upload still fails when the file is missing, so a silent false pass cannot go green.
 
 Every job checks out the repo, then runs `.github/actions/setup-bun`. That composite action reads the Bun version from `package.json` (`bun-version-file`, currently 1.5.0) and runs `bun install --frozen-lockfile`.
 

@@ -6,7 +6,7 @@ import * as Str from "effect/String";
 import { Command, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
-import { X } from "lucide";
+import { Check, X } from "lucide";
 
 import { Button } from "#ui/button";
 import { FormRoot } from "#ui/form";
@@ -69,6 +69,7 @@ const initialModel = (
   draftPriority: selected?.priority ?? "normal",
   draftStage: selected === null ? "todo" : stageOf(selected),
   draftTag: selected?.tag ?? "",
+  notesOpen: (selected?.notes ?? "") !== "",
   error: "",
   form: TaskComposerValidation.init({ title: selected?.title ?? "" }),
   saving: false,
@@ -215,6 +216,7 @@ const TaskContent = (
                   busy: model.saving,
                   busyLabel: "Saving…",
                   disabled: !dirty,
+                  icon: Check,
                   id: "save-task-btn",
                   label: "Save",
                 },
@@ -326,6 +328,7 @@ export const TaskDetail = Html.component({
         due: { date, month: date ?? $.model.due.month, time: $.model.due.time },
       }),
     PickedDueDay: ($) => $.model,
+    RevealedNotes: ($) => $.evolve({ notesOpen: true }),
     DueDraftMonth: ($, { month }) =>
       $.evolve({ due: { ...$.model.due, month } }),
     DueDraftTime: ($, { time }) => $.evolve({ due: { ...$.model.due, time } }),
@@ -349,6 +352,7 @@ export const TaskDetail = Html.component({
         draftPriority: task.priority,
         draftStage: stageOf(task),
         draftTag: task.tag,
+        notesOpen: task.notes !== "",
         due: due.due,
         dueOpen: false,
         error: "",
@@ -369,6 +373,7 @@ export const TaskDetail = Html.component({
         draftPriority: selected?.priority ?? "normal",
         draftStage: selected === null ? "todo" : stageOf(selected),
         draftTag: selected?.tag ?? "",
+        notesOpen: (selected?.notes ?? "") !== "",
         due: due.due,
         dueOpen: false,
         error: "",

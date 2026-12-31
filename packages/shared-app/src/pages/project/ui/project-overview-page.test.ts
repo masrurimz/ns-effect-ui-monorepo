@@ -153,9 +153,9 @@ it.effect("an end date before the start is refused at its field", () => {
       editing: true,
     });
 
-    yield* play.click(HtmlLocator.role("button", { name: /Thu 31 Dec 2026/u }));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
     yield* play.click(HtmlLocator.role("button", { name: /10, 2026/u }));
-    yield* play.click(HtmlLocator.role("button", { name: "End date Done" }));
+    yield* play.click(HtmlLocator.role("button", { name: "End Done" }));
     yield* play.click(Locator.attr("id", "submit-project-btn"));
     yield* play
       .expect(Locator.text("End on or after the start date"))

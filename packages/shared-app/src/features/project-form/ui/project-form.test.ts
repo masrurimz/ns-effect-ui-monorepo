@@ -96,7 +96,7 @@ it.effect("an end date before the start is refused until it is fixed", () =>
       draft: { ...blank, endsOn: "2026-12-31", startsOn: "2026-12-15" },
     });
 
-    yield* play.click(byRole("Thu 31 Dec 2026"));
+    yield* play.click(HtmlLocator.role("button", { name: /31 Dec/u }));
     yield* play.click(HtmlLocator.role("button", { name: /10, 2026/u }));
     yield* play.click(byRole("Save changes"));
     yield* play
@@ -104,7 +104,7 @@ it.effect("an end date before the start is refused until it is fixed", () =>
       .toExist();
     yield* play.expect(byId("harness-submitted")).toHaveText("submitted 0");
 
-    yield* play.click(byRole("Thu 10 Dec 2026"));
+    yield* play.click(HtmlLocator.role("button", { name: /10 Dec/u }));
     yield* play.click(HtmlLocator.role("button", { name: /20, 2026/u }));
     yield* play
       .expect(Locator.text("End on or after the start date"))
@@ -169,5 +169,49 @@ it.effect("leaving after a successful save asks for nothing", () =>
     yield* play.click(byRole("Cancel"));
     yield* play.expect(byId("harness-cancelled")).toHaveText("cancelled 1");
     yield* play.expect(Locator.text("Discard changes?")).toBeAbsent();
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("the time and money section groups dates and budget", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Harness, { draft: blank });
+
+    yield* play.expect(Locator.text("Time and money")).toExist();
+    yield* play.expect(HtmlLocator.label("Start")).toExist();
+    yield* play.expect(HtmlLocator.label("End (optional)")).toExist();
+    yield* play.expect(byId("project-budget")).toExist();
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("a note starts behind Add a note and reveals a working field", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Harness, { draft: blank });
+
+    yield* play.expect(byId("project-note")).toBeAbsent();
+    yield* play.click(byRole("Add a note"));
+    yield* play.type(byId("project-note"), "Roof first");
+    yield* play.expect(byId("project-note")).toHaveValue("Roof first");
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("an existing note shows directly", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Harness, {
+      draft: { ...blank, note: "House renovation" },
+    });
+
+    yield* play.expect(byId("project-note")).toHaveValue("House renovation");
+    yield* play.expect(byRole("Add a note")).toBeAbsent();
+  }).pipe(Effect.provide(services))
+);
+
+it.effect("a compact hue pick checks the radio", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Harness, { draft: blank });
+
+    yield* play.click(HtmlLocator.role("radio", { name: "Colour Violet" }));
+    yield* play
+      .expect(HtmlLocator.role("radio", { name: "Colour Violet" }))
+      .toBeChecked();
   }).pipe(Effect.provide(services))
 );

@@ -22,11 +22,11 @@ export interface FormSectionOptions<Msg> {
 }
 
 const cardClass =
-  "overflow-hidden rounded-xl border border-border bg-card text-card-foreground";
+  "overflow-hidden rounded-card bg-card text-card-foreground dark:border dark:border-border";
 
 const rowsClass =
   "flex min-w-0 flex-col divide-y divide-border " +
-  "[&>*:first-child]:rounded-t-[calc(var(--radius-xl)-1px)] [&>*:last-child]:rounded-b-[calc(var(--radius-xl)-1px)]";
+  "[&>*:first-child]:rounded-t-[calc(var(--radius-card)-1px)] [&>*:last-child]:rounded-b-[calc(var(--radius-card)-1px)]";
 
 /**
  * The card rows sit in, with a hairline between them and no gaps. With a

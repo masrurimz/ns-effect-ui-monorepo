@@ -30,6 +30,8 @@ import {
   AccessClient,
   AlertsQuery,
   ApiClient,
+  InvoicesQuery,
+  MoneySummaryQuery,
   ProjectsQuery,
   PendingInvitesQuery,
   RequestPasswordReset,
@@ -54,7 +56,7 @@ import {
   UpdatePreferences,
 } from "../shared/device/index.ts";
 import { AppRoute } from "../shared/routes/index.ts";
-import { testTasksHttp } from "../shared/testing/index.ts";
+import { invoiceSeed, testTasksHttp } from "../shared/testing/index.ts";
 import {
   authenticateLayer,
   authClientLayer,
@@ -94,6 +96,7 @@ const projectsOption = (
 ) => options?.projects ?? [];
 
 export const makeAppTestLayer = (options?: {
+  readonly canCreateInvoice?: boolean;
   readonly confirmsByLink?: boolean;
   readonly focusLog?: string[];
   readonly garbleRpcReply?: (body: string) => boolean;
@@ -208,6 +211,20 @@ export const makeAppTestLayer = (options?: {
     SessionQuery.layer,
     AlertsQuery.layer,
     ProjectsQuery.layer,
+    MoneySummaryQuery.toLayer(() =>
+      Effect.succeed({
+        budget: null,
+        byMonth: [],
+        bySupplier: [],
+        canCreateInvoice: options?.canCreateInvoice === true,
+        left: null,
+        spent: 0,
+        waiting: 12_400_000,
+      })
+    ),
+    InvoicesQuery.toLayer(() =>
+      Effect.succeed([invoiceSeed({ id: "inv-1", projectId: "p1" })])
+    ),
     tasksQueryLayerFor(options),
     authenticateLayer(options),
     RequestCode.layer,

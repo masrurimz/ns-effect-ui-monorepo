@@ -12,6 +12,7 @@ import {
   AlertDialogViewport,
 } from "#ui/alert-dialog";
 import { Button } from "#ui/button";
+import type { ButtonVariant } from "#ui/button";
 
 export interface ConfirmDialogOptions<Msg> {
   readonly cancelLabel?: string | undefined;
@@ -23,6 +24,8 @@ export interface ConfirmDialogOptions<Msg> {
   readonly onConfirm: Msg;
   readonly onOpen?: Msg | undefined;
   readonly open: boolean;
+  /** On a phone, present as a bottom sheet: centred text, primary cancel full width, confirm as red text. */
+  readonly phoneSheet?: boolean | undefined;
   readonly saving: boolean;
   readonly title: string;
   /** The button that opens it. Leave it out when a message opens the dialog. */
@@ -32,8 +35,20 @@ export interface ConfirmDialogOptions<Msg> {
 export const ConfirmDialog = <Msg>(
   h: Html.H<Msg>,
   options: ConfirmDialogOptions<Msg>
-) =>
-  AlertDialog(h, {
+) => {
+  const sheet = options.phoneSheet === true;
+
+  let confirmVariant: ButtonVariant = "destructive";
+
+  if (options.destructive === false) {
+    confirmVariant = "default";
+  } else if (sheet) {
+    confirmVariant = "sheet-confirm";
+  }
+
+  const fullWidth = sheet ? "max-sm:w-full" : undefined;
+
+  return AlertDialog(h, {
     key: options.id,
     onEmit: {
       RequestedClose: () => options.onCancel,
@@ -42,27 +57,47 @@ export const ConfirmDialog = <Msg>(
     },
     props: { open: options.open },
     view: (dialog) =>
-      h.div.children(
+      h.div.class(options.trigger === undefined ? "contents" : "").children(
         options.trigger === undefined ? null : dialog.trigger(options.trigger),
         dialog.portal(h.div)?.children(
           AlertDialogBackdrop(h, dialog),
-          AlertDialogViewport(h, dialog).children(
-            AlertDialogPopup(h, dialog).children(
-              AlertDialogHeader(h).children(
-                AlertDialogTitle(h, dialog).children(options.title),
-                AlertDialogDescription(h, dialog).children(options.description)
+          AlertDialogViewport(h, dialog, {
+            class: sheet ? "max-sm:items-end" : undefined,
+          }).children(
+            AlertDialogPopup(h, dialog, {
+              size: sheet ? "sheet" : "default",
+            }).children(
+              AlertDialogHeader(h, {
+                variant: sheet ? "sheet" : undefined,
+              }).children(
+                AlertDialogTitle(h, dialog, {
+                  variant: sheet ? "sheet" : undefined,
+                }).children(options.title),
+                AlertDialogDescription(h, dialog, {
+                  variant: sheet ? "sheet" : undefined,
+                }).children(options.description)
               ),
-              AlertDialogFooter(h).children(
+              AlertDialogFooter(h, {
+                class: sheet
+                  ? "max-sm:flex-col max-sm:items-stretch"
+                  : undefined,
+              }).children(
                 dialog
-                  .close(Button(h, { size: "touch", variant: "secondary" }))
+                  .close(
+                    Button(h, {
+                      class: fullWidth,
+                      size: sheet ? "sheet-action" : "touch",
+                      variant: sheet ? "sheet-cancel" : "secondary",
+                    })
+                  )
                   .id(`cancel-${options.id}-btn`)
                   .children(options.cancelLabel ?? "Cancel"),
                 Button(h, {
+                  class: fullWidth,
                   loading: options.saving,
                   onPress: options.onConfirm,
-                  size: "touch",
-                  variant:
-                    options.destructive === false ? "default" : "destructive",
+                  size: sheet ? "sheet-action" : "touch",
+                  variant: confirmVariant,
                 })
                   .id(`confirm-${options.id}-btn`)
                   .children(options.confirmLabel)
@@ -72,3 +107,4 @@ export const ConfirmDialog = <Msg>(
         )
       ),
   });
+};

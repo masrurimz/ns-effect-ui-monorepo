@@ -118,12 +118,12 @@ const cancelButton = <Msg>(
     ? ButtonLink(h, {
         href: cancel.href,
         size: "touch",
-        variant: "secondary",
+        variant: "ghost",
       }).children(cancel.label)
     : Button(h, {
         onPress: cancel.onPress,
         size: "touch",
-        variant: "secondary",
+        variant: "ghost",
       }).children(cancel.label);
 
 const keyboardBar = <Msg>(h: Html.H<Msg>, options: FormActionsOptions<Msg>) => {
@@ -271,6 +271,6 @@ export const FormActionsSpacer = <Msg>(
 
   return h.div
     .attr("aria-hidden", "true")
-    .class("shrink-0")
+    .class(options.placement === "footer" ? "hidden" : "shrink-0")
     .style({ height: `${height}px` });
 };

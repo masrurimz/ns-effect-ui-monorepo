@@ -14,7 +14,9 @@ const sizes = {
   sm: "w-56",
   default: "w-72",
   auto: "w-auto",
-  panel: "max-h-[min(var(--available-height),36rem)] w-[min(680px,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+  calendar: "w-auto p-3",
+  panel: "max-h-[min(var(--available-height),36rem)] w-[min(680px,calc(100vw-2rem))] gap-0 overflow-hidden p-0",
+  "panel-frame": "max-h-[min(var(--available-height),36rem)] w-[min(680px,calc(100vw-2rem))] gap-1.5 overflow-hidden rounded-card bg-frame p-2"
 } as const
 
 export type PopoverSize = keyof typeof sizes

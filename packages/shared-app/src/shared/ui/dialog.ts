@@ -44,16 +44,19 @@ export const DialogViewport = <Msg>(
     ))
   )
 
-/** The dialog's box. With another dialog open inside it, it steps back. */
+export type DialogTone = "popover" | "background"
+
+/** The dialog's box. With another dialog open inside it, it steps back. `tone: "background"` draws the soft page background instead of popover white. */
 export const DialogPopup = <Msg>(
   h: Html.H<Msg>,
   dialog: DialogParts,
-  options: ClassOption & { readonly size?: DialogSize | undefined } = {}
+  options: ClassOption & { readonly size?: DialogSize | undefined; readonly tone?: DialogTone | undefined } = {}
 ) =>
   dialog.popup(
     h.div.class(cn(
-      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl border bg-popover p-6 text-sm",
-      "text-foreground shadow-float ring-1 ring-border/60 outline-none",
+      "pointer-events-auto relative flex max-h-full flex-col gap-4 rounded-xl bg-popover p-6 text-sm",
+      options.tone === "background" ? "bg-background" : undefined,
+      "text-foreground shadow-float outline-none dark:ring-1 dark:ring-border/60",
       "transition-[opacity,scale,translate,filter] duration-grow ease-out forced-colors:border",
       "data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast",
       "data-[starting-style]:scale-90 data-[starting-style]:opacity-0",

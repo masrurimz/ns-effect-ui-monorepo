@@ -1,6 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Command, Router, UiSchema } from "effect/ui";
@@ -101,6 +102,7 @@ export const InvoicesPageNoDeps = Html.component({
     deciding: false,
     discardOpen: false,
     leaving: null,
+    noteOpen: false,
     saving: false,
   }),
 }).make({
@@ -111,6 +113,7 @@ export const InvoicesPageNoDeps = Html.component({
     filters: {},
     form: blankInvoiceForm,
     leaving: null,
+    noteOpen: false,
     notice: "",
     pendingDecision: null,
     picker: {
@@ -215,6 +218,7 @@ export const InvoicesPageNoDeps = Html.component({
           error: "",
           form: blankInvoiceForm,
           leaving: null,
+          noteOpen: false,
         }).run(Router.Retry.make({ attempt }).pipe(Command.asNoop));
       }
 
@@ -223,6 +227,7 @@ export const InvoicesPageNoDeps = Html.component({
         error: "",
         form: blankInvoiceForm,
         leaving: null,
+        noteOpen: false,
       }).emit(InvoicesPageEventsSchema.ClosedForm());
     },
     DiscardKept: ($) => $.evolve({ discardOpen: false, leaving: null }),
@@ -233,6 +238,7 @@ export const InvoicesPageNoDeps = Html.component({
         error: "",
         form: blankInvoiceForm,
         leaving: null,
+        noteOpen: false,
         notice: "Invoice added.",
         saving: false,
       }).emit(InvoicesPageEventsSchema.ClosedForm()),
@@ -283,6 +289,7 @@ export const InvoicesPageNoDeps = Html.component({
       $.evolve({
         picker: { ...$.model.picker, supplierOpen: false, supplierQuery: "" },
       }),
+    RevealNote: ($) => $.evolve({ noteOpen: true }),
     RequestedHome: ($) => $.emit(InvoicesPageEventsSchema.RequestedHome()),
     RequestedOpenSupplier: ($) =>
       $.evolve({ picker: { ...$.model.picker, supplierOpen: true } }),
@@ -347,11 +354,13 @@ export const InvoicesPageNoDeps = Html.component({
       () => []
     );
 
-    const suppliers = Arr.dedupe(
-      Arr.map(invoices, (invoice) => invoice.supplier)
+    const suppliers = Arr.dedupeWith(
+      invoices,
+      (left, right) => left.supplier === right.supplier
     );
 
     const { device } = h.reads;
+    const phone = device.viewportNative || device.viewportWidth < 600;
     const canCreate = summary?.canCreateInvoice === true;
 
     const addHref = AppRoute.NewInvoice.href({
@@ -370,7 +379,7 @@ export const InvoicesPageNoDeps = Html.component({
       return Page(h, { eyebrow: "Money", title: "Add invoice" }).children(
         errorLine,
         canCreate
-          ? invoicesForm(h, model, { device, suppliers })
+          ? invoicesForm(h, model, { device, summary, suppliers })
           : LoadingRows(h, "Loading…")
       );
     }
@@ -393,13 +402,18 @@ export const InvoicesPageNoDeps = Html.component({
         : invoicesList(h, model, filtered, device.timeZone);
     };
 
+    const hasFilters = Arr.some(
+      Record.values(model.filters),
+      (values) => values.length > 0
+    );
+
     return Page(h, {
       action:
-        canCreate && invoices.length > 0
+        canCreate && invoices.length > 0 && !phone
           ? ButtonLink(h, {
               href: addHref,
               size: "touch",
-              variant: "brand",
+              variant: "brand-solid",
             })
               .id("add-invoice-btn")
               .children(LucideIcon(h, { icon: Plus }), "Add invoice")
@@ -414,17 +428,19 @@ export const InvoicesPageNoDeps = Html.component({
       errorLine,
       h.p
         .attr("role", "status")
-        .class("m-0 text-sm text-muted-foreground empty:hidden")
+        .class("sr-only")
         .children(model.notice === "" ? null : model.notice),
       invoices.length > 0
         ? h.div
             .class("flex flex-col gap-2")
             .children(
               invoicesFilters(h, model, { definitions, device, resultText }),
-              h.p
-                .attr("role", "status")
-                .class("m-0 text-sm text-muted-foreground")
-                .children(resultText)
+              hasFilters
+                ? h.p
+                    .attr("role", "status")
+                    .class("m-0 text-sm text-muted-foreground")
+                    .children(resultText)
+                : null
             )
         : null,
       AsyncResult.match(invoicesResult, {

@@ -249,7 +249,7 @@ export const Shell = <Msg, Page = string>(
             formOnly: phoneBar.formOnly,
             messages: phoneBar.messages,
             place: phoneBar.place,
-            showNewTask: phoneBar.showNewTask,
+            mainAction: phoneBar.mainAction,
             tabs: phoneBar.tabs,
             tabsLabel: phoneBar.tabsLabel,
             up: phoneBar.up,

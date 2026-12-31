@@ -29,6 +29,8 @@ export interface HuePickerOptions<Msg> {
   readonly onPicked: (hue: Hue) => Msg;
   readonly shapeOf: string;
   readonly value: Hue | null;
+  /** `compact` is the form-row form: six 26px shapes in one row, no names under them. */
+  readonly variant?: "compact" | undefined;
 }
 
 export const HuePicker = <Msg>(
@@ -47,19 +49,26 @@ export const HuePicker = <Msg>(
       value: options.value ?? "",
     },
     view: (radioGroup) =>
-      RadioGroupRoot(h, radioGroup, { orientation: "tiles" })
+      RadioGroupRoot(h, radioGroup, {
+        orientation: options.variant === "compact" ? "hues" : "tiles",
+      })
         .attr("aria-label", options.label)
         .children(
           Arr.map(hues, (hue) =>
-            RadioGroupRadio(h, radioGroup, { value: hue, variant: "tile" })
+            RadioGroupRadio(h, radioGroup, {
+              value: hue,
+              variant: options.variant === "compact" ? "hue" : "tile",
+            })
               .attr("aria-label", `Colour ${hueLabels[hue]}`)
               .children(
                 WorkspaceShape(h, {
                   hue: hueClassByHue[hue],
                   name: options.shapeOf,
-                  size: "sm",
+                  size: options.variant === "compact" ? "xs" : "sm",
                 }),
-                h.span.children(hueLabels[hue])
+                options.variant === "compact"
+                  ? null
+                  : h.span.children(hueLabels[hue])
               )
           )
         ),

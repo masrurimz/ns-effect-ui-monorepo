@@ -16,6 +16,7 @@ import {
 import type { WorkspacesView } from "../shared/api/index.ts";
 import {
   AlertsQuery,
+  MoneySummaryQuery,
   ProjectsQuery,
   WorkspacesQuery,
 } from "../shared/api/index.ts";
@@ -115,6 +116,18 @@ const confirmedTenant = (
   return tenantId === null ? undefined : { tenantId };
 };
 
+const invoiceListArgs = (
+  route: typeof AppRoute.Type,
+  workspaces: AsyncResult.AsyncResult<WorkspacesView, unknown>
+) => {
+  const tenant = confirmedTenant(workspaces);
+
+  return Predicate.isTagged("ProjectMoneyInvoices")(route) &&
+    tenant !== undefined
+    ? { projectId: route.params.projectId, tenantId: tenant.tenantId }
+    : undefined;
+};
+
 const AppRootEventsSchema = UiSchema.TaggedEnum({
   RequestedReload: {},
   SignedOut: {},
@@ -149,6 +162,12 @@ const AppRootNoDeps = Html.component({
       args: ({ queries }) => confirmedTenant(queries.workspaces),
       dropPrevious: true,
       query: ProjectsQuery,
+    },
+    money: {
+      args: ({ model, queries }) =>
+        invoiceListArgs(model.route, queries.workspaces),
+      dropPrevious: true,
+      query: MoneySummaryQuery,
     },
   },
 }).make({
@@ -369,7 +388,11 @@ const AppRootNoDeps = Html.component({
 
     const tenantId = workspaces?.currentTenantId ?? "";
 
-    const shellData = shellDataFor(h.queries.alerts, h.queries.projects);
+    const shellData = shellDataFor(
+      h.queries.alerts,
+      h.queries.projects,
+      h.queries.money
+    );
 
     const page = pageBodyFor(
       h,
@@ -431,6 +454,7 @@ const AppRootNoDeps = Html.component({
           },
           props: {
             badges: shellData.badges,
+            canCreateInvoice: shellData.canCreateInvoice,
             projects: shellData.projects,
             route: model.route,
             shown: inShell,

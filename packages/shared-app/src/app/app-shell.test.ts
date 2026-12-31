@@ -243,17 +243,17 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
 
           yield* signIn(play);
           yield* play.click(byId("new-task-btn"));
-          yield* play.click(byId("draft-due-date-picker"));
-          yield* play.click(Locator.text("Tomorrow"));
-          yield* play.click(Locator.attr("aria-label", "Due Done"));
-          yield* play.expect(byId("draft-due-date-picker")).toHaveText(/9:00/u);
+          yield* play.click(HtmlLocator.role("radio", { name: "Tomorrow" }));
+          yield* play
+            .expect(HtmlLocator.role("radio", { name: "Tomorrow" }))
+            .toHaveAttribute("aria-checked", "true");
           yield* play.click(Locator.attr("aria-label", "Up to Tasks"));
           yield* play.click(HtmlLocator.role("button", { name: "Discard" }));
           yield* play.expect(byId("new-task-btn")).toExist();
           yield* play.click(byId("new-task-btn"));
           yield* play
-            .expect(byId("draft-due-date-picker"))
-            .toHaveText(/No due date/u);
+            .expect(HtmlLocator.role("radio", { name: "Tomorrow" }))
+            .toHaveAttribute("aria-checked", "false");
         })
     );
 
@@ -470,5 +470,49 @@ layer(
       yield* goTo("/projects/p1/plan/board");
       yield* play.expect(Locator.text("This page does not exist")).toBeAbsent();
     })
+  );
+});
+
+layer(
+  makeAppTestLayer({
+    canCreateInvoice: false,
+    projects: [
+      {
+        can: { archive: true, invite: true, money: true, update: true },
+        doneTasks: 2,
+        endsOn: "2027-03-01",
+        hue: "violet",
+        id: "p1",
+        invoicesWaiting: 1,
+        name: "Rumah Lestari",
+        note: "House renovation",
+        startsOn: "2026-12-01",
+        totalTasks: 4,
+      },
+    ],
+    workspaces: [
+      {
+        hue: null,
+        name: "Studio Ruang",
+        roleKey: "chair",
+        tenantId: "tenant-1",
+      },
+    ],
+  }),
+  { buildPerTest: true }
+)("Shared sample app invoices phone action", (it) => {
+  it.effect(
+    "money read without create shows no Add button on the phone bar",
+    () =>
+      Effect.gen(function* test() {
+        viewport.emit(phoneViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/projects/p1/money/invoices");
+        yield* play.expect(Locator.text("Toko Bangunan Jaya")).toExist();
+        yield* play.expect(byId("add-invoice-btn")).toBeAbsent();
+        yield* play.expect(byId("new-task-btn")).toBeAbsent();
+      })
   );
 });

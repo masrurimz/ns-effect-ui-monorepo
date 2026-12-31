@@ -87,9 +87,17 @@ export {
 
 export { DiscardDialog } from "./form/discard-dialog.ts";
 
+export { AddRowButton } from "./form/add-row-button.ts";
+
+export type { AddRowButtonOptions } from "./form/add-row-button.ts";
+
 export { FormCard, FormPair, FormSection } from "./form/form-card.ts";
 
 export { TextRow } from "./form/text-row.ts";
+
+export { FormRowFrame, FormRowLabel } from "./form/form-row.ts";
+
+export type { FormRowFrameOptions } from "./form/form-row.ts";
 
 export { MoneyRow } from "./form/money-row.ts";
 

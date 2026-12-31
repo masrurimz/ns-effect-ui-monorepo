@@ -9,8 +9,8 @@ const sizes = {
   sm: "min-h-14 py-1.5 leading-4",
   default: "min-h-18",
   lg: "min-h-26 py-2.5 leading-6",
-  row: "min-h-0 py-0",
-  hero: "min-h-0 py-0 text-hero"
+  row: "min-h-0 py-0 leading-[22px]",
+  hero: "min-h-0 py-0 text-hero leading-8 font-bold tracking-[-0.025em]"
 } as const
 
 export type TextareaSize = keyof typeof sizes

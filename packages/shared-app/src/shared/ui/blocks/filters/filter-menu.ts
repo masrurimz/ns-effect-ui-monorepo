@@ -170,8 +170,8 @@ export const Filters = Html.component({
     const trigger = (phonePress: boolean) =>
       Button(h, {
         onPress: phonePress ? FiltersMessage.Opened() : undefined,
-        size: "pill-sm",
-        variant: "outline",
+        size: "filter-trigger",
+        variant: "brand",
       })
         .attr(
           "aria-label",
@@ -180,14 +180,7 @@ export const Filters = Html.component({
         .attr("aria-haspopup", phonePress ? "dialog" : undefined)
         .children(
           LucideIcon(h, { class: "size-4 shrink-0", icon: SlidersHorizontal }),
-          h.span.children("Filters"),
-          count === 0
-            ? null
-            : h.span
-                .class(
-                  "inline-flex min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 text-xs text-brand-soft-foreground"
-                )
-                .children(String(count))
+          h.span.children(count === 0 ? "Filters" : String(count))
         );
 
     if (surface === "phone") {
@@ -347,14 +340,14 @@ export const Filters = Html.component({
               ? null
               : h.span
                   .key(`group-${heading}`)
-                  .class("px-2 pt-2 pb-0.5 text-xs text-muted-foreground")
+                  .class("px-2.5 pt-2 pb-0.5 text-label text-muted-foreground")
                   .children(heading),
             Button(h, {
               class: "w-full",
               onPress: FiltersMessage.DetailOpened({
                 filterId: filter.id,
               }),
-              size: "row",
+              size: "menu-row",
               variant: isActive ? "brand-active" : "ghost",
             })
               .key(filter.id)
@@ -368,11 +361,15 @@ export const Filters = Html.component({
                 selectedCount === 0
                   ? null
                   : h.span
-                      .class("shrink-0 text-xs text-muted-foreground")
+                      .class(
+                        isActive
+                          ? "shrink-0 text-xs font-semibold"
+                          : "inline-flex min-w-4.5 shrink-0 items-center justify-center rounded-full bg-brand-soft px-1 py-0.5 text-caption text-brand-soft-foreground"
+                      )
                       .children(String(selectedCount)),
                 isActive
                   ? LucideIcon(h, {
-                      class: "size-4 shrink-0",
+                      class: "size-3.5 shrink-0",
                       icon: ChevronRight,
                     })
                   : null
@@ -381,9 +378,7 @@ export const Filters = Html.component({
         });
 
         const rightCard = h.div
-          .class(
-            "m-2 ms-0 flex min-w-0 flex-1 flex-col rounded-xl border border-border bg-card p-3"
-          )
+          .class("flex min-w-0 flex-1 flex-col rounded-panel bg-card p-1.5")
           .children(
             active === undefined
               ? h.p
@@ -394,7 +389,7 @@ export const Filters = Html.component({
               ? null
               : h.div
                   .class(
-                    "mb-2 flex flex-row items-center justify-between gap-2"
+                    "mb-1 flex flex-row items-center justify-between gap-2 px-2 pt-1.5 pb-1"
                   )
                   .children(
                     h.span
@@ -408,7 +403,7 @@ export const Filters = Html.component({
                         disabled: (applied[active.id]?.length ?? 0) === 0,
                       },
                       size: "sm",
-                      variant: "ghost",
+                      variant: "brand-ghost",
                     }).children("Clear")
                   ),
             active === undefined
@@ -429,19 +424,25 @@ export const Filters = Html.component({
                       }),
                     path: model.path,
                     query: model.optionSearch,
+                    searchTone: "soft",
                     selected: applied[active.id] ?? [],
                   })
                 )
           );
 
-        const popup = PopoverPopup(h, popover, { size: "panel" }).children(
-          h.div.class("flex min-h-0 min-w-0 flex-1 flex-row").children(
+        const popup = PopoverPopup(h, popover, {
+          size: "panel-frame",
+        }).children(
+          h.div.class("flex min-h-0 min-w-0 flex-1 flex-row gap-1.5").children(
             h.div
               .class(
-                "flex w-56 shrink-0 flex-col gap-1 overflow-y-auto bg-nav-1 p-3 text-foreground"
+                "flex w-50 shrink-0 flex-col gap-0.5 overflow-y-auto p-0.5 text-foreground"
               )
               .children(
-                InputGroup(h, { size: "search" }).children(
+                InputGroup(h, {
+                  class: "mb-1",
+                  size: "filter-field",
+                }).children(
                   InputIcon(h).children(
                     LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
                   ),
@@ -464,17 +465,17 @@ export const Filters = Html.component({
           ),
           h.div
             .class(
-              "flex shrink-0 flex-row items-center justify-between gap-2 border-t border-border px-4 py-2"
+              "flex shrink-0 flex-row items-center justify-between gap-2 px-2 pt-1 pb-0.5"
             )
             .children(
               h.span
-                .class("text-sm text-muted-foreground")
+                .class("text-detail text-muted-foreground")
                 .children(resultText),
               Button(h, {
                 onPress: FiltersMessage.ClearedAll(),
                 props: { disabled: count === 0 },
                 size: "sm",
-                variant: "ghost",
+                variant: "brand-ghost",
               }).children("Clear all")
             )
         );

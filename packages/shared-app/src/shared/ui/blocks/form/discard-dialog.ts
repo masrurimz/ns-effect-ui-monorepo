@@ -24,6 +24,7 @@ export const DiscardDialog = <Msg>(
     onCancel: options.onKeepEditing,
     onConfirm: options.onDiscard,
     open: options.open,
+    phoneSheet: true,
     saving: options.saving ?? false,
     title: "Discard changes?",
   });

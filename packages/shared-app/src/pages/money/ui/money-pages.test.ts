@@ -106,7 +106,7 @@ const currentDayLabel = (day: number): string => {
 };
 
 const issuedTrigger = HtmlLocator.role("button", {
-  name: /^\w{3} \d{1,2} \w{3} \d{4}$/u,
+  name: /^(?:Today, \d{1,2} \w{3}|\w{3} \d{1,2} \w{3} \d{4})$/u,
 });
 
 const pickIssuedDay = (play: Play) =>
@@ -851,7 +851,7 @@ it.effect(
         tenantId: "tenant-1",
       });
 
-      yield* play.expect(Locator.text("4 results")).toExist();
+      yield* play.expect(Locator.text("4 results")).toBeAbsent();
       yield* play.click(filtersTrigger);
       yield* play.click(HtmlLocator.role("button", { name: "Status" }));
       yield* play.click(HtmlLocator.role("checkbox", { name: "Waiting" }));
@@ -887,7 +887,7 @@ it.effect("clearing one applied token restores its matches", () =>
     yield* play.click(
       HtmlLocator.role("button", { name: "Remove Status Waiting" })
     );
-    yield* play.expect(Locator.text("4 results")).toExist();
+    yield* play.expect(Locator.text("4 results")).toBeAbsent();
     yield* play.expect(Locator.text("Beta Build")).toExist();
   }).pipe(Effect.provide(makeLayer(moneyTestApi({ invoices: filterSeeds() }))))
 );
@@ -914,7 +914,7 @@ it.effect("a filter combination with no matches offers to clear filters", () =>
       .expect(Locator.text("No invoices match these filters"))
       .toExist();
     yield* play.click(Locator.attr("id", "clear-invoice-filters-btn"));
-    yield* play.expect(Locator.text("4 results")).toExist();
+    yield* play.expect(Locator.text("4 results")).toBeAbsent();
     yield* play.expect(Locator.text("Alpha Build")).toExist();
     yield* play.expect(Locator.text("Beta Build")).toExist();
   }).pipe(Effect.provide(makeLayer(moneyTestApi({ invoices: filterSeeds() }))))

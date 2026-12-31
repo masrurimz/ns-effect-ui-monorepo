@@ -12,6 +12,8 @@ export interface ChoiceRowOption {
   readonly disabled?: boolean | undefined;
   readonly label: string;
   readonly value: string;
+  /** Pressing this option again reports it again, to reopen what it opened. */
+  readonly repeats?: boolean | undefined;
 }
 
 export interface ChoiceRowOptions<Msg> {
@@ -73,16 +75,20 @@ export const ChoiceRow = <Msg>(
           field
             .group(RadioGroupRoot(h, radioGroup, { orientation: "segments" }))
             .children(
-              Arr.map(options.options, (option) =>
-                field
-                  .member(
-                    RadioGroupRadio(h, radioGroup, {
-                      value: option.value,
-                      variant: "segment",
-                    })
-                  )
-                  .children(option.label)
-              )
+              Arr.map(options.options, (option) => {
+                const segment = field.member(
+                  RadioGroupRadio(h, radioGroup, {
+                    value: option.value,
+                    variant: "segment",
+                  })
+                );
+
+                return (
+                  option.repeats === true && option.value === options.value
+                    ? segment.on("click", options.onPicked(option.value))
+                    : segment
+                ).children(option.label);
+              })
             ),
       });
 

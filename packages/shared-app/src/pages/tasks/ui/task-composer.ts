@@ -1,12 +1,10 @@
-import { PrioritySchema } from "@ns-effect-ui/domain";
 import { DateTime, Predicate } from "effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { Command, Router, UiSchema, Validation } from "effect/ui";
+import { Command, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog, Form, TimeOfDay } from "effect/ui/kit";
-import { X } from "lucide";
+import { Dialog, Form } from "effect/ui/kit";
+import { Plus, X } from "lucide";
 
 import { Button } from "#ui/button";
 import {
@@ -19,122 +17,40 @@ import { FormRoot } from "#ui/form";
 
 import { TriggerHaptic } from "../../../shared/device/index.ts";
 import {
-  ChoiceRow,
   DiscardDialog,
   FormActions,
-  FormActionsSpacer,
-  FormCard,
   dueDraftForValue,
   LucideIcon,
-  PickerCombobox,
-  PickerDateTime,
-  TextRow,
 } from "../../../shared/ui/blocks/index.ts";
+import {
+  TaskComposerEventsSchema,
+  TaskComposerMessageSchema,
+  TaskComposerModelSchema,
+  TaskComposerPropsSchema,
+  TaskComposerValidation,
+} from "./task-composer-schema.ts";
+import { composerFields } from "./task-form-rows.ts";
 
-export const TaskComposerValidation = Validation.make({
-  title: { required: "Give the task a title" },
-});
+export {
+  TaskComposerEventsSchema,
+  TaskComposerMessageSchema,
+  TaskComposerValidation,
+} from "./task-composer-schema.ts";
 
 const blankComposerForm = TaskComposerValidation.init({ title: "" });
-
-export const TaskComposerPropsSchema = Schema.Struct({
-  failure: Schema.String,
-  insetBottom: Schema.Finite,
-  keyboardHeight: Schema.Finite,
-  locale: Schema.UndefinedOr(Schema.String),
-  phoneComposer: Schema.Boolean,
-  placement: Schema.Literals(["phone", "footer"]),
-  sheetEdgeToEdge: Schema.Boolean,
-  submitting: Schema.Boolean,
-  surface: Schema.Literals(["popover", "sheet"]),
-  tagItems: Schema.Array(
-    Schema.Struct({ label: Schema.String, value: Schema.String })
-  ),
-  timeZone: Schema.String,
-});
-
-export const TaskComposerModelSchema = Schema.Struct({
-  discard: Schema.NullOr(
-    Schema.Union([
-      Schema.Struct({ close: Schema.Literal(true) }),
-      Router.Attempt,
-    ])
-  ),
-  draftDueAt: Schema.NullOr(Schema.DateTimeUtc),
-  draftDueDate: Schema.NullOr(Schema.DateTimeUtc),
-  draftDueMonth: Schema.DateTimeUtc,
-  draftDueTime: Schema.NullOr(TimeOfDay),
-  draftNotes: Schema.String,
-  draftPriority: PrioritySchema,
-  draftTag: Schema.String,
-  dueOpen: Schema.Boolean,
-  form: TaskComposerValidation.State,
-  tagOpen: Schema.Boolean,
-  tagQuery: Schema.String,
-});
-
-export const TaskComposerMessageSchema = UiSchema.TaggedEnum({
-  CommittedDraftDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-    value: Schema.NullOr(Schema.DateTimeUtc),
-  },
-  DiscardConfirmed: {},
-  DiscardKept: {},
-  Leaving: { attempt: Router.Attempt },
-  PickedDraftTag: { value: Schema.String },
-  PickedDueDraftDay: {},
-  RequestedCloseComposer: {},
-  RequestedCloseDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-  },
-  RequestedCloseTag: {},
-  RequestedOpenDueDate: {
-    now: Schema.DateTimeUtc,
-    timeZone: Schema.String,
-  },
-  RequestedOpenTag: {},
-  SelectedDraftPriority: { priority: PrioritySchema },
-  SubmittedComposer: {},
-  UpdatedDraftTag: { value: Schema.String },
-  UpdatedDraftNotes: { value: Schema.String },
-  UpdatedFormTitle: { value: Schema.String },
-  UpdatedDueDraftDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
-  UpdatedDueDraftMonth: { month: Schema.DateTimeUtc },
-  UpdatedDueDraftTime: { time: Schema.NullOr(TimeOfDay) },
-  UpdatedTagQuery: { value: Schema.String },
-});
-
-export const TaskComposerEventsSchema = UiSchema.TaggedEnum({
-  FailedTask: { reason: Schema.String },
-  RequestedCloseComposer: {},
-  SubmittedDraft: {
-    dueAt: Schema.NullOr(Schema.DateTimeUtc),
-    notes: Schema.String,
-    priority: PrioritySchema,
-    tag: Schema.String,
-    title: Schema.String,
-  },
-});
-
-const composerLooks = {
-  desktopFields:
-    "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto outline-none -m-1 p-1",
-  desktopForm: "flex max-w-none min-h-0 flex-1 flex-col gap-4",
-  phoneFields: "flex flex-col gap-4",
-  phoneForm: "flex max-w-180 flex-col gap-4",
-} as const;
 
 const blankComposer: typeof TaskComposerModelSchema.Type = {
   discard: null,
   draftDueAt: null,
-  draftDueDate: null,
-  draftDueMonth: DateTime.makeUnsafe("1970-01-01T00:00:00Z"),
-  draftDueTime: null,
+  dueDraft: {
+    date: null,
+    month: DateTime.makeUnsafe("1970-01-01T00:00:00Z"),
+    time: null,
+  },
   draftNotes: "",
+  notesOpen: false,
   draftPriority: "normal" as const,
-  draftTag: "",
+  draftTag: "General",
   dueOpen: false,
   form: blankComposerForm,
   tagOpen: false,
@@ -145,7 +61,7 @@ const composerDirty = (model: typeof TaskComposerModelSchema.Type): boolean =>
   Str.trim(model.form.values.title) !== "" ||
   model.draftDueAt !== null ||
   model.draftPriority !== "normal" ||
-  Str.trim(model.draftTag) !== "" ||
+  (Str.trim(model.draftTag) !== "" && Str.trim(model.draftTag) !== "General") ||
   Str.trim(model.draftNotes) !== "";
 
 export const TaskComposer = Html.component({
@@ -171,12 +87,20 @@ export const TaskComposer = Html.component({
 
       return $.evolve({
         draftDueAt: value,
-        draftDueDate: draft.date,
-        draftDueMonth: draft.month,
-        draftDueTime: draft.time,
+        dueDraft: draft,
         dueOpen: false,
       });
     },
+    PickedDraftDueShortcut: ($, { now, timeZone, value }) => {
+      const draft = dueDraftForValue(value, timeZone, now);
+
+      return $.evolve({
+        draftDueAt: value,
+        dueDraft: draft,
+        dueOpen: false,
+      });
+    },
+    RevealedNotes: ($) => $.evolve({ notesOpen: true }),
     DiscardConfirmed: ($) => {
       const { discard } = $.model;
 
@@ -212,9 +136,7 @@ export const TaskComposer = Html.component({
       const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
 
       return $.evolve({
-        draftDueDate: draft.date,
-        draftDueMonth: draft.month,
-        draftDueTime: draft.time,
+        dueDraft: draft,
         dueOpen: false,
       });
     },
@@ -223,9 +145,7 @@ export const TaskComposer = Html.component({
       const draft = dueDraftForValue($.model.draftDueAt, timeZone, now);
 
       return $.evolve({
-        draftDueDate: draft.date,
-        draftDueMonth: draft.month,
-        draftDueTime: draft.time,
+        dueDraft: draft,
         dueOpen: true,
       });
     },
@@ -261,11 +181,16 @@ export const TaskComposer = Html.component({
       }),
     UpdatedDueDraftDate: ($, { date }) =>
       $.evolve({
-        draftDueDate: date,
-        draftDueMonth: date ?? $.model.draftDueMonth,
+        dueDraft: {
+          date,
+          month: date ?? $.model.dueDraft.month,
+          time: $.model.dueDraft.time,
+        },
       }),
-    UpdatedDueDraftMonth: ($, { month }) => $.evolve({ draftDueMonth: month }),
-    UpdatedDueDraftTime: ($, { time }) => $.evolve({ draftDueTime: time }),
+    UpdatedDueDraftMonth: ($, { month }) =>
+      $.evolve({ dueDraft: { ...$.model.dueDraft, month } }),
+    UpdatedDueDraftTime: ($, { time }) =>
+      $.evolve({ dueDraft: { ...$.model.dueDraft, time } }),
     UpdatedTagQuery: ($, { value }) => $.evolve({ tagQuery: value }),
   },
   view: (h, model) => {
@@ -275,135 +200,18 @@ export const TaskComposer = Html.component({
 
     const titleField = TaskComposerValidation.validate(model.form).fields.title;
 
-    const composerFields = h.div
-      .class(composerLooks[phoneComposer ? "phoneFields" : "desktopFields"])
-      .attr("tabindex", phoneComposer ? undefined : "0")
-      .children(
-        phoneComposer
-          ? h.h1.class("m-0 text-title text-foreground").children("New task")
-          : null,
-        FormCard(h, {
-          children: [
-            TextRow(h, {
-              autofocus: !phoneComposer,
-              error: Predicate.isTagged(titleField, "Invalid")
-                ? titleField.errors[0]
-                : undefined,
-              id: "draft-title-input",
-              label: "Title",
-              name: "title",
-              onInput: (value) =>
-                TaskComposerMessageSchema.UpdatedFormTitle({ value }),
-              placeholder: "What needs doing?",
-              size: "hero",
-              value: titleField.value,
-            }),
-          ],
-        }),
-        FormCard(h, {
-          children: [
-            PickerDateTime(h, {
-              draftDate: model.draftDueDate,
-              draftMonth: model.draftDueMonth,
-              draftTime: model.draftDueTime,
-              edgeToEdge: h.props.sheetEdgeToEdge,
-              id: "draft-due-date-picker",
-              insetBottom: h.props.insetBottom,
-              keyboardHeight: h.props.keyboardHeight,
-              label: "Due",
-              locale: h.props.locale,
-              look: "row",
-              onCommit: (value) =>
-                TaskComposerMessageSchema.CommittedDraftDueDate({
-                  now,
-                  timeZone: h.props.timeZone,
-                  value,
-                }),
-              onDayPicked: () => TaskComposerMessageSchema.PickedDueDraftDay(),
-              onDraftDate: (date) =>
-                TaskComposerMessageSchema.UpdatedDueDraftDate({ date }),
-              onDraftMonth: (month) =>
-                TaskComposerMessageSchema.UpdatedDueDraftMonth({ month }),
-              onDraftTime: (time) =>
-                TaskComposerMessageSchema.UpdatedDueDraftTime({ time }),
-              onOpenChange: (open) =>
-                open
-                  ? TaskComposerMessageSchema.RequestedOpenDueDate({
-                      now,
-                      timeZone: h.props.timeZone,
-                    })
-                  : TaskComposerMessageSchema.RequestedCloseDueDate({
-                      now,
-                      timeZone: h.props.timeZone,
-                    }),
-              open: model.dueOpen,
-              surface: h.props.surface,
-              timeZone: h.props.timeZone,
-              value: model.draftDueAt,
-            }),
-            ChoiceRow(h, {
-              id: "draft-priority-select",
-              label: "Priority",
-              name: "priority",
-              onPicked: (value) =>
-                TaskComposerMessageSchema.SelectedDraftPriority({
-                  priority: Option.getOrElse(
-                    Schema.decodeUnknownOption(PrioritySchema)(value),
-                    () => model.draftPriority
-                  ),
-                }),
-              options: [
-                { label: "Low", value: "low" },
-                { label: "Normal", value: "normal" },
-                { label: "High", value: "high" },
-              ],
-              value: model.draftPriority,
-            }),
-            PickerCombobox(h, {
-              edgeToEdge: h.props.sheetEdgeToEdge,
-              id: "draft-tag-combobox",
-              insetBottom: h.props.insetBottom,
-              items: h.props.tagItems,
-              keyboardHeight: h.props.keyboardHeight,
-              label: "Tag",
-              look: "row",
-              onCleared: () =>
-                TaskComposerMessageSchema.PickedDraftTag({ value: "" }),
-              onInputValue: (value) =>
-                TaskComposerMessageSchema.UpdatedDraftTag({ value }),
-              onOpenChange: (open) =>
-                open
-                  ? TaskComposerMessageSchema.RequestedOpenTag()
-                  : TaskComposerMessageSchema.RequestedCloseTag(),
-              onPicked: (value) =>
-                TaskComposerMessageSchema.PickedDraftTag({ value }),
-              onQuery: (value) =>
-                TaskComposerMessageSchema.UpdatedTagQuery({ value }),
-              open: model.tagOpen,
-              placeholder: "General",
-              query: model.tagQuery,
-              surface: h.props.surface,
-              value: model.draftTag === "" ? null : model.draftTag,
-            }),
-            TextRow(h, {
-              id: "draft-notes-input",
-              label: "Notes",
-              multiline: true,
-              name: "notes",
-              onInput: (value) =>
-                TaskComposerMessageSchema.UpdatedDraftNotes({ value }),
-              optional: true,
-              placeholder: "Add a note",
-              value: model.draftNotes,
-            }),
-          ],
-        }),
-        FormActionsSpacer(h, {
-          insetBottom: h.props.insetBottom,
-          keyboardHeight: h.props.keyboardHeight,
-          placement,
-        })
-      );
+    const composerFieldNodes = composerFields(
+      h,
+      model,
+      h.props,
+      {
+        error: Predicate.isTagged(titleField, "Invalid")
+          ? titleField.errors[0]
+          : undefined,
+        value: titleField.value,
+      },
+      now
+    );
 
     const composerForm = Form(h, {
       onEmit: {
@@ -411,9 +219,11 @@ export const TaskComposer = Html.component({
       },
       view: (form) =>
         FormRoot(h, form, {
-          class: composerLooks[phoneComposer ? "phoneForm" : "desktopForm"],
+          class: phoneComposer
+            ? "flex max-w-180 flex-col gap-4"
+            : "flex max-w-none min-h-0 flex-1 flex-col gap-4",
         }).children(
-          composerFields,
+          composerFieldNodes,
           h.props.failure === ""
             ? null
             : h.p
@@ -435,6 +245,7 @@ export const TaskComposer = Html.component({
             submit: {
               busy: h.props.submitting,
               busyLabel: "Creating…",
+              icon: Plus,
               id: "submit-task-btn",
               label: "Create",
             },
@@ -488,7 +299,10 @@ export const TaskComposer = Html.component({
         return portal.children(
           DialogBackdrop(h, dialog),
           DialogViewport(h, dialog).children(
-            DialogPopup(h, dialog).children(
+            DialogPopup(h, dialog, {
+              class: "max-w-140",
+              tone: "background",
+            }).children(
               h.div
                 .class("flex flex-row items-center justify-between gap-2")
                 .children(

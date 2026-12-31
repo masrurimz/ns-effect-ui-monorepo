@@ -273,7 +273,10 @@ const Harness = Html.component({
   message: MessageSchema,
   model: ModelSchema,
   name: "ShellBarHarness",
-  props: Schema.Struct({ seed: Schema.String }),
+  props: Schema.Struct({
+    action: Schema.Literals(["add-invoice", "new-task"]),
+    seed: Schema.String,
+  }),
 }).make({
   init: (): HarnessModel => ({
     log: "",
@@ -326,7 +329,22 @@ const Harness = Html.component({
         formOnly: false,
         messages,
         place: { current: "Tasks", hue: "hue-violet", tile: null },
-        showNewTask: true,
+        mainAction:
+          h.props.action === "add-invoice"
+            ? {
+                ariaLabel: "Add invoice",
+                href: "/projects/p1/money/invoices/new",
+                icon: Plus,
+                id: "add-invoice-btn",
+                label: "Add",
+              }
+            : {
+                ariaLabel: "New task details",
+                icon: Plus,
+                id: "new-task-btn",
+                label: "New",
+                onPress: messages.onNewTask,
+              },
         tabs: tasksTabs,
         tabsLabel: "Tasks pages",
         up: { href: "/", label: "Studio Ruang", page: "Home" },
@@ -384,7 +402,10 @@ it.effect(
   "search filters as you type, arrows move, Enter activates, Escape closes",
   () =>
     Effect.gen(function* test() {
-      const play = yield* Play.make(Harness, { seed: "" });
+      const play = yield* Play.make(Harness, {
+        action: "new-task",
+        seed: "",
+      });
 
       yield* play.click(byId("phone-search-trigger"));
       const home = HtmlLocator.role("option", { name: "Home" });
@@ -426,10 +447,28 @@ it.effect(
 
 it.effect("search shows a clear empty state when nothing matches", () =>
   Effect.gen(function* test() {
-    const play = yield* Play.make(Harness, { seed: "" });
+    const play = yield* Play.make(Harness, {
+      action: "new-task",
+      seed: "",
+    });
 
     yield* play.click(byId("phone-search-trigger"));
     yield* play.fire(byId("shell-search-input"), "input", typeQuery("zzzz"));
     yield* play.expect(Locator.text('Nothing matches "zzzz".')).toExist();
+  }).pipe(Effect.provide(layer))
+);
+
+it.effect("the href main action renders its link instead of New task", () =>
+  Effect.gen(function* test() {
+    const play = yield* Play.make(Harness, {
+      action: "add-invoice",
+      seed: "",
+    });
+
+    yield* play.expect(byId("add-invoice-btn")).toExist();
+    yield* play
+      .expect(byId("add-invoice-btn"))
+      .toHaveAttribute("href", "/projects/p1/money/invoices/new");
+    yield* play.expect(byId("new-task-btn")).toBeAbsent();
   }).pipe(Effect.provide(layer))
 );

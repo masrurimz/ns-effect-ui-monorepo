@@ -19,8 +19,8 @@ const sizes = {
   lg: "h-11 px-3.5 text-sm",
   touch: "h-13 bg-card px-4 text-base",
   grouped: "h-full flex-1 rounded-none border-0 border-transparent bg-transparent px-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent",
-  row: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-base font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground",
-  hero: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-hero font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground"
+  row: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-base leading-[22px] font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground",
+  hero: "h-auto min-h-0 flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-hero leading-8 font-bold tracking-[-0.025em] shadow-none focus-visible:border-transparent focus-visible:ring-0 aria-invalid:border-transparent placeholder:font-normal [&[readonly]]:bg-transparent [&[readonly]]:text-foreground"
 } as const
 
 export type InputSize = keyof typeof sizes
@@ -58,7 +58,9 @@ const groupSizes = {
   default: "",
   touch: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   "touch-lg": "h-14 bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
-  field: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"
+  field: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+  "filter-field": "h-[38px] rounded-[12px]",
+  "filter-search": "h-[38px] rounded-[12px] border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-0"
 } as const
 
 export type InputGroupSize = keyof typeof groupSizes

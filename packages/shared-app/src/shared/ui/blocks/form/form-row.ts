@@ -35,7 +35,10 @@ export const FormRowLabel = <Msg>(
   options: FormRowLabelOptions
 ) =>
   h.span.children(
-    options.optional === true ? `${options.label} (optional)` : options.label
+    options.label,
+    options.optional === true
+      ? h.span.class("font-normal").children(" (optional)")
+      : null
   );
 
 /** The line under the control: the error while invalid, otherwise the help. */
@@ -46,7 +49,7 @@ export const FormRowMessage = <Msg>(
   if (options.error !== undefined && options.error !== "") {
     return h.span
       .class(
-        "flex items-start gap-1.5 text-detail leading-snug text-destructive"
+        "mt-1.25 flex items-start gap-1.5 text-detail font-medium text-destructive"
       )
       .children(
         LucideIcon(h, { class: "mt-0.5 size-3.5 shrink-0", icon: CircleAlert }),
@@ -57,13 +60,13 @@ export const FormRowMessage = <Msg>(
   return options.help === undefined || options.help === ""
     ? null
     : h.span
-        .class("block text-detail leading-snug text-muted-foreground")
+        .class("mt-1.25 block text-detail text-muted-foreground")
         .children(options.help);
 };
 
 const frameSizes = {
   hero: "min-h-[76px] py-3 [@media(pointer:fine)]:min-h-16",
-  row: "min-h-[58px] py-2 [@media(pointer:fine)]:min-h-12",
+  row: "min-h-[58px] pt-[10px] pb-[11px] [@media(pointer:fine)]:min-h-12",
 } as const;
 
 /**
@@ -89,22 +92,16 @@ export const FormRowFrame = <Msg>(
     .class(
       cn(
         "group/row text-foreground relative flex min-w-0 flex-col justify-center rounded-[inherit] px-3.5",
-        "duration-fast focus-within:ring-brand transition-[box-shadow] focus-within:ring-2 focus-within:ring-inset",
+        "duration-fast has-[:focus-visible]:ring-brand transition-[box-shadow] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset",
         frameSizes[size],
-        options.locked === true && "bg-muted/60"
+        options.locked === true && "bg-muted/60",
+        options.invalid === true && "shadow-[inset_3px_0_0_var(--destructive)]"
       )
     )
     .attr("data-invalid", options.invalid === true ? "" : undefined)
     .attr("data-locked", options.locked === true ? "" : undefined)
     .attr("data-size", size)
     .children(
-      options.invalid === true
-        ? h.span
-            .class(
-              "pointer-events-none absolute inset-y-2 start-0 w-0.75 rounded-full bg-destructive"
-            )
-            .attr("aria-hidden", "true")
-        : null,
       h.div
         .class("flex min-w-0 items-center gap-3")
         .children(

@@ -220,6 +220,20 @@ export const TasksPageNoDeps = Html.component({
       onSuccess: ({ value }) => value?.name ?? null,
     });
 
+    const workspaceName = Option.match(
+      AsyncResult.value(h.queries.workspaces),
+      {
+        onNone: () => "",
+        onSome: ({ currentTenantId, workspaces }) =>
+          Option.getOrNull(
+            Arr.findFirst(
+              workspaces,
+              (workspace) => workspace.tenantId === currentTenantId
+            )
+          )?.name ?? "",
+      }
+    );
+
     const workspaceCard = homeWorkspaceFor({
       alerts: AsyncResult.value(h.queries.alerts),
       members: AsyncResult.value(h.queries.members),
@@ -270,6 +284,7 @@ export const TasksPageNoDeps = Html.component({
             surface,
             tagItems,
             timeZone,
+            workspaceName,
           },
         })
       : undefined;

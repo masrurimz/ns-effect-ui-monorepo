@@ -362,10 +362,12 @@ const PickerComboboxPopover = <Msg>(
               : (options.placeholder ?? "")
           )
           .on("focus", options.onOpenChange(true)),
-        ComboboxClear(h, combobox)?.attr(
-          "aria-label",
-          `${options.label} Clear`
-        ),
+        options.open
+          ? ComboboxClear(h, combobox)?.attr(
+              "aria-label",
+              `${options.label} Clear`
+            )
+          : null,
         ComboboxTrigger(h, combobox).attr(
           "aria-label",
           `Show ${Str.toLowerCase(options.label)} options`

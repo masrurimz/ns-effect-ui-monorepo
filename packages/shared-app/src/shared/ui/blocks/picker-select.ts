@@ -321,7 +321,7 @@ export const PickerSelect = <Msg>(
               .children(
                 SelectValue(h, select),
                 LucideIcon(h, {
-                  class: "text-muted-foreground size-4 shrink-0",
+                  class: "text-muted-foreground size-[18px] shrink-0",
                   icon: ChevronDown,
                 })
               )

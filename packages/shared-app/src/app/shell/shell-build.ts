@@ -2,6 +2,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import type { Html } from "effect/ui/html";
+import { Plus } from "lucide";
 
 import type {
   DeviceModel,
@@ -12,6 +13,7 @@ import type {
 import { isCompactRail, shellModeFor } from "../../shared/device/index.ts";
 import { ownHue } from "../../shared/lib/hue.ts";
 import type { HueClass } from "../../shared/lib/hue.ts";
+import { AppRoute } from "../../shared/routes/index.ts";
 import { Shell } from "../../shared/ui/blocks/index.ts";
 import type {
   MenuSheetOptions,
@@ -203,18 +205,44 @@ const phoneBarFor = (
     up = spaceUp && { ...spaceUp, label: name };
   }
 
+  let mainAction: PhoneBarOptions<AppShellMessage, AppPage>["mainAction"] =
+    null;
+
+  if (
+    page === "Home" ||
+    page === "TasksAll" ||
+    page === "TasksDone" ||
+    page === "TasksToday" ||
+    page === "TasksUpcoming"
+  ) {
+    mainAction = {
+      ariaLabel: "New task details",
+      icon: Plus,
+      id: "new-task-btn",
+      label: "New",
+      onPress: shellMessages.onNewTask,
+    };
+  } else if (
+    page === "ProjectMoneyInvoices" &&
+    props.canCreateInvoice === true &&
+    projectId !== undefined
+  ) {
+    mainAction = {
+      ariaLabel: "Add invoice",
+      href: AppRoute.NewInvoice.href({ params: { projectId } }),
+      icon: Plus,
+      id: "add-invoice-btn",
+      label: "Add",
+    };
+  }
+
   return {
     accountHref: "/account",
     accountPage: "Account",
     formOnly: formTitle !== undefined,
+    mainAction,
     messages: shellMessages,
     place,
-    showNewTask:
-      page === "Home" ||
-      page === "TasksAll" ||
-      page === "TasksDone" ||
-      page === "TasksToday" ||
-      page === "TasksUpcoming",
     tabs: shellSiblingsFor(resolved, hrefForPage, branchState),
     tabsLabel: `${resolved.space.kind} pages`,
     up,

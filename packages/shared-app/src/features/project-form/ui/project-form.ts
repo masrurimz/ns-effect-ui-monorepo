@@ -6,9 +6,11 @@ import * as Str from "effect/String";
 import { Command, Router, UiSchema, Validation } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
+import { Check, Plus } from "lucide";
 
 import { Device } from "../../../shared/device/index.ts";
 import {
+  AddRowButton,
   compactInputFor,
   DateRow,
   DiscardDialog,
@@ -17,6 +19,9 @@ import {
   FormCard,
   formPlacementFor,
   FormPair,
+  FormRowFrame,
+  FormRowLabel,
+  FormSection,
   HuePicker,
   MoneyRow,
   pickerSurface,
@@ -89,6 +94,7 @@ const ProjectFormMessageSchema = UiSchema.TaggedEnum({
   DatePicked: { name: DateFieldSchema, value: Schema.String },
   DiscardConfirmed: {},
   KeepEditing: {},
+  RevealedNote: {},
   Leaving: { attempt: Router.Attempt },
   PickedHue: { hue: HueSchema },
   Submitted: {},
@@ -143,6 +149,16 @@ const isDirty = (
   budget !== draft.budget ||
   hue !== draft.hue;
 
+const formHues = {
+  blue: "hue-blue",
+  honey: "hue-honey",
+  indigo: "hue-indigo",
+  none: "",
+  plum: "hue-plum",
+  slate: "hue-slate",
+  violet: "hue-violet",
+} as const;
+
 export const ProjectForm = Html.component({
   events: ProjectFormEventsSchema,
   message: ProjectFormMessageSchema,
@@ -154,6 +170,7 @@ export const ProjectForm = Html.component({
     form: ProjectValidation.State,
     hue: Schema.NullOr(HueSchema),
     leaving: Schema.NullOr(Router.Attempt),
+    noteOpen: Schema.Boolean,
     startPicker: DatePickerSchema,
   }),
   name: "ProjectForm",
@@ -179,6 +196,7 @@ export const ProjectForm = Html.component({
     }),
     hue: draft.hue,
     leaving: null,
+    noteOpen: draft.note !== "",
     startPicker: datePickerInit(draft.startsOn),
   }),
   subscriptions: ({ model, props }) =>
@@ -282,6 +300,7 @@ export const ProjectForm = Html.component({
           );
     },
     KeepEditing: ($) => $.evolve({ discardOpen: false, leaving: null }),
+    RevealedNote: ($) => $.evolve({ noteOpen: true }),
     Leaving: ($, { attempt }) =>
       $.evolve({ discardOpen: true, leaving: attempt }),
     PickedHue: ($, { hue }) =>
@@ -353,118 +372,148 @@ export const ProjectForm = Html.component({
         onOpenChange: (open) =>
           ProjectFormMessageSchema.DateOpened({ name, open }),
         open: picker.open,
-        optional: true,
+        optional: name === "endsOn",
         surface,
         value: fields[name].value,
       });
     };
 
+    const noteVisible = model.noteOpen || fields.note.value !== "";
+
     return Form(h, {
       onEmit: { Submitted: () => ProjectFormMessageSchema.Submitted() },
       view: (form) =>
-        form.root(h.form.class("flex flex-col gap-4")).children(
-          FormCard(h, {
-            children: [
-              TextRow(h, {
-                error: errorOf("name"),
-                id: "project-name",
-                label: "Name",
-                name: "name",
-                onInput: (value) =>
-                  ProjectFormMessageSchema.ChangedField({
-                    name: "name",
-                    value,
-                  }),
-                size: "hero",
-                value: fields.name.value,
-              }),
-            ],
-          }),
-          FormCard(h, {
-            children: [
-              h.div.class("flex flex-col gap-1.5 px-4 py-3").children(
-                h.p.class("m-0 text-sm font-semibold").children("Colour"),
-                HuePicker(h, {
-                  label: "Colour",
-                  name: "project-hue",
-                  onPicked: (hue) =>
-                    ProjectFormMessageSchema.PickedHue({ hue }),
-                  shapeOf: fields.name.value,
-                  value: model.hue,
-                })
-              ),
-            ],
-          }),
-          FormCard(h, {
-            children: [
-              FormPair(h, {
-                children: [
-                  dateRow("startsOn", "Start date"),
-                  dateRow("endsOn", "End date"),
-                ],
-              }),
-              ...(h.props.showBudget
-                ? [
-                    MoneyRow(h, {
-                      id: "project-budget",
-                      label: "Budget",
-                      name: "budget",
-                      onInput: (value) =>
-                        ProjectFormMessageSchema.ChangedBudget({
-                          value: value === "" ? null : Number(value),
-                        }),
-                      optional: true,
-                      value: model.budget === null ? "" : String(model.budget),
+        h.div.class(formHues[model.hue ?? "none"]).children(
+          form.root(h.form.class("flex flex-col gap-4")).children(
+            FormCard(h, {
+              children: [
+                TextRow(h, {
+                  error: errorOf("name"),
+                  id: "project-name",
+                  label: "Name",
+                  name: "name",
+                  onInput: (value) =>
+                    ProjectFormMessageSchema.ChangedField({
+                      name: "name",
+                      value,
                     }),
-                  ]
-                : []),
-              TextRow(h, {
-                error: errorOf("note"),
-                id: "project-note",
-                label: "Note",
-                multiline: true,
-                name: "note",
-                onInput: (value) =>
-                  ProjectFormMessageSchema.ChangedField({
-                    name: "note",
-                    value,
+                  size: "hero",
+                  value: fields.name.value,
+                }),
+              ],
+            }),
+            FormCard(h, {
+              children: [
+                FormRowFrame(h, {
+                  label: h.label
+                    .class(
+                      "text-rowlabel text-muted-foreground group-has-[:focus-visible]/row:text-brand"
+                    )
+                    .children(FormRowLabel(h, { label: "Colour" })),
+                  control: HuePicker(h, {
+                    label: "Colour",
+                    name: "project-hue",
+                    onPicked: (hue) =>
+                      ProjectFormMessageSchema.PickedHue({ hue }),
+                    shapeOf: fields.name.value,
+                    value: model.hue,
+                    variant: "compact",
                   }),
-                optional: true,
-                value: fields.note.value,
-              }),
-            ],
-          }),
-          h.props.failure === ""
-            ? null
-            : h.p
-                .attr("role", "alert")
-                .class("m-0 text-sm text-destructive")
-                .children(h.props.failure),
-          FormActionsSpacer(h, {
-            insetBottom: device.insetBottom,
-            keyboardHeight: device.keyboardHeight,
-            placement,
-          }),
-          FormActions(h, {
-            cancel: {
-              label: "Cancel",
-              onPress: ProjectFormMessageSchema.ClickedCancel(),
-            },
-            insetBottom: device.insetBottom,
-            keyboardHeight: device.keyboardHeight,
-            placement,
-            submit: {
-              busy: h.props.saving,
-              id: "submit-project-btn",
-              label: h.props.submitLabel,
-            },
-          }),
-          DiscardDialog(h, {
-            id: "project-discard",
-            onDiscard: ProjectFormMessageSchema.DiscardConfirmed(),
-            onKeepEditing: ProjectFormMessageSchema.KeepEditing(),
-            open: model.discardOpen,
-          })
+                }),
+              ],
+            }),
+            FormSection(h, {
+              children: [
+                FormCard(h, {
+                  children: [
+                    FormPair(h, {
+                      children: [
+                        dateRow("startsOn", "Start"),
+                        dateRow("endsOn", "End"),
+                      ],
+                    }),
+                    ...(h.props.showBudget
+                      ? [
+                          MoneyRow(h, {
+                            id: "project-budget",
+                            label: "Budget",
+                            name: "budget",
+                            onInput: (value) =>
+                              ProjectFormMessageSchema.ChangedBudget({
+                                value: value === "" ? null : Number(value),
+                              }),
+                            optional: true,
+                            value:
+                              model.budget === null ? "" : String(model.budget),
+                          }),
+                        ]
+                      : []),
+                    ...(noteVisible
+                      ? [
+                          TextRow(h, {
+                            autofocus:
+                              model.noteOpen && fields.note.value === "",
+                            error: errorOf("note"),
+                            id: "project-note",
+                            label: "Note",
+                            multiline: true,
+                            name: "note",
+                            onInput: (value) =>
+                              ProjectFormMessageSchema.ChangedField({
+                                name: "note",
+                                value,
+                              }),
+                            optional: true,
+                            value: fields.note.value,
+                          }),
+                        ]
+                      : []),
+                  ],
+                }),
+                ...(noteVisible
+                  ? []
+                  : [
+                      AddRowButton(h, {
+                        label: "Add a note",
+                        onPress: ProjectFormMessageSchema.RevealedNote(),
+                      }),
+                    ]),
+              ],
+              title: "Time and money",
+            }),
+            h.props.failure === ""
+              ? null
+              : h.p
+                  .attr("role", "alert")
+                  .class("m-0 text-sm text-destructive")
+                  .children(h.props.failure),
+            FormActionsSpacer(h, {
+              insetBottom: device.insetBottom,
+              keyboardHeight: device.keyboardHeight,
+              placement,
+            }),
+            FormActions(h, {
+              cancel: {
+                label: "Cancel",
+                onPress: ProjectFormMessageSchema.ClickedCancel(),
+              },
+              insetBottom: device.insetBottom,
+              keyboardHeight: device.keyboardHeight,
+              placement,
+              submit: {
+                busy: h.props.saving,
+                icon: h.props.submitLabel === "Create" ? Plus : Check,
+                id: "submit-project-btn",
+                label: h.props.submitLabel,
+              },
+            }),
+            DiscardDialog(h, {
+              id: "project-discard",
+              onDiscard: ProjectFormMessageSchema.DiscardConfirmed(),
+              onKeepEditing: ProjectFormMessageSchema.KeepEditing(),
+              open: model.discardOpen,
+            })
+          )
         ),
     });
   },

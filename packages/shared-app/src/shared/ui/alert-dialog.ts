@@ -8,8 +8,9 @@ interface ClassOption {
 
 const sizes = {
   sm: "w-full max-w-[340px]",
-  default: "w-full max-w-[440px]"
-} as const
+  default: "w-full max-w-[440px]",
+  sheet: "w-full max-w-[440px] max-sm:rounded-[28px]"
+} as const;
 
 export type AlertDialogSize = keyof typeof sizes
 
@@ -44,18 +45,19 @@ export const AlertDialogPopup = <Msg>(
     ))
   )
 
-export const AlertDialogHeader = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
-  h.div.class(cn("flex flex-col gap-1.5", options.class))
+export const AlertDialogHeader = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly variant?: "sheet" | undefined } = {}) =>
+  h.div.class(cn("flex flex-col gap-1.5", options.variant === "sheet" ? "max-sm:items-center max-sm:text-center" : undefined, options.class))
 
-export const AlertDialogTitle = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>
+export const AlertDialogTitle = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption & { readonly variant?: "sheet" | undefined } = {}) =>
   alertDialog.title(
-    h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.class))
+    h.h2.class(cn("m-0 border-0 p-0 text-bar-title", options.variant === "sheet" ? "max-sm:text-xl" : undefined, options.class))
   )
 
-export const AlertDialogDescription = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption = {}) =>
+export const AlertDialogDescription = <Msg>(h: Html.H<Msg>, alertDialog: AlertDialogParts, options: ClassOption & { readonly variant?: "sheet" | undefined } = {}) =>
   alertDialog.description(
     h.p.class(cn(
       "m-0 text-[13px] leading-normal text-muted-foreground",
+      options.variant === "sheet" ? "max-sm:text-[15px] max-sm:leading-[22px]" : undefined,
       "[&_code]:rounded-xs [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs " +
         "[&_code]:text-foreground",
       options.class

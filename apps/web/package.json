@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@effect/ui-nativescript": "workspace:*",
+    "@fontsource-variable/inter": "^6.0.1",
     "@ns-effect-ui/shared": "workspace:*",
     "effect": "catalog:"
   },

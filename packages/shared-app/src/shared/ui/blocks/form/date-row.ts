@@ -58,22 +58,34 @@ const ignoreSettled = (): undefined => undefined;
 const isoDate = (date: DateTime.Utc): string =>
   Str.slice(DateTime.toDateUtc(date).toISOString(), 0, 10);
 
-const formatCalendarDate = (value: string): string => {
+const formatCalendarDate = (value: string, today: DateTime.Utc): string => {
   const date = draftDateFromText(value);
 
-  return date === null
-    ? value
-    : Str.replace(
-        new Intl.DateTimeFormat("en-GB", {
-          day: "numeric",
-          month: "short",
-          timeZone: "UTC",
-          weekday: "short",
-          year: "numeric",
-        }).format(DateTime.toDateUtc(date)),
-        ",",
-        ""
-      );
+  if (date === null) {
+    return value;
+  }
+
+  if (isoDate(date) === isoDate(today)) {
+    const day = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(DateTime.toDateUtc(date));
+
+    return `Today, ${day}`;
+  }
+
+  return Str.replace(
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+      weekday: "short",
+      year: "numeric",
+    }).format(DateTime.toDateUtc(date)),
+    ",",
+    ""
+  );
 };
 
 export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
@@ -85,8 +97,9 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
   const draftDate =
     options.draft === null ? null : draftDateFromText(options.draft);
 
-  const today = dueDraftForValue(valueDate, "UTC", DateTime.nowUnsafe()).month;
-  const monthDate = draftDateFromText(options.month) ?? today;
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  const today = dueDraftForValue(null, timeZone, DateTime.nowUnsafe()).month;
+  const monthDate = draftDateFromText(options.month) ?? valueDate ?? today;
 
   const minDate =
     options.min === undefined ? undefined : draftDateFromText(options.min);
@@ -97,7 +110,7 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
   const display =
     options.value === ""
       ? (options.placeholder ?? "Pick a date")
-      : formatCalendarDate(options.value);
+      : formatCalendarDate(options.value, today);
 
   return Field(h, {
     key: options.id,
@@ -151,7 +164,7 @@ export const DateRow = <Msg>(h: Html.H<Msg>, options: DateRowOptions<Msg>) => {
 
       const triggerContent = () =>
         h.span
-          .class("flex min-w-0 flex-1 items-center justify-between gap-2")
+          .class("flex min-w-0 flex-1 items-center justify-between gap-2.5")
           .children(
             h.span
               .class(

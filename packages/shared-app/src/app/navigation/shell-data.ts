@@ -9,12 +9,17 @@ import type { ShellProject } from "./spaces.ts";
 
 export interface ShellData {
   readonly badges: ShellBadgeCounts;
+  readonly canCreateInvoice: boolean;
   readonly projects: readonly ShellProject[];
 }
 
 export const shellDataFor = (
   alertsResult: AsyncResult.AsyncResult<AlertsView, unknown>,
-  projectsResult: AsyncResult.AsyncResult<readonly ProjectSummary[], unknown>
+  projectsResult: AsyncResult.AsyncResult<readonly ProjectSummary[], unknown>,
+  summaryResult: AsyncResult.AsyncResult<
+    { readonly canCreateInvoice: boolean },
+    unknown
+  >
 ): ShellData => {
   const alertsView = AsyncResult.match(alertsResult, {
     onFailure: () => null,
@@ -28,8 +33,15 @@ export const shellDataFor = (
     onSuccess: ({ value }) => value,
   });
 
+  const canCreateInvoice = AsyncResult.match(summaryResult, {
+    onFailure: () => false,
+    onInitial: () => false,
+    onSuccess: ({ value }) => value.canCreateInvoice,
+  });
+
   return {
     badges: badgesForAlerts(alertsView),
+    canCreateInvoice,
     projects: Arr.map(summaries, (project) => ({
       canMoney: project.can.money,
       hue: projectHue(project),

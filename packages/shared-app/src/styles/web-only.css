@@ -5,6 +5,13 @@
   --bar-mask: linear-gradient(to top, #000 55%, transparent);
 }
 
+/* The web app loads Inter, so every computer draws the same letters. */
+[data-theme="app"][data-os] {
+  --font-sans:
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {
     --bar-tint: 100%;

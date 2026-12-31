@@ -18,8 +18,8 @@ const sizes = {
   sm: "h-8 w-36 px-2 text-xs",
   lg: "h-11 w-52 px-3.5 text-sm",
   touch: "h-13 w-full bg-card px-4 text-base",
-  row: "h-auto min-h-0 w-full flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-base font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 data-[readonly]:bg-transparent",
-  hero: "h-auto min-h-0 w-full flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-hero font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 data-[readonly]:bg-transparent"
+  row: "h-auto min-h-0 w-full flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-base leading-[22px] font-semibold shadow-none focus-visible:border-transparent focus-visible:ring-0 placeholder:font-normal data-[readonly]:bg-transparent",
+  hero: "h-auto min-h-0 w-full flex-1 rounded-none border-0 border-transparent bg-transparent px-0 py-0 text-hero leading-8 font-bold tracking-[-0.025em] shadow-none focus-visible:border-transparent focus-visible:ring-0 placeholder:font-normal data-[readonly]:bg-transparent"
 } as const
 
 export type DateFieldSize = keyof typeof sizes

@@ -1,5 +1,6 @@
 import { TestPlatform } from "@effect/ui-nativescript/testing";
 import { assert, it } from "@effect/vitest";
+import { DateTime } from "effect";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -17,6 +18,7 @@ import {
   TaskComposerEventsSchema,
   TaskComposerMessageSchema,
 } from "./task-composer.ts";
+import { dueChoiceFor } from "./task-form-rows.ts";
 
 const FixtureMessageSchema = UiSchema.TaggedEnum({
   Failed: { reason: Schema.String },
@@ -73,6 +75,7 @@ const Fixture = Html.component({
           surface: "popover",
           tagItems: [],
           timeZone: "UTC",
+          workspaceName: "Studio Ruang",
         },
       }),
       h.p.children(
@@ -211,6 +214,7 @@ it.effect("does not emit a draft for a blank title in a story", () =>
       surface: "popover",
       tagItems: [],
       timeZone: "UTC",
+      workspaceName: "Studio Ruang",
     });
 
     story.send(TaskComposerMessageSchema.SubmittedComposer());
@@ -228,5 +232,65 @@ it.effect("does not emit a draft for a blank title in a story", () =>
         })
       );
     });
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("a phone composer shows the workspace under the title", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.click(Locator.attr("id", "toggle-layout-btn"));
+    yield* play.expect(Locator.text("Studio Ruang")).toExist();
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("notes start behind Add notes and reveal a working field", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(Fixture, {});
+
+    yield* play.expect(Locator.attr("id", "draft-notes-input")).toBeAbsent();
+    yield* play.click(HtmlLocator.role("button", { name: "Add notes" }));
+    yield* play.type(Locator.attr("id", "draft-notes-input"), "Call first");
+    yield* play
+      .expect(Locator.attr("id", "draft-notes-input"))
+      .toHaveValue("Call first");
+  }).pipe(Effect.provide(testLayer))
+);
+
+it.effect("the Tomorrow shortcut sets tomorrow at the default time", () =>
+  Effect.gen(function* test() {
+    const now = DateTime.makeUnsafe("2026-12-31T10:00:00Z");
+
+    const story = yield* Story.make(TaskComposer, {
+      failure: "",
+      insetBottom: 0,
+      keyboardHeight: 0,
+      locale: "en-US",
+      phoneComposer: false,
+      placement: "footer",
+      sheetEdgeToEdge: false,
+      submitting: false,
+      surface: "popover",
+      tagItems: [],
+      timeZone: "UTC",
+      workspaceName: "Studio Ruang",
+    });
+
+    story.send(
+      TaskComposerMessageSchema.PickedDraftDueShortcut({
+        now,
+        timeZone: "UTC",
+        value: DateTime.makeUnsafe("2027-01-01T09:00:00Z"),
+      })
+    );
+
+    assert.strictEqual(
+      story.model.draftDueAt?.epochMilliseconds,
+      DateTime.makeUnsafe("2027-01-01T09:00:00Z").epochMilliseconds
+    );
+    assert.strictEqual(
+      dueChoiceFor(story.model.draftDueAt, "UTC", now),
+      "tomorrow"
+    );
   }).pipe(Effect.provide(testLayer))
 );

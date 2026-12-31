@@ -1,4 +1,5 @@
 import { DateTime } from "effect";
+import * as Num from "effect/Number";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Router, UiSchema, Validation } from "effect/ui";
@@ -58,6 +59,37 @@ export const blankInvoiceForm = InvoiceFormValidation.init({
   supplier: "",
 });
 
+export interface InvoiceBudgetStatus {
+  readonly amount: number;
+  readonly left: number;
+  readonly over: number;
+  readonly percent: number;
+}
+
+/** What this invoice leaves of the budget, or null when there is no budget to show. */
+export const invoiceBudgetAfter = (
+  budget: number | null,
+  spent: number,
+  amount: number
+): InvoiceBudgetStatus | null => {
+  if (budget === null || budget <= 0) {
+    return null;
+  }
+
+  const safeAmount =
+    Number.isFinite(amount) && amount > 0 ? Math.trunc(amount) : 0;
+
+  const total = spent + safeAmount;
+  const remaining = budget - total;
+
+  return {
+    amount: safeAmount,
+    left: Math.max(remaining, 0),
+    over: Math.max(-remaining, 0),
+    percent: Num.clamp((total / budget) * 100, { maximum: 100, minimum: 0 }),
+  };
+};
+
 /** True once any field differs from the blank form. */
 export const invoiceFormDirty = (form: typeof blankInvoiceForm): boolean => {
   const { fields } = InvoiceFormValidation.validate(form);
@@ -99,6 +131,7 @@ export const InvoicesPageMessageSchema = UiSchema.TaggedEnum({
   Leaving: { attempt: Router.Attempt },
   LeftField: { name: InvoiceFieldNameSchema },
   PickedSupplier: { value: Schema.String },
+  RevealNote: {},
   RequestedCloseSupplier: {},
   RequestedHome: {},
   RequestedOpenSupplier: {},
@@ -119,6 +152,7 @@ export const InvoicesPageModelSchema = Schema.Struct({
   form: InvoiceFormValidation.State,
   leaving: Schema.NullOr(Router.Attempt),
   notice: Schema.String,
+  noteOpen: Schema.Boolean,
   pendingDecision: Schema.NullOr(
     Schema.Struct({
       decision: Schema.Literals(["approved", "rejected"]),

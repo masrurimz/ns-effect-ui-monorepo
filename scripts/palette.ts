@@ -41,9 +41,10 @@ const neutrals = {
   frame: { dark: [0.15, 0.006], light: [0.935, 0.006] },
   input: { dark: [0.6, 0.006], light: [0.62, 0.006] },
   muted: { dark: [0.3, 0.007], light: [0.918, 0.006] },
-  "muted-foreground": { dark: [0.78, 0.008], light: [0.45, 0.008] },
+  "muted-foreground": { dark: [0.78, 0.008], light: [0.475, 0.009] },
   popover: { dark: [0.27, 0.006], light: [1, 0] },
   secondary: { dark: [0.33, 0.008], light: [0.918, 0.006] },
+  track: { dark: [0.275, 0.007], light: [0.949, 0.005] },
 } as const;
 
 const navSteps = {

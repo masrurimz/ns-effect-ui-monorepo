@@ -1,4 +1,4 @@
-import type { InvoiceSummary } from "@ns-effect-ui/domain";
+import type { InvoiceSummary, MoneySummary } from "@ns-effect-ui/domain";
 import * as Arr from "effect/Array";
 import * as Match from "effect/Match";
 import { FileText } from "lucide";
@@ -261,7 +261,6 @@ export const filterInvoices = (
       matchesFilter(value.supplier, invoice.supplier)
   );
 
-/** Every choice is already loaded, so nothing is fetched or retried. */
 const ignoreFilterEvent = (): undefined => undefined;
 
 export const invoicesFilters = (
@@ -304,12 +303,14 @@ export const invoicesForm = (
   model: InvoicesPageModel,
   options: {
     readonly device: DeviceModel;
-    readonly suppliers: readonly string[];
+    readonly summary: MoneySummary | null;
+    readonly suppliers: readonly InvoiceSummary[];
   }
 ) =>
   InvoiceForm(h, {
     device: options.device,
     fields: InvoiceFormValidation.validate(model.form).fields,
     model,
+    summary: options.summary,
     suppliers: options.suppliers,
   });
