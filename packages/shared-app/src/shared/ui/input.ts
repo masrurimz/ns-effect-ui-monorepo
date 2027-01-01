@@ -54,13 +54,12 @@ export const Input = <Msg, R = never>(
     .class(inputVariants(options))
 
 const groupSizes = {
-  search: "min-h-[50px] rounded-sm border-0 bg-background text-base [&>input]:text-base",
   default: "",
   touch: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   "touch-lg": "h-14 bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   field: "h-13 border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
   "filter-field": "h-[38px] rounded-[12px]",
-  "filter-search": "h-[38px] rounded-[12px] border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-0",
+  "filter-search": "h-[38px] rounded-[12px] border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-1 focus-within:ring-ring/60",
   "panel-field": "h-10.5 rounded-md border-transparent bg-track shadow-none focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/40 [&>input]:text-base [&>input]:font-semibold",
   "sheet-search": "h-11.5 min-h-11.5 rounded-search border-transparent bg-background pe-3.5 shadow-none focus-within:border-transparent focus-within:ring-1 focus-within:ring-ring/60 [&>input]:text-base [&>input]:leading-5 [&>input]:px-0"
 } as const
@@ -81,10 +80,15 @@ export const InputGroup = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonl
     options.class
   ))
 
-/** A leading icon. Draw an SVG inside it. */
-export const InputIcon = <Msg>(h: Html.H<Msg>, options: ClassOption = {}) =>
+const iconSizes = {
+  default: "ml-2.5 [&_svg]:size-[15px] [&+input]:pl-2",
+  sheet: "ms-3.5 me-2.5 [&_svg]:size-[18px]"
+} as const
+
+/** A leading icon. Draw an SVG inside it. `sheet` goes with the `sheet-search` group. */
+export const InputIcon = <Msg>(h: Html.H<Msg>, options: ClassOption & { readonly size?: keyof typeof iconSizes | undefined } = {}) =>
   h.span
-    .class(cn("ml-2.5 inline-flex shrink-0 text-muted-foreground [&_svg]:size-[15px] [&+input]:pl-2", options.class))
+    .class(cn("inline-flex shrink-0 text-muted-foreground", iconSizes[options.size ?? "default"], options.class))
     .attr("aria-hidden", "true")
 
 /** A muted block of text at either end: a protocol, a unit, a currency. */

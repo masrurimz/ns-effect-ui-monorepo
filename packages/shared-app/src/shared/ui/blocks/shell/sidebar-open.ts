@@ -95,7 +95,7 @@ export const SidebarOpen = <Msg, Page = string>(
       }),
       h.span
         .class(
-          "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
+          "min-h-0 flex-1 truncate text-start leading-5 font-normal text-muted-foreground"
         )
         .children("Go to page or action"),
       Kbd(h, { variant: "soft" }).attr("aria-hidden", "true").children("Ctrl K")

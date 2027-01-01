@@ -105,18 +105,18 @@ export const MenuSheet = <Msg, Page = string>(
                 })
               ),
         Button(h, {
-          class: "min-h-11 shrink-0",
+          class: "shrink-0",
           onPress: options.messages.onOpenSearch("phone-menu-trigger"),
-          size: "search-row",
-          variant: "field",
+          size: "search-row-sheet",
+          variant: "field-soft",
         }).children(
           LucideIcon(h, {
-            class: "size-4.5 shrink-0 text-muted-foreground",
+            class: "shrink-0 text-muted-foreground",
             icon: Search,
           }),
           h.span
             .class(
-              "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
+              "min-h-0 flex-1 truncate text-start leading-5 font-normal text-muted-foreground"
             )
             .children("Go to page or action")
         ),

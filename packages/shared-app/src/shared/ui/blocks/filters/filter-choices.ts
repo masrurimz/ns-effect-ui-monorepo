@@ -139,10 +139,10 @@ export const FilterChoices = <Msg>(
           size: searchGroupSize,
         }).children(
           InputIcon(h, {
-            class: sheetTone ? "ms-3.5 me-2.5 [&_svg]:size-[18px]" : undefined,
+            size: sheetTone ? "sheet" : "default",
           }).children(
             LucideIcon(h, {
-              class: sheetTone ? "size-[18px] shrink-0" : "size-4 shrink-0",
+              class: "shrink-0",
               icon: Search,
             })
           ),

@@ -171,17 +171,6 @@ const groups: KitView = (h) =>
 
 const groupSizes: KitView = (h) =>
   h.div.class("max-w-md min-w-0 flex flex-col gap-3").children(
-    InputGroup(h, { size: "search" }).children(
-      InputIcon(h).children(LucideIcon(h, { icon: Search })),
-      Input(h, {
-        onUpdate: (): undefined => undefined,
-        props: { value: "" },
-        size: "grouped",
-      }).attr("placeholder", "Search"),
-      InputAction(h)
-        .attr("aria-label", "Clear search")
-        .children(LucideIcon(h, { icon: Eye }))
-    ),
     InputGroup(h, { size: "touch-lg" }).children(
       Input(h, {
         onUpdate: (): undefined => undefined,
@@ -224,7 +213,7 @@ const groupSizes: KitView = (h) =>
         .children(LucideIcon(h, { icon: Eye }))
     ),
     InputGroup(h, { size: "sheet-search" }).children(
-      InputIcon(h).children(LucideIcon(h, { icon: Search })),
+      InputIcon(h, { size: "sheet" }).children(LucideIcon(h, { icon: Search })),
       Input(h, {
         onUpdate: (): undefined => undefined,
         props: { value: "" },

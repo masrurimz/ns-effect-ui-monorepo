@@ -128,6 +128,7 @@ const SearchBody = <Msg, Page>(
 
   if (options.phone) {
     clear = Button(h, {
+      class: "-me-2.5",
       onPress: options.messages.onCloseSearch,
       size: "touch-icon",
       variant: "ghost",
@@ -136,6 +137,7 @@ const SearchBody = <Msg, Page>(
       .children(LucideIcon(h, { class: "size-4 shrink-0", icon: X }));
   } else if (options.query !== "") {
     clear = Button(h, {
+      class: "-me-2.5",
       onPress: options.messages.onSearchQuery(""),
       size: "touch-icon",
       variant: "ghost",
@@ -190,9 +192,9 @@ const SearchBody = <Msg, Page>(
     view: (autocomplete) =>
       h.div.class("flex min-h-0 flex-col gap-2").children(
         autocomplete.inputGroup(
-          InputGroup(h, { size: "search" }).children(
-            InputIcon(h).children(
-              LucideIcon(h, { class: "size-4 shrink-0", icon: Search })
+          InputGroup(h, { size: "sheet-search" }).children(
+            InputIcon(h, { size: "sheet" }).children(
+              LucideIcon(h, { class: "shrink-0", icon: Search })
             ),
             autocomplete
               .input(

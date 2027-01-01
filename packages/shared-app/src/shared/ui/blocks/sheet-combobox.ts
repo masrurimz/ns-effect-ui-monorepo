@@ -12,6 +12,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "#ui/combobox";
+import { InputIcon } from "#ui/input";
 
 import { LucideIcon } from "./lucide-icon.ts";
 import {
@@ -219,12 +220,9 @@ export const SheetCombobox = <Msg>(
       const control = ComboboxInputGroup(h, combobox, {
         size: "sheet-search",
       }).children(
-        h.span
-          .class("ms-3.5 me-2.5 inline-flex shrink-0 text-muted-foreground")
-          .attr("aria-hidden", "true")
-          .children(
-            LucideIcon(h, { class: "size-[18px] shrink-0", icon: Search })
-          ),
+        InputIcon(h, { size: "sheet" }).children(
+          LucideIcon(h, { class: "shrink-0", icon: Search })
+        ),
         ComboboxInput(h, combobox, {
           size: "sheet-search",
         })
