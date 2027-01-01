@@ -427,7 +427,7 @@ export const SidebarRail = <Msg, Page = string>(
         variant: "ghost",
       })
         .id("shell-search-trigger")
-        .attr("aria-label", "Search")
+        .attr("aria-label", "Go to page or action")
         .children(
           LucideIcon(h, {
             class: "size-5 shrink-0",

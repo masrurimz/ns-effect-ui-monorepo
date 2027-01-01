@@ -1,6 +1,6 @@
 import * as Arr from "effect/Array";
 import type { Html } from "effect/ui/html";
-import { ChevronsUpDown } from "lucide";
+import { ChevronsUpDown, Search } from "lucide";
 
 import type { HueClass } from "#lib/hue";
 import { Button } from "#ui/button";
@@ -104,6 +104,22 @@ export const MenuSheet = <Msg, Page = string>(
                   icon: ChevronsUpDown,
                 })
               ),
+        Button(h, {
+          class: "min-h-11 shrink-0",
+          onPress: options.messages.onOpenSearch("phone-menu-trigger"),
+          size: "search-row",
+          variant: "field",
+        }).children(
+          LucideIcon(h, {
+            class: "size-4.5 shrink-0 text-muted-foreground",
+            icon: Search,
+          }),
+          h.span
+            .class(
+              "min-h-0 flex-1 truncate text-start font-normal text-muted-foreground"
+            )
+            .children("Go to page or action")
+        ),
         ShellTree(h, {
           groups: options.open
             ? options.groups

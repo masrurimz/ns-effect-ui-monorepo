@@ -303,6 +303,7 @@ const Harness = Html.component({
     OpenedSearch: ($, { triggerId }) =>
       $.evolve({
         log: `open-search:${triggerId}`,
+        menuOpen: false,
         query: "",
         searchOpen: true,
       }),
@@ -407,7 +408,12 @@ it.effect(
         seed: "",
       });
 
-      yield* play.click(byId("phone-search-trigger"));
+      yield* play.click(byId("phone-menu-trigger"));
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Go to page or action" }).pipe(
+          Locator.inside(Locator.attr("aria-label", "Menu"))
+        )
+      );
       const home = HtmlLocator.role("option", { name: "Home" });
       const charts = HtmlLocator.role("option", { name: "Charts" });
 
@@ -435,7 +441,12 @@ it.effect(
       );
       yield* play.expect(byId("harness-log")).toHaveText("activate:charts");
 
-      yield* play.click(byId("phone-search-trigger"));
+      yield* play.click(byId("phone-menu-trigger"));
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Go to page or action" }).pipe(
+          Locator.inside(Locator.attr("aria-label", "Menu"))
+        )
+      );
       yield* play.fire(
         byId("shell-search-input"),
         "keydown",
@@ -452,7 +463,12 @@ it.effect("search shows a clear empty state when nothing matches", () =>
       seed: "",
     });
 
-    yield* play.click(byId("phone-search-trigger"));
+    yield* play.click(byId("phone-menu-trigger"));
+    yield* play.click(
+      HtmlLocator.role("button", { name: "Go to page or action" }).pipe(
+        Locator.inside(Locator.attr("aria-label", "Menu"))
+      )
+    );
     yield* play.fire(byId("shell-search-input"), "input", typeQuery("zzzz"));
     yield* play.expect(Locator.text('Nothing matches "zzzz".')).toExist();
   }).pipe(Effect.provide(layer))

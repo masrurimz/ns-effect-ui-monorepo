@@ -242,7 +242,7 @@ describe("sidebar fixture", () => {
       const scene = yield* HtmlScene.make(Fixture, { mode: "rail-open" });
 
       scene
-        .expect(Locator.attr("aria-label", "Search"))
+        .expect(Locator.attr("aria-label", "Go to page or action"))
         .toExist()
         .expect(Locator.text("Leaf B"))
         .toExist()
@@ -251,7 +251,7 @@ describe("sidebar fixture", () => {
         .expect(Locator.attr("aria-current", "page"))
         .toHaveCount(1)
         .mounted(ScrollCurrentIntoView)
-        .click(Locator.attr("aria-label", "Search"))
+        .click(Locator.attr("aria-label", "Go to page or action"))
         .expect(Locator.text("Last search"))
         .toExist();
     })

@@ -68,7 +68,6 @@ const buttonSizes: readonly ButtonSize[] = [
   "header",
   "header-toggle",
   "search-row",
-  "place",
   "row",
   "bare-tile",
   "tree-toggle",

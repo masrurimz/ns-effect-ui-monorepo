@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
-import { ChevronsUpDown, CornerLeftUp, Search } from "lucide";
+import { ChevronLeft, Menu } from "lucide";
 import type { IconNode } from "lucide";
 
 import { cn } from "#lib/cn";
@@ -257,7 +257,7 @@ export const PhoneBar = <Msg, Page = string>(
       : navLinkAttrs(
           h.a
             .class(
-              "flex min-h-11 min-w-11 shrink items-center gap-1.5 rounded-lg pe-2 ps-3 text-muted-foreground no-underline hover:bg-accent"
+              "flex min-h-11 min-w-11 shrink items-center gap-0.5 rounded-lg pe-2 ps-1.5 text-muted-foreground no-underline hover:bg-accent"
             )
             .attr("aria-label", `Up to ${options.up.label}`),
           {
@@ -267,7 +267,7 @@ export const PhoneBar = <Msg, Page = string>(
             projectId: options.up.projectId,
           }
         ).children(
-          LucideIcon(h, { class: "size-[18px] shrink-0", icon: CornerLeftUp }),
+          LucideIcon(h, { class: "size-5 shrink-0", icon: ChevronLeft }),
           options.place.tile === null
             ? h.span
                 .class("min-h-0 min-w-0 truncate text-up")
@@ -304,34 +304,20 @@ export const PhoneBar = <Msg, Page = string>(
     });
   }
 
-  const place = options.formOnly
-    ? h.span
-        .class("flex min-h-11 min-w-0 items-center px-2")
-        .children(placeName)
-    : Button(h, {
-        class: "min-w-0 shrink",
-        onPress: messages.onToggleSheetMenu,
-        size: "place",
-        variant: "ghost",
-      })
-        .id("phone-menu-trigger")
-        .attr("aria-haspopup", "dialog")
-        .attr("aria-label", `${options.place.current} menu`)
-        .children(
-          placeTile,
-          placeName,
-          LucideIcon(h, { class: "size-4 shrink-0", icon: ChevronsUpDown })
-        );
+  const place = h.span
+    .class("flex min-h-11 min-w-0 shrink items-center gap-2 px-2")
+    .children(placeTile, placeName);
 
-  const searchButton = Button(h, {
+  const menuButton = Button(h, {
     class: "shrink-0",
-    onPress: messages.onOpenSearch("phone-search-trigger"),
+    onPress: messages.onToggleSheetMenu,
     size: "touch-icon",
     variant: "ghost",
   })
-    .id("phone-search-trigger")
-    .attr("aria-label", "Search")
-    .children(LucideIcon(h, { class: "size-4.75 shrink-0", icon: Search }));
+    .id("phone-menu-trigger")
+    .attr("aria-haspopup", "dialog")
+    .attr("aria-label", `${options.place.current} menu`)
+    .children(LucideIcon(h, { class: "size-5 shrink-0", icon: Menu }));
 
   const accountLink =
     options.user === null
@@ -355,9 +341,7 @@ export const PhoneBar = <Msg, Page = string>(
       place,
       options.formOnly
         ? null
-        : h.div
-            .class("ms-auto flex shrink-0")
-            .children(searchButton, accountLink)
+        : h.div.class("ms-auto flex shrink-0").children(menuButton, accountLink)
     );
 
   return h.div

@@ -216,7 +216,7 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
           key: "k",
           ctrl: true,
         });
-        const searchInput = Locator.attr("aria-label", "Search or jump to");
+        const searchInput = Locator.attr("aria-label", "Go to page or action");
 
         yield* play.expect(searchInput).toExist();
         yield* play.fire(searchInput, "input", {
@@ -273,7 +273,7 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
             ctrl: true,
           });
           yield* play
-            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .expect(Locator.attr("aria-label", "Go to page or action"))
             .toExist();
           yield* play.click(Locator.attr("aria-label", "New task"));
           yield* play.expect(byId("draft-title-input")).toExist();
@@ -293,7 +293,7 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
         yield* signIn(play);
         yield* dispatchShortcut("K");
         yield* play
-          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .expect(Locator.attr("aria-label", "Go to page or action"))
           .toExist();
       })
     );
@@ -308,17 +308,17 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
           yield* signIn(play);
           const prevented = yield* dispatchShortcut("k");
           yield* play
-            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .expect(Locator.attr("aria-label", "Go to page or action"))
             .toExist();
           assert.isTrue(prevented);
           clearFocus();
           yield* play.fire(
-            Locator.attr("aria-label", "Search or jump to"),
+            Locator.attr("aria-label", "Go to page or action"),
             "keydown",
             { key: "Escape" }
           );
           yield* play
-            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .expect(Locator.attr("aria-label", "Go to page or action"))
             .toBeAbsent();
           assert.deepStrictEqual(focusLog, ["shell-search-trigger"]);
         })
@@ -334,16 +334,50 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
           yield* signIn(play);
           const prevented = yield* dispatchShortcut("k");
           yield* play
-            .expect(Locator.attr("aria-label", "Search or jump to"))
+            .expect(Locator.attr("aria-label", "Go to page or action"))
             .toExist();
           assert.isTrue(prevented);
           clearFocus();
           yield* play.fire(
-            Locator.attr("aria-label", "Search or jump to"),
+            Locator.attr("aria-label", "Go to page or action"),
             "keydown",
             { key: "Escape" }
           );
-          assert.deepStrictEqual(focusLog, ["phone-search-trigger"]);
+          assert.deepStrictEqual(focusLog, ["phone-menu-trigger"]);
+        })
+    );
+
+    it.effect(
+      "opens search from the phone menu and returns focus to the menu button",
+      () =>
+        Effect.gen(function* test() {
+          viewport.emit(phoneViewport);
+          const play = yield* Play.make(App, Router.props(AppRoute));
+
+          yield* signIn(play);
+          yield* play.click(Locator.attr("aria-label", "Workspace menu"));
+          yield* play
+            .expect(HtmlLocator.role("dialog", { name: "Menu" }))
+            .toExist();
+          yield* play.click(
+            HtmlLocator.role("button", {
+              name: "Go to page or action",
+            }).pipe(Locator.inside(Locator.attr("aria-label", "Menu")))
+          );
+          yield* play
+            .expect(HtmlLocator.role("dialog", { name: "Menu" }))
+            .toBeAbsent();
+          yield* play
+            .expect(HtmlLocator.role("dialog", { name: "Search" }))
+            .toExist();
+          clearFocus();
+          yield* play.fire(byId("shell-search-input"), "keydown", {
+            key: "Escape",
+          });
+          yield* play
+            .expect(HtmlLocator.role("dialog", { name: "Search" }))
+            .toBeAbsent();
+          assert.deepStrictEqual(focusLog, ["phone-menu-trigger"]);
         })
     );
 
@@ -359,7 +393,7 @@ layer(makeAppTestLayer({ focusLog }), { buildPerTest: true })(
         assert.isFalse(preventedK);
         assert.isFalse(preventedB);
         yield* play
-          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .expect(Locator.attr("aria-label", "Go to page or action"))
           .toBeAbsent();
         yield* play
           .expect(Locator.attr("aria-label", "Close sidebar"))

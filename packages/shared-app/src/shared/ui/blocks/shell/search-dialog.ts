@@ -202,8 +202,8 @@ const SearchBody = <Msg, Page>(
                 })
               )
               .attrs({
-                "aria-label": "Search or jump to",
-                placeholder: "Search or jump to",
+                "aria-label": "Go to page or action",
+                placeholder: "Go to page or action",
               })
               .on("keydown", closeOnEscape),
             clear

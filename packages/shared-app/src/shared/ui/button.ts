@@ -62,7 +62,6 @@ const sizes = {
   header: "h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
   "header-toggle": "pe-11.5 h-auto min-h-13.5 justify-start gap-2.75 px-2.5 rounded-md",
   "search-row": "h-9.5 w-full justify-start gap-2.5 pe-2 ps-3 rounded-md",
-  place: "h-11 min-w-16 justify-start gap-2 px-2 rounded-lg",
   row: "h-auto min-h-11 justify-start gap-3.25 px-3 py-1.5",
   "bare-tile": "h-auto justify-center px-0",
   "tree-toggle": "h-9.5 w-8.5 rounded-md px-0 [&_svg]:size-3.75",

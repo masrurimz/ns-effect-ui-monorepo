@@ -380,7 +380,7 @@ const runStates = async (
 
   await page.keyboard.press("Control+K");
 
-  await page.getByLabel("Search or jump to", { exact: true }).waitFor();
+  await page.getByLabel("Go to page or action", { exact: true }).waitFor();
 
   await checkPage(page, width, "search");
 

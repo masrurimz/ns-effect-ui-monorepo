@@ -13,6 +13,7 @@ import {
   ScrollView,
   isBranchExpanded,
   resolveNav,
+  searchKeyBuffer,
 } from "../../shared/ui/blocks/index.ts";
 import type { ShellBranchState } from "../../shared/ui/blocks/index.ts";
 import { menuPageOf, projectIdOf } from "../navigation/spaces.ts";
@@ -70,7 +71,9 @@ export const AppShell = Html.component({
       ? undefined
       : AppShellMessageSchema.RouteChanged(),
   subscriptions: ({ props }) =>
-    props.shown ? [HtmlSubscription.shortcuts(shellShortcuts)] : [],
+    props.shown
+      ? [HtmlSubscription.shortcuts(shellShortcuts), searchKeyBuffer]
+      : [],
   update: {
     BranchToggled: ($, { branchId }) => {
       const resolved = Option.getOrUndefined(
@@ -152,10 +155,11 @@ export const AppShell = Html.component({
       const triggerId =
         shellModeFor(modeInputOf($.model, $.reads.device, $.reads.settings)) ===
         "bar"
-          ? "phone-search-trigger"
+          ? "phone-menu-trigger"
           : "shell-search-trigger";
 
       return $.evolve({
+        menuSheetOpen: false,
         searchOpen: true,
         searchQuery: "",
         searchTriggerId: triggerId,

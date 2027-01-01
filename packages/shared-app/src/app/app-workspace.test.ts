@@ -174,7 +174,7 @@ layer(
           ctrl: true,
         });
         yield* play
-          .expect(Locator.attr("aria-label", "Search or jump to"))
+          .expect(Locator.attr("aria-label", "Go to page or action"))
           .toExist();
         yield* play.click(Locator.attr("aria-label", "Sign out"));
         yield* play.expect(byId("email-input")).toExist();
@@ -252,7 +252,7 @@ layer(
         ctrl: true,
       });
       yield* play
-        .expect(Locator.attr("aria-label", "Search or jump to"))
+        .expect(Locator.attr("aria-label", "Go to page or action"))
         .toExist();
       yield* play.click(Locator.attr("aria-label", "Sign out"));
       yield* play.expect(byId("email-input")).toExist();

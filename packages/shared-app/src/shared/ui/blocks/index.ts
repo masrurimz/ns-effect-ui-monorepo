@@ -74,6 +74,8 @@ export { LucideIcon } from "./lucide-icon.ts";
 
 export { Shell } from "./shell/shell.ts";
 
+export { searchKeyBuffer } from "./shell/search-key-buffer.ts";
+
 export type {
   MenuSheetOptions,
   PhoneBarOptions,

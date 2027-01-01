@@ -98,7 +98,7 @@ export const Shell = <Msg, Page = string>(
   } = options;
 
   const searchTrigger =
-    mode === "bar" ? "phone-search-trigger" : "shell-search-trigger";
+    mode === "bar" ? "phone-menu-trigger" : "shell-search-trigger";
 
   const keydown = (payload: Html.KeyPayload): Msg | undefined => {
     if (payload.composing || payload.repeat) {

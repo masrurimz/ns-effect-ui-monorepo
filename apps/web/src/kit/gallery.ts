@@ -18,6 +18,7 @@ import {
   SheetHeader,
   isBranchExpanded,
   resolveNav,
+  searchKeyBuffer,
 } from "@ns-effect-ui/shared/kit";
 import type { ShellBranchState, ShellMessages } from "@ns-effect-ui/shared/kit";
 import * as Arr from "effect/Array";
@@ -341,6 +342,7 @@ const GalleryNoDeps = GalleryDef.make({
       GalleryMessageSchema.RouteChanged({ route })
     ),
     HtmlSubscription.shortcuts(shellShortcuts),
+    searchKeyBuffer,
     followLook(model.look),
   ],
   update: {
@@ -411,10 +413,11 @@ const GalleryNoDeps = GalleryDef.make({
       const triggerId =
         shellModeFor(modeInputOf($.model, $.reads.device, $.reads.settings)) ===
         "bar"
-          ? "phone-search-trigger"
+          ? "phone-menu-trigger"
           : "shell-search-trigger";
 
       return $.evolve({
+        menuSheetOpen: false,
         searchOpen: true,
         searchQuery: "",
         searchTriggerId: triggerId,
