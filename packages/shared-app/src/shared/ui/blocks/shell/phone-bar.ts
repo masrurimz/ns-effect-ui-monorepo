@@ -166,7 +166,7 @@ const TabLink = <Msg, Page>(
       ),
     h.span
       .class(
-        "relative line-clamp-2 min-h-0 w-full min-w-0 px-1.5 leading-[13px] text-balance break-words"
+        "relative line-clamp-2 min-h-0 w-full min-w-0 px-1.5 text-balance break-words"
       )
       .children(label)
   );
