@@ -6,6 +6,7 @@ import { Button } from "#ui/button";
 import { Kbd } from "#ui/kbd";
 
 import { LucideIcon } from "../lucide-icon.ts";
+import { WorkspaceTile } from "../workspace-tile.ts";
 import type { ShellGroup, ShellMessages, ShellUser } from "./shell-types.ts";
 import {
   currentLeafIdOf,
@@ -33,7 +34,7 @@ export interface SidebarOpenOptions<Msg, Page = string> {
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile: "user" | "workspace";
   readonly touchTargets: boolean;
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
   readonly workspaceOpen: boolean;
 }
 
@@ -54,23 +55,31 @@ export const SidebarOpen = <Msg, Page = string>(
       h.span.class("min-h-0 truncate text-name").children(options.name)
     );
 
-  const workspaceControl = WorkspaceSwitcher(h, {
-    buttonClassName: "w-full flex-1",
-    buttonSize: "header-toggle",
-    buttonVariant: "ghost",
-    hue: options.hue,
-    messages,
-    name: options.name,
-    open: options.workspaceOpen,
-    popupKind: "switcher-open",
-    side: "bottom",
-    sideOffset: 10,
-    switcher: options.switcher,
-    text: workspaceText,
-    tile: options.tile,
-    user: options.user,
-    wrapperClassName: "flex min-w-0 flex-1",
-  });
+  const workspaceControl =
+    options.user === null
+      ? h.div
+          .class("flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5")
+          .children(
+            WorkspaceTile(h, { hue: options.hue, name: options.name }),
+            workspaceText
+          )
+      : WorkspaceSwitcher(h, {
+          buttonClassName: "w-full flex-1",
+          buttonSize: "header-toggle",
+          buttonVariant: "ghost",
+          hue: options.hue,
+          messages,
+          name: options.name,
+          open: options.workspaceOpen,
+          popupKind: "switcher-open",
+          side: "bottom",
+          sideOffset: 10,
+          switcher: options.switcher,
+          text: workspaceText,
+          tile: options.tile,
+          user: options.user,
+          wrapperClassName: "flex min-w-0 flex-1",
+        });
 
   const searchRow = Button(h, {
     class: options.touchTargets ? "min-h-11 shrink-0" : "shrink-0",
@@ -113,32 +122,39 @@ export const SidebarOpen = <Msg, Page = string>(
             .children(options.back.label)
         );
 
-  const footerLink = navLinkAttrs(
-    h.a
-      .class(
-        `flex min-h-13.5 shrink-0 items-center gap-2.75 rounded-md px-2.5 no-underline hover:bg-accent ${pressLook}`
-      )
-      .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: options.accountPage }
-  ).children(
-    UserTile(h, { user: options.user }),
-    h.span
-      .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
-      .children(
-        h.span
-          .class("min-h-0 truncate text-name text-foreground")
-          .children(options.user.name),
-        h.span
-          .class("min-h-0 truncate text-xs leading-4 text-muted-foreground")
-          .children(
-            options.user.unverified ? "Confirm your email" : options.user.email
-          )
-      ),
-    LucideIcon(h, {
-      class: "size-4 shrink-0 text-muted-foreground",
-      icon: ChevronsUpDown,
-    })
-  );
+  const footerLink =
+    options.user === null
+      ? null
+      : navLinkAttrs(
+          h.a
+            .class(
+              `flex min-h-13.5 shrink-0 items-center gap-2.75 rounded-md px-2.5 no-underline hover:bg-accent ${pressLook}`
+            )
+            .attr("aria-label", "Account"),
+          { href: options.accountHref, messages, page: options.accountPage }
+        ).children(
+          UserTile(h, { user: options.user }),
+          h.span
+            .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+            .children(
+              h.span
+                .class("min-h-0 truncate text-name text-foreground")
+                .children(options.user.name),
+              h.span
+                .class(
+                  "min-h-0 truncate text-xs leading-4 text-muted-foreground"
+                )
+                .children(
+                  options.user.unverified
+                    ? "Confirm your email"
+                    : options.user.email
+                )
+            ),
+          LucideIcon(h, {
+            class: "size-4 shrink-0 text-muted-foreground",
+            icon: ChevronsUpDown,
+          })
+        );
 
   return h.nav
     .attr("aria-label", options.kind)

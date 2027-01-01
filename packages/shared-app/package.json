@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./kit": "./src/shared/ui/blocks/index.ts",
+    "./sample": "./src/shared/testing/sample-app.ts",
     "./ui/*": "./src/shared/ui/*.ts",
     "./app-theme.css": "./src/styles/app-theme.css",
     "./palettes.css": "./src/styles/palettes.css",

@@ -2,19 +2,18 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 
+import {
+  isShellBranch,
+  resolveNav,
+  shellGroupsFor,
+  shellSiblingsFor,
+} from "../../shared/ui/blocks/index.ts";
 import type {
   ShellBranch,
   ShellLeaf,
   ShellNode,
 } from "../../shared/ui/blocks/index.ts";
-import { isShellBranch } from "../../shared/ui/blocks/index.ts";
-import { resolveNav } from "./nav-model.ts";
-import {
-  hrefForPage,
-  searchGroupsFor,
-  shellGroupsFor,
-  shellSiblingsFor,
-} from "./shell-view.ts";
+import { hrefForPage, searchGroupsFor } from "./shell-view.ts";
 import { emptyBadges, spacesFor } from "./spaces.ts";
 import type { ShellProject } from "./spaces.ts";
 

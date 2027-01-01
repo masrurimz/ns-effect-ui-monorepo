@@ -1,6 +1,9 @@
 import type { AppRoute } from "../../shared/routes/index.ts";
-import { APP_TITLE } from "../../shared/ui/blocks/index.ts";
-import { labelForPage, parentLabelForPage } from "./shell-view.ts";
+import {
+  APP_TITLE,
+  labelForPage,
+  parentLabelForPage,
+} from "../../shared/ui/blocks/index.ts";
 import { emptyBadges, pageOf, spacesFor } from "./spaces.ts";
 
 type RouteTag = (typeof AppRoute.Type)["_tag"];

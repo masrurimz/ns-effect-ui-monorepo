@@ -4,17 +4,20 @@ import * as Option from "effect/Option";
 import { House } from "lucide";
 
 import { hueClassFor } from "../../shared/lib/hue.ts";
-import type { ShellBranch, ShellNode } from "../../shared/ui/blocks/index.ts";
-import { isShellBranch } from "../../shared/ui/blocks/index.ts";
-import { resolveNav } from "./nav-model.ts";
-import type { NavNode, NavSpace } from "./nav-model.ts";
 import {
   isBranchExpanded,
-  searchGroupsFor,
+  isShellBranch,
+  resolveNav,
   shellGroupsFor,
   shellSiblingsFor,
-  workspaceOptionsFor,
-} from "./shell-view.ts";
+} from "../../shared/ui/blocks/index.ts";
+import type {
+  NavNode,
+  NavSpace,
+  ShellBranch,
+  ShellNode,
+} from "../../shared/ui/blocks/index.ts";
+import { searchGroupsFor, workspaceOptionsFor } from "./shell-view.ts";
 
 type DeepPage = "DeepLeaf" | "Home" | "Settings" | "Sibling";
 

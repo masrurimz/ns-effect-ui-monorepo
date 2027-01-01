@@ -9,10 +9,12 @@ import {
   UpdatePreferences,
   shellModeFor,
 } from "../../shared/device/index.ts";
-import { ScrollView } from "../../shared/ui/blocks/index.ts";
-import { resolveNav } from "../navigation/nav-model.ts";
-import type { ShellBranchState } from "../navigation/shell-view.ts";
-import { isBranchExpanded } from "../navigation/shell-view.ts";
+import {
+  ScrollView,
+  isBranchExpanded,
+  resolveNav,
+} from "../../shared/ui/blocks/index.ts";
+import type { ShellBranchState } from "../../shared/ui/blocks/index.ts";
 import { menuPageOf, projectIdOf } from "../navigation/spaces.ts";
 import {
   AppShellEventsSchema,

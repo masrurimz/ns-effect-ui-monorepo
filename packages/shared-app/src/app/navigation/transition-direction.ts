@@ -1,8 +1,8 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 
-import { resolveNav, spaceItems } from "./nav-model.ts";
-import type { NavSpace, ResolvedNav } from "./nav-model.ts";
+import { resolveNav, spaceItems } from "../../shared/ui/blocks/index.ts";
+import type { NavSpace, ResolvedNav } from "../../shared/ui/blocks/index.ts";
 import type { AppPage } from "./spaces.ts";
 
 export type NavTravel = "cross" | "fall" | "next" | "none" | "prev" | "rise";

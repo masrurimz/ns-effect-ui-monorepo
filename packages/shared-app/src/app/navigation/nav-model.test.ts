@@ -3,8 +3,13 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { House } from "lucide";
 
-import { isBranch, openPage, resolveNav, spaceItems } from "./nav-model.ts";
-import type { NavNode, NavSpace } from "./nav-model.ts";
+import {
+  isBranch,
+  openPage,
+  resolveNav,
+  spaceItems,
+} from "../../shared/ui/blocks/index.ts";
+import type { NavNode, NavSpace } from "../../shared/ui/blocks/index.ts";
 import { emptyBadges, pageOf, spacesFor } from "./spaces.ts";
 import type { AppPage } from "./spaces.ts";
 

@@ -28,7 +28,7 @@ export interface MenuSheetOptions<Msg, Page = string> {
   readonly open: boolean;
   readonly hue: HueClass;
   readonly tile: "user" | "workspace";
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
 }
 
 const nodeWithoutCurrent = <Page>(node: ShellNode<Page>): ShellNode<Page> =>
@@ -55,37 +55,55 @@ export const MenuSheet = <Msg, Page = string>(
     .attr("data-dismissable", "false")
     .children(
       h.div.class("mx-auto flex w-full max-w-160 flex-col gap-2").children(
-        Button(h, {
-          class: "min-h-14 w-full shrink-0",
-          onPress: options.messages.onOpenWorkspaceSwitcher,
-          size: "header",
-          variant: "ghost",
-        })
-          .attr("aria-label", options.name)
-          .children(
-            options.tile === "user"
-              ? UserTile(h, { user: options.user })
-              : WorkspaceTile(h, {
-                  name: options.name,
-                  hue: options.hue,
-                }),
-            h.span
-              .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+        options.user === null
+          ? h.div
+              .class("flex min-h-14 w-full shrink-0 items-center gap-3 px-3")
               .children(
+                WorkspaceTile(h, { name: options.name, hue: options.hue }),
                 h.span
-                  .class(
-                    "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
+                  .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+                  .children(
+                    h.span
+                      .class(
+                        "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
+                      )
+                      .children(options.kind),
+                    h.span
+                      .class("min-h-0 truncate text-name")
+                      .children(options.name)
                   )
-                  .children(options.kind),
-                h.span
-                  .class("min-h-0 truncate text-name")
-                  .children(options.name)
-              ),
-            LucideIcon(h, {
-              class: "size-4 shrink-0 text-muted-foreground",
-              icon: ChevronsUpDown,
+              )
+          : Button(h, {
+              class: "min-h-14 w-full shrink-0",
+              onPress: options.messages.onOpenWorkspaceSwitcher,
+              size: "header",
+              variant: "ghost",
             })
-          ),
+              .attr("aria-label", options.name)
+              .children(
+                options.tile === "user"
+                  ? UserTile(h, { user: options.user })
+                  : WorkspaceTile(h, {
+                      name: options.name,
+                      hue: options.hue,
+                    }),
+                h.span
+                  .class("flex min-h-0 min-w-0 flex-1 flex-col text-start")
+                  .children(
+                    h.span
+                      .class(
+                        "min-h-0 truncate text-xs leading-4 font-medium text-muted-foreground"
+                      )
+                      .children(options.kind),
+                    h.span
+                      .class("min-h-0 truncate text-name")
+                      .children(options.name)
+                  ),
+                LucideIcon(h, {
+                  class: "size-4 shrink-0 text-muted-foreground",
+                  icon: ChevronsUpDown,
+                })
+              ),
         ShellTree(h, {
           groups: options.open
             ? options.groups

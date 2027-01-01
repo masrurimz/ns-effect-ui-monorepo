@@ -4,7 +4,13 @@ export { Chart, ChartSpec } from "./chart/index.ts";
 
 export type { ChartConfig } from "./chart/index.ts";
 
-export { compactInputFor, isCompact, pickerSurface } from "./picker-surface.ts";
+export {
+  compactInputFor,
+  isCompact,
+  pickerSurface,
+  SheetDialog,
+  SheetHeader,
+} from "./picker-surface.ts";
 
 export type { PickerSurfaceKind } from "./picker-surface.ts";
 
@@ -76,6 +82,37 @@ export type {
 } from "./shell/shell.ts";
 
 export { initialsFor, isShellBranch } from "./shell/shell-types.ts";
+
+export {
+  isBranch,
+  openPage,
+  openTarget,
+  resolveNav,
+  spaceHome,
+  spaceItems,
+} from "./shell/nav-model.ts";
+
+export {
+  isBranchExpanded,
+  labelForPage,
+  parentLabelForPage,
+  shellGroupsFor,
+  shellSiblingsFor,
+} from "./shell/shell-view.ts";
+
+export type {
+  NavBadge,
+  NavBranch,
+  NavGroup,
+  NavLeaf,
+  NavNode,
+  NavSpace,
+  NavTarget,
+  NavUp,
+  ResolvedNav,
+} from "./shell/nav-model.ts";
+
+export type { ShellBranchState } from "./shell/shell-view.ts";
 
 export type {
   ShellBranch,

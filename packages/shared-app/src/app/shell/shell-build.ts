@@ -14,26 +14,26 @@ import { isCompactRail, shellModeFor } from "../../shared/device/index.ts";
 import { ownHue } from "../../shared/lib/hue.ts";
 import type { HueClass } from "../../shared/lib/hue.ts";
 import { AppRoute } from "../../shared/routes/index.ts";
-import { Shell } from "../../shared/ui/blocks/index.ts";
+import {
+  Shell,
+  openTarget,
+  resolveNav,
+  shellGroupsFor,
+  shellSiblingsFor,
+} from "../../shared/ui/blocks/index.ts";
 import type {
   MenuSheetOptions,
   PhoneBarOptions,
+  ResolvedNav,
   SearchDialogOptions,
+  ShellBranchState,
   ShellMessages,
   ShellOptions,
   ShellUser,
   ShellWorkspaceOption,
 } from "../../shared/ui/blocks/index.ts";
-import { openTarget, resolveNav } from "../navigation/nav-model.ts";
-import type { ResolvedNav } from "../navigation/nav-model.ts";
 import { formTitles } from "../navigation/page-title.ts";
-import type { ShellBranchState } from "../navigation/shell-view.ts";
-import {
-  hrefForPage,
-  searchGroupsFor,
-  shellGroupsFor,
-  shellSiblingsFor,
-} from "../navigation/shell-view.ts";
+import { hrefForPage, searchGroupsFor } from "../navigation/shell-view.ts";
 import { menuPageOf, projectIdOf, spacesFor } from "../navigation/spaces.ts";
 import type { AppPage } from "../navigation/spaces.ts";
 import { AppShellMessageSchema } from "./app-shell-schema.ts";

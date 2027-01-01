@@ -108,7 +108,7 @@ const forbiddenFailure = () =>
     rules: ["money", "files"],
   });
 
-const summaryFor = (
+export const summaryFor = (
   projectId: string,
   rows: readonly {
     readonly projectId: string;

@@ -94,7 +94,20 @@ export { Preferences } from "./shared/device/index.ts";
 
 export { Device, Settings } from "./shared/device/index.ts";
 
-export type { Appearance } from "./shared/device/index.ts";
+export {
+  FocusById,
+  UpdatePreferences,
+  isCompactRail,
+  shellModeFor,
+} from "./shared/device/index.ts";
+
+export type {
+  Appearance,
+  DeviceModel,
+  PreferencesModel,
+  ShellMode,
+  ShellModeInput,
+} from "./shared/device/index.ts";
 
 export { Viewport } from "./shared/device/viewport.ts";
 
@@ -267,10 +280,13 @@ const sharedDomainLayers = Layer.mergeAll(
   DownloadFile.layer.pipe(Layer.provide(DownloadFileRpcCommand.layer))
 );
 
-export const SharedDomainLayer = Layer.mergeAll(
+/** Every query and command of the app, without the clients that reach a server. */
+export const AppFeaturesLayer = Layer.mergeAll(
   sharedDomainLayers,
   FlushThenSwitch.layer.pipe(Layer.provide(sharedDomainLayers)),
   FlushThenSignOut.layer.pipe(Layer.provide(sharedDomainLayers))
-).pipe(
+);
+
+export const SharedDomainLayer = AppFeaturesLayer.pipe(
   Layer.provideMerge(Layer.merge(AccessClient.layer, SecurityClient.layer))
 );

@@ -108,7 +108,7 @@ export interface PhoneBarOptions<Msg, Page = string> {
   readonly tabs: readonly ShellNode<Page>[];
   readonly tabsLabel: string;
   readonly up: PhoneBarUp<Page> | null;
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
 }
 
 const TabLink = <Msg, Page>(
@@ -295,7 +295,7 @@ export const PhoneBar = <Msg, Page = string>(
       name: options.place.current,
       size: "xs",
     });
-  } else if (options.place.tile === "user") {
+  } else if (options.place.tile === "user" && options.user !== null) {
     placeTile = UserTile(h, {
       size: "xs",
       user: { ...options.user, unverified: false },
@@ -331,14 +331,17 @@ export const PhoneBar = <Msg, Page = string>(
     .attr("aria-label", "Search")
     .children(LucideIcon(h, { class: "size-4.75 shrink-0", icon: Search }));
 
-  const accountLink = navLinkAttrs(
-    h.a
-      .class(
-        "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full no-underline"
-      )
-      .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: options.accountPage }
-  ).children(UserTile(h, { size: "xs", user: options.user }));
+  const accountLink =
+    options.user === null
+      ? null
+      : navLinkAttrs(
+          h.a
+            .class(
+              "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full no-underline"
+            )
+            .attr("aria-label", "Account"),
+          { href: options.accountHref, messages, page: options.accountPage }
+        ).children(UserTile(h, { size: "xs", user: options.user }));
 
   const crumb = h.div
     .class(

@@ -41,7 +41,7 @@ import type {
   NavLeaf,
   NavNode,
   NavSpace,
-} from "./nav-model.ts";
+} from "../../shared/ui/blocks/index.ts";
 
 export const AppPageSchema = Schema.Literals([
   "Account",

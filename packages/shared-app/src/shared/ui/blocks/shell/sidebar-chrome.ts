@@ -149,7 +149,7 @@ export interface WorkspaceSwitcherOptions<Msg, Page = string> {
     | Html.Element<Msg, never, Html.Events, HTMLSpanElement, "span">
     | undefined;
   readonly tile: "user" | "workspace";
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
   readonly wrapperClassName: string;
 }
 
@@ -158,7 +158,7 @@ export const WorkspaceSwitcher = <Msg, Page = string>(
   options: WorkspaceSwitcherOptions<Msg, Page>
 ) => {
   const tile =
-    options.tile === "user"
+    options.tile === "user" && options.user !== null
       ? UserTile(h, { user: options.user })
       : WorkspaceTile(h, {
           name: options.name,

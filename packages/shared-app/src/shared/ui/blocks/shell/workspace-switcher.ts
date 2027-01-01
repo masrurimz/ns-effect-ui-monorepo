@@ -99,7 +99,7 @@ export interface SwitcherContentOptions<Msg> {
   readonly onOpenAccount: Msg;
   readonly onSwitch: (tenantId: string) => Msg;
   readonly touch?: boolean | undefined;
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
   readonly workspaces: readonly ShellWorkspaceOption[] | null;
 }
 
@@ -143,15 +143,19 @@ export const SwitcherContent = <Msg>(
           .children("Could not switch workspace. Try again.")
       : null,
     ...rows,
-    h.p.class(sectionLabel).children("You"),
-    SwitcherRow(h, {
-      current: false,
-      detail: "Your account",
-      name: options.user.name,
-      onPress: options.onOpenAccount,
-      tile: UserTile(h, { user: options.user }),
-      touch: options.touch === true,
-    })
+    options.user === null
+      ? null
+      : [
+          h.p.class(sectionLabel).children("You"),
+          SwitcherRow(h, {
+            current: false,
+            detail: "Your account",
+            name: options.user.name,
+            onPress: options.onOpenAccount,
+            tile: UserTile(h, { user: options.user }),
+            touch: options.touch === true,
+          }),
+        ]
   );
 };
 
@@ -163,7 +167,7 @@ export interface WorkspaceSheetOptions<Msg> {
   readonly onOpenAccount: Msg;
   readonly onSwitch: (tenantId: string) => Msg;
   readonly open: boolean;
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
   readonly workspaces: readonly ShellWorkspaceOption[] | null;
 }
 

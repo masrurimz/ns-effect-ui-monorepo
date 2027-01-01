@@ -361,7 +361,7 @@ export interface SidebarRailOptions<Msg, Page = string> {
   readonly switcher: SwitcherContentOptions<Msg>;
   readonly tile?: "user" | "workspace" | undefined;
   readonly touchTargets: boolean;
-  readonly user: ShellUser;
+  readonly user: ShellUser | null;
   readonly workspaceOpen: boolean;
 }
 
@@ -371,30 +371,38 @@ export const SidebarRail = <Msg, Page = string>(
 ) => {
   const { compact, messages } = options;
 
-  const workspaceControl = WorkspaceSwitcher(h, {
-    buttonClassName: `shrink-0 justify-center ${compact ? "min-h-11 w-11" : "min-h-12"}`,
-    buttonVariant: "bare",
-    hue: options.hue,
-    messages,
-    name: options.name,
-    open: options.workspaceOpen,
-    popupKind: "switcher-rail",
-    side: "inline-end",
-    sideOffset: 8,
-    switcher: options.switcher,
-    tile: options.tile ?? "workspace",
-    user: options.user,
-    wrapperClassName: "flex shrink-0 flex-col items-center",
-  });
+  const workspaceControl =
+    options.user === null
+      ? h.div
+          .class("flex shrink-0 flex-col items-center")
+          .children(WorkspaceTile(h, { hue: options.hue, name: options.name }))
+      : WorkspaceSwitcher(h, {
+          buttonClassName: `shrink-0 justify-center ${compact ? "min-h-11 w-11" : "min-h-12"}`,
+          buttonVariant: "bare",
+          hue: options.hue,
+          messages,
+          name: options.name,
+          open: options.workspaceOpen,
+          popupKind: "switcher-rail",
+          side: "inline-end",
+          sideOffset: 8,
+          switcher: options.switcher,
+          tile: options.tile ?? "workspace",
+          user: options.user,
+          wrapperClassName: "flex shrink-0 flex-col items-center",
+        });
 
-  const footerLink = navLinkAttrs(
-    h.a
-      .class(
-        "relative mt-auto grid min-h-11 min-w-11 shrink-0 place-items-center no-underline"
-      )
-      .attr("aria-label", "Account"),
-    { href: options.accountHref, messages, page: options.accountPage }
-  ).children(UserTile(h, { user: options.user }));
+  const footerLink =
+    options.user === null
+      ? null
+      : navLinkAttrs(
+          h.a
+            .class(
+              "relative mt-auto grid min-h-11 min-w-11 shrink-0 place-items-center no-underline"
+            )
+            .attr("aria-label", "Account"),
+          { href: options.accountHref, messages, page: options.accountPage }
+        ).children(UserTile(h, { user: options.user }));
 
   return h.nav
     .attr("aria-label", options.kind)
