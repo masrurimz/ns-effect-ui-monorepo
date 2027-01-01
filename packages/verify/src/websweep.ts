@@ -380,7 +380,9 @@ const runStates = async (
 
   await page.keyboard.press("Control+K");
 
-  await page.getByLabel("Go to page or action", { exact: true }).waitFor();
+  await page
+    .getByRole("combobox", { exact: true, name: "Go to page or action" })
+    .waitFor();
 
   await checkPage(page, width, "search");
 
