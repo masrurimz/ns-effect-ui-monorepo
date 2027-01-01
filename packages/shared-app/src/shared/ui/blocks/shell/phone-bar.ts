@@ -127,7 +127,7 @@ const TabLink = <Msg, Page>(
       .key(id)
       .class(
         cn(
-          "relative flex h-12 min-w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-center no-underline",
+          "relative flex min-h-12 max-w-18 min-w-16 shrink-0 flex-col items-center gap-0.5 rounded-full pt-1.5 pb-1 text-center no-underline",
           current
             ? "text-tab-on text-brand-soft-foreground"
             : "text-caption text-muted-foreground hover:bg-accent"
@@ -165,7 +165,9 @@ const TabLink = <Msg, Page>(
           : NavBadgeView(h, { badge: node.badge, place: "corner" })
       ),
     h.span
-      .class("relative min-h-0 w-full min-w-0 truncate px-2")
+      .class(
+        "relative line-clamp-2 min-h-0 w-full min-w-0 px-1.5 leading-[13px] text-balance break-words"
+      )
       .children(label)
   );
 };
@@ -185,7 +187,7 @@ export const PhoneBar = <Msg, Page = string>(
           .attr("aria-label", options.tabsLabel)
           .attr("data-phonebar-tabs", "")
           .class(
-            "tab-scroll-fade flex h-12 min-w-0 items-start overflow-x-auto rounded-full"
+            "tab-scroll-fade flex min-h-12 min-w-0 items-stretch overflow-x-auto rounded-full"
           )
           .onMount(
             ScrollTabIntoView({
