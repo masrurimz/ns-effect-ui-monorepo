@@ -211,7 +211,6 @@ layer(makeAppTestLayer({ failFirstTasksFetch: true }), { buildPerTest: true })(
         yield* play.click(byId("retry-tasks-btn"));
 
         yield* play.expect(dialogTask).toExist();
-        yield* play.expect(byId("task-progress")).toBeAbsent();
         yield* play.expect(byId("task-error")).toBeAbsent();
       })
     );

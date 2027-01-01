@@ -27,6 +27,7 @@ import {
   TeamCard,
   TeamInviteCard,
 } from "./project-team-cards.ts";
+import { projectTeamNews } from "./project-team-page-news.ts";
 import {
   blankTeamInvite,
   ProjectTeamPageMessageSchema,
@@ -208,10 +209,10 @@ export const ProjectTeamPageNoDeps = Html.component({
   view: (h, model) => {
     const view = viewOf(h.queries.team);
 
-    const subtitle =
-      view === null ? undefined : `${view.members.length} on this project`;
-
-    return Page(h, { subtitle, title: "Team" }).children(
+    return Page(h, {
+      news: view === null ? null : projectTeamNews(view.members),
+      title: "Team",
+    }).children(
       h.p
         .attr("role", "alert")
         .class("m-0 text-sm text-destructive empty:hidden")

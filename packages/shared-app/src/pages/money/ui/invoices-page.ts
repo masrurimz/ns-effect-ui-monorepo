@@ -31,6 +31,7 @@ import {
   Page,
 } from "../../../shared/ui/blocks/index.ts";
 import { invoicesList } from "./invoices-list.ts";
+import { invoicesNews } from "./invoices-news.ts";
 import {
   filterInvoices,
   invoiceFilterDefinitions,
@@ -386,8 +387,6 @@ export const InvoicesPageNoDeps = Html.component({
       );
     }
 
-    const forYou = Arr.filter(invoices, (invoice) => invoice.canDecide).length;
-
     const definitions = invoiceFilterDefinitions(invoices);
 
     const filtered = filterInvoices(invoices, model.filters);
@@ -425,11 +424,9 @@ export const InvoicesPageNoDeps = Html.component({
               .id("add-invoice-btn")
               .children(LucideIcon(h, { icon: Plus }), "Add invoice")
           : undefined,
-      eyebrow: "Money",
-      subtitle:
-        forYou > 0
-          ? `${forYou} waiting for you`
-          : "Suppliers, amounts and decisions",
+      news: AsyncResult.isSuccess(invoicesResult)
+        ? invoicesNews(invoices)
+        : null,
       title: "Invoices",
     }).children(
       errorLine,

@@ -217,11 +217,15 @@ it.effect("summary shows budget, spent and left", () => {
     });
 
     yield* play.expect(Locator.text("Budget")).toExist();
-    yield* play.expect(Locator.text("Spent")).toExist();
     yield* play.expect(Locator.text("Waiting")).toExist();
-    yield* play.expect(Locator.text("Left")).toExist();
+    yield* play.expect(Locator.text("Left")).toBeAbsent();
+    yield* play.expect(Locator.text("Spent")).toExist();
     yield* play.expect(Locator.text("62% of the budget")).toExist();
-    yield* play.expect(Locator.text("Still to spend")).toExist();
+    yield* play.expect(Locator.text("IDR 91.200.000")).toExist();
+    yield* play
+      .expect(Locator.text("left to spend", { exact: false }))
+      .toExist();
+    yield* play.expect(Locator.text("Of IDR 240.000.000")).toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
@@ -263,7 +267,10 @@ it.effect("summary retries after a failed load", () => {
       .expect(Locator.text("Could not load the money summary."))
       .toExist();
     yield* play.click(Locator.attr("id", "retry-money-summary-btn"));
-    yield* play.expect(Locator.text("62% of the budget")).toExist();
+    yield* play.expect(Locator.text("IDR 91.200.000")).toExist();
+    yield* play
+      .expect(Locator.text("left to spend", { exact: false }))
+      .toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
@@ -277,6 +284,10 @@ it.effect("summary says when no budget is set", () => {
     });
 
     yield* play.expect(Locator.text("No budget set")).toExist();
+    yield* play.expect(Locator.text("IDR 0")).toExist();
+    yield* play
+      .expect(Locator.text("spent so far", { exact: false }))
+      .toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
@@ -394,6 +405,53 @@ it.effect("phone invoices switch and close the open review row", () => {
     yield* play.expect(Locator.text("Review")).toExist();
   }).pipe(Effect.provide(makeLayer(api, 390)));
 });
+
+it.effect(
+  "approving the last waiting invoice flips the header to caught up",
+  () => {
+    const api = moneyTestApi({
+      invoices: [
+        waitingInvoice({
+          id: "inv-1",
+          projectId: "p1",
+          supplier: "Alpha Build",
+        }),
+        invoiceSeed({
+          amount: 8_900_000,
+          decidedAt: DateTime.makeUnsafe("2026-12-24T12:00:00Z"),
+          decidedBy: "Dewi",
+          id: "inv-2",
+          projectId: "p1",
+          status: "approved",
+          supplier: "Listrik Mandiri",
+        }),
+      ],
+    });
+
+    return Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(InvoicesPage, {
+        adding: false,
+        projectId: "p1",
+        tenantId: "tenant-1",
+      });
+
+      yield* play.expect(Locator.text("1 invoice")).toExist();
+      yield* play
+        .expect(Locator.text("waits for you", { exact: false }))
+        .toExist();
+      yield* play.expect(Locator.text("IDR 12.400.000 in total")).toExist();
+      yield* play.click(Locator.attr("id", "approve-invoice-inv-1"));
+      yield* play.expect(Locator.text("Approve this invoice?")).toExist();
+      yield* play.click(
+        Locator.attr("id", "confirm-approve-invoice-inv-1-btn")
+      );
+      yield* play
+        .expect(Locator.text("You're all caught up", { exact: false }))
+        .toExist();
+      yield* play.expect(Locator.text("1 invoice")).toBeAbsent();
+    }).pipe(Effect.provide(makeLayer(api)));
+  }
+);
 
 it.effect("phone invoices open the next waiting row after a decision", () => {
   const api = moneyTestApi({ invoices: phoneReviewSeeds() });
@@ -930,6 +988,10 @@ it.effect("monthly report shows months, materials and labour", () => {
     yield* play.expect(Locator.text("Dec 2026")).toExist();
     yield* play.expect(Locator.text("Materials")).toExist();
     yield* play.expect(Locator.text("Labour")).toExist();
+    yield* play.expect(Locator.text("IDR 21.300.000")).toExist();
+    yield* play
+      .expect(Locator.text("spent in December 2026", { exact: false }))
+      .toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 
@@ -963,6 +1025,10 @@ it.effect("suppliers report shows who we paid most", () => {
 
     yield* play.expect(Locator.text("Granito Jaya")).toExist();
     yield* play.expect(Locator.text("Toko Bangunan Jaya")).toExist();
+    yield* play
+      .expect(Locator.text("was paid the most", { exact: false }))
+      .toExist();
+    yield* play.expect(Locator.text("IDR 62.300.000 so far")).toExist();
   }).pipe(Effect.provide(makeLayer(api)));
 });
 

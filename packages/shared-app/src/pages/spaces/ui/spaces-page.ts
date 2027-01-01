@@ -21,6 +21,7 @@ import {
   roleLabel,
   WorkspaceTile,
 } from "../../../shared/ui/blocks/index.ts";
+import { spacesNews } from "./spaces-news.ts";
 
 export const SpacesPageEventsSchema = UiSchema.TaggedEnum({
   RequestedWorkspaceSwitch: { tenantId: Schema.String },
@@ -94,7 +95,9 @@ export const SpacesPageNoDeps = Html.component({
     const result = h.queries.workspaces;
 
     return Page(h, {
-      subtitle: "Every workspace you belong to",
+      news: spacesNews(
+        AsyncResult.isSuccess(result) ? result.value.workspaces : null
+      ),
       title: "Spaces",
     }).children(
       AsyncResult.isInitial(result)

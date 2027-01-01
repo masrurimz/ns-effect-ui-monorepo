@@ -35,10 +35,11 @@ import {
   LoadingRows,
   LucideIcon,
   Page,
-  ProgressCard,
   RowText,
   SectionTitle,
 } from "../../../shared/ui/blocks/index.ts";
+import { findProject } from "./find-project.ts";
+import { projectOverviewNews } from "./project-overview-page-news.ts";
 
 export const ProjectOverviewPageMessageSchema = UiSchema.TaggedEnum({
   ArchiveCancelled: {},
@@ -65,17 +66,6 @@ const byDue = Order.mapInput(
   Order.Number,
   (task: Task) => task.dueAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER
 );
-
-const findProject = (
-  projects: AsyncResult.AsyncResult<readonly ProjectSummary[], unknown>,
-  id: string
-): ProjectSummary | null =>
-  Option.getOrNull(
-    Option.flatMap(
-      AsyncResult.value(projects),
-      Arr.findFirst((project) => project.id === id)
-    )
-  );
 
 const editBody = (
   h: Html.H<typeof ProjectOverviewPageMessageSchema.Type>,
@@ -300,24 +290,6 @@ export const ProjectOverviewPageNoDeps = Html.component({
         DateTime.isLessThan(task.dueAt, nextWeek)
     );
 
-    const next = AsyncResult.match(h.queries.tasks, {
-      onFailure: () => "Tasks could not load",
-      onInitial: () => "Loading tasks…",
-      onSuccess: () =>
-        Option.match(Arr.head(open), {
-          onNone: () => "Nothing left to do",
-          onSome: ({ dueAt, title }) =>
-            dueAt === null || dueAt === undefined
-              ? `Next: ${title}`
-              : `Next: ${title}, ${formatDueDate(dueAt, timeZone)}`,
-        }),
-    });
-
-    const percent =
-      project.totalTasks === 0
-        ? 0
-        : Math.round((project.doneTasks / project.totalTasks) * 100);
-
     const chevron = LucideIcon(h, {
       class: "size-5 shrink-0 text-muted-foreground",
       icon: ChevronRight,
@@ -335,16 +307,16 @@ export const ProjectOverviewPageNoDeps = Html.component({
               .id("edit-project-btn")
               .children("Edit")
           : undefined,
-      subtitle: project.note === "" ? undefined : project.note,
+      news: projectOverviewNews(
+        project,
+        Option.getOrNull(AsyncResult.value(h.queries.tasks)),
+        timeZone
+      ),
       title: "Overview",
     }).children(
-      ProgressCard(h, {
-        detail: next,
-        done: project.doneTasks,
-        label: "Tasks done",
-        title: `${percent}% done`,
-        total: project.totalTasks,
-      }),
+      project.note === ""
+        ? null
+        : h.p.class("m-0 text-sm text-muted-foreground").children(project.note),
       thisWeek.length === 0
         ? null
         : h.section.class("flex flex-col gap-2.5").children(

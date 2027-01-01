@@ -1,6 +1,7 @@
 import type { ProjectSummary } from "@ns-effect-ui/domain";
 import { DateTime } from "effect";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { UiSchema } from "effect/ui";
@@ -37,6 +38,7 @@ import {
   RowText,
   WorkspaceTile,
 } from "../../../shared/ui/blocks/index.ts";
+import { projectsNews } from "./projects-page-news.ts";
 
 export const ProjectsPageMessageSchema = UiSchema.TaggedEnum({ Retried: {} });
 
@@ -179,7 +181,7 @@ export const ProjectsPageNoDeps = Html.component({
 
     return Page(h, {
       action: canCreate && listed ? newProject() : undefined,
-      subtitle: "Each one has its own menu and colour",
+      news: projectsNews(Option.getOrNull(AsyncResult.value(projects))),
       title: "Projects",
     }).children(
       AsyncResult.match(projects, {

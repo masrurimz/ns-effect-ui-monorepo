@@ -65,14 +65,12 @@ export const Page = <Msg, Action>(
                           .class("m-0 text-sm text-muted-foreground")
                           .children(options.subtitle)
                   )
-              : h.div
-                  .class("min-w-0 flex-1 basis-52")
-                  .children(
-                    PageHeadline(h, {
-                      news: options.news,
-                      title: options.title,
-                    })
-                  ),
+              : h.div.class("min-w-0 flex-1 basis-52").children(
+                  PageHeadline(h, {
+                    news: options.news,
+                    title: options.title,
+                  })
+                ),
             action ?? null
           );
 

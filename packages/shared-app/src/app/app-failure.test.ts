@@ -54,7 +54,11 @@ layer(makeAppTestLayer({ garbleRpcReply: garbleOnce("tasks.list") }), {
       yield* goTo("/tasks/all");
       yield* play.click(tryAgain);
       yield* play.expect(tryAgain).toBeAbsent();
-      yield* play.expect(Locator.text("All tasks")).toExist();
+      yield* play
+        .expect(
+          HtmlLocator.role("heading", { name: "All tasks: 3 tasks still open" })
+        )
+        .toExist();
     })
   );
 });

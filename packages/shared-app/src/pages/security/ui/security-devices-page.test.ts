@@ -2,6 +2,8 @@ import { it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Num from "effect/Number";
+import * as Ref from "effect/Ref";
 import { Locator, Play, TestHost } from "effect/ui/testing";
 
 import {
@@ -247,4 +249,33 @@ it.effect("confirms signing out everywhere through the shared dialog", () =>
 
     yield* play.expect(Locator.text("Signed out of other devices.")).toExist();
   })
+);
+
+const refetchingSessions = SessionsQuery.toLayer(
+  Effect.gen(function* build() {
+    const calls = yield* Ref.make(0);
+
+    return () =>
+      Effect.gen(function* fetchSessions() {
+        const call = yield* Ref.updateAndGet(calls, Num.increment);
+
+        return call <= 1 ? [currentSession, otherSession] : [currentSession];
+      });
+  })
+);
+
+it.effect("revoking other devices changes the header without a reload", () =>
+  Effect.gen(function* test() {
+    const play = yield* Play.make(SecurityDevicesPageNoDeps, {});
+
+    yield* play.expect(Locator.text("2 devices")).toExist();
+    yield* play.click(byId("sign-out-everywhere-btn"));
+    yield* play.click(byId("confirm-sign-out-everywhere-btn"));
+
+    yield* play.expect(Locator.text("Signed out of other devices.")).toExist();
+    yield* play
+      .expect(Locator.text("Devices: Only this device is signed in"))
+      .toExist();
+    yield* play.expect(Locator.text("2 devices")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(refetchingSessions)))
 );

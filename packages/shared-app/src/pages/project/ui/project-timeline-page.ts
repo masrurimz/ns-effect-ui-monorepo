@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import * as Arr from "effect/Array";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -8,6 +9,7 @@ import { Card } from "#ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "#ui/empty";
 
 import {
+  ProjectsQuery,
   RefreshProjectTasksCommand,
   TasksQuery,
 } from "../../../shared/api/index.ts";
@@ -20,6 +22,8 @@ import {
   Page,
   RowText,
 } from "../../../shared/ui/blocks/index.ts";
+import { findProject } from "./find-project.ts";
+import { projectTimelineNews } from "./project-timeline-page-news.ts";
 import { timelineOf } from "./project-timeline.ts";
 import type { TimelineBar } from "./project-timeline.ts";
 
@@ -70,6 +74,11 @@ export const ProjectTimelinePageNoDeps = Html.component({
     tenantId: Schema.String,
   }),
   queries: {
+    projects: {
+      args: ({ props }) => ({ tenantId: props.tenantId }),
+      dropPrevious: true,
+      query: ProjectsQuery,
+    },
     tasks: {
       args: ({ props }) => ({
         orgId: props.projectId,
@@ -87,10 +96,13 @@ export const ProjectTimelinePageNoDeps = Html.component({
   },
   view: (h) => {
     const { timeZone } = h.reads.device;
+    const project = findProject(h.queries.projects, h.props.projectId);
 
     return Page(h, {
-      eyebrow: "Plan",
-      subtitle: "When each kind of work happens",
+      news:
+        project === null
+          ? null
+          : projectTimelineNews(project.endsOn, DateTime.nowUnsafe(), timeZone),
       title: "Timeline",
     }).children(
       AsyncResult.match(h.queries.tasks, {

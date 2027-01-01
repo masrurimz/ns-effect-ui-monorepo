@@ -38,6 +38,7 @@ import {
   ProjectFilesPageModelSchema,
 } from "./project-files-messages.ts";
 import type { ProjectFilesPageH } from "./project-files-messages.ts";
+import { projectFilesNews } from "./project-files-page-news.ts";
 import { filesSuccess, filesUploadProgress } from "./project-files-parts.ts";
 
 export const ReadPickedFile = Command.make(
@@ -303,7 +304,11 @@ export const ProjectFilesPageNoDeps = Html.component({
     }
 
     return Page(h, {
-      subtitle: `Up to ${formatFileSize(MAX_FILE_BYTES)} each`,
+      news: AsyncResult.match(result, {
+        onFailure: () => null,
+        onInitial: () => null,
+        onSuccess: (success) => projectFilesNews(success.value.files),
+      }),
       title: "Files",
     }).children(
       h.p

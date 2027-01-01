@@ -6,11 +6,7 @@ import { ListChecks, Plus } from "lucide";
 import { Button } from "#ui/button";
 import { Card } from "#ui/card";
 
-import {
-  LucideIcon,
-  Page,
-  ProgressCard,
-} from "../../../shared/ui/blocks/index.ts";
+import { LucideIcon, Page } from "../../../shared/ui/blocks/index.ts";
 import { HomeWorkspaceCard } from "./home-workspace-card.ts";
 import type { HomeWorkspaceCardOptions } from "./home-workspace-card.ts";
 import {
@@ -18,12 +14,12 @@ import {
   dueLabeller,
   greetingFor,
   groupTasks,
-  homeProgress,
   tasksForView,
 } from "./task-groups.ts";
-import type { HomeProgress, TaskView } from "./task-groups.ts";
+import type { TaskView } from "./task-groups.ts";
 import { TaskList, viewRows } from "./task-row.ts";
 import type { TaskListOptions } from "./task-row.ts";
+import { tasksNews } from "./tasks-news.ts";
 import { TasksPageMessageSchema } from "./tasks-page-message.ts";
 import type { TasksPageMessage } from "./tasks-page-message.ts";
 
@@ -78,20 +74,6 @@ const EmptyView = (h: Html.H<TasksPageMessage>, view: TaskView) =>
         .class("m-0 text-base text-muted-foreground")
         .children(emptyCopy[view].sentence)
     );
-
-const TodayProgress = (h: Html.H<TasksPageMessage>, progress: HomeProgress) => {
-  const { done, total } = progress;
-  const left = total - done;
-
-  return ProgressCard(h, {
-    detail: `${done} of ${total} done`,
-    detailId: "task-progress",
-    done,
-    label: "Done today",
-    title: left === 0 ? "All done for today" : `${left} left for today`,
-    total,
-  });
-};
 
 export const TaskStatus = (
   h: Html.H<TasksPageMessage>,
@@ -149,7 +131,7 @@ export const TaskStatus = (
 const viewTitles: Record<TaskView, string> = {
   all: "All tasks",
   done: "Done",
-  home: "",
+  home: "Home",
   today: "Today",
   upcoming: "Upcoming",
 };
@@ -200,12 +182,6 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
         })
   );
 
-  const todayProgress =
-    view === "home" ? homeProgress(grouped, now, timeZone) : null;
-
-  const progress =
-    todayProgress === null ? null : TodayProgress(h, todayProgress);
-
   const content =
     view === "home"
       ? h.div
@@ -219,7 +195,6 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
                 "order-1 flex w-full min-w-0 flex-col gap-6 lg:order-2 lg:w-80 lg:shrink-0"
               )
               .children(
-                progress,
                 options.workspaceCard === null
                   ? null
                   : HomeWorkspaceCard(h, {
@@ -236,18 +211,23 @@ export const HomeMain = (h: Html.H<TasksPageMessage>, options: HomeOptions) => {
     ? h.div.class("flex shrink-0").children(NewTaskButton(h))
     : undefined;
 
-  if (view === "home") {
-    return Page(h, {
-      action,
-      subtitle: dateLabelFor(now, timeZone, locale),
-      title: greetingFor(now, timeZone, options.userName),
-      wide: true,
-    }).children(content);
-  }
+  const greeting = greetingFor(now, timeZone, options.userName);
+
+  const news = tasksNews({
+    date: dateLabelFor(now, timeZone, locale),
+    greeting,
+    grouped,
+    loaded: options.loaded && status === null,
+    now,
+    showEmpty: isEmpty,
+    timeZone,
+    view,
+  });
 
   return Page(h, {
     action,
-    eyebrow: "Tasks",
-    title: viewTitles[view],
+    news,
+    title: view === "home" && news === null ? greeting : viewTitles[view],
+    wide: view === "home",
   }).children(content);
 };

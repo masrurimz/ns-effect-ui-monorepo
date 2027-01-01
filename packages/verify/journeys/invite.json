@@ -93,7 +93,7 @@
   },
   { "do": "expect", "text": "Send invite", "gone": true },
   { "do": "goto", "path": "/account/spaces" },
-  { "do": "expect", "text": "Every workspace you belong to" },
+  { "do": "expect", "text": "workspaces to work in" },
   { "do": "click", "label": "Switch to Invitee" },
   { "do": "url", "path": "/" },
   { "do": "goto", "path": "/" },

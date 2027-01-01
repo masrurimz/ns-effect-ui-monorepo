@@ -34,6 +34,7 @@ import {
   RowText,
   SwitchRow,
 } from "../../../shared/ui/blocks/index.ts";
+import { alertsNews } from "./alerts-news.ts";
 
 export const AlertsPageModelSchema = Schema.Struct({
   error: Schema.String,
@@ -240,7 +241,12 @@ export const AlertsPageNoDeps = Html.component({
         ? 0
         : view.counts.openTasks + view.counts.invites + view.counts.invoices;
 
-    return Page(h, { title: "Alerts" }).children(
+    return Page(h, {
+      news: loaded
+        ? alertsNews({ items, showsEmptyState: totalCount === 0 })
+        : null,
+      title: "Alerts",
+    }).children(
       AsyncResult.isInitial(result) ? AlertsSkeleton(h) : null,
       AsyncResult.isFailure(result)
         ? Card(h, { size: "list" }).children(

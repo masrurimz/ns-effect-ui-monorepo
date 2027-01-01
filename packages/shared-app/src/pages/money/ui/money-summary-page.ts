@@ -25,6 +25,7 @@ import {
   Page,
   RowText,
 } from "../../../shared/ui/blocks/index.ts";
+import { summaryNews } from "./money-summary-news.ts";
 
 export const MoneySummaryMessageSchema = UiSchema.TaggedEnum({
   RequestedHome: {},
@@ -41,18 +42,6 @@ const detailFor = (summary: MoneySummary): string =>
   summary.budget !== null && summary.budget > 0 && summary.spent > 0
     ? `${Math.round((summary.spent / summary.budget) * 100)}% of the budget`
     : "Approved invoices";
-
-const leftDetailFor = (summary: MoneySummary): string => {
-  if (summary.budget === null || summary.left === null) {
-    return "No budget set yet";
-  }
-
-  if (summary.left < 0) {
-    return "Over budget";
-  }
-
-  return summary.left > 0 ? "Still to spend" : "At budget";
-};
 
 const summaryRow = (
   h: Html.H<MoneySummaryMessage>,
@@ -116,7 +105,10 @@ export const MoneySummaryPageNoDeps = Html.component({
 
     const summary = AsyncResult.isSuccess(result) ? result.value : null;
 
-    return Page(h, { eyebrow: "Money", title: "Summary" }).children(
+    return Page(h, {
+      news: summaryNews(summary),
+      title: "Summary",
+    }).children(
       AsyncResult.isInitial(result) ? LoadingRows(h, "Loading summary…") : null,
       AsyncResult.isFailure(result)
         ? LoadFailedCard(h, {
@@ -141,23 +133,19 @@ export const MoneySummaryPageNoDeps = Html.component({
                       ? "No budget set"
                       : formatIdr(summary.budget),
                 },
-                {
-                  detail: detailFor(summary),
-                  title: "Spent",
-                  value: formatIdr(summary.spent),
-                },
+                ...(summary.budget === null
+                  ? []
+                  : [
+                      {
+                        detail: detailFor(summary),
+                        title: "Spent",
+                        value: formatIdr(summary.spent),
+                      },
+                    ]),
                 {
                   detail: "Waiting for a decision",
                   title: "Waiting",
                   value: formatIdr(summary.waiting),
-                },
-                {
-                  detail: leftDetailFor(summary),
-                  title: "Left",
-                  value:
-                    summary.left === null
-                      ? "No budget set"
-                      : formatIdr(summary.left),
                 },
               ],
               (row, index) => [

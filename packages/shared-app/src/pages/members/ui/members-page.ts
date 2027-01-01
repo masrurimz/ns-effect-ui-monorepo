@@ -26,6 +26,7 @@ import {
   pickerSurface,
 } from "../../../shared/ui/blocks/index.ts";
 import { InviteMember } from "./invite-member.ts";
+import { invitesNews } from "./invites-news.ts";
 import {
   MembersInviteSections,
   MembersStatusSections,
@@ -38,6 +39,7 @@ import {
   MembersPageModelSchema,
   MembersSectionSchema,
 } from "./members-schema.ts";
+import { peopleNews } from "./people-news.ts";
 import { RetryMembers } from "./retry-members.ts";
 import { RevokeInvite } from "./revoke-invite.ts";
 
@@ -285,19 +287,22 @@ export const MembersPageNoDeps = Html.component({
                       "Invite"
                     )
                 : undefined,
-            subtitle: loaded
-              ? `${members.length} in this workspace`
-              : undefined,
+            news: peopleNews(loaded ? members : null),
             title: "People",
           }
         : {
             action: undefined,
-            subtitle:
-              pending.length === 0 ? undefined : `${pending.length} waiting`,
+            news: invitesNews(
+              AsyncResult.match(h.queries.pendingInvites, {
+                onFailure: () => null,
+                onInitial: () => null,
+                onSuccess: () => pending,
+              })
+            ),
             title: "Invites",
           };
 
-    return Page(h, { ...header, eyebrow: "Members" }).children(
+    return Page(h, header).children(
       ...MembersStatusSections(h, {
         failed,
         inviteBlocked: loaded && places.length === 0,

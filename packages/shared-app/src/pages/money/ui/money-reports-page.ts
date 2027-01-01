@@ -1,6 +1,6 @@
 import type { MoneySummary } from "@ns-effect-ui/domain";
+import { DateTime } from "effect";
 import * as Arr from "effect/Array";
-import * as Match from "effect/Match";
 import * as Order from "effect/Order";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
@@ -38,7 +38,8 @@ import {
   NotFoundBody,
   Page,
 } from "../../../shared/ui/blocks/index.ts";
-import type { ChartConfig } from "../../../shared/ui/blocks/index.ts";
+import type { ChartConfig, PageNews } from "../../../shared/ui/blocks/index.ts";
+import { monthlyNews, suppliersNews } from "./money-reports-news.ts";
 
 export const MoneyReportsMessageSchema = UiSchema.TaggedEnum({
   RequestedHome: {},
@@ -244,12 +245,16 @@ export const MoneyReportsPageNoDeps = Html.component({
       return forbiddenBody(h, title);
     }
 
-    const subtitle = Match.value(view).pipe(
-      Match.when("monthly", () => "Spent each month, in rupiah"),
-      Match.orElse(() => "Who we paid most")
-    );
+    let news: PageNews | null = null;
 
-    return Page(h, { eyebrow: "Money · Reports", subtitle, title }).children(
+    if (AsyncResult.isSuccess(result)) {
+      news =
+        view === "monthly"
+          ? monthlyNews(result.value, DateTime.nowUnsafe())
+          : suppliersNews(result.value);
+    }
+
+    return Page(h, { news, title }).children(
       AsyncResult.match(result, {
         onFailure: () =>
           LoadFailedCard(h, {

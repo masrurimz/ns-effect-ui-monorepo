@@ -324,26 +324,15 @@ export const invoicesList = (
       invoiceListRow(h, invoice, model, context, openId)
     );
 
-  const card = (
-    title: string,
-    invoices: readonly InvoiceSummary[],
-    count?: number
-  ) => {
-    if (invoices.length === 0) {
-      return null;
-    }
-
-    if (count === undefined) {
-      return ListCard(h, { rows: rowsFor(invoices), title });
-    }
-
-    return ListCard(h, { count, rows: rowsFor(invoices), title });
-  };
+  const card = (title: string, invoices: readonly InvoiceSummary[]) =>
+    invoices.length === 0
+      ? null
+      : ListCard(h, { rows: rowsFor(invoices), title });
 
   return h.div
     .class("flex flex-col gap-5")
     .children(
-      card("Waiting for you", groups.forYou, groups.forYou.length),
+      card("Waiting for you", groups.forYou),
       card("Waiting for approval", groups.waitingApproval),
       card("Decided", groups.decided)
     );

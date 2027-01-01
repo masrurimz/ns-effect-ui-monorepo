@@ -96,7 +96,7 @@ const uploadArea = (h: ProjectFilesPageH) =>
         ),
         FileDropTitle(h).children("Drop a file here"),
         FileDropHint(h).children(
-          `Files up to ${formatFileSize(MAX_FILE_BYTES)}.`
+          `Files up to ${formatFileSize(MAX_FILE_BYTES)} each.`
         ),
         FileDropTrigger(h, fileDrop).children("Choose a file")
       ),

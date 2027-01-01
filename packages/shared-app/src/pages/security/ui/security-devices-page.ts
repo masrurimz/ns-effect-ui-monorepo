@@ -23,6 +23,7 @@ import {
   Page,
   RowText,
 } from "../../../shared/ui/blocks/index.ts";
+import { devicesNews } from "./security-devices-news.ts";
 
 export const SecurityDevicesModelSchema = Schema.Struct({
   confirmingRevokeAll: Schema.Boolean,
@@ -132,13 +133,7 @@ export const SecurityDevicesPageNoDeps = Html.component({
     const hasOtherSessions =
       sessions !== null && Arr.some(sessions, (session) => !session.isCurrent);
 
-    return Page(h, {
-      subtitle:
-        sessions === null
-          ? "Signed-in devices"
-          : `${sessions.length} signed-in device${sessions.length === 1 ? "" : "s"}`,
-      title: "Devices",
-    }).children(
+    return Page(h, { news: devicesNews(sessions), title: "Devices" }).children(
       AsyncResult.isFailure(h.queries.sessions)
         ? Card(h, { size: "list" }).children(
             h.div

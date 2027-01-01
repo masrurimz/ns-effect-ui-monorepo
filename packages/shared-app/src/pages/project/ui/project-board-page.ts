@@ -39,6 +39,7 @@ import {
   stages,
   TextRow,
 } from "../../../shared/ui/blocks/index.ts";
+import { projectBoardNews } from "./project-board-page-news.ts";
 
 const TitleValidation = Validation.make({
   title: {
@@ -272,7 +273,7 @@ export const ProjectBoardPageNoDeps = Html.component({
       })
         .id("board-add-btn")
         .children(LucideIcon(h, { icon: Plus }), "New task"),
-      eyebrow: "Plan",
+      news: projectBoardNews(Option.getOrNull(AsyncResult.value(result))),
       title: "Board",
       wide: true,
     }).children(

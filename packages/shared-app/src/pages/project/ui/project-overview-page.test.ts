@@ -176,38 +176,41 @@ it.effect("an end date before the start is refused at its field", () => {
   );
 });
 
-it.effect("overview says tasks are loading instead of nothing to do", () =>
-  Effect.gen(function* test() {
-    const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
+it.effect(
+  "overview shows the percent while tasks load, with no next task yet",
+  () =>
+    Effect.gen(function* test() {
+      const play = yield* HtmlPlay.make(ProjectOverviewPage, props);
 
-    yield* play.expect(Locator.text("Loading tasks…")).toExist();
-    yield* play.expect(Locator.text("Nothing left to do")).toBeAbsent();
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        ProjectsQuery.toLayer(() => Effect.succeed([projectSeed()])),
-        ArchiveProjectCommand.toLayer(() => Effect.succeed(true)),
-        UpdateProjectCommand.toLayer(() => Effect.succeed(projectSeed())),
-        RefreshProjectsCommand.layer,
-        TasksQuery.toLayer(() => Effect.never),
-        MoneySummaryQuery.toLayer(() =>
-          Effect.succeed({
-            budget: 240_000_000,
-            byMonth: [],
-            bySupplier: [],
-            canCreateInvoice: false,
-            left: 91_200_000,
-            spent: 148_800_000,
-            waiting: 1,
-          })
-        ),
-        testKeyboard().layer,
-        testViewport().layer,
-        Insets.layerTest,
-        RouterStack.layer({ routes: AppRoute })
-      ).pipe(Layer.provideMerge(TestHost.layer()))
+      yield* play.expect(Locator.text("50%")).toExist();
+      yield* play.expect(Locator.text("Loading tasks…")).toBeAbsent();
+      yield* play.expect(Locator.text("Nothing left to do")).toBeAbsent();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ProjectsQuery.toLayer(() => Effect.succeed([projectSeed()])),
+          ArchiveProjectCommand.toLayer(() => Effect.succeed(true)),
+          UpdateProjectCommand.toLayer(() => Effect.succeed(projectSeed())),
+          RefreshProjectsCommand.layer,
+          TasksQuery.toLayer(() => Effect.never),
+          MoneySummaryQuery.toLayer(() =>
+            Effect.succeed({
+              budget: 240_000_000,
+              byMonth: [],
+              bySupplier: [],
+              canCreateInvoice: false,
+              left: 91_200_000,
+              spent: 148_800_000,
+              waiting: 1,
+            })
+          ),
+          testKeyboard().layer,
+          testViewport().layer,
+          Insets.layerTest,
+          RouterStack.layer({ routes: AppRoute })
+        ).pipe(Layer.provideMerge(TestHost.layer()))
+      )
     )
-  )
 );
 
 it.effect("a note over 5,000 characters says so at the field", () => {

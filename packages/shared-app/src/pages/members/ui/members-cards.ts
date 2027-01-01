@@ -176,7 +176,6 @@ export const PendingCard = (
   showPlace: boolean
 ) =>
   ListCard(h, {
-    count: pending.length,
     rows: Arr.map(pending, (invite) =>
       ListRow(h, {
         detail: showPlace ? invite.place : undefined,
