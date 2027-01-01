@@ -79,3 +79,4 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 20 boards (`bun forms/round-20.ts <repo> <now.png> <screens dir>`): kit gallery layouts, pages, phone and dark.
 
 - Round 21 boards (`bun forms/round-21.ts <repo>`): kit gallery levels, parts to blocks to examples.
+- Round 22 boards: the gallery in the real app shell. Apply `forms/round-22-menu.patch` to a copy of main (e17b396), start it, then `bun forms/round-22.ts <repo> <app url>`.

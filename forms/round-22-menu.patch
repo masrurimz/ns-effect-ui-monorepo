@@ -1,0 +1,120 @@
+diff --git a/packages/shared-app/src/app/navigation/spaces.ts b/packages/shared-app/src/app/navigation/spaces.ts
+index cf85418..17024df 100644
+--- a/packages/shared-app/src/app/navigation/spaces.ts
++++ b/packages/shared-app/src/app/navigation/spaces.ts
+@@ -231,73 +231,15 @@ export const spacesFor = (
+   const tasksBadge = countBadge(badges.openTasks, "open");
+   const invitesBadge = countBadge(badges.invitesWaiting, "waiting");
+ 
+-  return [
+-    {
+-      groups: [
+-        {
+-          items: [
+-            leaf("home", "Home", House, "Home"),
+-            branch(
+-              "tasks",
+-              "Tasks",
+-              ListChecks,
+-              [
+-                leaf("today", "Today", Sun, "TasksToday"),
+-                leaf("upcoming", "Upcoming", CalendarDays, "TasksUpcoming"),
+-                leaf("all", "All", Layers, "TasksAll"),
+-                leaf("done", "Done", CircleCheck, "TasksDone"),
+-              ],
+-              { badge: tasksBadge }
+-            ),
+-            branch("charts", "Charts", ChartColumn, [
+-              leaf("bars", "Bars", ChartColumn, "ChartsBars"),
+-              leaf("lines", "Lines", ChartLine, "ChartsLines"),
+-              leaf("shares", "Shares", ChartPie, "ChartsShares"),
+-            ]),
+-          ],
+-          label: null,
+-        },
+-        {
+-          items: Arr.append(
+-            Arr.map(Arr.take(projects, 3), (project) =>
+-              leaf(project.id, project.name, FolderKanban, "ProjectOverview", {
+-                badge: countBadge(project.invoicesWaiting, "waiting"),
+-                detail: project.note === "" ? undefined : project.note,
+-                projectId: project.id,
+-                tileHue: project.hue,
+-              })
+-            ),
+-            leaf("projects", "All projects", FolderKanban, "Projects", {
+-              tabLabel: "Projects",
+-            })
+-          ),
+-          label: "Projects",
+-        },
+-        {
+-          items: [
+-            branch(
+-              "members",
+-              "Members",
+-              UsersRound,
+-              [
+-                leaf("people", "People", UsersRound, "MembersPeople"),
+-                leaf("invites", "Invites", Mail, "MembersInvites", {
+-                  badge: invitesBadge,
+-                }),
+-              ],
+-              { badge: invitesBadge }
+-            ),
+-            leaf("settings", "Settings", SlidersHorizontal, "Settings"),
+-          ],
+-          label: "Manage",
+-        },
+-      ],
+-      hue: null,
+-      id: "workspace",
+-      kind: "Workspace",
+-      name: null,
+-      parent: null,
+-    },
++  return [{ groups: [
++ { items: [leaf("overview","Overview",House,"Home")], label: null },
++ { items: [
++  branch("examples","Examples",LayoutDashboard,[branch("tasks","Tasks",ListChecks,[leaf("add-a-task","Add a task",CircleCheck,"Settings"),leaf("find-in-a-list","Find in a list",ListChecks,"Settings")]),branch("money","Money",Wallet,[leaf("add-invoice","Add invoice",ReceiptText,"Settings"),leaf("approve-invoice","Approve invoice",CircleCheck,"TasksAll"),leaf("month-report","Month report",ChartColumn,"Settings")]),branch("people","People",UsersRound,[leaf("invite-someone","Invite someone",Mail,"Settings"),leaf("sign-in","Sign in",KeyRound,"Settings")]),branch("empty-and-errors","Empty and errors",Bell,[leaf("nothing-yet","Nothing yet",Files,"Settings"),leaf("could-not-load","Could not load",Bell,"Settings")])]),
++  branch("blocks","Blocks",Layers,[branch("forms","Forms",SlidersHorizontal,[leaf("form-rows","Form rows",ListChecks,"Settings"),leaf("date-picker","Date picker",CalendarDays,"Settings")]),branch("lists","Lists",ListChecks,[leaf("list-row","List row",ReceiptText,"ChartsBars"),leaf("filters","Filters",SlidersHorizontal,"TasksDone"),leaf("quick-picks","Quick picks",CalendarDays,"TasksUpcoming")]),branch("feedback","Feedback",Bell,[leaf("confirm","Confirm",CircleCheck,"Settings"),leaf("loading","Loading",Sun,"Settings")]),leaf("chart","Chart",ChartColumn,"Settings")]),
++  branch("parts","Parts",SquareKanban,[branch("actions","Actions",CircleCheck,[leaf("button","Button",CircleCheck,"TasksToday"),leaf("group","Group",SquareKanban,"ChartsLines"),leaf("menu","Menu",ListChecks,"ChartsShares")]),branch("inputs","Inputs",SlidersHorizontal,[leaf("input","Input",ReceiptText,"Settings"),leaf("switch","Switch",SlidersHorizontal,"Settings")]),branch("display","Display",CircleUserRound,[leaf("badge","Badge",Bell,"Settings"),leaf("avatar","Avatar",CircleUserRound,"Settings")]),branch("overlays","Overlays",Layers,[leaf("dialog","Dialog",Files,"Settings"),leaf("toast","Toast",Bell,"Settings")])])
++ ], label: "Build with" },
++ { items: [leaf("colour","Colour",Palette,"Settings"),leaf("type","Type",Files,"Settings"),leaf("icons","Icons",Store,"Settings")], label: "Style" } ],
++ hue: null, id: "workspace", kind: "Gallery", name: "UI kit", parent: null },
+     ...Arr.map(projects, projectSpace),
+     {
+       groups: [
+diff --git a/packages/shared-app/src/app/shell/shell-build.ts b/packages/shared-app/src/app/shell/shell-build.ts
+index cbb11a1..56eeca2 100644
+--- a/packages/shared-app/src/app/shell/shell-build.ts
++++ b/packages/shared-app/src/app/shell/shell-build.ts
+@@ -2,7 +2,7 @@ import * as Arr from "effect/Array";
+ import * as Option from "effect/Option";
+ import * as Predicate from "effect/Predicate";
+ import type { Html } from "effect/ui/html";
+-import { Plus } from "lucide";
++import { Plus, Palette } from "lucide";
+ 
+ import type {
+   DeviceModel,
+@@ -209,6 +209,7 @@ const phoneBarFor = (
+     null;
+ 
+   if (
++    true ||
+     page === "Home" ||
+     page === "TasksAll" ||
+     page === "TasksDone" ||
+@@ -217,9 +218,9 @@ const phoneBarFor = (
+   ) {
+     mainAction = {
+       ariaLabel: "New task details",
+-      icon: Plus,
++      icon: Palette,
+       id: "new-task-btn",
+-      label: "New",
++      label: "Look",
+       onPress: shellMessages.onNewTask,
+     };
+   } else if (
