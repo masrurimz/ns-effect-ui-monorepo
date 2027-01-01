@@ -17,7 +17,11 @@ export const AppMessageSchema = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   ClickedOpenMembers: {},
   ClosedProjectForm: {
-    page: Schema.Literals(["ProjectMoneyInvoices", "ProjectOverview"]),
+    page: Schema.Literals([
+      "ProjectMoneyInvoices",
+      "ProjectOverview",
+      "ProjectPlanBoard",
+    ]),
     projectId: Schema.String,
   },
   ClosedTaskDetail: { view: Schema.String },

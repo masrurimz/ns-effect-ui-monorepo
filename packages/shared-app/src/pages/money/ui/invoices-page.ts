@@ -16,7 +16,7 @@ import {
   MoneySummaryQuery,
   RetryInvoices,
 } from "../../../shared/api/index.ts";
-import { Device } from "../../../shared/device/index.ts";
+import { Device, isPhoneDevice } from "../../../shared/device/index.ts";
 import {
   isForbiddenFailure,
   isNotFoundFailure,
@@ -363,7 +363,7 @@ export const InvoicesPageNoDeps = Html.component({
     );
 
     const { device } = h.reads;
-    const phone = device.viewportNative || device.viewportWidth < 600;
+    const phone = isPhoneDevice(device);
     const canCreate = summary?.canCreateInvoice === true;
 
     const addHref = AppRoute.NewInvoice.href({

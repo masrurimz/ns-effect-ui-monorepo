@@ -27,7 +27,9 @@ import { ProjectBoardPageNoDeps } from "./project-board-page.ts";
 
 const ProjectBoardPage = Component.provide(ProjectBoardPageNoDeps, [Device]);
 
-const props = { projectId: "p1", tenantId: "tenant-1" };
+const props = { adding: false, projectId: "p1", tenantId: "tenant-1" };
+
+const addingProps = { adding: true, projectId: "p1", tenantId: "tenant-1" };
 
 const makeLayer = (api: Layer.Layer<never>) =>
   Layer.mergeAll(
@@ -138,12 +140,19 @@ it.effect("someone who may not edit a task gets no move button", () =>
   )
 );
 
+it.effect("shows the add form when adding is on", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(ProjectBoardPage, addingProps);
+
+    yield* play.expect(HtmlLocator.label("Title")).toExist();
+    yield* play.expect(Locator.attr("id", "board-add-btn")).toBeAbsent();
+  }).pipe(Effect.provide(makeLayer(tasksTestApi({}))))
+);
+
 it.effect("adds the first task from an empty board", () =>
   Effect.gen(function* test() {
-    const play = yield* HtmlPlay.make(ProjectBoardPage, props);
+    const play = yield* HtmlPlay.make(ProjectBoardPage, addingProps);
 
-    yield* play.expect(Locator.text("No tasks yet")).toExist();
-    yield* play.click(Locator.attr("id", "board-add-btn"));
     yield* play.click(Locator.attr("id", "board-add-submit"));
     yield* play.expect(Locator.text("Give the task a title")).toExist();
     yield* play.type(HtmlLocator.label("Title"), "Paint the hallway");

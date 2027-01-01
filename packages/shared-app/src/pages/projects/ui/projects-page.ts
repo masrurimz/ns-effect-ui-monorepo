@@ -26,7 +26,7 @@ import {
   RefreshProjectsCommand,
   WorkspaceViewQuery,
 } from "../../../shared/api/index.ts";
-import { Device } from "../../../shared/device/index.ts";
+import { Device, isPhoneDevice } from "../../../shared/device/index.ts";
 import { projectHue } from "../../../shared/lib/hue.ts";
 import { AppRoute } from "../../../shared/routes/index.ts";
 import {
@@ -146,6 +146,7 @@ export const ProjectsPageNoDeps = Html.component({
   view: (h) => {
     const { workspace } = h.queries;
     const { timeZone } = h.reads.device;
+    const phone = isPhoneDevice(h.reads.device);
 
     const canCreate =
       AsyncResult.isSuccess(workspace) && workspace.value.can.createProject;
@@ -180,7 +181,7 @@ export const ProjectsPageNoDeps = Html.component({
     const listed = AsyncResult.isSuccess(projects) && projects.value.length > 0;
 
     return Page(h, {
-      action: canCreate && listed ? newProject() : undefined,
+      action: canCreate && listed && !phone ? newProject() : undefined,
       news: projectsNews(Option.getOrNull(AsyncResult.value(projects))),
       title: "Projects",
     }).children(

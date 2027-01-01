@@ -23,6 +23,10 @@ export const DeviceModelSchema = Schema.Struct({
 
 export type DeviceModel = typeof DeviceModelSchema.Type;
 
+export const isPhoneDevice = (
+  device: Pick<DeviceModel, "viewportNative" | "viewportWidth">
+): boolean => device.viewportNative || device.viewportWidth < 600;
+
 export const DeviceMessageSchema = UiSchema.TaggedEnum({
   InsetsChanged: { bottom: Schema.Finite, top: Schema.Finite },
   KeyboardChanged: { height: Schema.Finite, visible: Schema.Boolean },

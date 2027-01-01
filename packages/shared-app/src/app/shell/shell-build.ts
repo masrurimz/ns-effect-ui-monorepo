@@ -2,7 +2,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import type { Html } from "effect/ui/html";
-import { Plus } from "lucide";
+import { Plus, UserRoundPlus } from "lucide";
 
 import type {
   DeviceModel,
@@ -150,6 +150,87 @@ interface ShellIdentity {
   readonly tile: "user" | "workspace";
 }
 
+export type MainAction = PhoneBarOptions<
+  AppShellMessage,
+  AppPage
+>["mainAction"];
+
+type MainActionResolver = (
+  props: AppShellProps,
+  projectId: string | undefined
+) => MainAction;
+
+const newTaskAction: MainAction = {
+  ariaLabel: "New task details",
+  icon: Plus,
+  id: "new-task-btn",
+  label: "New",
+  onPress: shellMessages.onNewTask,
+};
+
+const mainActionResolvers: Readonly<
+  Partial<Record<AppPage, MainActionResolver>>
+> = {
+  Home: () => newTaskAction,
+  MembersPeople: (props) =>
+    props.can.invite
+      ? {
+          href: AppRoute.MembersInvites.href(),
+          icon: UserRoundPlus,
+          id: "invite-link",
+          label: "Invite",
+        }
+      : null,
+  ProjectMoneyInvoices: (props, projectId) =>
+    props.can.createInvoice && projectId !== undefined
+      ? {
+          ariaLabel: "Add invoice",
+          href: AppRoute.NewInvoice.href({ params: { projectId } }),
+          icon: Plus,
+          id: "add-invoice-btn",
+          label: "Add",
+        }
+      : null,
+  ProjectPlanBoard: (props, projectId) => {
+    const formOpen =
+      Predicate.isTagged("ProjectPlanBoard")(props.route) &&
+      props.route.search.new !== undefined;
+
+    return projectId !== undefined && !formOpen
+      ? {
+          ariaLabel: "New task",
+          href: AppRoute.ProjectPlanBoard.href({
+            params: { projectId },
+            search: { new: "1" },
+          }),
+          icon: Plus,
+          id: "board-add-btn",
+          label: "New",
+        }
+      : null;
+  },
+  Projects: (props) =>
+    props.can.createProject
+      ? {
+          ariaLabel: "New project",
+          href: AppRoute.NewProject.href(),
+          icon: Plus,
+          id: "new-project-btn",
+          label: "New",
+        }
+      : null,
+  TasksAll: () => newTaskAction,
+  TasksDone: () => newTaskAction,
+  TasksToday: () => newTaskAction,
+  TasksUpcoming: () => newTaskAction,
+};
+
+export const mainActionFor = (
+  props: AppShellProps,
+  page: AppPage,
+  projectId: string | undefined
+): MainAction => mainActionResolvers[page]?.(props, projectId) ?? null;
+
 const phoneBarFor = (
   props: AppShellProps,
   resolved: ResolvedNav<AppPage>,
@@ -205,42 +286,11 @@ const phoneBarFor = (
     up = spaceUp && { ...spaceUp, label: name };
   }
 
-  let mainAction: PhoneBarOptions<AppShellMessage, AppPage>["mainAction"] =
-    null;
-
-  if (
-    page === "Home" ||
-    page === "TasksAll" ||
-    page === "TasksDone" ||
-    page === "TasksToday" ||
-    page === "TasksUpcoming"
-  ) {
-    mainAction = {
-      ariaLabel: "New task details",
-      icon: Plus,
-      id: "new-task-btn",
-      label: "New",
-      onPress: shellMessages.onNewTask,
-    };
-  } else if (
-    page === "ProjectMoneyInvoices" &&
-    props.canCreateInvoice === true &&
-    projectId !== undefined
-  ) {
-    mainAction = {
-      ariaLabel: "Add invoice",
-      href: AppRoute.NewInvoice.href({ params: { projectId } }),
-      icon: Plus,
-      id: "add-invoice-btn",
-      label: "Add",
-    };
-  }
-
   return {
     accountHref: "/account",
     accountPage: "Account",
     formOnly: formTitle !== undefined,
-    mainAction,
+    mainAction: mainActionFor(props, page, projectId),
     messages: shellMessages,
     place,
     tabs: shellSiblingsFor(resolved, hrefForPage, branchState),

@@ -13,6 +13,7 @@ import {
   EmptyTitle,
 } from "#ui/empty";
 
+import { isPhoneDevice } from "../../../shared/device/index.ts";
 import type { DeviceModel } from "../../../shared/device/index.ts";
 import {
   FilterBar,
@@ -168,10 +169,7 @@ export const invoicesFilters = (
       props: {
         definitions: options.definitions,
         resultText: options.resultText,
-        surface:
-          options.device.viewportNative || options.device.viewportWidth < 600
-            ? "phone"
-            : "desktop",
+        surface: isPhoneDevice(options.device) ? "phone" : "desktop",
         value: model.filters,
       },
     }),

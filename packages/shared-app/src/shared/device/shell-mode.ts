@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
 
+import { isPhoneDevice } from "./device.ts";
+
 export const ShellModeSchema = Schema.Literals(["bar", "open", "over", "rail"]);
 
 export type ShellMode = typeof ShellModeSchema.Type;
@@ -13,7 +15,12 @@ export interface ShellModeInput {
 }
 
 export const shellModeFor = (input: ShellModeInput): ShellMode => {
-  if (input.isNative || input.width < 600) {
+  if (
+    isPhoneDevice({
+      viewportNative: input.isNative,
+      viewportWidth: input.width,
+    })
+  ) {
     return "bar";
   }
 

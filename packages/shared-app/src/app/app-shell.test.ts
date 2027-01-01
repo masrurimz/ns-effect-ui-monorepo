@@ -505,11 +505,40 @@ layer(
       yield* play.expect(Locator.text("This page does not exist")).toBeAbsent();
     })
   );
+
+  it.effect(
+    "saving from ?new adds the task and returns to the plain board",
+    () =>
+      Effect.gen(function* test() {
+        viewport.emit(desktopViewport);
+        const play = yield* Play.make(App, Router.props(AppRoute));
+
+        yield* signIn(play);
+        yield* goTo("/projects/p1/plan/board?new=1");
+        yield* play.expect(HtmlLocator.label("Title")).toExist();
+        yield* play.fire(byId("board-task-title"), "input", {
+          checked: false,
+          composing: false,
+          files: [],
+          inputType: "insertText",
+          value: "Paint the hallway",
+        });
+        yield* play.fire(Locator.tag("form"), "submit", {
+          entries: [["title", "Paint the hallway"]],
+          fields: { title: "Paint the hallway" },
+        });
+        yield* play.expect(Locator.text("Paint the hallway")).toExist();
+        yield* play.expect(HtmlLocator.label("Title")).toBeAbsent();
+
+        const router = yield* Router.Router;
+        assert.strictEqual(router.location().url, "/projects/p1/plan/board");
+      })
+  );
 });
 
 layer(
   makeAppTestLayer({
-    canCreateInvoice: false,
+    can: { createInvoice: false },
     projects: [
       {
         can: { archive: true, invite: true, money: true, update: true },

@@ -26,7 +26,27 @@ import { endLabel, ProjectsPageNoDeps } from "./projects-page.ts";
 
 const ProjectsPage = Component.provide(ProjectsPageNoDeps, [Device]);
 
-const makeLayer = (api: Layer.Layer<never>, canCreate: boolean) =>
+const desktopViewport = {
+  height: 900,
+  isNative: false,
+  pointerCoarse: false,
+  tracksScroll: true,
+  width: 1440,
+};
+
+const phoneViewport = {
+  height: 844,
+  isNative: false,
+  pointerCoarse: false,
+  tracksScroll: true,
+  width: 390,
+};
+
+const makeLayer = (
+  api: Layer.Layer<never>,
+  canCreate: boolean,
+  viewport: typeof desktopViewport = desktopViewport
+) =>
   Layer.mergeAll(
     ProjectsQuery.layer.pipe(Layer.provide(projectClientLayer(api))),
     RefreshProjectsCommand.layer,
@@ -39,7 +59,7 @@ const makeLayer = (api: Layer.Layer<never>, canCreate: boolean) =>
       })
     ),
     testKeyboard().layer,
-    testViewport().layer,
+    testViewport(viewport).layer,
     Insets.layerTest
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
@@ -68,6 +88,19 @@ it.effect("lists projects with their note, progress and end date", () =>
         }),
         true
       )
+    )
+  )
+);
+
+it.effect("keeps the create button in the empty state on a phone", () =>
+  Effect.gen(function* test() {
+    const play = yield* HtmlPlay.make(ProjectsPage, { tenantId: "tenant-1" });
+
+    yield* play.expect(Locator.text("No projects yet")).toExist();
+    yield* play.expect(Locator.attr("id", "new-project-btn")).toExist();
+  }).pipe(
+    Effect.provide(
+      makeLayer(projectTestApi({ projects: [] }), true, phoneViewport)
     )
   )
 );

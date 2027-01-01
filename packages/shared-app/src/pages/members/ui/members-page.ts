@@ -17,7 +17,7 @@ import {
   PendingInvitesQuery,
 } from "../../../shared/api/index.ts";
 import { CurrentUserQuery } from "../../../shared/auth/index.ts";
-import { Device } from "../../../shared/device/index.ts";
+import { Device, isPhoneDevice } from "../../../shared/device/index.ts";
 import { AppRoute } from "../../../shared/routes/index.ts";
 import {
   compactInputFor,
@@ -273,7 +273,7 @@ export const MembersPageNoDeps = Html.component({
       section === "people"
         ? {
             action:
-              places.length > 0
+              places.length > 0 && !isPhoneDevice(h.reads.device)
                 ? ButtonLink(h, {
                     href: AppRoute.MembersInvites.href(),
                     size: "touch",

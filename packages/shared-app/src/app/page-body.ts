@@ -36,6 +36,7 @@ import { SpacesPageNoDeps } from "../pages/spaces/index.ts";
 import { TasksPageNoDeps } from "../pages/tasks/index.ts";
 import type { TaskView } from "../pages/tasks/index.ts";
 import { WorkspaceSettingsPageNoDeps } from "../pages/workspace-settings/index.ts";
+import { isPhoneDevice } from "../shared/device/index.ts";
 import type { DeviceModel } from "../shared/device/index.ts";
 import { AppRoute } from "../shared/routes/index.ts";
 import { AppMessageSchema } from "./app-schema.ts";
@@ -91,7 +92,7 @@ const tasksPage = (
       composerOpen,
       insetBottom: device.insetBottom,
       insetTop: device.insetTop,
-      newInHeader: !(device.viewportNative || device.viewportWidth < 600),
+      newInHeader: !isPhoneDevice(device),
       selectedTaskId,
       taskError: model.taskError,
       tenantId,
@@ -376,8 +377,21 @@ const shellBodyFor = (
         projectGate(h, projects, r.params.projectId, () =>
           ProjectBoardPageNoDeps(h, {
             fallback,
-            key: AppRoute.printPath(r),
-            props: { projectId: r.params.projectId, tenantId },
+            key: AppRoute.printPath(
+              AppRoute.ProjectPlanBoard({ params: r.params })
+            ),
+            onEmit: {
+              ClosedForm: () =>
+                AppMessageSchema.ClosedProjectForm({
+                  page: "ProjectPlanBoard",
+                  projectId: r.params.projectId,
+                }),
+            },
+            props: {
+              adding: r.search.new !== undefined,
+              projectId: r.params.projectId,
+              tenantId,
+            },
           })
         )
       ),

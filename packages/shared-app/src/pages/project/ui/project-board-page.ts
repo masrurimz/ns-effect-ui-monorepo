@@ -11,7 +11,7 @@ import { Html } from "effect/ui/html";
 import { Form } from "effect/ui/kit";
 import { ArrowRightLeft, Plus } from "lucide";
 
-import { Button } from "#ui/button";
+import { Button, ButtonLink } from "#ui/button";
 import { Card } from "#ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "#ui/empty";
 
@@ -21,7 +21,7 @@ import {
   TasksQuery,
   UpdateTaskCommand,
 } from "../../../shared/api/index.ts";
-import { Device } from "../../../shared/device/index.ts";
+import { Device, isPhoneDevice } from "../../../shared/device/index.ts";
 import type { DeviceModel } from "../../../shared/device/index.ts";
 import { AppRoute } from "../../../shared/routes/index.ts";
 import {
@@ -50,9 +50,12 @@ const TitleValidation = Validation.make({
 
 const blankTitle = TitleValidation.init({ title: "" });
 
+export const ProjectBoardPageEventsSchema = UiSchema.TaggedEnum({
+  ClosedForm: {},
+});
+
 export const ProjectBoardPageMessageSchema = UiSchema.TaggedEnum({
   AddCancelled: {},
-  AddClicked: {},
   AddFailed: {},
   AddSubmitted: {},
   AddSucceeded: {},
@@ -165,9 +168,9 @@ const addCard = (
 };
 
 export const ProjectBoardPageNoDeps = Html.component({
+  events: ProjectBoardPageEventsSchema,
   message: ProjectBoardPageMessageSchema,
   model: Schema.Struct({
-    adding: Schema.Boolean,
     error: Schema.String,
     form: TitleValidation.State,
     moveOpenId: Schema.NullOr(Schema.String),
@@ -176,6 +179,7 @@ export const ProjectBoardPageNoDeps = Html.component({
   }),
   name: "ProjectBoardPage",
   props: Schema.Struct({
+    adding: Schema.Boolean,
     projectId: Schema.String,
     tenantId: Schema.String,
   }),
@@ -193,7 +197,6 @@ export const ProjectBoardPageNoDeps = Html.component({
   restore: (model) => ({ ...model, moving: false, saving: false }),
 }).make({
   init: () => ({
-    adding: false,
     error: "",
     form: blankTitle,
     moveOpenId: null,
@@ -201,8 +204,10 @@ export const ProjectBoardPageNoDeps = Html.component({
     saving: false,
   }),
   update: {
-    AddCancelled: ($) => $.evolve({ adding: false, form: blankTitle }),
-    AddClicked: ($) => $.evolve({ adding: true, error: "" }),
+    AddCancelled: ($) =>
+      $.evolve({ error: "", form: blankTitle }).emit(
+        ProjectBoardPageEventsSchema.ClosedForm()
+      ),
     AddFailed: ($) =>
       $.evolve({
         error: "Could not add the task. Try again.",
@@ -232,7 +237,9 @@ export const ProjectBoardPageNoDeps = Html.component({
       );
     },
     AddSucceeded: ($) =>
-      $.evolve({ adding: false, error: "", form: blankTitle, saving: false }),
+      $.evolve({ error: "", form: blankTitle, saving: false }).emit(
+        ProjectBoardPageEventsSchema.ClosedForm()
+      ),
     MoveFailed: ($) =>
       $.evolve({ error: "Could not move the task. Try again.", moving: false }),
     MoveOpenChanged: ($, { open, taskId }) =>
@@ -266,13 +273,19 @@ export const ProjectBoardPageNoDeps = Html.component({
     const result = h.queries.tasks;
 
     return Page(h, {
-      action: Button(h, {
-        onPress: ProjectBoardPageMessageSchema.AddClicked(),
-        size: "touch",
-        variant: "brand",
-      })
-        .id("board-add-btn")
-        .children(LucideIcon(h, { icon: Plus }), "New task"),
+      action:
+        h.props.adding || isPhoneDevice(h.reads.device)
+          ? undefined
+          : ButtonLink(h, {
+              href: AppRoute.ProjectPlanBoard.href({
+                params: { projectId: h.props.projectId },
+                search: { new: "1" },
+              }),
+              size: "touch",
+              variant: "brand",
+            })
+              .id("board-add-btn")
+              .children(LucideIcon(h, { icon: Plus }), "New task"),
       news: projectBoardNews(Option.getOrNull(AsyncResult.value(result))),
       title: "Board",
       wide: true,
@@ -283,7 +296,7 @@ export const ProjectBoardPageNoDeps = Html.component({
             .attr("role", "alert")
             .class("m-0 text-sm text-destructive")
             .children(model.error),
-      model.adding
+      h.props.adding
         ? addCard(h, { form: model.form, saving: model.saving })
         : null,
       AsyncResult.match(result, {
@@ -294,7 +307,7 @@ export const ProjectBoardPageNoDeps = Html.component({
           }),
         onInitial: () => LoadingRows(h, "Loading tasks"),
         onSuccess: ({ value: tasks }) =>
-          tasks.length === 0 && !model.adding
+          tasks.length === 0 && !h.props.adding
             ? Empty(h, { variant: "outline" }).children(
                 EmptyHeader(h).children(
                   EmptyTitle(h).children("No tasks yet"),

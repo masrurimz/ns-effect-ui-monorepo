@@ -26,7 +26,11 @@ export const AppShellPropsSchema = Schema.Struct({
     invitesWaiting: Schema.Finite,
     openTasks: Schema.Finite,
   }),
-  canCreateInvoice: Schema.optional(Schema.Boolean),
+  can: Schema.Struct({
+    createInvoice: Schema.Boolean,
+    createProject: Schema.Boolean,
+    invite: Schema.Boolean,
+  }),
   projects: Schema.Array(
     Schema.Struct({
       canMoney: Schema.Boolean,

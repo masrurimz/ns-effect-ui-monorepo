@@ -16,8 +16,10 @@ import {
 import type { WorkspacesView } from "../shared/api/index.ts";
 import {
   AlertsQuery,
+  MembersQuery,
   MoneySummaryQuery,
   ProjectsQuery,
+  WorkspaceViewQuery,
   WorkspacesQuery,
 } from "../shared/api/index.ts";
 import type { AuthFailure, SessionUser } from "../shared/auth/index.ts";
@@ -128,6 +130,17 @@ const invoiceListArgs = (
     : undefined;
 };
 
+const projectsArgs = (
+  route: typeof AppRoute.Type,
+  workspaces: AsyncResult.AsyncResult<WorkspacesView, unknown>
+) =>
+  Predicate.isTagged("Projects")(route)
+    ? confirmedTenant(workspaces)
+    : undefined;
+
+const membersArgs = (route: typeof AppRoute.Type) =>
+  Predicate.isTagged("MembersPeople")(route) ? {} : undefined;
+
 const AppRootEventsSchema = UiSchema.TaggedEnum({
   RequestedReload: {},
   SignedOut: {},
@@ -168,6 +181,17 @@ const AppRootNoDeps = Html.component({
         invoiceListArgs(model.route, queries.workspaces),
       dropPrevious: true,
       query: MoneySummaryQuery,
+    },
+    workspaceView: {
+      args: ({ model, queries }) =>
+        projectsArgs(model.route, queries.workspaces),
+      dropPrevious: true,
+      query: WorkspaceViewQuery,
+    },
+    members: {
+      args: ({ model }) => membersArgs(model.route),
+      dropPrevious: true,
+      query: MembersQuery,
     },
   },
 }).make({
@@ -236,9 +260,14 @@ const AppRootNoDeps = Html.component({
 
     ClosedProjectForm: ($, { page, projectId }) =>
       $.run(
-        AppNavigation[page]
-          .replace({ params: { projectId } })
-          .pipe(Command.asNoop)
+        page === "ProjectPlanBoard"
+          ? AppNavigation.ProjectPlanBoard.replace({
+              params: { projectId },
+              search: {},
+            }).pipe(Command.asNoop)
+          : AppNavigation[page]
+              .replace({ params: { projectId } })
+              .pipe(Command.asNoop)
       ),
 
     ClosedTaskDetail: ($, { view }) => {
@@ -391,7 +420,9 @@ const AppRootNoDeps = Html.component({
     const shellData = shellDataFor(
       h.queries.alerts,
       h.queries.projects,
-      h.queries.money
+      h.queries.money,
+      h.queries.workspaceView,
+      h.queries.members
     );
 
     const page = pageBodyFor(
@@ -454,7 +485,7 @@ const AppRootNoDeps = Html.component({
           },
           props: {
             badges: shellData.badges,
-            canCreateInvoice: shellData.canCreateInvoice,
+            can: shellData.can,
             projects: shellData.projects,
             route: model.route,
             shown: inShell,

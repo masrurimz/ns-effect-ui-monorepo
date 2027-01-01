@@ -48,10 +48,10 @@ const routes = {
     projectParams
   ),
   ProjectOverview: Route.make("/projects/:projectId/overview", projectParams),
-  ProjectPlanBoard: Route.make(
-    "/projects/:projectId/plan/board",
-    projectParams
-  ),
+  ProjectPlanBoard: Route.make("/projects/:projectId/plan/board", {
+    params: { projectId: Schema.String },
+    search: { new: Schema.optional(Schema.String) },
+  }),
   ProjectPlanTimeline: Route.make(
     "/projects/:projectId/plan/timeline",
     projectParams

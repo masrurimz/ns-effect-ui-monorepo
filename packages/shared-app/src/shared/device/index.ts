@@ -2,6 +2,8 @@ export { TriggerHaptic } from "./haptic.ts";
 
 export { Device } from "./device.ts";
 
+export { isPhoneDevice } from "./device.ts";
+
 export type { DeviceModel } from "./device.ts";
 
 export { Insets } from "./insets.ts";

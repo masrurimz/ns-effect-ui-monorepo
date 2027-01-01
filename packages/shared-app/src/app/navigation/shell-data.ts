@@ -7,17 +7,31 @@ import type { ShellBadgeCounts } from "../../shared/api/index.ts";
 import { projectHue } from "../../shared/lib/hue.ts";
 import type { ShellProject } from "./spaces.ts";
 
+export interface ShellPermissions {
+  readonly createInvoice: boolean;
+  readonly createProject: boolean;
+  readonly invite: boolean;
+}
+
 export interface ShellData {
   readonly badges: ShellBadgeCounts;
-  readonly canCreateInvoice: boolean;
+  readonly can: ShellPermissions;
   readonly projects: readonly ShellProject[];
 }
 
 export const shellDataFor = (
   alertsResult: AsyncResult.AsyncResult<AlertsView, unknown>,
   projectsResult: AsyncResult.AsyncResult<readonly ProjectSummary[], unknown>,
-  summaryResult: AsyncResult.AsyncResult<
+  moneyResult: AsyncResult.AsyncResult<
     { readonly canCreateInvoice: boolean },
+    unknown
+  >,
+  workspaceResult: AsyncResult.AsyncResult<
+    { readonly can: { readonly createProject: boolean } },
+    unknown
+  >,
+  membersResult: AsyncResult.AsyncResult<
+    { readonly invitePlaces: readonly unknown[] },
     unknown
   >
 ): ShellData => {
@@ -33,15 +47,27 @@ export const shellDataFor = (
     onSuccess: ({ value }) => value,
   });
 
-  const canCreateInvoice = AsyncResult.match(summaryResult, {
+  const createInvoice = AsyncResult.match(moneyResult, {
     onFailure: () => false,
     onInitial: () => false,
     onSuccess: ({ value }) => value.canCreateInvoice,
   });
 
+  const createProject = AsyncResult.match(workspaceResult, {
+    onFailure: () => false,
+    onInitial: () => false,
+    onSuccess: ({ value }) => value.can.createProject,
+  });
+
+  const invite = AsyncResult.match(membersResult, {
+    onFailure: () => false,
+    onInitial: () => false,
+    onSuccess: ({ value }) => value.invitePlaces.length > 0,
+  });
+
   return {
     badges: badgesForAlerts(alertsView),
-    canCreateInvoice,
+    can: { createInvoice, createProject, invite },
     projects: Arr.map(summaries, (project) => ({
       canMoney: project.can.money,
       hue: projectHue(project),

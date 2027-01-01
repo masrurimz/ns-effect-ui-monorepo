@@ -35,6 +35,7 @@ import {
   ProjectsQuery,
   PendingInvitesQuery,
   RequestPasswordReset,
+  WorkspaceViewQuery,
   WorkspacesQuery,
 } from "../shared/api/index.ts";
 import {
@@ -96,7 +97,11 @@ const projectsOption = (
 ) => options?.projects ?? [];
 
 export const makeAppTestLayer = (options?: {
-  readonly canCreateInvoice?: boolean;
+  readonly can?: {
+    readonly createInvoice?: boolean;
+    readonly createProject?: boolean;
+    readonly invite?: boolean;
+  };
   readonly confirmsByLink?: boolean;
   readonly focusLog?: string[];
   readonly garbleRpcReply?: (body: string) => boolean;
@@ -216,7 +221,7 @@ export const makeAppTestLayer = (options?: {
         budget: null,
         byMonth: [],
         bySupplier: [],
-        canCreateInvoice: options?.canCreateInvoice === true,
+        canCreateInvoice: options?.can?.createInvoice === true,
         left: null,
         spent: 0,
         waiting: 12_400_000,
@@ -224,6 +229,17 @@ export const makeAppTestLayer = (options?: {
     ),
     InvoicesQuery.toLayer(() =>
       Effect.succeed([invoiceSeed({ id: "inv-1", projectId: "p1" })])
+    ),
+    WorkspaceViewQuery.toLayer(() =>
+      Effect.succeed({
+        can: {
+          createProject: options?.can?.createProject ?? true,
+          update: true,
+        },
+        hue: null,
+        name: "Workspace",
+        tenantId: "tenant-1",
+      })
     ),
     tasksQueryLayerFor(options),
     authenticateLayer(options),
