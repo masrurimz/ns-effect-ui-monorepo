@@ -9,6 +9,7 @@ import { formRowsPage } from "./pages/blocks/form-rows.ts";
 import { listRowPage } from "./pages/blocks/list-row.ts";
 import { loadStatesPage } from "./pages/blocks/load-states.ts";
 import { pageFramePage } from "./pages/blocks/page-frame.ts";
+import { pageNewsPage } from "./pages/blocks/page-news.ts";
 import { pickersPage } from "./pages/blocks/pickers.ts";
 import { progressCardPage } from "./pages/blocks/progress-card.ts";
 import { shellPage } from "./pages/blocks/shell.ts";
@@ -87,6 +88,7 @@ export const kitPages: readonly KitPage[] = [
   progressCardPage,
   shellPage,
   pageFramePage,
+  pageNewsPage,
   tilesPage,
   buttonPage,
   buttonGroupPage,

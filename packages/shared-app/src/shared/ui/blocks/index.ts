@@ -18,6 +18,10 @@ export { TextField } from "./form-field.ts";
 
 export { Page, RowText, ScrollView, SectionTitle } from "./page.ts";
 
+export { PageHeadline, countNews } from "./page-news.ts";
+
+export type { CountWords, PageNews } from "./page-news.ts";
+
 export { ListCard, ListDecision, ListFact, ListRow } from "./list-row.ts";
 
 export type { ListRowOptions, ListRowTone } from "./list-row.ts";

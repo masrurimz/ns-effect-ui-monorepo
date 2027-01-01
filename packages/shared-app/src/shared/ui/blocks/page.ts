@@ -2,13 +2,31 @@ import type { Html } from "effect/ui/html";
 
 import { cn } from "#lib/cn";
 
-export interface PageOptions<Action = never> {
+import { PageHeadline } from "./page-news.ts";
+import type { PageNews } from "./page-news.ts";
+
+interface PageFrameOptions<Action> {
   readonly action?: Action | undefined;
-  readonly eyebrow?: string | undefined;
-  readonly subtitle?: string | undefined;
-  readonly title?: string | undefined;
   readonly wide?: boolean | undefined;
 }
+
+interface PlainHeader {
+  readonly eyebrow?: string | undefined;
+  readonly news?: undefined;
+  readonly subtitle?: string | undefined;
+  readonly title?: string | undefined;
+}
+
+interface NewsHeader {
+  readonly eyebrow?: undefined;
+  /** `null` while the fact is loading or failed. The title shows instead. */
+  readonly news: PageNews | null;
+  readonly subtitle?: undefined;
+  readonly title: string;
+}
+
+export type PageOptions<Action = never> = PageFrameOptions<Action> &
+  (NewsHeader | PlainHeader);
 
 const isActionElement = <Msg>(value: unknown): value is Html.Element<Msg> =>
   typeof value === "object" && value !== null;
@@ -27,25 +45,34 @@ export const Page = <Msg, Action>(
       : h.div
           .class("flex min-h-11 flex-wrap items-center justify-between gap-3")
           .children(
-            h.div
-              .class("min-w-0 flex-1")
-              .children(
-                options.eyebrow === undefined
-                  ? null
-                  : h.p
-                      .class(
-                        "m-0 mb-0.5 hidden text-eyebrow text-muted-foreground sm:block"
-                      )
-                      .children(options.eyebrow),
-                h.h1
-                  .class("m-0 text-title text-foreground")
-                  .children(options.title),
-                options.subtitle === undefined
-                  ? null
-                  : h.p
-                      .class("m-0 text-sm text-muted-foreground")
-                      .children(options.subtitle)
-              ),
+            options.news === undefined || options.news === null
+              ? h.div
+                  .class("min-w-0 flex-1")
+                  .children(
+                    options.eyebrow === undefined
+                      ? null
+                      : h.p
+                          .class(
+                            "m-0 mb-0.5 hidden text-eyebrow text-muted-foreground sm:block"
+                          )
+                          .children(options.eyebrow),
+                    h.h1
+                      .class("m-0 text-title text-foreground")
+                      .children(options.title),
+                    options.subtitle === undefined
+                      ? null
+                      : h.p
+                          .class("m-0 text-sm text-muted-foreground")
+                          .children(options.subtitle)
+                  )
+              : h.div
+                  .class("min-w-0 flex-1 basis-52")
+                  .children(
+                    PageHeadline(h, {
+                      news: options.news,
+                      title: options.title,
+                    })
+                  ),
             action ?? null
           );
 
