@@ -13,6 +13,7 @@ const badgeVariants: readonly BadgeVariant[] = [
   "secondary",
   "outline",
   "brand",
+  "brand-solid",
   "destructive",
   "success",
   "warning",

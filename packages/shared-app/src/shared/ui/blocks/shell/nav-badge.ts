@@ -5,7 +5,7 @@ import { Badge } from "#ui/badge";
 import type { ShellBadge } from "./shell-types.ts";
 
 const places = {
-  corner: "absolute -end-2.5 -top-1.5",
+  corner: "absolute start-3 -top-1.5",
   row: "relative me-3 ms-auto shrink-0",
 } as const;
 
@@ -19,7 +19,7 @@ export const NavBadgeView = <Msg>(
   Badge(h, {
     class: places[options.place],
     size: "sm",
-    variant: options.badge.kind === "count" ? "brand" : "warning",
+    variant: options.badge.kind === "count" ? "brand-solid" : "warning",
   })
     .attr("aria-hidden", "true")
     .children(

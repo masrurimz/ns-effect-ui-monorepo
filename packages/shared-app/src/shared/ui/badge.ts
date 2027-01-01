@@ -12,6 +12,7 @@ const variants = {
   secondary: "bg-secondary text-secondary-foreground [a&]:hover:bg-accent",
   outline: "border-border bg-background text-foreground [a&]:hover:bg-accent",
   brand: "bg-brand-soft text-brand-soft-foreground [a&]:hover:bg-brand-soft/85",
+  "brand-solid": "bg-brand text-brand-foreground [a&]:hover:bg-brand/85",
   destructive: "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/15",
   success: "bg-success/12 text-emerald-800 dark:text-success [a&]:hover:bg-success/18",
   warning: "bg-warning/14 text-amber-800 dark:text-warning [a&]:hover:bg-warning/20"
