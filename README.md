@@ -77,3 +77,5 @@ Round 14, `bun forms/round-4.ts`: approved direction A with the floating button,
 - Round 19 boards (`bun forms/round-19.ts`): desktop panel granularity, hour and minute columns.
 
 - Round 20 boards (`bun forms/round-20.ts <repo> <now.png> <screens dir>`): kit gallery layouts, pages, phone and dark.
+
+- Round 21 boards (`bun forms/round-21.ts <repo>`): kit gallery levels, parts to blocks to examples.
