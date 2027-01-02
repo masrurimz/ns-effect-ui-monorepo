@@ -62,9 +62,10 @@ const WheelScrollArgs = Schema.Struct({
 /**
  * Keeps the scroll position on the picked row. Only a finger or a mouse wheel
  * reports a new value: a scroll this mount starts never does, even when the
- * next one cuts it short.
+ * next one cuts it short. Phones send no touch events, and cancel the pointer
+ * once a drag scrolls, so there `scrollend` marks the release.
  */
-const WheelScroll = Mount.makeStream(
+export const WheelScroll = Mount.makeStream(
   "WheelScroll",
   { args: WheelScrollArgs },
   (node: WheelScrollNode & Element, initial, changes) =>
@@ -130,12 +131,12 @@ const WheelScroll = Mount.makeStream(
           userScroll = true;
         };
 
-        const onTouchStart = (): void => {
+        const onPress = (): void => {
           userScroll = true;
           touching = true;
         };
 
-        const onTouchEnd = (): void => {
+        const onRelease = (): void => {
           touching = false;
           settleSoon();
         };
@@ -143,9 +144,12 @@ const WheelScroll = Mount.makeStream(
         const listeners = [
           ["scroll", onScroll],
           ["wheel", onWheel],
-          ["touchstart", onTouchStart],
-          ["touchend", onTouchEnd],
-          ["touchcancel", onTouchEnd],
+          ["pointerdown", onPress],
+          ["pointerup", onRelease],
+          ["touchstart", onPress],
+          ["touchend", onRelease],
+          ["touchcancel", onRelease],
+          ["scrollend", onRelease],
         ] as const;
 
         yield* Effect.acquireRelease(
@@ -267,6 +271,7 @@ export const Wheel = <Msg>(
       .class(
         cn(
           "flex h-[42px] snap-center items-center justify-center whitespace-nowrap tabular-nums",
+          widths[options.size ?? "narrow"],
           rowDistanceClass(Math.abs(index - selectedIndex))
         )
       )
@@ -310,6 +315,6 @@ export const Wheel = <Msg>(
 
   return h.div
     .key(options.id)
-    .class(cn("shrink-0", widths[options.size ?? "narrow"]))
+    .class(cn("relative shrink-0", widths[options.size ?? "narrow"]))
     .children(scroller);
 };

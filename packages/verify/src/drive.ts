@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import { Exit, Schema } from "effect";
 
+import { coverage } from "./coverage.ts";
 import { createAndroidDriver } from "./drivers/android.ts";
 import { createWebDriver } from "./drivers/web.ts";
 import { Step } from "./journey.ts";
@@ -264,6 +265,12 @@ const sqlStep = async (query: string, equals: string): Promise<string> => {
 
   return `sql "${value}"`;
 };
+
+const check = coverage.find((entry) => entry.id === journey)?.check;
+
+if (check?.kind === "journey" && check.width !== undefined) {
+  process.env.VERIFY_WIDTH ??= String(check.width);
+}
 
 const driver = await createDriver(state);
 

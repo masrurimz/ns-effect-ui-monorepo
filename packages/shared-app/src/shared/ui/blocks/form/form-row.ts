@@ -70,9 +70,10 @@ const frameSizes = {
 } as const;
 
 /**
- * One row of a form: label over control, with the focus ring on the whole
- * row, a red edge while invalid and a muted fill while locked. Rows sit in
- * a `FormCard` with hairlines between them and no gaps.
+ * One row of a form: label over control, a red edge while invalid and a
+ * muted fill while locked. The focus ring sits 4px inside the row with four
+ * equal corners, so it looks the same in any place in the card. Rows sit in a
+ * `FormCard` with hairlines between them and no gaps.
  */
 export const FormRowFrame = <Msg>(
   h: Html.H<Msg>,
@@ -92,7 +93,8 @@ export const FormRowFrame = <Msg>(
     .class(
       cn(
         "group/row text-foreground relative flex min-w-0 flex-col justify-center rounded-[inherit] px-3.5",
-        "duration-fast has-[:focus-visible]:ring-brand transition-[box-shadow] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset",
+        "after:pointer-events-none after:absolute after:inset-1 after:rounded-[calc(var(--radius-card)-4px)]",
+        "after:duration-fast has-[:focus-visible]:after:ring-brand after:transition-[box-shadow] has-[:focus-visible]:after:ring-2 has-[:focus-visible]:after:ring-inset",
         frameSizes[size],
         options.locked === true && "bg-muted/60",
         options.invalid === true && "shadow-[inset_3px_0_0_var(--destructive)]"

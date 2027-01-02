@@ -1,5 +1,9 @@
 import type { MasonHost } from "@effect/ui-nativescript";
-import { MeasureChartWidth, ReadChartColors } from "@ns-effect-ui/shared";
+import {
+  MeasureChartWidth,
+  ReadChartColors,
+  WheelScroll,
+} from "@ns-effect-ui/shared";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 
@@ -52,6 +56,7 @@ export const runsChartMounts: MountRunner = (
   if (
     mount.name === MeasureChartWidth.name ||
     mount.name === ReadChartColors.name ||
+    mount.name === WheelScroll.name ||
     Str.startsWith(mount.name, "@effect/ui-nativescript/")
   ) {
     // SAFETY: the mount was issued for this Mason node, which is the node its body receives.

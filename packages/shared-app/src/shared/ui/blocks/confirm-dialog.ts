@@ -56,55 +56,67 @@ export const ConfirmDialog = <Msg>(
       Settled: (): undefined => undefined,
     },
     props: { open: options.open },
-    view: (dialog) =>
-      h.div.class(options.trigger === undefined ? "contents" : "").children(
-        options.trigger === undefined ? null : dialog.trigger(options.trigger),
-        dialog.portal(h.div)?.children(
-          AlertDialogBackdrop(h, dialog),
-          AlertDialogViewport(h, dialog, {
-            class: sheet ? "max-sm:items-end" : undefined,
-          }).children(
-            AlertDialogPopup(h, dialog, {
-              size: sheet ? "sheet" : "default",
+    view: (dialog) => {
+      const portal = dialog.portal(h.div);
+
+      // WARNING: MasonKit stretches an empty `contents` box over the page.
+      if (portal === undefined && options.trigger === undefined) {
+        return h.div.class("hidden");
+      }
+
+      return h.div
+        .class(options.trigger === undefined ? "contents" : "")
+        .children(
+          options.trigger === undefined
+            ? null
+            : dialog.trigger(options.trigger),
+          portal?.children(
+            AlertDialogBackdrop(h, dialog),
+            AlertDialogViewport(h, dialog, {
+              class: sheet ? "max-sm:items-end" : undefined,
             }).children(
-              AlertDialogHeader(h, {
-                variant: sheet ? "sheet" : undefined,
+              AlertDialogPopup(h, dialog, {
+                size: sheet ? "sheet" : "default",
               }).children(
-                AlertDialogTitle(h, dialog, {
+                AlertDialogHeader(h, {
                   variant: sheet ? "sheet" : undefined,
-                }).children(options.title),
-                AlertDialogDescription(h, dialog, {
-                  variant: sheet ? "sheet" : undefined,
-                }).children(options.description)
-              ),
-              AlertDialogFooter(h, {
-                class: sheet
-                  ? "max-sm:flex-col max-sm:items-stretch"
-                  : undefined,
-              }).children(
-                dialog
-                  .close(
-                    Button(h, {
-                      class: fullWidth,
-                      size: sheet ? "sheet-action" : "touch",
-                      variant: sheet ? "sheet-cancel" : "secondary",
-                    })
-                  )
-                  .id(`cancel-${options.id}-btn`)
-                  .children(options.cancelLabel ?? "Cancel"),
-                Button(h, {
-                  class: fullWidth,
-                  loading: options.saving,
-                  onPress: options.onConfirm,
-                  size: sheet ? "sheet-action" : "touch",
-                  variant: confirmVariant,
-                })
-                  .id(`confirm-${options.id}-btn`)
-                  .children(options.confirmLabel)
+                }).children(
+                  AlertDialogTitle(h, dialog, {
+                    variant: sheet ? "sheet" : undefined,
+                  }).children(options.title),
+                  AlertDialogDescription(h, dialog, {
+                    variant: sheet ? "sheet" : undefined,
+                  }).children(options.description)
+                ),
+                AlertDialogFooter(h, {
+                  class: sheet
+                    ? "max-sm:flex-col max-sm:items-stretch"
+                    : undefined,
+                }).children(
+                  dialog
+                    .close(
+                      Button(h, {
+                        class: fullWidth,
+                        size: sheet ? "sheet-action" : "touch",
+                        variant: sheet ? "sheet-cancel" : "secondary",
+                      })
+                    )
+                    .id(`cancel-${options.id}-btn`)
+                    .children(options.cancelLabel ?? "Cancel"),
+                  Button(h, {
+                    class: fullWidth,
+                    loading: options.saving,
+                    onPress: options.onConfirm,
+                    size: sheet ? "sheet-action" : "touch",
+                    variant: confirmVariant,
+                  })
+                    .id(`confirm-${options.id}-btn`)
+                    .children(options.confirmLabel)
+                )
               )
             )
           )
-        )
-      ),
+        );
+    },
   });
 };

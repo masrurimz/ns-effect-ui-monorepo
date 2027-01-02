@@ -199,6 +199,8 @@ const PickerComboboxSheet = <Msg>(
   );
 };
 
+const rowPopupOffset = 17;
+
 const PickerComboboxPopover = <Msg>(
   h: Html.H<Msg>,
   options: PickerComboboxOptions<Msg>
@@ -260,6 +262,7 @@ const PickerComboboxPopover = <Msg>(
       items: Arr.map(allItems, (item) => pickerOptionKitItem(item, true)),
       open: options.open,
       placeholder: options.placeholder,
+      sideOffset: row ? rowPopupOffset : undefined,
       topLayer: true,
       value: options.value,
       disabled: row && options.locked === true ? true : undefined,

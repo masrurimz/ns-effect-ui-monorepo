@@ -134,7 +134,7 @@ export const datePickerField = <Msg, Value, Draft>(
 
   if (anchorId !== undefined) {
     return options.surface === "sheet"
-      ? h.div.class("contents").children(sheet())
+      ? sheet()
       : h.div.class("contents").children(
           Popover(h, {
             key: `${anchorId}-popover`,

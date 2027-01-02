@@ -215,6 +215,13 @@ export const SheetHeader = <Msg>(
         )
     );
 
+// WARNING: phones ignore `aria-labelledby`, so the trigger also needs this name.
+const spokenName = (options: {
+  readonly label: string;
+  readonly text: string;
+}): string =>
+  options.text === "" ? options.label : `${options.label}. ${options.text}`;
+
 export interface PickerFieldTriggerOptions<Msg> {
   readonly compact?: boolean | undefined;
   readonly id?: string | undefined;
@@ -241,6 +248,7 @@ export const PickerFieldTrigger = <Msg>(
     size: options.compact === true ? "touch" : "touch-field",
     variant: "outline",
   })
+    .attr("aria-label", labelId === undefined ? undefined : spokenName(options))
     .attr(
       "aria-labelledby",
       labelId === undefined || valueId === undefined
@@ -313,6 +321,7 @@ export const PickerRowTrigger = <Msg>(
   })
     .attr("aria-describedby", options.describedBy)
     .attr("aria-invalid", options.invalid === true ? "true" : undefined)
+    .attr("aria-label", labelId === undefined ? undefined : spokenName(options))
     .attr(
       "aria-labelledby",
       labelId === undefined || valueId === undefined

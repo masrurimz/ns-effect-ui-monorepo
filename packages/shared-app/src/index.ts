@@ -88,6 +88,8 @@ export {
   ReadChartColors,
 } from "./shared/ui/blocks/chart/chart.ts";
 
+export { WheelScroll } from "./shared/ui/wheel.ts";
+
 export { TriggerHaptic } from "./shared/device/haptic.ts";
 
 export { Preferences } from "./shared/device/index.ts";

@@ -59,7 +59,7 @@ export const ComboboxInput = <Msg>(h: Html.H<Msg>, combobox: ComboboxParts, opti
       "placeholder:text-muted-foreground disabled:cursor-not-allowed",
       "group-data-[slot=combobox-chips]/chips:h-6 group-data-[slot=combobox-chips]/chips:min-w-16",
       "group-data-[slot=combobox-chips]/chips:px-1",
-      options.size === "touch" ? touchInput : options.size === "bare" ? bareInput : options.size === "sheet-search" ? "h-full px-0 text-base leading-5" : undefined,
+      options.size === "touch" ? touchInput : options.size === "bare" ? bareInput : options.size === "sheet-search" ? "h-full rounded-none border-0 border-transparent px-0 text-base leading-5" : undefined,
       options.class
     ))
   )

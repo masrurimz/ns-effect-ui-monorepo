@@ -340,27 +340,23 @@ export const createAndroidDriver = async ({
 
     const byIndex = new Map(snapshot.nodes.map((node) => [node.index, node]));
 
-    const containsEditable = (node: SnapshotNode): boolean => {
-      let count = 0;
+    const isInside = (child: SnapshotNode, node: SnapshotNode): boolean => {
+      let parent = child.parentIndex;
 
-      for (const child of snapshot.nodes) {
-        let parent = child.parentIndex;
-
-        while (parent !== undefined && parent !== node.index) {
-          parent = byIndex.get(parent)?.parentIndex;
-        }
-
-        if (
-          (child.index === node.index || parent === node.index) &&
-          child.editable === true &&
-          child.enabled !== false
-        ) {
-          count += 1;
-        }
+      while (parent !== undefined && parent !== node.index) {
+        parent = byIndex.get(parent)?.parentIndex;
       }
 
-      return count === 1;
+      return parent === node.index;
     };
+
+    const containsEditable = (node: SnapshotNode): boolean =>
+      snapshot.nodes.filter(
+        (child) =>
+          (child.index === node.index || isInside(child, node)) &&
+          child.editable === true &&
+          child.enabled !== false
+      ).length === 1;
 
     const fits = {
       click: (node: SnapshotNode) => node.hittable === true,
@@ -371,24 +367,23 @@ export const createAndroidDriver = async ({
           !candidates.some((candidate) => candidate.editable === true)),
     } satisfies Record<typeof action, (node: SnapshotNode) => boolean>;
 
-    const suitable = candidates.filter(fits[action]);
+    const fitting = candidates.filter(fits[action]);
+
+    const controls = fitting.filter(
+      (node) =>
+        action === "click" &&
+        target.label !== undefined &&
+        node.type !== "android.widget.TextView"
+    );
+
+    const suitable = controls.length > 0 ? controls : fitting;
 
     const chosen = suitable.length > 0 ? suitable : candidates;
 
     const editableDescendant = (node: SnapshotNode): SnapshotNode[] =>
-      snapshot.nodes.filter((child) => {
-        if (child.editable !== true) {
-          return false;
-        }
-
-        let parent = child.parentIndex;
-
-        while (parent !== undefined && parent !== node.index) {
-          parent = byIndex.get(parent)?.parentIndex;
-        }
-
-        return parent === node.index;
-      });
+      snapshot.nodes.filter(
+        (child) => child.editable === true && isInside(child, node)
+      );
 
     const nearestEditableBelow = (
       node: SnapshotNode
