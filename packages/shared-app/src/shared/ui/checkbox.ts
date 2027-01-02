@@ -29,7 +29,7 @@ export const CheckboxRoot = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, optio
 export const CheckboxIndicator = <Msg>(h: Html.H<Msg>, checkbox: CheckboxParts, options: ClassOption = {}) =>
   checkbox.indicator(
     h.span.class(cn(
-      "-mt-0.5 h-[6px] w-[11px] -rotate-45 border-b-2 border-l-2 border-current " +
+      "-mt-0.5 h-[6px] w-[11px] -rotate-45 border-b-2 border-l-2 border-brand-foreground " +
         "data-[unchecked]:hidden " +
         "data-[indeterminate]:mt-0 data-[indeterminate]:h-0 data-[indeterminate]:w-2 " +
         "data-[indeterminate]:rotate-0 data-[indeterminate]:border-l-0",
