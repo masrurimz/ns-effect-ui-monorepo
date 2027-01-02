@@ -2,13 +2,15 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
-const idrFormatter = new Intl.NumberFormat("id-ID", {
-  maximumFractionDigits: 0,
-  minimumFractionDigits: 0,
-});
+/** Made on each call: the phone adds `Intl` only after this file has loaded. */
+export const formatIdr = (amount: number): string => {
+  const formatted = new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(amount);
 
-export const formatIdr = (amount: number): string =>
-  `IDR ${idrFormatter.format(amount)}`;
+  return `IDR ${formatted}`;
+};
 
 /** The plain digit string behind typed money text: digits only, no leading zeros. */
 export const digitsOnly = (value: string): string =>

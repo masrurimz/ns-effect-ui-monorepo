@@ -52,14 +52,31 @@ const twMerge = extendTailwindMerge({
             "list-status",
             "list-review",
             "list-fact",
-            "list-section"
+            "list-section",
+            "sheet-title",
+            "option-title",
+            "rowlabel"
           ]
         }
-      ]
+      ],
+      "grid-cols": [{ "grid-cols": ["label-value"] }]
     },
     theme: {
-      ease: ["out-soft", "press", "grow", "sheet", "switch", "slide"],
-      radius: ["modal", "sheet", "panel", "dock", "action", "action-squircle"],
+      animate: ["indeterminate"],
+      ease: ["burst", "out-soft", "press", "grow", "sheet", "switch", "slide"],
+      radius: [
+        "modal",
+        "sheet",
+        "sheet-top",
+        "search",
+        "option-row",
+        "option-tile",
+        "panel",
+        "card",
+        "dock",
+        "action",
+        "action-squircle"
+      ],
       shadow: ["float"]
     }
   }
